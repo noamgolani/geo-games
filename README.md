@@ -46,7 +46,7 @@ npm run test:e2e
   gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"
   ```
 
-  The Update snapshots workflow takes new pictures on the runner, commits them to the branch, and approves the Checks run that GitHub holds for a commit made by a workflow, so the pull request shows its checks as usual. Run `git pull` afterwards. The workflow refuses `main` and any branch without an open pull request. Its first job installs and runs the code with read-only access; only its second job, which runs no repository code, can push.
+  The Update snapshots workflow takes new pictures on the runner, commits them to the branch, and approves the Checks run that GitHub holds for a commit made by a workflow, or starts one when GitHub holds none, so the pull request shows its checks as usual. Run `git pull` afterwards. The workflow refuses `main` and any branch without an open pull request. Its first job installs and runs the code with read-only access; only its second job, which runs no repository code, can push.
 
 ## Data step
 
