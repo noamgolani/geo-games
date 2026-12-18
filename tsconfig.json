@@ -8,6 +8,7 @@
 		"src",
 		"e2e",
 		"speed",
+		"speed-next",
 		"tools",
 		"vite.config.ts",
 		"playwright.config.ts",
