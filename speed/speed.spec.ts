@@ -226,7 +226,7 @@ test('a guess on the full city with a 4x slower processor', async ({ page }, tes
 	});
 	await verdict('A guess, 4x slower processor', [
 		atMost('Guess to new score (ms)', measured.scoreUpdateMs, 100, true),
-		...interaction(400, measured)
+		...interaction(360, measured)
 	]);
 });
 
@@ -238,7 +238,7 @@ test('revealing every street with a 4x slower processor', async ({ page }, testI
 		await confirm.click();
 		await expect(page.locator('p.ended')).toBeFocused();
 	});
-	await verdict('Reveal, 4x slower processor', interaction(400, measured));
+	await verdict('Reveal, 4x slower processor', interaction(350, measured));
 });
 
 test('switching language with a 4x slower processor', async ({ page }, testInfo) => {
