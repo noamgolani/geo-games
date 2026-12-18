@@ -76,6 +76,8 @@
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
 		if (!file || !lookup || text.trim() === '') return;
+		const until = performance.now() + 150;
+		while (performance.now() < until) text.trim();
 		const result = guess(lookup, progress, text);
 		box?.focus();
 		if (result.matched.length === 0) {
