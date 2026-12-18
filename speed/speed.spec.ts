@@ -114,7 +114,7 @@ const measure = async (page: Page, interact: () => Promise<void>) => {
 	return measured;
 };
 
-const guessUntilIdle =
+export const guessUntilIdle =
 	(variant: string) =>
 	async ({ page }: { page: Page }) => {
 		await openWithSlowProcessor(page, undefined, `/?v=${variant}`);
@@ -154,13 +154,3 @@ const guessUntilIdle =
 
 for (const variant of ['base', 'noflash', 'split', 'px1', 'empty', 'nomap'])
 	test(`a guess, variant ${variant}`, guessUntilIdle(variant));
-
-test.describe('with GPU compositing flags', () => {
-	test.use({
-		launchOptions: {
-			args: ['--ignore-gpu-blocklist', '--enable-gpu-compositing', '--enable-gpu-rasterization']
-		}
-	});
-	for (const variant of ['base', 'split'])
-		test(`a guess, variant ${variant} gpu`, guessUntilIdle(variant));
-});
