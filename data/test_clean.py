@@ -9,6 +9,7 @@ from pyproj import Transformer
 from shapely import LineString, Point, Polygon, box, union_all
 
 from clean import (
+    ARC_THIN_METRES,
     CHAIKIN_METRES,
     OUT,
     OVERRIDES,
@@ -19,6 +20,7 @@ from clean import (
     clean,
     fit_circle,
     read_overrides,
+    simplified,
 )
 from clean import CITY as CITY_FILE
 
@@ -497,7 +499,7 @@ def test_a_street_ending_in_the_middle_of_a_segment_still_touches_it_after_simpl
     )
 
 
-def test_a_bend_is_cut_into_a_curve_within_3_m_of_the_survey() -> None:
+def test_a_bend_is_cut_into_a_curve_within_the_cap_of_the_survey() -> None:
     bend = [(0, 0), (100, 0), (100 + 100 * math.cos(1.2), 100 * math.sin(1.2))]
     street = run(segment(1, "אלנבי", bend))["streets"][0]
     assert street["km"] == round(LineString(bend).length / 1000, 3)
@@ -507,7 +509,7 @@ def test_a_bend_is_cut_into_a_curve_within_3_m_of_the_survey() -> None:
     for end, surveyed in ((line[0], bend[0]), (line[-1], bend[2])):
         lon, lat = TO_WGS84.transform(EAST + surveyed[0], NORTH + surveyed[1])
         assert end == [round(lon, 5), round(lat, 5)]
-    assert 2 < LineString(drawn).distance(Point(bend[1])) < 3.2
+    assert CHAIKIN_METRES - 1 < LineString(drawn).distance(Point(bend[1])) < CHAIKIN_METRES + 0.2
 
 
 def test_a_bend_at_a_junction_stays_sharp() -> None:
@@ -835,3 +837,11 @@ def test_every_street_end_at_a_drawn_circle_lies_on_the_circle() -> None:
     assert len(rings) > 40
     assert len(ends) > 140
     assert max(ends) < 0.1
+
+
+def test_a_capped_arc_is_thinned_more_finely_than_the_rest_of_the_line() -> None:
+    off = (ARC_THIN_METRES + THIN_METRES) / 2
+    line = [(0.0, 0.0), (10.0, off), (20.0, 0.0)]
+    ends = {line[0], line[-1]}
+    assert simplified(line, ends, THIN_METRES, frozenset(ends)) == line
+    assert simplified(line, ends, THIN_METRES) == [line[0], line[-1]]
