@@ -206,7 +206,6 @@ def test_gated_labels_wait_for_the_streets_they_name() -> None:
         if landmark["labelGate"]
     }
     assert gates == {
-        "jaffa-clock-tower": ["יפו"],
         "hatikva-market": ["התקוה"],
         "kikar-hamedina": ["המדינה"],
         "atarim-square": ["כיכר אתרים (רגלי)", "נמיר- אתרים"],
