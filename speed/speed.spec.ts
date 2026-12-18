@@ -152,7 +152,7 @@ const guessUntilIdle =
 		expect(scoreUpdateMs).toBeLessThan(Infinity);
 	};
 
-for (const variant of ['base', 'split', 'px1', 'empty', 'nomap'])
+for (const variant of ['base', 'noflash', 'split', 'px1', 'empty', 'nomap'])
 	test(`a guess, variant ${variant}`, guessUntilIdle(variant));
 
 test.describe('with GPU compositing flags', () => {
