@@ -13,7 +13,8 @@ const categories = [
 	'blink.user_timing',
 	'gpu',
 	'cc',
-	'toplevel'
+	'toplevel',
+	...(process.env.PROFILE ? ['disabled-by-default-v8.cpu_profiler'] : [])
 ];
 
 const report = async (title: string, figures: Record<string, number>) => {
