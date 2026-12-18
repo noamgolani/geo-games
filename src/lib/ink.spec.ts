@@ -57,3 +57,9 @@ test('after the reveal the missed streets recede at whole-city zoom so the named
 		])
 	);
 });
+
+test('the river is filled with paper above the city edge, so a border along the river is not drawn inside it', () => {
+	const ids = inkLayers(tokens).map((layer) => layer.id);
+	expect(ids.indexOf('river')).toBeGreaterThan(ids.indexOf('city-edge'));
+	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('water'));
+});
