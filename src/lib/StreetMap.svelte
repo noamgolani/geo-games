@@ -12,6 +12,7 @@
 	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, penWidths, wetInk } from './ink';
 	import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
 	import { t } from './language.svelte.ts';
+	import { limits, type Box } from './limits';
 	import { en } from './strings.ts';
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
@@ -28,7 +29,9 @@
 	let sea = $state(false);
 	let landmarks: Landmark[] = $state.raw([]);
 
-	const bounds = (streets: Street[]): [number, number, number, number] => {
+	const padding = 24;
+
+	const bounds = (streets: Street[]): Box => {
 		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
 		for (const street of streets)
 			for (const line of street.lines)
@@ -41,16 +44,24 @@
 		return [west, south, east, north];
 	};
 
+	const limit = (target: Map, city: Box, tokens: MapTokens) => {
+		const { clientWidth, clientHeight } = target.getContainer();
+		const view = limits(city, tokens.panMarginKm, padding, clientWidth, clientHeight);
+		if (view) target.setMinZoom(view.minZoom).setMaxBounds(view.maxBounds);
+	};
+
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	const nothing: GeoJSONSourceSpecification['data'] = { type: 'FeatureCollection', features: [] };
 
-	const lines = (streets: Street[]): GeoJSONSourceSpecification['data'] => ({
+	const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
 		type: 'FeatureCollection',
 		features: streets.map((street) => ({
 			type: 'Feature',
 			id: street.code,
-			properties: { he: street.he, unscored: street.unscored ?? false },
+			properties: labelled
+				? { he: street.he, unscored: street.unscored ?? false }
+				: { unscored: street.unscored ?? false },
 			geometry: { type: 'MultiLineString', coordinates: street.lines }
 		}))
 	});
@@ -174,10 +185,12 @@
 			if (removed) return;
 			setWorkerUrl(workerUrl);
 			const tokens = mapTokens(getComputedStyle(container));
+			const city = file.bounds;
 			created = new Map({
 				container,
-				bounds: file.bounds,
-				fitBoundsOptions: { padding: 24 },
+				bounds: city,
+				fitBoundsOptions: { padding },
+				maxZoom: tokens.maxZoom,
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
@@ -187,6 +200,9 @@
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
+			limit(created, city, tokens);
+			created.on('resize', ({ target }) => limit(target, city, tokens));
+			Object.assign(container, { map: created });
 			const shiftHatch = () => {
 				if (created)
 					container.style.backgroundPositionY = `${created.project(hatchAnchor).y % 5}px`;
@@ -225,7 +241,7 @@
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds(streets);
-		const camera = target.cameraForBounds([west, south, east, north], { padding: 48, maxZoom: 16 });
+		const camera = target.cameraForBounds([west, south, east, north], { padding: 48 });
 		const view = target.getBounds();
 		const comfortable =
 			view.contains([west, south]) &&
@@ -253,9 +269,12 @@
 	$effect(() => {
 		if (!map || !inked) return;
 		const now = new Set(named);
-		map
-			.getSource<GeoJSONSource>('named')
-			?.setData(lines(file.streets.filter((street) => now.has(street.code))));
+		map.getSource<GeoJSONSource>('named')?.setData(
+			lines(
+				file.streets.filter((street) => now.has(street.code)),
+				true
+			)
+		);
 		shown = now;
 	});
 
