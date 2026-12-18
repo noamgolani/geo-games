@@ -12,7 +12,7 @@
 		"lint": "node tools/no-comments.ts && oxlint && prettier --check . && stylelint '**/*.{css,svelte}' --ignore-path .gitignore",
 		"test": "vitest --run",
 		"test:e2e": "playwright test --project e2e",
-		"test:speed": "playwright test --project speed-next"
+		"test:speed": "playwright test --project speed-next --project speed --grep guess --repeat-each 3"
 	},
 	"devDependencies": {
 		"@fontsource/frank-ruhl-libre": "^5.3.1",
