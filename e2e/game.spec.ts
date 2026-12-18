@@ -110,6 +110,9 @@ test('the data credit shows and the visit is not counted off the live site', asy
 	await page.goto('/');
 	await expect(page.getByText('נתונים: עיריית תל אביב-יפו')).toBeVisible();
 	await expect(page.locator('.maplibregl-canvas')).toBeAttached();
+	await page.getByLabel('שם רחוב').fill('דיזנגוף');
+	await page.getByLabel('שם רחוב').press('Enter');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 	expect(requests.filter((url) => !url.startsWith('http://localhost:4173/'))).toEqual([]);
 	expect(await page.evaluate(() => document.cookie)).toBe('');
 	expect(await context.cookies()).toEqual([]);
