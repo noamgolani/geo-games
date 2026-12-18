@@ -6,6 +6,7 @@
 		guess,
 		loadProgress,
 		matcher,
+		type Matcher,
 		newProgress,
 		reveal,
 		saveProgress,
@@ -25,7 +26,7 @@
 	let found: Street[] = $state.raw([]);
 	let focus: number[] = $state.raw([]);
 	let box: HTMLInputElement | undefined = $state();
-	const lookup = $derived(file && matcher(file));
+	let lookup: Matcher | undefined;
 	let revealQuestion: HTMLDialogElement | undefined = $state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let endedLine: HTMLElement | undefined = $state.raw();
@@ -59,7 +60,9 @@
 		const response = await fetch(asset('streets.json'));
 		const loaded: StreetFile = await response.json();
 		progress = loadProgress(loaded, readSaved());
+		lookup = matcher(loaded);
 		file = loaded;
+		(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
 	});
 
 	const shake = () => {

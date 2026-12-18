@@ -1,12 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const settled = async (page: Page) => {
+	await page.evaluate(async () => {
+		await Promise.all([...document.fonts].map((face) => face.load()));
+		await new Promise<void>((resolve) => {
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+		});
+	});
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+};
+
 const guessStreet = async (page: Page, name: string) => {
 	await page.getByRole('textbox').fill(name);
 	await page.getByRole('textbox').press('Enter');
+	await settled(page);
 };
 
 const matchesPicture = async (page: Page, name: string) => {
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await settled(page);
 	const fonts = await page.evaluate(async () => {
 		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
 		await document.fonts.ready;
@@ -24,6 +35,7 @@ test.beforeEach(async ({ page }) => {
 	);
 	await page.goto('/');
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await settled(page);
 });
 
 test('first visit', async ({ page }) => {
@@ -94,6 +106,13 @@ test.describe('an English browser', () => {
 		await matchesPicture(page, 'first-visit-english.png');
 	});
 
+	test('after a correct English guess', async ({ page }) => {
+		await guessStreet(page, 'Dizengoff');
+		await expect(page.getByRole('status')).toHaveText('2.3 km, 12.9% of the city, 1 of 15 streets');
+		await page.waitForTimeout(2500);
+		await matchesPicture(page, 'english-guess.png');
+	});
+
 	test('asking before showing all streets in English', async ({ page }) => {
 		await guessStreet(page, 'דיזנגוף');
 		await page.getByRole('button', { name: 'Show all streets' }).click();
@@ -114,5 +133,34 @@ test.describe('an English browser', () => {
 		await page.getByRole('button', { name: 'Show and end' }).click();
 		await expect(page.locator('p.ended')).toBeFocused();
 		await matchesPicture(page, 'ended-english.png');
+	});
+});
+
+test.describe('places on the map', () => {
+	const gated = [
+		{
+			id: 'square-on-dizengoff',
+			he: 'כיכר לדוגמה',
+			en: 'Sample square',
+			lon: 34.776,
+			lat: 32.0853,
+			respectful: false,
+			labelGate: [101],
+			near: [101]
+		}
+	];
+
+	test.beforeEach(async ({ page }) => {
+		await page.route('**/landmarks.json', (route) => route.fulfill({ json: gated }));
+		await page.reload();
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await page.getByRole('button', { name: 'הבנתי' }).click();
+	});
+
+	test('a gated label waits for its street', async ({ page }) => {
+		await matchesPicture(page, 'gated-label-before.png');
+		await guessStreet(page, 'דיזנגוף');
+		await page.waitForTimeout(2500);
+		await matchesPicture(page, 'gated-label-after.png');
 	});
 });

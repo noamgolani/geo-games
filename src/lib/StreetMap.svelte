@@ -1,6 +1,7 @@
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+	import { asset } from '$app/paths';
 	import type {
 		FilterSpecification,
 		GeoJSONSource,
@@ -9,7 +10,9 @@
 		StyleSpecification
 	} from 'maplibre-gl';
 	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, penWidths, wetInk } from './ink';
+	import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
 	import { t } from './language.svelte.ts';
+	import { en } from './strings.ts';
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
@@ -22,6 +25,8 @@
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
+	let sea = $state(false);
+	let landmarks: Landmark[] = $state.raw([]);
 
 	const bounds = (streets: Street[]): [number, number, number, number] => {
 		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -37,6 +42,8 @@
 	};
 
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	const nothing: GeoJSONSourceSpecification['data'] = { type: 'FeatureCollection', features: [] };
 
 	const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
 		type: 'FeatureCollection',
@@ -55,11 +62,71 @@
 		sources: {
 			streets: { type: 'geojson', data: lines(file.streets) },
 			named: { type: 'geojson', data: lines([]) },
-			pen: { type: 'geojson', data: lines([]), lineMetrics: true }
+			pen: { type: 'geojson', data: lines([]), lineMetrics: true },
+			land: {
+				type: 'geojson',
+				data: { type: 'Feature', properties: {}, geometry: land([]).land }
+			},
+			water: { type: 'geojson', data: nothing },
+			coast: { type: 'geojson', data: nothing },
+			marks: { type: 'geojson', data: nothing }
 		},
 		'font-faces': labelFonts,
 		layers: inkLayers(tokens)
 	});
+
+	const markIcon = (ring: string, paper: string) => {
+		const context = new OffscreenCanvas(32, 32).getContext('2d');
+		if (!context) return;
+		context.fillStyle = paper;
+		context.strokeStyle = ring;
+		context.lineWidth = 2.8;
+		context.beginPath();
+		context.arc(16, 16, 12, 0, 2 * Math.PI);
+		context.fill();
+		context.stroke();
+		context.fillStyle = ring;
+		context.beginPath();
+		context.arc(16, 16, 4, 0, 2 * Math.PI);
+		context.fill();
+		return context.getImageData(0, 0, 32, 32);
+	};
+
+	const fetchJson = async <T,>(name: 'places.json' | 'landmarks.json'): Promise<T | undefined> => {
+		try {
+			const response = await fetch(asset(name));
+			return response.ok ? await response.json() : undefined;
+		} catch {
+			return undefined;
+		}
+	};
+
+	const drawPlaces = async (target: Map, tokens: MapTokens) => {
+		for (const [name, ring] of [
+			['mark-ink', tokens.named],
+			['mark-pencil', tokens.unnamed]
+		]) {
+			const icon = markIcon(ring, tokens.paper);
+			if (icon) target.addImage(name, icon, { pixelRatio: 2 });
+		}
+		const places = await fetchJson<PlaceFile>('places.json');
+		const water = places?.features.find((feature) => feature.properties.kind === 'water');
+		if (water) target.getSource<GeoJSONSource>('water')?.setData(water);
+		const open = places?.features.find((feature) => feature.properties.kind === 'sea');
+		if (open?.geometry.type === 'Polygon') {
+			const shore = land(coastline(open.geometry.coordinates[0] ?? []));
+			target
+				.getSource<GeoJSONSource>('land')
+				?.setData({ type: 'Feature', properties: {}, geometry: shore.land });
+			target.getSource<GeoJSONSource>('coast')?.setData({
+				type: 'Feature',
+				properties: {},
+				geometry: { type: 'LineString', coordinates: shore.coast }
+			});
+			sea = true;
+		}
+		landmarks = (await fetchJson<Landmark[]>('landmarks.json')) ?? [];
+	};
 
 	let pen = 0;
 
@@ -116,14 +183,22 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
+				fadeDuration: still() ? 0 : 300,
 				locale: { 'Map.Title': t().map_label },
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
+			const shiftHatch = () => {
+				if (created)
+					container.style.backgroundPositionY = `${created.project(hatchAnchor).y % 5}px`;
+			};
 			created.once('load', () => {
 				inked = tokens;
 				map = created;
+				shiftHatch();
+				if (created) void drawPlaces(created, tokens);
 			});
+			created.on('move', shiftHatch);
 			created.on('render', () => (busy = true));
 			created.on('idle', () => (busy = false));
 		};
@@ -133,6 +208,8 @@
 			created?.remove();
 		};
 	};
+
+	const hatchAnchor: [number, number] = [34.7, 32.08];
 
 	let inked: MapTokens | undefined;
 	let shown = new Set<number>();
@@ -191,13 +268,26 @@
 		map.setLayoutProperty('revealed', 'visibility', ended ? 'visible' : 'none');
 		map.setFilter('pencil', ended ? ['to-boolean', ['get', 'unscored']] : null);
 	});
+
+	$effect(() => {
+		if (!map) return;
+		map.getSource<GeoJSONSource>('marks')?.setData({
+			type: 'FeatureCollection',
+			features: marks(landmarks, new Set(named), t() === en, ended)
+		});
+	});
 </script>
 
-<div class="map" aria-busy={busy} {@attach mount}></div>
+<div class="map" class:sea aria-busy={busy} {@attach mount}></div>
 
 <style>
 	.map {
 		flex: 1;
 		min-block-size: 0;
+		background: var(--paper);
+	}
+
+	.sea {
+		background: repeating-linear-gradient(var(--sea-hatch) 0 1px, var(--paper) 1px 5px);
 	}
 </style>
