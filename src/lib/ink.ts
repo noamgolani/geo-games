@@ -93,14 +93,19 @@ const markLayers = (tokens: MapTokens): LayerSpecification[] => [
 		type: 'symbol',
 		source: 'marks',
 		layout: {
-			'icon-image': ['case', ['get', 'known'], 'mark-ink', 'mark-pencil'],
-			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 3.5 / 6, 14, 1],
+			'icon-image': [
+				'concat',
+				'mark-',
+				['get', 'drawing'],
+				['case', ['get', 'known'], '-ink', '-pencil']
+			],
+			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 14, 0.85, 16, 1],
 			'symbol-sort-key': ['case', ['get', 'first'], 0, 1],
 			'text-field': ['step', ['zoom'], '', 12.5, ['get', 'label']],
 			'text-font': [labelFont],
 			'text-size': 13,
 			'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
-			'text-radial-offset': 0.8,
+			'text-radial-offset': 1.1,
 			'text-optional': true
 		},
 		paint: {

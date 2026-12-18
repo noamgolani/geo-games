@@ -1,3 +1,5 @@
+import { drawings } from './marks';
+
 export type Landmark = {
 	id: string;
 	he: string;
@@ -94,7 +96,8 @@ export const marks = (landmarks: Landmark[], named: Set<number>, english: boolea
 				landmark.labelGate.some((code) => named.has(code))
 					? labelIn(landmark, english)
 					: '',
-			first: landmark.respectful
+			first: landmark.respectful,
+			drawing: !landmark.respectful && Object.hasOwn(drawings, landmark.id) ? landmark.id : 'point'
 		},
 		geometry: { type: 'Point' as const, coordinates: [landmark.lon, landmark.lat] }
 	}));

@@ -10,6 +10,7 @@
 		StyleSpecification
 	} from 'maplibre-gl';
 	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, penWidths, wetInk } from './ink';
+	import { drawings, point } from './marks';
 	import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
 	import { t } from './language.svelte.ts';
 	import { en } from './strings.ts';
@@ -74,21 +75,20 @@
 		layers: inkLayers(tokens)
 	});
 
-	const markIcon = (ring: string, paper: string) => {
-		const context = new OffscreenCanvas(32, 32).getContext('2d');
+	const markIcon = (drawing: string, ink: string, paper: string) => {
+		const context = new OffscreenCanvas(48, 48).getContext('2d');
 		if (!context) return;
+		context.scale(2, 2);
 		context.fillStyle = paper;
-		context.strokeStyle = ring;
-		context.lineWidth = 2.8;
 		context.beginPath();
-		context.arc(16, 16, 12, 0, 2 * Math.PI);
+		context.arc(12, 12, 11.5, 0, 2 * Math.PI);
 		context.fill();
-		context.stroke();
-		context.fillStyle = ring;
-		context.beginPath();
-		context.arc(16, 16, 4, 0, 2 * Math.PI);
-		context.fill();
-		return context.getImageData(0, 0, 32, 32);
+		context.strokeStyle = ink;
+		context.lineWidth = 1.6;
+		context.lineCap = 'round';
+		context.lineJoin = 'round';
+		context.stroke(new Path2D(drawing));
+		return context.getImageData(0, 0, 48, 48);
 	};
 
 	const fetchJson = async <T,>(name: 'places.json' | 'landmarks.json'): Promise<T | undefined> => {
@@ -101,13 +101,14 @@
 	};
 
 	const drawPlaces = async (target: Map, tokens: MapTokens) => {
-		for (const [name, ring] of [
-			['mark-ink', tokens.named],
-			['mark-pencil', tokens.unnamed]
-		]) {
-			const icon = markIcon(ring, tokens.paper);
-			if (icon) target.addImage(name, icon, { pixelRatio: 2 });
-		}
+		for (const [name, drawing] of [['point', point], ...Object.entries(drawings)])
+			for (const [tone, ink] of [
+				['ink', tokens.named],
+				['pencil', tokens.unnamed]
+			]) {
+				const icon = markIcon(drawing, ink, tokens.paper);
+				if (icon) target.addImage(`mark-${name}-${tone}`, icon, { pixelRatio: 2 });
+			}
 		const places = await fetchJson<PlaceFile>('places.json');
 		const water = places?.features.find((feature) => feature.properties.kind === 'water');
 		if (water) target.getSource<GeoJSONSource>('water')?.setData(water);
