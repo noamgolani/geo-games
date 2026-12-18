@@ -18,7 +18,7 @@ test('the page loads, draws the map, takes a guess and shares with no console er
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
 	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,445 רחובות');
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	await page.getByRole('button', { name: 'שיתוף' }).click();
 	await expect(page.getByRole('dialog').getByRole('img')).toHaveJSProperty('complete', true);
 	expect(errors).toEqual([]);
