@@ -53,6 +53,7 @@ ROUND_CODES = [435]
 NOT_ROUND_CODES = [2411]
 EDGE_METRES = 10
 ALONG_METRES = 30
+RETURN_METRES = 15
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -451,22 +452,30 @@ def roundabouts(streets: list[list[LineString]], codes: list[int]) -> list[list[
     return out
 
 
-def along_edge(line: LineString, city: Polygon, zone: Polygon) -> list[LineString]:
+def along_edge(line: LineString, city: Polygon, zone: Polygon, wide: Polygon) -> list[LineString]:
     kept = []
     for part in get_parts(line.difference(city)):
         if zone.contains(part):
             kept.append(part)
-        else:
-            kept += [
-                near for near in get_parts(part.intersection(zone)) if near.length > ALONG_METRES
-            ]
+            continue
+        ends = {part.coords[0], part.coords[-1]}
+        back = [
+            out
+            for out in get_parts(part.difference(zone))
+            if wide.contains(out) and ends.isdisjoint({out.coords[0], out.coords[-1]})
+        ]
+        near = [piece for piece in [*get_parts(part.intersection(zone)), *back] if piece.length]
+        runs = get_parts(line_merge(MultiLineString(near)))
+        kept += [run for run in runs if run.length > ALONG_METRES]
     return kept
 
 
 def inside_city(raw: dict, city: Polygon) -> dict:
     zone = city.buffer(EDGE_METRES)
+    wide = city.buffer(RETURN_METRES)
     prepare(city)
     prepare(zone)
+    prepare(wide)
     features = []
     for feature in raw["features"]:
         paths = []
@@ -475,7 +484,7 @@ def inside_city(raw: dict, city: Polygon) -> dict:
             if zone.contains(line):
                 paths.append(path)
             else:
-                parts = [*get_parts(line.intersection(city)), *along_edge(line, city, zone)]
+                parts = [*get_parts(line.intersection(city)), *along_edge(line, city, zone, wide)]
                 paths += [[list(point) for point in part.coords] for part in parts if part.length]
         if paths:
             features.append({**feature, "geometry": {**feature["geometry"], "paths": paths}})

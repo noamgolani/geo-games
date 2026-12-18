@@ -531,3 +531,20 @@ def test_a_ring_on_the_not_round_list_stays_as_surveyed() -> None:
     assert len(line) == len(ring)
     for point, corner in zip(grid(line), ring, strict=True):
         assert math.dist(point, corner) < 1
+
+
+def test_a_street_along_the_edge_that_goes_12_m_out_for_60_m_and_back_is_kept_whole() -> None:
+    bulge = [(800, -200), (1005, -200), (1005, -30), (1012, -30), (1012, 30), (1005, 30)]
+    bulge += [(1005, 200)]
+    street = run(segment(1, "אלנבי", bulge), city=SMALL_CITY)["streets"][0]
+    assert street["km"] == round(LineString(bulge).length / 1000, 3)
+    [line] = street["lines"]
+    assert max(x for x, _ in grid(line)) > 1011
+
+
+def test_a_street_along_the_edge_that_goes_12_m_out_and_stays_out_is_cut() -> None:
+    leaving = [(800, -200), (1005, -200), (1005, -30), (1012, -30), (1012, 200)]
+    street = run(segment(1, "אלנבי", leaving), city=SMALL_CITY)["streets"][0]
+    assert street["km"] == round(LineString(leaving[:3]).length / 1000 + 0.005, 3)
+    [line] = street["lines"]
+    assert max(x for x, _ in grid(line)) < 1010.5
