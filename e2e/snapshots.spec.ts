@@ -31,9 +31,9 @@ const matchesPicture = async (page: Page, name: string) => {
 	await expect(page).toHaveScreenshot(name);
 };
 
-const mapMatches = async (page: Page, name: string) => {
+const mapMatches = async (page: Page, name: string, scale: 'css' | 'device' = 'css') => {
 	await settled(page);
-	await expect(page.locator('.map')).toHaveScreenshot(name);
+	await expect(page.locator('.map')).toHaveScreenshot(name, { scale });
 };
 
 const reveal = async (page: Page) => {
@@ -240,12 +240,12 @@ test.describe('the real city', () => {
 		test('the coast and Kikar HaMedina', async ({ page }) => {
 			await guessStreet(page, 'הרברט סמואל');
 			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'coast.png');
+			await mapMatches(page, 'coast.png', 'device');
 			await guessStreet(page, 'המדינה');
 			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
-			await mapMatches(page, 'kikar-hamedina.png');
+			await mapMatches(page, 'kikar-hamedina.png', 'device');
 			await reveal(page);
-			await mapMatches(page, 'kikar-hamedina-revealed.png');
+			await mapMatches(page, 'kikar-hamedina-revealed.png', 'device');
 		});
 	});
 });
