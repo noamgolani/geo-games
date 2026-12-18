@@ -1,51 +1,34 @@
 import csv
 import json
 import re
+from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
-from shapely import Polygon
+from shapely import Point, Polygon, box
 
-from clean import clean_name
+from clean import RETURN_METRES, TOLERANCE_METRES, clean_name
 from places import (
+    COAST_METRES,
     DATA,
+    SIMPLIFY_METRES,
     STATIC,
     TO_GRID,
     TO_WGS84,
     area,
     build,
+    circles,
     encode,
     landmarks,
     places,
     street_lines,
+    without_slivers,
 )
 
 EAST = 180000
 NORTH = 665000
 COMMON_NOUNS = [["מגדל"], ["שוק"], ["שלום"]]
-OUTSIDE_METRES = 15
-CROSS_THE_EDGE = {
-    802,
-    1261,
-    2004,
-    2226,
-    3000,
-    3004,
-    3384,
-    3585,
-    3715,
-    3777,
-    3834,
-    3855,
-    9024,
-    9025,
-    9053,
-    9062,
-    9067,
-    9071,
-    9073,
-    9550,
-}
+OUTSIDE_METRES = RETURN_METRES + SIMPLIFY_METRES + TOLERANCE_METRES
 
 
 def shell(x0: float, y0: float, x1: float, y1: float) -> list:
@@ -123,7 +106,7 @@ BOUNDARY = area(
 
 
 def test_sea_water_and_city_are_three_features_with_only_a_kind() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon(), Polygon())
     assert [feature["properties"] for feature in place_file["features"]] == [
         {"kind": "sea"},
         {"kind": "water"},
@@ -133,7 +116,7 @@ def test_sea_water_and_city_are_three_features_with_only_a_kind() -> None:
 
 
 def test_sea_is_clipped_to_the_streets_plus_two_kilometres() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon(), Polygon())
     [sea] = to_grid(place_file["features"][0])
     west, south, _, north = sea.bounds
     assert west == pytest.approx(EAST - 2500, abs=2)
@@ -142,13 +125,13 @@ def test_sea_is_clipped_to_the_streets_plus_two_kilometres() -> None:
 
 
 def test_islands_under_three_thousand_square_metres_are_dropped() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon(), Polygon())
     [sea] = to_grid(place_file["features"][0])
     assert [round(Polygon(hole).area, -2) for hole in sea.interiors] == [3600]
 
 
 def test_the_coast_is_simplified_to_eight_metres() -> None:
-    _, sea = places(WATER_RAW, BOUNDARY, STREETS)
+    _, sea = places(WATER_RAW, BOUNDARY, STREETS, Polygon(), Polygon())
     east_edge = {
         (round(x - EAST), round(y - NORTH)) for x, y in sea.exterior.coords if x > EAST - 100
     }
@@ -156,7 +139,7 @@ def test_the_coast_is_simplified_to_eight_metres() -> None:
 
 
 def test_the_city_stops_at_the_coast_and_drops_the_sliver_left_on_an_island() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon(), Polygon())
     [city] = to_grid(place_file["features"][2])
     west, south, east, north = city.bounds
     assert west == pytest.approx(EAST, abs=2)
@@ -165,16 +148,61 @@ def test_the_city_stops_at_the_coast_and_drops_the_sliver_left_on_an_island() ->
 
 
 def test_the_city_and_the_sea_meet_without_overlapping() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon(), Polygon())
     [sea], [city] = to_grid(place_file["features"][0]), to_grid(place_file["features"][2])
     assert city.intersection(sea).area < 1
     assert city.distance(sea) == 0
 
 
 def test_coordinates_are_rounded_to_five_decimals() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon(), Polygon())
     text = json.dumps(place_file)
     assert not re.search(r"\.\d{6}", text)
+
+
+COAST = box(-1000, -1000, 0, 1000)
+NOTHING = Polygon()
+
+
+def test_a_two_metre_pier_is_removed_from_the_coast() -> None:
+    sea = COAST.difference(box(-60, -1, 0, 1)).simplify(8)
+    assert without_slivers(sea, COAST_METRES, NOTHING, NOTHING).equals(COAST)
+
+
+@pytest.mark.parametrize("width", [20, 12.5])
+def test_a_jetty_at_least_twelve_metres_wide_is_kept(width: float) -> None:
+    sea = COAST.difference(box(-80, -width / 2, 0, width / 2)).simplify(8)
+    after = without_slivers(sea, COAST_METRES, NOTHING, NOTHING)
+    assert after.symmetric_difference(sea).area < 1
+
+
+def test_an_eleven_and_a_half_metre_jetty_is_removed() -> None:
+    sea = COAST.difference(box(-80, -5.75, 0, 5.75)).simplify(8)
+    assert without_slivers(sea, COAST_METRES, NOTHING, NOTHING).equals(COAST)
+
+
+def test_a_square_corner_is_not_rounded_off() -> None:
+    bay = COAST.difference(box(-200, -200, 0, 0))
+    kept = without_slivers(bay, COAST_METRES, NOTHING, NOTHING)
+    assert kept.symmetric_difference(bay).area < 1
+    assert (-200, -200) in kept.exterior.coords
+
+
+def test_a_keep_list_entry_protects_a_sliver(tmp_path: Path) -> None:
+    lon, lat = TO_WGS84.transform(EAST - 30, NORTH)
+    kept = tmp_path / "kept.csv"
+    kept.write_text(f"lat,lon,metres\n{lat},{lon},10\n", encoding="utf-8")
+    keep = circles(kept)
+    assert keep.contains(Point(EAST - 30, NORTH))
+    sea = box(EAST - 1000, NORTH - 1000, EAST, NORTH + 1000)
+    pier = sea.difference(box(EAST - 60, NORTH - 1, EAST, NORTH + 1)).simplify(8)
+    assert without_slivers(pier, COAST_METRES, keep, NOTHING).symmetric_difference(pier).area < 1
+
+
+def test_a_remove_list_entry_takes_a_wide_wedge_off_in_a_straight_line() -> None:
+    wedge = [(0, 0), (0, 1000), (450, 1000), (500, 1100), (480, 1000), (1000, 1000), (1000, 0)]
+    after = without_slivers(Polygon(wedge), 15, NOTHING, Point(500, 1100).buffer(20))
+    assert after.equals(box(0, 0, 1000, 1000))
 
 
 CITY = Polygon(shell(EAST - 3000, NORTH - 3000, EAST + 3000, NORTH + 3000))
@@ -281,7 +309,7 @@ def test_gated_labels_wait_for_the_streets_they_name() -> None:
 def test_every_landmark_source_is_an_https_address_kept_out_of_the_page() -> None:
     with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
         sources = [row["source"] for row in csv.DictReader(file)]
-    assert len(sources) == 13
+    assert len(sources) == 14
     assert all(urlparse(source).scheme == "https" and urlparse(source).netloc for source in sources)
     assert all("source" not in landmark for landmark in committed("landmarks.json"))
 
@@ -298,14 +326,14 @@ def test_the_committed_city_and_sea_overlap_by_under_ten_square_metres() -> None
     assert sum(a.intersection(b).area for a in to_grid(city) for b in to_grid(sea)) < 10
 
 
-def test_streets_stay_in_the_city_except_where_they_cross_its_edge() -> None:
+def test_streets_stay_in_the_city() -> None:
     [city] = to_grid(committed("places.json")["features"][2])
     outside = {
         street["code"]
         for street in committed("streets.json")["streets"]
         if street_lines(street).difference(city.buffer(OUTSIDE_METRES)).length > 0
     }
-    assert outside == CROSS_THE_EDGE
+    assert outside == set()
 
 
 def test_committed_files_match_a_fresh_build() -> None:

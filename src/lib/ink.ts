@@ -230,14 +230,52 @@ export const markIcon = (ring: string, paper: string) => {
 	return context.getImageData(0, 0, 32, 32);
 };
 
+const kmPerDegree = 111.32;
+const ownLabelKm = 0.5;
+
+const km = (line: [number, number][]) =>
+	line.slice(1).reduce((total, [lng, lat], index) => {
+		const [fromLng, fromLat] = line[index] ?? [lng, lat];
+		const across = (lng - fromLng) * Math.cos((lat * Math.PI) / 180);
+		return total + Math.hypot(across, lat - fromLat) * kmPerDegree;
+	}, 0);
+
+const carriesName = (pieces: [number, number][][]) => {
+	const longest = pieces.reduce<[number, number][]>(
+		(best, piece) => (km(piece) > km(best) ? piece : best),
+		[]
+	);
+	return (piece: [number, number][]) => piece === longest || km(piece) >= ownLabelKm;
+};
+
+const feature = (
+	code: number,
+	properties: { unscored: boolean; he?: string },
+	coordinates: [number, number][][]
+) =>
+	coordinates.length > 0
+		? [
+				{
+					type: 'Feature' as const,
+					id: code,
+					properties,
+					geometry: { type: 'MultiLineString' as const, coordinates }
+				}
+			]
+		: [];
+
 export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
 	type: 'FeatureCollection',
-	features: streets.map((street) => ({
-		type: 'Feature',
-		id: street.code,
-		properties: labelled
-			? { he: street.he, unscored: street.unscored ?? false }
-			: { unscored: street.unscored ?? false },
-		geometry: { type: 'MultiLineString', coordinates: street.lines }
-	}))
+	features: streets.flatMap((street) => {
+		const pencil = street.unscored ?? false;
+		const named = labelled ? carriesName(street.lines) : () => false;
+		return [
+			...feature(street.code, { unscored: pencil, he: street.he }, street.lines.filter(named)),
+			...feature(
+				street.code,
+				{ unscored: pencil },
+				street.lines.filter((piece) => !named(piece))
+			)
+		];
+	})
 });

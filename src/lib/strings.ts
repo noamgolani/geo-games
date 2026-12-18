@@ -16,6 +16,11 @@ export const he = {
 	street_placeholder: 'הקלידו שם של רחוב',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${heDecimal.format(km)} ק״מ, ${heDecimal.format(percent)}% מהעיר, ${heCount.format(named)} מתוך ${heCount.format(total)} רחובות`,
+	score_cells: (km: number, percent: number, named: number, total: number) => [
+		[heDecimal.format(km), 'ק״מ'],
+		[`${heDecimal.format(percent)}%`, 'מהעיר'],
+		[heCount.format(named), `מתוך ${heCount.format(total)} רחובות`]
+	],
 	found: (more: number, km: number) => `${more > 0 ? ` ועוד ${more}` : ''} · ${km.toFixed(1)} ק״מ`,
 	again: 'כבר מצאתם את ',
 	missed: 'אין רחוב בשם הזה',
@@ -55,6 +60,11 @@ export const en: typeof he = {
 	street_placeholder: 'Type a street name',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${enDecimal.format(km)} km, ${enDecimal.format(percent)}% of the city, ${enCount.format(named)} of ${enCount.format(total)} streets`,
+	score_cells: (km: number, percent: number, named: number, total: number) => [
+		[enDecimal.format(km), 'km'],
+		[`${enDecimal.format(percent)}%`, 'of the city'],
+		[enCount.format(named), `of ${enCount.format(total)} streets`]
+	],
 	found: (more: number, km: number) =>
 		`${more > 0 ? ` and ${more} more` : ''} · ${km.toFixed(1)} km`,
 	again: 'Already named: ',

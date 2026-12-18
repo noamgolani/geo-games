@@ -4,6 +4,7 @@
 	import { asset } from '$app/paths';
 	import {
 		guess,
+		hasLatin,
 		loadProgress,
 		matcher,
 		type Matcher,
@@ -13,11 +14,11 @@
 		score
 	} from '#lib/engine.ts';
 	import { remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
-	import { hasLatin } from '#lib/english.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import { en, he } from '#lib/strings.ts';
 	import type { Street, StreetFile } from '#lib/streets.ts';
 	import Text from '#lib/Text.svelte';
+	import { milliseconds } from '#lib/tokens.ts';
 	import { beaconToken, countsVisit } from '#lib/visits.ts';
 
 	let file: StreetFile | undefined = $state.raw();
@@ -31,6 +32,7 @@
 	let revealQuestion: HTMLDialogElement | undefined = $state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let endedLine: HTMLElement | undefined = $state.raw();
+	let typing = $state(false);
 
 	const tally = $derived(file && score(file, progress));
 	let sharing:
@@ -57,6 +59,22 @@
 		} catch {}
 	};
 
+	onMount(() => {
+		const viewport = visualViewport;
+		if (!viewport) return;
+		let width = 0;
+		let tallest = 0;
+		const measure = () => {
+			if (viewport.width !== width) tallest = 0;
+			width = viewport.width;
+			tallest = Math.max(tallest, viewport.height);
+			typing = viewport.height < tallest * 0.75;
+		};
+		measure();
+		viewport.addEventListener('resize', measure);
+		return () => viewport.removeEventListener('resize', measure);
+	});
+
 	onMount(async () => {
 		start();
 		if (countsVisit(location.hostname, beaconToken)) {
@@ -74,12 +92,16 @@
 	});
 
 	const shake = () => {
+		if (!box) return;
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		const motion = box?.animate(still ? [] : { translate: ['0', '6px', '-6px', '6px', '0'] }, 320);
-		if (motion)
-			motion.onfinish = () => {
-				if (said === 'missed') text = '';
-			};
+		const tokens = getComputedStyle(box);
+		const motion = box.animate(still ? [] : { translate: ['0', '6px', '-6px', '6px', '0'] }, {
+			duration: milliseconds(tokens.getPropertyValue('--duration-shake')),
+			easing: tokens.getPropertyValue('--ease-shake')
+		});
+		motion.onfinish = () => {
+			if (said === 'missed') text = '';
+		};
 	};
 
 	let early = false;
@@ -183,95 +205,111 @@
 
 <main>
 	<header>
-		<h1><Text of={(s) => s.title} /></h1>
-		<button type="button" onclick={switchLanguage}>
-			{#if showing('he')}<span data-ui="he" lang="en">{he.other_language}</span>{/if}
-			{#if showing('en')}<span data-ui="en" lang="he">{en.other_language}</span>{/if}
-		</button>
-	</header>
-	<form onsubmit={submit} class:missed={said === 'missed'}>
-		<label for="guess" class="hidden"><Text of={(s) => s.street_name} /></label>
-		<div class="field">
-			<input
-				id="guess"
-				bind:this={box}
-				bind:value={text}
-				oninput={(event) => {
-					if (said === 'missed') said = '';
-					if (hasLatin(event.currentTarget.value))
-						(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
-				}}
-				placeholder=" "
-				dir="auto"
-				autocomplete="off"
-				autocapitalize="off"
-				spellcheck="false"
-				enterkeyhint="go"
-			/>
-			<span class="hint" aria-hidden="true"><Text of={(s) => s.street_placeholder} /></span>
+		<div class="title">
+			<h1><Text of={(s) => s.title} /></h1>
+			<button type="button" class="link" onclick={switchLanguage}>
+				{#if showing('he')}<span data-ui="he" lang="en">{he.other_language}</span>{/if}
+				{#if showing('en')}<span data-ui="en" lang="he">{en.other_language}</span>{/if}
+			</button>
 		</div>
-		<p aria-live="polite">
-			{#if said === 'missed'}
-				<Text of={(s) => s.missed} />
-			{:else if said === 'over'}
-				<Text of={(s) => s.over} />
-			{:else if said === 'again'}
-				<Text of={(s) => s.again} /><bdi>{found[0].he}</bdi>
-			{:else if said === 'found'}
-				<bdi>{found[0].he}</bdi><Text
-					of={(s) =>
-						s.found(
-							found.length - 1,
-							found.reduce((sum, street) => sum + street.km, 0)
-						)}
+		<form onsubmit={submit} class:missed={said === 'missed'}>
+			<label for="guess" class="hidden"><Text of={(s) => s.street_name} /></label>
+			<div class="field">
+				<input
+					id="guess"
+					bind:this={box}
+					bind:value={text}
+					oninput={(event) => {
+						if (said === 'missed') said = '';
+						if (hasLatin(event.currentTarget.value))
+							(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
+					}}
+					placeholder=" "
+					dir="auto"
+					autocomplete="off"
+					autocapitalize="off"
+					spellcheck="false"
+					enterkeyhint="go"
 				/>
-			{/if}
-		</p>
-		<output for="guess" aria-live="polite">
+				<span class="hint" aria-hidden="true"><Text of={(s) => s.street_placeholder} /></span>
+			</div>
+			<p aria-live="polite">
+				{#if said === 'missed'}
+					<Text of={(s) => s.missed} />
+				{:else if said === 'over'}
+					<Text of={(s) => s.over} />
+				{:else if said === 'again'}
+					<Text of={(s) => s.again} /><bdi>{found[0].he}</bdi>
+				{:else if said === 'found'}
+					<bdi>{found[0].he}</bdi><Text
+						of={(s) =>
+							s.found(
+								found.length - 1,
+								found.reduce((sum, street) => sum + street.km, 0)
+							)}
+					/>
+				{/if}
+			</p>
+		</form>
+		<output for="guess" class="hidden" aria-live="polite">
 			{#if tally}
 				<Text of={(s) => s.score(tally.km, tally.percent, tally.named, tally.total)} />
 			{/if}
 		</output>
-	</form>
-	<aside class="note">
-		<p><Text of={(s) => s.how_to_play} /></p>
-		<button type="button" class="primary" onclick={dismiss}>
-			<Text of={(s) => s.how_to_play_dismiss} />
-		</button>
-	</aside>
-	{#if progress.ended}
-		<p class="ended" tabindex="-1" bind:this={endedLine}><Text of={(s) => s.ended} /></p>
-	{/if}
+		{#if tally}
+			<div class="score" aria-hidden="true">
+				{#each t().score_cells(tally.km, tally.percent, tally.named, tally.total) as [figure, unit] (unit)}
+					<p><span class="figure">{figure}</span><span class="unit">{unit}</span></p>
+				{/each}
+			</div>
+		{/if}
+	</header>
 	{#if file}
 		<StreetMap {file} named={progress.named} {focus} ended={progress.ended} />
 	{/if}
-	<div class="actions">
-		{#if !progress.ended}
-			<button type="button" disabled={!file} onclick={() => revealQuestion?.showModal()}>
-				<Text of={(s) => s.reveal} />
+	<footer class:typing>
+		<aside class="note">
+			<p><Text of={(s) => s.how_to_play} /></p>
+			<button type="button" class="link" onclick={dismiss}>
+				<Text of={(s) => s.how_to_play_dismiss} />
 			</button>
+		</aside>
+		{#if progress.ended}
+			<p class="ended" tabindex="-1" bind:this={endedLine}><Text of={(s) => s.ended} /></p>
 		{/if}
-		<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
-			<Text of={(s) => s.start_over} />
-		</button>
-		<button type="button" onclick={share} disabled={!tally} aria-disabled={busy} aria-busy={busy}>
-			<Text of={(s) => s.share} />
-		</button>
-	</div>
-	<small><Text of={(s) => s.data_credit} /></small>
+		<div class="actions">
+			{#if !progress.ended}
+				<button type="button" disabled={!file} onclick={() => revealQuestion?.showModal()}>
+					<Text of={(s) => s.reveal} />
+				</button>
+			{/if}
+			<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
+				<Text of={(s) => s.start_over} />
+			</button>
+			<button
+				type="button"
+				class="primary"
+				onclick={share}
+				disabled={!tally}
+				aria-disabled={busy}
+				aria-busy={busy}
+			>
+				<Text of={(s) => s.share} />
+			</button>
+		</div>
+		<small><Text of={(s) => s.data_credit} /></small>
+	</footer>
 </main>
 
 <dialog bind:this={revealQuestion} aria-labelledby="reveal-title" aria-describedby="reveal-body">
 	<h2 id="reveal-title"><Text of={(s) => s.reveal_question} /></h2>
 	<p id="reveal-body"><Text of={(s) => s.reveal_body(tally?.named ?? 0)} /></p>
-	<div class="actions">
-		<button type="button" onclick={() => revealQuestion?.close()}>
-			<Text of={(s) => s.cancel} />
-		</button>
-		<button type="button" class="confirm" onclick={revealAll}>
-			<Text of={(s) => s.reveal_yes} />
-		</button>
-	</div>
+	<button type="button" class="confirm" onclick={revealAll}>
+		<Text of={(s) => s.reveal_yes} />
+	</button>
+	<button type="button" autofocus onclick={() => revealQuestion?.close()}>
+		<Text of={(s) => s.cancel} />
+	</button>
 </dialog>
 
 <dialog
@@ -281,14 +319,12 @@
 >
 	<h2 id="start-over-title"><Text of={(s) => s.start_over_question} /></h2>
 	<p id="start-over-body"><Text of={(s) => s.start_over_body} /></p>
-	<div class="actions">
-		<button type="button" onclick={() => startOverQuestion?.close()}>
-			<Text of={(s) => s.cancel} />
-		</button>
-		<button type="button" class="confirm" onclick={startOver}>
-			<Text of={(s) => s.start_over_yes} />
-		</button>
-	</div>
+	<button type="button" class="confirm" onclick={startOver}>
+		<Text of={(s) => s.start_over_yes} />
+	</button>
+	<button type="button" autofocus onclick={() => startOverQuestion?.close()}>
+		<Text of={(s) => s.cancel} />
+	</button>
 </dialog>
 
 <dialog bind:this={dialog} onclose={closed} aria-label={t().share}>
@@ -332,12 +368,22 @@
 		block-size: 100dvh;
 	}
 
+	header,
+	footer {
+		padding-inline: max(var(--space-4), env(safe-area-inset-left), env(safe-area-inset-right));
+		background: var(--paper);
+	}
+
 	header {
+		padding-block-start: calc(var(--space-2) + env(safe-area-inset-top));
+		border-block-end: var(--border-control);
+	}
+
+	.title {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4) 0;
 	}
 
 	h1 {
@@ -348,31 +394,38 @@
 	button {
 		min-block-size: var(--target);
 		min-inline-size: var(--target);
-		padding-inline: var(--space-4);
+		padding-inline: var(--space-3);
 		background: var(--sheet);
 		color: var(--ink);
 		border: var(--border-control);
 		border-radius: var(--radius);
 		font: var(--type-button);
+		cursor: pointer;
 	}
 
-	button.primary {
-		background: var(--ink);
-		color: var(--sheet);
+	button:disabled {
+		color: var(--ink-muted);
+		border-color: var(--ink-muted);
+		cursor: default;
+	}
+
+	.link {
+		margin-inline-end: calc(-1 * var(--space-2));
+		padding-inline: var(--space-2);
+		background: none;
+		border: 0;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
 	}
 
 	button:focus-visible,
-	input:focus-visible {
+	.ended:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: 2px;
 	}
 
 	form {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		border-block-end: var(--border-control);
 		font: var(--type-status);
 	}
 
@@ -392,14 +445,21 @@
 
 	input {
 		flex: 1;
+		box-sizing: border-box;
 		min-inline-size: 0;
 		block-size: var(--field-height);
+		margin: 0;
 		padding-inline: var(--space-4);
 		background: var(--sheet);
 		color: var(--ink);
 		border: var(--border-control);
 		border-radius: var(--radius);
 		font: var(--type-field);
+	}
+
+	input:focus-visible {
+		outline: 1px solid var(--ink);
+		outline-offset: 0;
 	}
 
 	.hint {
@@ -421,16 +481,70 @@
 	}
 
 	form p {
+		min-block-size: var(--space-6);
+		box-sizing: border-box;
 		margin: 0;
+		padding-block: var(--space-1);
+		color: var(--ink-muted);
+	}
+
+	form bdi {
+		color: var(--ink);
+		font-weight: 600;
+	}
+
+	.missed input {
+		border: 2px solid var(--danger);
+		outline-color: var(--danger);
+	}
+
+	.missed p {
+		color: var(--danger);
+		font-weight: 600;
+	}
+
+	.score {
+		display: grid;
+		grid-template-columns: 1fr 1fr 1.35fr;
+		margin-inline: calc(-1 * var(--space-4));
+		border-block-start: var(--border-rule);
+	}
+
+	.score p {
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		padding: var(--space-2) var(--space-4);
+	}
+
+	.score p + p {
+		border-inline-start: var(--border-rule);
+	}
+
+	.figure {
+		font: var(--type-figure);
+	}
+
+	.unit {
+		color: var(--ink-muted);
+		font: var(--type-unit);
+	}
+
+	footer {
+		position: relative;
+		padding-block: var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
+		border-block-start: var(--border-control);
+	}
+
+	.typing {
+		display: none;
 	}
 
 	.note {
-		display: flex;
-		flex-direction: column;
-		align-items: start;
-		gap: var(--space-3);
-		margin: var(--space-3) var(--space-4) 0;
-		padding: var(--space-3) var(--space-4);
+		position: absolute;
+		inset-block-end: calc(100% + var(--space-3));
+		inset-inline: var(--space-4);
+		padding: var(--space-3) var(--space-4) var(--space-1);
 		background: var(--sheet);
 		border: var(--border-rule);
 		border-radius: var(--radius);
@@ -440,17 +554,28 @@
 		margin: 0;
 	}
 
+	.note .link {
+		display: block;
+		margin-inline-start: auto;
+	}
+
 	.ended {
-		margin: 0;
-		padding: var(--space-3) var(--space-4) 0;
+		margin: 0 0 var(--space-3);
 		font: var(--type-ended);
 	}
 
 	.actions {
 		display: flex;
-		flex-wrap: wrap;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4) 0;
+	}
+
+	.actions button {
+		flex: 1 1 auto;
+	}
+
+	.primary {
+		background: var(--ink);
+		color: var(--sheet);
 	}
 
 	.confirm {
@@ -459,13 +584,34 @@
 		border-color: var(--danger);
 	}
 
+	small {
+		display: block;
+		margin-block-start: var(--space-2);
+		color: var(--ink-muted);
+		font: var(--type-credit);
+		text-align: center;
+	}
+
 	dialog {
-		max-inline-size: min(24rem, 100vw - 2rem);
-		padding: var(--space-5) var(--space-4);
+		box-sizing: border-box;
+		inline-size: 100%;
+		max-inline-size: 100%;
+		margin: auto 0 0;
+		padding: var(--space-5) var(--space-4) max(var(--space-5), env(safe-area-inset-bottom));
 		background: var(--sheet);
 		color: var(--ink);
-		border: var(--border-rule);
-		border-radius: var(--radius);
+		border: 0;
+		border-block-start: var(--border-control);
+	}
+
+	dialog[open] {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 var(--space-2);
+	}
+
+	dialog > :not(button) {
+		grid-column: 1 / -1;
 	}
 
 	dialog::backdrop {
@@ -473,19 +619,16 @@
 	}
 
 	dialog p {
-		font: var(--type-body);
+		margin: 0 0 var(--space-5);
 	}
 
-	dialog[open] {
+	dialog[open],
+	dialog[open]::backdrop {
 		animation: appear var(--duration-dialog) var(--ease);
 	}
 
-	dialog .actions {
-		padding: 0;
-	}
-
 	h2 {
-		margin-block-start: 0;
+		margin: 0 0 var(--space-2);
 		font: var(--type-dialog-title);
 	}
 
@@ -496,26 +639,53 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		dialog[open] {
+		dialog[open],
+		dialog[open]::backdrop {
 			animation: none;
 		}
 	}
 
-	small {
-		margin-block-start: auto;
-		padding: var(--space-2) var(--space-4);
-		color: var(--ink-muted);
-		font: var(--type-credit);
-		text-align: center;
+	@media (hover: hover) {
+		button:not(.confirm, .link, :disabled):hover {
+			background: var(--paper);
+		}
+
+		.link:hover {
+			text-decoration-thickness: 2px;
+		}
 	}
 
-	.missed input {
-		border: 2px solid var(--danger);
-	}
+	@media (orientation: landscape) and (min-width: 640px) {
+		main {
+			position: relative;
+			display: grid;
+			grid-template-rows: auto auto 1fr;
+			grid-template-columns: var(--panel) 1fr;
+		}
 
-	.missed p {
-		color: var(--danger);
-		font-weight: 600;
+		main > :global(.map) {
+			grid-row: 1 / -1;
+			grid-column: 2;
+			border-inline-start: var(--border-control);
+		}
+
+		footer {
+			position: static;
+			grid-row: 2;
+			border-block: 0 var(--border-control);
+		}
+
+		.note {
+			inset-block-end: var(--space-4);
+			inset-inline: calc(var(--panel) + var(--space-4)) auto;
+			inline-size: calc(var(--panel) - 2 * var(--space-4));
+		}
+
+		dialog {
+			inline-size: var(--panel);
+			margin-inline: 0 auto;
+			border-inline-end: var(--border-control);
+		}
 	}
 
 	img {
