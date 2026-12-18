@@ -1,5 +1,22 @@
 # Contributing
 
+## Checks and what they cost
+
+GitHub Actions minutes are billed, so the checks run only what a change can affect:
+
+- A draft pull request runs Lint only. Marking it ready runs everything.
+- A change to documentation only (`*.md`, `docs/`) runs Lint only, on pull requests and on `main`, and deploys nothing.
+- A change to `data/` only runs Lint and the Data step. Anything that changes `static/`, the code or the config runs the browser jobs too.
+- Speed runs on `main`, and on pull requests that touch `src/`, `static/`, `speed/`, the package files, `vite.config.ts`, `playwright.config.ts` or `checks.yml`.
+- A newer push to a pull request cancels its older run. On `main` a running check finishes, and if several merges queue up behind it, only the newest one runs.
+
+A pull request that changes pictures costs one retake and one full run when done in this order:
+
+1. Pass `npm run lint`, `npm run check` and `npm test` locally, then push and open the pull request as a draft: `gh pr create --draft`. Only Lint runs.
+2. Retake the pictures: `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"`. On a draft it starts no full run.
+3. When it has finished, `git pull`, then `gh pr ready`. That starts the one full run on the final commit.
+4. To change it again, `gh pr ready --undo` first, then push and retake as above.
+
 ## Snapshot pictures
 
 - `e2e/snapshots.spec.ts` compares a screenshot of each game state, and of the map on the real city, with the approved pictures in `e2e/snapshots.spec.ts-snapshots/`. Only Linux compares them; on a Mac the test walks every state but skips the comparison.
