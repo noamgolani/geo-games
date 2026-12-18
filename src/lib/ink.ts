@@ -15,6 +15,7 @@ const wetCasingMargin = 4;
 const unscoredPencil = 0.6;
 
 const unscored: ExpressionSpecification = ['to-boolean', ['get', 'unscored']];
+const faint: ExpressionSpecification = ['to-boolean', ['get', 'faint']];
 
 export const byZoom = (stops: number[][], scale = 1, margin = 0): ExpressionSpecification => [
 	'interpolate',
@@ -29,7 +30,7 @@ const pencilWidth = (stops: number[][]): ExpressionSpecification => [
 	['zoom'],
 	...stops.flatMap(([zoom = 0, width = 0]): (number | ExpressionSpecification)[] => [
 		zoom,
-		['case', unscored, width * unscoredPencil, width]
+		['case', faint, width, unscored, width * unscoredPencil, width]
 	])
 ];
 
@@ -120,7 +121,11 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 		type: 'line',
 		source: 'streets',
 		layout: round,
-		paint: { 'line-color': tokens.unnamed, 'line-width': pencilWidth(tokens.unnamedWidth) }
+		paint: {
+			'line-color': tokens.unnamed,
+			'line-width': pencilWidth(tokens.unnamedWidth),
+			'line-opacity': ['case', faint, tokens.faintOpacity, 1]
+		}
 	},
 	{
 		id: 'revealed',
@@ -238,8 +243,8 @@ export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecifi
 		type: 'Feature',
 		id: street.code,
 		properties: labelled
-			? { he: street.he, unscored: street.unscored ?? false }
-			: { unscored: street.unscored ?? false },
+			? { he: street.he, unscored: street.unscored ?? false, faint: street.faint ?? false }
+			: { unscored: street.unscored ?? false, faint: street.faint ?? false },
 		geometry: { type: 'MultiLineString', coordinates: street.lines }
 	}))
 });

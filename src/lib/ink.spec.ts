@@ -27,6 +27,8 @@ test('wet ink is 1.7 times the ink width with a casing 4 px wider', () => {
 test('bridges and access roads are drawn in thinner pencil', () => {
 	expect(paint('pencil')?.['line-width' as never]).toContainEqual([
 		'case',
+		['to-boolean', ['get', 'faint']],
+		0.4,
 		['to-boolean', ['get', 'unscored']],
 		0.4 * 0.6,
 		0.4
@@ -62,4 +64,14 @@ test('the river is filled with paper above the city edge, so a border along the 
 	const ids = inkLayers(tokens).map((layer) => layer.id);
 	expect(ids.indexOf('river')).toBeGreaterThan(ids.indexOf('city-edge'));
 	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('water'));
+});
+
+test('a faint lane is drawn in pencil at full width but at the faint opacity, and inks like any street once named', () => {
+	expect(paint('pencil')?.['line-opacity' as never]).toEqual([
+		'case',
+		['to-boolean', ['get', 'faint']],
+		0.45,
+		1
+	]);
+	expect(paint('ink')?.['line-opacity' as never]).toBeUndefined();
 });
