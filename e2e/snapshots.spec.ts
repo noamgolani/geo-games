@@ -1,37 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-
-const settled = async (page: Page) => {
-	await page.evaluate(async () => {
-		await Promise.all([...document.fonts].map((face) => face.load()));
-		await new Promise<void>((resolve) => {
-			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-		});
-	});
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
-};
-
-const guessStreet = async (page: Page, name: string) => {
-	await page.getByRole('textbox').fill(name);
-	await page.getByRole('textbox').press('Enter');
-	await settled(page);
-};
-
-const many =
-	'דיזנגוף,בן יהודה,אבן גבירול,אלנבי,רוטשילד,355,ז\'בוטינסקי,רמב"ם,בגין,נתיבי איילון,קהילת ונציה,בן גוריון';
-
-const nameAll = async (page: Page, names: string) => {
-	await names
-		.split(',')
-		.reduce((guessed, name) => guessed.then(() => guessStreet(page, name)), Promise.resolve());
-	await page.getByRole('textbox').blur();
-};
-
-const openKeyboard = async (page: Page) => {
-	await page.getByRole('textbox').focus();
-	const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-	await page.setViewportSize({ width, height: Math.round(height * 0.55) });
-	await expect(page.locator('footer')).toBeHidden();
-};
+import { dragBy, zoomAllTheWay } from './map';
+import { guessStreet, many, nameAll, openKeyboard, settled } from './play';
 
 const matchesPicture = async (page: Page, name: string) => {
 	await settled(page);
@@ -180,6 +149,24 @@ test.describe('a desktop window in English', () => {
 	test('after a correct guess on a desktop in English', async ({ page }) => {
 		await guessStreet(page, 'דיזנגוף');
 		await matchesPicture(page, 'desktop-english.png');
+	});
+});
+
+const atMinimumZoom = async (page: Page, name: string) => {
+	await zoomAllTheWay(page, 'out');
+	await dragBy(page, 0.4);
+	await matchesPicture(page, name);
+};
+
+test('the map at its minimum zoom, after trying to pan away', async ({ page }) => {
+	await atMinimumZoom(page, 'minimum-zoom.png');
+});
+
+test.describe('a phone in landscape', () => {
+	test.use({ viewport: { width: 915, height: 412 } });
+
+	test('the map at its minimum zoom, after trying to pan away', async ({ page }) => {
+		await atMinimumZoom(page, 'minimum-zoom-landscape.png');
 	});
 });
 
