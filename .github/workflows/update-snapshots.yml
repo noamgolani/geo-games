@@ -72,8 +72,9 @@ jobs:
             [ -n "$run" ] && break
             sleep 2
           done
-          if [ -z "$run" ]; then
-            echo "::error::No Checks run is waiting for approval on $sha. Approve it on the pull request page."
-            exit 1
+          if [ -n "$run" ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run/approve"
+          else
+            echo "::notice::GitHub held no Checks run for $sha, so this starts one on $GITHUB_REF_NAME."
+            gh workflow run checks.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
           fi
-          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run/approve"
