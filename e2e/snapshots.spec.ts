@@ -267,5 +267,11 @@ test.describe('the real city', () => {
 			await reveal(page);
 			await mapMatches(page, 'kikar-hamedina-revealed.png');
 		});
+
+		test('the bridges beside Ibn Gabirol over the Yarkon', async ({ page }) => {
+			await guessStreet(page, 'חריפאי זהרירה');
+			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+			await mapMatches(page, 'bar-yehuda.png');
+		});
 	});
 });
