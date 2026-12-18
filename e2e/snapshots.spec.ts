@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test as base, type Page } from '@playwright/test';
 import { dragBy, zoomAllTheWay } from './map';
 
@@ -121,6 +122,13 @@ const shareMatchesPicture = async (page: Page, name: string, picture: string) =>
 		await document.fonts.ready;
 	});
 	await expect(dialog).toHaveScreenshot(picture);
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		dialog.locator('a[download]').click()
+	]);
+	expect(readFileSync(await download.path())).toMatchSnapshot(
+		picture.replace('share-fallback', 'share-picture')
+	);
 };
 
 test('the share fallback', async ({ page }) => {

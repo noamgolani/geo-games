@@ -144,7 +144,7 @@ test('without a share sheet, the player can save the picture and copy the text',
 	await expect(dialog.getByRole('button', { name: 'שיתוף' })).toHaveCount(0);
 	await expect(shareButton).toHaveAttribute('aria-busy', 'false');
 	const text =
-		'מצאתי 1 רחובות בתל אביב-יפו, 3 ק״מ (0.4% מהעיר). כמה אתם מכירים? http://localhost:4173';
+		'מצאתי רחוב אחד בתל אביב-יפו, 3 ק״מ (0.4% מהעיר). כמה אתם מכירים? http://localhost:4173';
 	await expect(dialog).toContainText(text);
 	const download = page.waitForEvent('download');
 	await dialog.getByRole('link', { name: 'שמירת התמונה' }).click();
@@ -185,7 +185,7 @@ test('when the share sheet is refused after the first tap, the dialog offers it 
 	await dialog.getByRole('button', { name: 'שיתוף' }).click();
 	await expect(dialog).toBeHidden();
 	const sent =
-		'image/png מצאתי 1 רחובות בתל אביב-יפו, 3 ק״מ (0.4% מהעיר). כמה אתם מכירים? http://localhost:4173';
+		'image/png מצאתי רחוב אחד בתל אביב-יפו, 3 ק״מ (0.4% מהעיר). כמה אתם מכירים? http://localhost:4173';
 	await expect(page.locator('html')).toHaveAttribute('data-shared', `${sent}|${sent}`);
 });
 

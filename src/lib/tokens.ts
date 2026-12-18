@@ -46,6 +46,7 @@ export const pictureTokens = (style: Declarations) => ({
 	named: read(style, 'street-named'),
 	ink: read(style, 'ink'),
 	muted: read(style, 'ink-muted'),
+	water: read(style, 'water'),
 	display: read(style, 'font-display'),
 	text: read(style, 'font-text')
 });
