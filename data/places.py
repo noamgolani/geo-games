@@ -11,6 +11,7 @@ from shapely import (
     Point,
     Polygon,
     box,
+    get_parts,
     orient_polygons,
     total_bounds,
     transform,
@@ -52,7 +53,7 @@ def street_lines(street: dict) -> MultiLineString:
     )
 
 
-def places(water_raw: dict, streets: list[dict]) -> tuple[dict, Polygon]:
+def places(water_raw: dict, boundary: Polygon, streets: list[dict]) -> tuple[dict, Polygon]:
     rings = {
         feature["attributes"]["teur"]: feature["geometry"]["rings"]
         for feature in water_raw["features"]
@@ -61,13 +62,19 @@ def places(water_raw: dict, streets: list[dict]) -> tuple[dict, Polygon]:
     clip = box(xmin, ymin, xmax, ymax).buffer(MARGIN_METRES, join_style="mitre")
     sea = area(rings[SEA]).intersection(clip).simplify(SIMPLIFY_METRES)
     water = union_all([area(rings[name]) for name in WATERS]).intersection(clip)
+    city = boundary.simplify(SIMPLIFY_METRES).difference(sea)
+    city = union_all([part for part in get_parts(city) if part.area >= ISLAND_SQUARE_METRES])
     features = [
         {
             "type": "Feature",
             "properties": {"kind": kind},
             "geometry": mapping(orient_polygons(transform(shape, to_wgs84))),
         }
-        for kind, shape in [("sea", sea), ("water", water.simplify(SIMPLIFY_METRES))]
+        for kind, shape in [
+            ("sea", sea),
+            ("water", water.simplify(SIMPLIFY_METRES)),
+            ("city", city),
+        ]
     ]
     return {"type": "FeatureCollection", "features": features}, sea
 
@@ -112,8 +119,8 @@ def read(path: Path) -> dict:
 
 def build() -> dict[str, dict | list]:
     streets = read(STATIC / "streets.json")["streets"]
-    place_file, sea = places(read(DATA / "raw" / "water.json"), streets)
     city = area(read(DATA / "raw" / "city_boundary.json")["features"][0]["geometry"]["rings"])
+    place_file, sea = places(read(DATA / "raw" / "water.json"), city, streets)
     with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     return {"places.json": place_file, "landmarks.json": landmarks(rows, streets, city, sea)}
