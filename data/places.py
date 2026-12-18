@@ -11,6 +11,8 @@ from shapely import (
     Point,
     Polygon,
     box,
+    contains_xy,
+    get_coordinates,
     get_parts,
     orient_polygons,
     total_bounds,
@@ -29,8 +31,9 @@ MARGIN_METRES = 2000
 SIMPLIFY_METRES = 8
 ISLAND_SQUARE_METRES = 3000
 NEAR_METRES = 300
-PIER_METRES = 15
-SLIVER_METRES = 5
+COAST_METRES = 12
+BORDER_METRES = 15
+RIVER_METRES = 5
 SEAM_METRES = 0.01
 TO_GRID = Transformer.from_crs(4326, 2039, always_xy=True)
 TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
@@ -43,7 +46,7 @@ def area(rings: list) -> Polygon:
     return union_all(shells).difference(union_all(kept))
 
 
-def keep_list(path: Path) -> Polygon:
+def circles(path: Path) -> Polygon:
     with path.open(encoding="utf-8", newline="") as file:
         return union_all(
             [
@@ -55,17 +58,35 @@ def keep_list(path: Path) -> Polygon:
         )
 
 
+def without_points(shape: Polygon, remove: Polygon) -> Polygon:
+    def kept(ring: LinearRing) -> np.ndarray:
+        xy = get_coordinates(ring)
+        return xy[~contains_xy(remove, xy[:, 0], xy[:, 1])]
+
+    return union_all(
+        [
+            Polygon(kept(part.exterior), [kept(hole) for hole in part.interiors])
+            for part in get_parts(shape)
+        ]
+    )
+
+
+def rounded_corner(part: Polygon, seam: Polygon, metres: float) -> bool:
+    return part.hausdorff_distance(part.intersection(seam)) < metres
+
+
 def thin(shape: Polygon, metres: float, keep: Polygon) -> list[Polygon]:
     opened = shape.buffer(-metres / 2).buffer(metres / 2)
     seam = opened.buffer(SEAM_METRES)
     return [
         part
         for part in get_parts(shape.difference(opened))
-        if part.hausdorff_distance(part.intersection(seam)) >= metres and not part.intersects(keep)
+        if not rounded_corner(part, seam, metres) and not part.intersects(keep)
     ]
 
 
-def without_slivers(shape: Polygon, metres: float, keep: Polygon) -> Polygon:
+def without_slivers(shape: Polygon, metres: float, keep: Polygon, remove: Polygon) -> Polygon:
+    shape = without_points(shape, remove)
     frame = shape.envelope.buffer(2 * metres, join_style="mitre")
     filled, cut = thin(frame.difference(shape), metres, keep), thin(shape, metres, keep)
     grown = union_all([shape, union_all(filled).buffer(SEAM_METRES)])
@@ -86,7 +107,7 @@ def street_lines(street: dict) -> MultiLineString:
 
 
 def places(
-    water_raw: dict, boundary: Polygon, streets: list[dict], keep: Polygon
+    water_raw: dict, boundary: Polygon, streets: list[dict], keep: Polygon, remove: Polygon
 ) -> tuple[dict, Polygon]:
     rings = {
         feature["attributes"]["teur"]: feature["geometry"]["rings"]
@@ -95,10 +116,10 @@ def places(
     xmin, ymin, xmax, ymax = total_bounds([street_lines(street) for street in streets])
     clip = box(xmin, ymin, xmax, ymax).buffer(MARGIN_METRES, join_style="mitre")
     sea = area(rings[SEA]).intersection(clip).simplify(SIMPLIFY_METRES)
-    sea = without_slivers(sea, PIER_METRES, keep)
+    sea = without_slivers(sea, COAST_METRES, keep, remove)
     water = union_all([area(rings[name]) for name in WATERS]).intersection(clip)
-    water = without_slivers(water.simplify(SIMPLIFY_METRES), SLIVER_METRES, keep)
-    border = without_slivers(boundary.simplify(SIMPLIFY_METRES), PIER_METRES, keep)
+    water = without_slivers(water.simplify(SIMPLIFY_METRES), RIVER_METRES, keep, remove)
+    border = without_slivers(boundary.simplify(SIMPLIFY_METRES), BORDER_METRES, keep, remove)
     city = border.difference(sea)
     city = union_all([part for part in get_parts(city) if part.area >= ISLAND_SQUARE_METRES])
     features = [
@@ -157,8 +178,8 @@ def read(path: Path) -> dict:
 def build() -> dict[str, dict | list]:
     streets = read(STATIC / "streets.json")["streets"]
     city = area(read(DATA / "raw" / "city_boundary.json")["features"][0]["geometry"]["rings"])
-    keep = keep_list(DATA / "slivers_kept.csv")
-    place_file, sea = places(read(DATA / "raw" / "water.json"), city, streets, keep)
+    keep, remove = circles(DATA / "slivers_kept.csv"), circles(DATA / "slivers_removed.csv")
+    place_file, sea = places(read(DATA / "raw" / "water.json"), city, streets, keep, remove)
     with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     return {"places.json": place_file, "landmarks.json": landmarks(rows, streets, city, sea)}
