@@ -71,8 +71,12 @@ A static SvelteKit site in TypeScript, with no backend.
 - **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, measures lengths in metres in the Israeli grid (EPSG:2039), counts the stretches where two lines of the same street run side by side within 20 m once instead of twice, joins each street's segments that meet end to end into one line, and writes simplified lines in WGS84. The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
 - **Street file**: `static/streets.json`. Per street it holds a code, the Hebrew name, English names, the type, the kilometres and the lines; it also holds the city total kilometres and the street count. Its types are in `src/lib/streets.ts`. It is the only contract between the street data and the game.
 - **Game engine**: `src/lib/engine.ts`. Pure logic with no map and no browser APIs. It takes the street file and the player's guesses and returns the named streets.
-- **Game screen**: `src/routes/+page.svelte` and `src/lib/StreetMap.svelte`. The text box, the count of named streets, and a MapLibre map that draws only the lines from the street file.
+- **Game screen**: `src/routes/+page.svelte` and `src/lib/StreetMap.svelte`. The text box, the count of named streets, a MapLibre map that draws only the lines from the street file, and the data credit below the map.
 
 ## Data source
 
-Street data: Tel Aviv-Yafo Municipality GIS, street-axis layer (צירי רחוב).
+Street data: Tel Aviv-Yafo Municipality GIS, street-axis layer (צירי רחוב). The game screen credits it below the map; the wording is in `src/routes/+page.svelte`.
+
+## Visitor counting
+
+Cloudflare Web Analytics counts page views on the live site, https://geo-games.pages.dev, and nowhere else: preview addresses and local runs never load its script. It sets no cookies and stores nothing in the browser. The page loads the script only when `beaconToken` in `src/lib/visits.ts` holds the site token from the Web Analytics dashboard; while it is empty, nothing is counted.
