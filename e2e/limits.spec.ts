@@ -1,8 +1,24 @@
+import { readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
+import type { StreetFile } from '../src/lib/streets.ts';
 import { camera, dragBy, expectInside, settled, zoomAllTheWay } from './map';
 
-const city = [34.742_79, 32.029_33, 34.848_47, 32.144_52];
-const holtzberg = [34.743_97, 32.029_33, 34.749_91, 32.032_77];
+const file: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+
+const extent = (lines: [number, number][][]) => {
+	const box = [Infinity, Infinity, -Infinity, -Infinity];
+	for (const line of lines)
+		for (const [lng, lat] of line) {
+			box[0] = Math.min(box[0], lng);
+			box[1] = Math.min(box[1], lat);
+			box[2] = Math.max(box[2], lng);
+			box[3] = Math.max(box[3], lat);
+		}
+	return box;
+};
+
+const city = extent(file.streets.flatMap((street) => street.lines));
+const holtzberg = extent(file.streets.find((street) => street.code === 3823)?.lines ?? []);
 
 const phone = devices['Pixel 7'].deviceScaleFactor;
 
