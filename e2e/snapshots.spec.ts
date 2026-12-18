@@ -203,3 +203,23 @@ test.describe('places on the map', () => {
 		await matchesPicture(page, 'gated-label-after.png');
 	});
 });
+
+test.describe('the city and its border', () => {
+	test('the whole city: the city, the land outside it and the sea', async ({ page }) => {
+		await page.route('**/streets.json', (route) => route.continue());
+		await page.reload();
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await page.getByRole('button', { name: 'הבנתי' }).click();
+		await matchesPicture(page, 'whole-city.png');
+	});
+
+	test('the border where it leaves the coast at Tel Baruch', async ({ page }) => {
+		await page.route('**/streets.json', (route) =>
+			route.fulfill({ path: 'e2e/tel-baruch-streets.json' })
+		);
+		await page.reload();
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await page.getByRole('button', { name: 'הבנתי' }).click();
+		await matchesPicture(page, 'border-at-the-coast.png');
+	});
+});
