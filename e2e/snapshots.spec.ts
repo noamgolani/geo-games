@@ -44,6 +44,14 @@ test('after a wrong guess', async ({ page }) => {
 	await matchesPicture(page, 'wrong-guess.png');
 });
 
+test('named streets with their names on the map', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await guessStreet(page, 'אבן גבירול');
+	await expect(page.getByRole('status')).toHaveText('5.1 ק״מ, 29.2% מהעיר, 2 מתוך 15 רחובות');
+	await page.waitForTimeout(2500);
+	await matchesPicture(page, 'street-names.png');
+});
+
 test('asking before showing all streets', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
@@ -66,6 +74,12 @@ test('after showing all streets', async ({ page }) => {
 	await matchesPicture(page, 'ended.png');
 });
 
+test('a street name with brackets reads the right way round', async ({ page }) => {
+	await guessStreet(page, 'שטרן אברהם (יאיר)');
+	await expect(page.getByText('שטרן אברהם (יאיר)').first()).toBeVisible();
+	await matchesPicture(page, 'bracketed-name.png');
+});
+
 test('after the how to play note is dismissed', async ({ page }) => {
 	await page.getByRole('button', { name: 'הבנתי' }).click();
 	await expect(page.getByRole('button', { name: 'הבנתי' })).toBeHidden();
@@ -78,6 +92,13 @@ test.describe('an English browser', () => {
 	test('first visit in English', async ({ page }) => {
 		await expect(page.getByRole('heading')).toHaveText('Tel Aviv by heart');
 		await matchesPicture(page, 'first-visit-english.png');
+	});
+
+	test('after a correct English guess', async ({ page }) => {
+		await guessStreet(page, 'Dizengoff');
+		await expect(page.getByRole('status')).toHaveText('2.3 km, 12.9% of the city, 1 of 15 streets');
+		await page.waitForTimeout(2500);
+		await matchesPicture(page, 'english-guess.png');
 	});
 
 	test('asking before showing all streets in English', async ({ page }) => {
