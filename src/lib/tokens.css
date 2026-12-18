@@ -107,6 +107,7 @@
 	--focus-ring: 2px solid var(--ink);
 	--target: 48px;
 	--field-height: 52px;
+	--panel: 360px;
 
 	--ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 	--ease-shake: cubic-bezier(0.36, 0.07, 0.19, 0.97);

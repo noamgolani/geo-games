@@ -197,6 +197,10 @@
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
+			const surface = created.getCanvasContainer();
+			surface.addEventListener('pointerdown', ({ pointerId }) =>
+				surface.setPointerCapture(pointerId)
+			);
 			limit(created, city, tokens);
 			created.on('resize', ({ target }) => limit(target, city, tokens));
 			Object.assign(container, { map: created });

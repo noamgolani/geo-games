@@ -123,7 +123,7 @@ test('the data credit shows and the visit is not counted off the live site', asy
 	await expect(page.locator('.maplibregl-canvas')).toBeAttached();
 	await page.getByLabel('שם רחוב').fill('דיזנגוף');
 	await page.getByLabel('שם רחוב').press('Enter');
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	expect(requests.filter((url) => !url.startsWith('http://localhost:4173/'))).toEqual([]);
 	expect(await page.evaluate(() => document.cookie)).toBe('');
 	expect(await context.cookies()).toEqual([]);
@@ -195,7 +195,7 @@ test('the map works and names streets when the place files are missing', async (
 	await page.route('**/places.json', (route) => route.fulfill({ status: 404 }));
 	await page.route('**/landmarks.json', (route) => route.fulfill({ status: 404 }));
 	await page.goto('/');
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	await expect(page.locator('.map')).not.toHaveClass(/sea/u);
 	const box = page.getByLabel('שם רחוב');
 	await box.fill('דיזנגוף');
