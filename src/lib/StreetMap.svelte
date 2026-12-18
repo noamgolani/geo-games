@@ -46,7 +46,7 @@
 
 	const limit = (target: Map, city: Box, tokens: MapTokens) => {
 		const { clientWidth, clientHeight } = target.getContainer();
-		const view = limits(city, tokens.panMarginKm, padding, clientWidth, clientHeight);
+		const view = limits(city, padding, clientWidth, clientHeight);
 		if (view) target.setMinZoom(view.minZoom).setMaxBounds(view.maxBounds);
 	};
 

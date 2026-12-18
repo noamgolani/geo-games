@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { camera, dragBy, expectInside, settled, zoomAllTheWay } from './map';
 
 const city = [34.742_79, 32.029_33, 34.848_47, 32.144_52];
-const cityCentre = [(city[0] + city[2]) / 2, (city[1] + city[3]) / 2];
 const holtzberg = [34.743_97, 32.029_33, 34.749_91, 32.032_77];
 
 const screens = [
@@ -12,7 +11,7 @@ const screens = [
 ] as const;
 
 for (const [name, width, height] of screens) {
-	test(`in a ${name} the player cannot zoom out past the whole city or pan it off the screen`, async ({
+	test(`in a ${name} the player cannot zoom out past the whole city, and panning keeps the whole city on screen at the minimum zoom and the view inside the opening view when zoomed in`, async ({
 		page
 	}) => {
 		test.slow();
@@ -22,11 +21,15 @@ for (const [name, width, height] of screens) {
 		const out = await zoomAllTheWay(page, 'out');
 		expectInside(city, out.view);
 		const panned = await dragBy(page, 0.4);
-		expectInside(panned.view, panned.limit);
-		expectInside([...cityCentre, ...cityCentre], panned.view);
+		expectInside(city, panned.view);
 		const back = await dragBy(page, -0.45);
-		expectInside(back.view, back.limit);
-		expectInside([...cityCentre, ...cityCentre], back.view);
+		expectInside(city, back.view);
+		await page.mouse.wheel(0, -500);
+		await settled(page);
+		const zoomedIn = await dragBy(page, 0.45);
+		expect(zoomedIn.zoom).toBeGreaterThan(out.zoom);
+		expectInside(zoomedIn.view, zoomedIn.limit);
+		expectInside(zoomedIn.limit, out.view);
 	});
 }
 
