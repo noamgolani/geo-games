@@ -66,6 +66,7 @@
 				data: { type: 'Feature', properties: {}, geometry: land([]).land }
 			},
 			water: { type: 'geojson', data: nothing },
+			city: { type: 'geojson', data: nothing },
 			coast: { type: 'geojson', data: nothing },
 			marks: { type: 'geojson', data: nothing }
 		},
@@ -110,6 +111,11 @@
 		const places = await fetchJson<PlaceFile>('places.json');
 		const water = places?.features.find((feature) => feature.properties.kind === 'water');
 		if (water) target.getSource<GeoJSONSource>('water')?.setData(water);
+		const city = places?.features.find((feature) => feature.properties.kind === 'city');
+		if (city) {
+			target.getSource<GeoJSONSource>('city')?.setData(city);
+			target.setPaintProperty('land', 'fill-color', tokens.outside);
+		}
 		const open = places?.features.find((feature) => feature.properties.kind === 'sea');
 		if (open?.geometry.type === 'Polygon') {
 			const shore = land(coastline(open.geometry.coordinates[0] ?? []));
