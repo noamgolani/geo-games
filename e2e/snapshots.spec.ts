@@ -1,12 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const settled = async (page: Page) => {
+	await page.evaluate(async () => {
+		await Promise.all([...document.fonts].map((face) => face.load()));
+		await new Promise<void>((resolve) => {
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+		});
+	});
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+};
+
 const guessStreet = async (page: Page, name: string) => {
 	await page.getByRole('textbox').fill(name);
 	await page.getByRole('textbox').press('Enter');
+	await settled(page);
 };
 
 const matchesPicture = async (page: Page, name: string) => {
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await settled(page);
 	const fonts = await page.evaluate(async () => {
 		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
 		await document.fonts.ready;
@@ -24,6 +35,7 @@ test.beforeEach(async ({ page }) => {
 	);
 	await page.goto('/');
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await settled(page);
 });
 
 test('first visit', async ({ page }) => {
