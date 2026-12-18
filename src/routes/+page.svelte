@@ -93,15 +93,13 @@
 			<Text of={(s) => s.found(progress.named.length)} />
 		</output>
 	</form>
-	<div class="play">
-		{#if file}
-			<StreetMap {file} named={progress.named} />
-		{/if}
-		<aside class="note">
-			<p><Text of={(s) => s.how_to_play} /></p>
-			<button type="button" onclick={dismiss}><Text of={(s) => s.how_to_play_dismiss} /></button>
-		</aside>
-	</div>
+	<aside class="note">
+		<p><Text of={(s) => s.how_to_play} /></p>
+		<button type="button" onclick={dismiss}><Text of={(s) => s.how_to_play_dismiss} /></button>
+	</aside>
+	{#if file}
+		<StreetMap {file} named={progress.named} />
+	{/if}
 	<small><Text of={(s) => s.data_credit} /></small>
 </main>
 
@@ -185,22 +183,13 @@
 		display: none;
 	}
 
-	.play {
-		position: relative;
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		min-block-size: 0;
-	}
-
 	.note {
-		position: absolute;
-		inset-block-end: 1rem;
-		inset-inline: 1rem;
 		display: flex;
 		flex-direction: column;
 		align-items: start;
 		gap: 0.5rem;
+		margin-block: 0 0.75rem;
+		margin-inline: 1rem;
 		padding: 0.75rem 1rem;
 		background: white;
 		border: 1px solid;
