@@ -42,7 +42,7 @@ jobs:
           before=$(git rev-parse HEAD)
           if ! git merge --no-edit origin/main; then
             conflicts=$(git diff --name-only --diff-filter=U)
-            others=$(echo "$conflicts" | grep -v '^e2e/snapshots\.spec\.ts-snapshots/' || true)
+            others=$(echo "$conflicts" | grep -vE '^e2e/[A-Za-z0-9._-]+\.spec\.ts-snapshots/[^/]+\.png$' || true)
             if [ -n "$others" ]; then
               echo "$others"
               echo "::error::merge main by hand: $(echo $others)"
