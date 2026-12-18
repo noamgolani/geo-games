@@ -60,7 +60,8 @@ uv run ruff check
 uv run python no_comments.py
 ```
 
-- `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`.
+- `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`. It prints any real (non-numbered) street that still has no English name in Latin letters, and any override whose street code does not exist.
+- To correct an English name, edit its line in `data/english_overrides.csv` (street code, Hebrew name for the reader, English name), then rerun `uv run python clean.py` and commit the regenerated street file with it.
 - `uv run pytest` runs the data step's tests.
 - `uv run ruff check` lints the data step, and `uv run python no_comments.py` rejects comments in it.
 
@@ -74,10 +75,10 @@ uv run python no_comments.py
 
 ## How changes are deployed
 
-- **Deploy job**: the Deploy job in `.github/workflows/checks.yml` publishes the site to the Cloudflare Pages project `geo-games`, and runs only after Lint, Unit tests and End-to-end have all passed. It uploads the `build/` folder that End-to-end built and tested, with wrangler, and creates the Pages project on its first run.
+- **Deploy job**: the Deploy job in `.github/workflows/checks.yml` publishes the site to the Cloudflare Pages project `geo-games`, and runs only after Lint, Unit tests and End-to-end have all passed. It uploads the `build/` folder that End-to-end built and tested, with wrangler, and creates the Pages project on its first run. Wrangler is pinned with its whole dependency tree in `tools/deploy/package-lock.json`, apart from the rest of the project; the Deploy job installs only that, and the Cloudflare secrets reach only its deploy step.
 - **Pull request**: each pull request gets its own preview address. The job posts it in one comment on the pull request and updates that comment on each push.
 - **`main`**: a push to `main` updates the live site, https://geo-games.pages.dev.
-- **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job is skipped, the other checks still pass, and the run shows a "Not deployed" notice.
+- **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job stops after checking them and still passes, and the run shows a "Not deployed" notice naming the missing secret.
 - The address of each deploy is in the Deploy job's summary.
 - **Security policy**: the content security policy is the `csp` setting in `vite.config.ts`, which SvelteKit writes into the page as a `<meta>` tag; the frame policy is in `static/_headers`. Any new external host the page loads from must be added to `csp`, or the browser blocks it.
 
@@ -85,11 +86,15 @@ uv run python no_comments.py
 
 A static SvelteKit site in TypeScript, with no backend.
 
-- **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, measures lengths in metres in the Israeli grid (EPSG:2039), counts the stretches where two lines of the same street run side by side within 20 m once instead of twice, joins each street's segments that meet end to end into one line, and writes simplified lines in WGS84. The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
-- **Street file**: `static/streets.json`. Per street it holds a code, the Hebrew name, English names, the type, the kilometres and the lines; it also holds the city total kilometres and the street count. Its types are in `src/lib/streets.ts`. It is the only contract between the street data and the game.
+- **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, adds the English names from `data/english_overrides.csv` (hand-reviewed, keyed by street code) after any municipal English name, measures lengths in metres in the Israeli grid (EPSG:2039), counts the stretches where two lines of the same street run side by side within 20 m once instead of twice, joins each street's segments that meet end to end into one line, and writes simplified lines in WGS84. What scores is set as data in `SCORING` at the top of `data/clean.py`: street codes that are one road (the Ayalon's two directions become one street, `נתיבי איילון`, whose length is the average of the two), street types that do not score (bridges `גשר` and access roads `כביש ש`), and street codes excepted from the type rule in either direction (none today). The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
+- **Street file**: `static/streets.json`. Per street it holds a code, the Hebrew name, English names, the type, the kilometres and the lines, and `unscored: true` on a street that is drawn and can be named but does not count toward the score; the field is absent on every other street. It also holds the city total kilometres and the street count, both of scored streets only. Its types are in `src/lib/streets.ts`. It is the only contract between the street data and the game.
 - **Game engine**: `src/lib/engine.ts`. Pure logic with no map and no browser APIs. It builds a lookup from cleaned name to street codes once per street file, then each guess is cleaned the same way and looked up once. It returns the streets a guess names and those it adds.
-- **Game screen**: `src/routes/+page.svelte` and `src/lib/StreetMap.svelte`. The text box, the count of named streets, and a MapLibre map that draws only the lines from the street file.
+- **Game screen**: `src/routes/+page.svelte` and `src/lib/StreetMap.svelte`. The text box, the count of named streets, a MapLibre map that draws only the lines from the street file, and the data credit below the map.
 
 ## Data source
 
-Street data: Tel Aviv-Yafo Municipality GIS, street-axis layer (צירי רחוב).
+Street data: Tel Aviv-Yafo Municipality GIS, street-axis layer (צירי רחוב). The game screen credits it below the map; the wording is in `src/routes/+page.svelte`.
+
+## Visitor counting
+
+Cloudflare Web Analytics counts page views on the live site, https://geo-games.pages.dev, and nowhere else: preview addresses and local runs never load its script. It sets no cookies and stores nothing in the browser. The page loads the script only when `beaconToken` in `src/lib/visits.ts` holds the site token from the Web Analytics dashboard; while it is empty, nothing is counted.

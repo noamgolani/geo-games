@@ -26,13 +26,13 @@ test('first visit', async ({ page }) => {
 test('after a correct guess', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 	await expect(page.getByRole('status')).toHaveText('רחובות שנמצאו: 1');
-	await page.waitForTimeout(1500);
+	await page.waitForTimeout(2500);
 	await matchesPicture(page, 'correct-guess.png');
 });
 
 test('after a wrong guess', async ({ page }) => {
 	await guessStreet(page, 'אין רחוב כזה');
-	await expect(page.getByText('לא נמצא')).toBeVisible();
+	await expect(page.getByText('אין רחוב בשם הזה')).toBeVisible();
 	await expect(page.getByLabel('שם רחוב')).toHaveValue('');
 	await matchesPicture(page, 'wrong-guess.png');
 });

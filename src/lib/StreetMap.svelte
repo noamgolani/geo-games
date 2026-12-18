@@ -121,12 +121,18 @@
 	$effect(() => {
 		if (!map || focus.length === 0) return;
 		const codes = focus;
-		map.fitBounds(bounds(file.streets.filter((street) => codes.includes(street.code))), {
-			padding: 48,
-			maxZoom: 16
-		});
+		const [west, south, east, north] = bounds(
+			file.streets.filter((street) => codes.includes(street.code))
+		);
+		const camera = map.cameraForBounds([west, south, east, north], { padding: 48, maxZoom: 16 });
+		const view = map.getBounds();
+		const comfortable =
+			view.contains([west, south]) &&
+			view.contains([east, north]) &&
+			map.getZoom() > (camera?.zoom ?? 0) - 1;
+		if (camera && !comfortable) map.flyTo({ ...camera, duration: 900 });
 		flash(map, codes);
-		const timer = setTimeout(flash, 1000, map, []);
+		const timer = setTimeout(flash, 1500, map, []);
 		return () => clearTimeout(timer);
 	});
 </script>

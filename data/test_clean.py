@@ -1,4 +1,8 @@
-from clean import clean
+import pytest
+
+from clean import SCORING, clean
+
+NO_RULES = {"one_road": {}, "unscored_types": [], "unscored_codes": [], "scored_codes": []}
 
 EAST = 180000
 NORTH = 665000
@@ -21,8 +25,9 @@ def segment(code: int, name: str, path: list, en: str = "", kind: str = "רחו�
     }
 
 
-def run(*segments: dict) -> dict:
-    return clean({"spatialReference": {"wkid": 2039}, "features": list(segments)})
+def run(*segments: dict, overrides: dict[int, str] | None = None, scoring: dict = NO_RULES) -> dict:
+    raw = {"spatialReference": {"wkid": 2039}, "features": list(segments)}
+    return clean(raw, overrides or {}, scoring)
 
 
 def test_segments_are_grouped_into_streets_by_code() -> None:
@@ -103,6 +108,45 @@ def test_a_street_without_an_english_name_gets_an_empty_list() -> None:
     assert result["streets"][0]["en"] == []
 
 
+def test_an_override_fills_a_missing_english_name() -> None:
+    result = run(segment(1, "טאגור", [(0, 0), (0, 100)]), overrides={1: " Tagore "})
+    assert result["streets"][0]["en"] == ["Tagore"]
+
+
+def test_a_municipal_english_name_is_kept_beside_an_override() -> None:
+    result = run(
+        segment(1, 'חב"ד', [(0, 0), (0, 100)], "H?abad Blvd"),
+        segment(2, "אלנבי", [(0, 0), (0, 100)], "ALLENBY"),
+        overrides={1: "Chabad"},
+    )
+    assert [street["en"] for street in result["streets"]] == [
+        ["H?abad Blvd", "Chabad"],
+        ["ALLENBY"],
+    ]
+
+
+def test_an_override_for_a_street_code_that_does_not_exist_is_reported(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    result = run(segment(1, "טאגור", [(0, 0), (0, 100)]), overrides={1: "Tagore", 99: "Gone"})
+    assert [street["code"] for street in result["streets"]] == [1]
+    assert capsys.readouterr().out == "Override for a street code that does not exist: 99 Gone\n"
+
+
+def test_real_streets_with_no_latin_english_name_are_listed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run(
+        segment(1, "טאגור", [(0, 0), (0, 100)]),
+        segment(2, "סוניה", [(0, 0), (0, 100)], "2"),
+        segment(3, "אלנבי", [(0, 0), (0, 100)], "ALLENBY"),
+        segment(4, "4", [(0, 0), (0, 100)], "4"),
+        segment(5, "וולפסון", [(0, 0), (0, 100)]),
+        overrides={5: "Wolfson"},
+    )
+    assert capsys.readouterr().out == "No English name: 1 טאגור\nNo English name: 2 סוניה\n"
+
+
 def test_lines_are_simplified_and_written_in_wgs84_after_measuring() -> None:
     zigzag = [(x, 1.9 * (x % 4 == 2)) for x in range(0, 101, 2)]
     street = run(segment(1, "אלנבי", zigzag))["streets"][0]
@@ -165,4 +209,65 @@ def test_two_different_streets_running_close_together_are_not_halved() -> None:
         segment(2, "הרצל", [(10, 0), (10, 500)]),
     )
     assert [street["km"] for street in result["streets"]] == [0.5, 0.5]
+    assert result["totalKm"] == 1
+
+
+def test_the_two_directions_of_the_ayalon_are_one_street_counted_once() -> None:
+    result = run(
+        segment(2226, "נתיבי אילון דרום", [(0, 0), (0, 1000)], "AYALON SOUTH", "כביש"),
+        segment(2227, "נתיבי אילון צפון", [(40, 1100), (40, 600)], "AYALON NORTH", "כביש"),
+        segment(2227, "נתיבי אילון צפון", [(40, 600), (40, 0)], "AYALON NORTH", "כביש"),
+        segment(1, "אלנבי", [(100, 0), (100, 100)]),
+        scoring=SCORING,
+    )
+    allenby, ayalon = result["streets"]
+    assert ayalon["code"] == 2226
+    assert ayalon["he"] == "נתיבי איילון"
+    assert ayalon["en"] == ["AYALON SOUTH", "AYALON NORTH"]
+    assert ayalon["km"] == 1.05
+    assert len(ayalon["lines"]) == 2
+    assert "unscored" not in ayalon
+    assert allenby["km"] == 0.1
+    assert result["streetCount"] == 2
+    assert result["totalKm"] == 1.15
+
+
+def test_bridges_and_access_roads_are_kept_but_not_scored() -> None:
+    result = run(
+        segment(1, "לוינסקי", [(0, 0), (0, 100)]),
+        segment(9004, "לוינסקי", [(0, 100), (0, 300)], kind="גשר"),
+        segment(5229, "כניסה דרומית לחניון אביב", [(50, 0), (50, 300)], kind="כביש ש"),
+        scoring=SCORING,
+    )
+    street, access, bridge = result["streets"]
+    assert "unscored" not in street
+    assert bridge["unscored"] is True
+    assert access["unscored"] is True
+    assert [bridge["km"], access["km"]] == [0.2, 0.3]
+    assert len(bridge["lines"]) == 1
+    assert result["streetCount"] == 1
+    assert result["totalKm"] == 0.1
+
+
+def test_street_codes_can_be_excepted_from_the_rule_by_type_either_way() -> None:
+    scoring = {
+        "one_road": {},
+        "unscored_types": ["גשר"],
+        "unscored_codes": [3],
+        "scored_codes": [2],
+    }
+    result = run(
+        segment(1, "בר יהודה", [(0, 0), (0, 100)], kind="גשר"),
+        segment(2, "מודעי יצחק", [(0, 0), (0, 200)], kind="גשר"),
+        segment(3, "יעוד ודרך", [(0, 0), (0, 400)]),
+        segment(4, "אלנבי", [(0, 0), (0, 800)]),
+        scoring=scoring,
+    )
+    assert [street.get("unscored", False) for street in result["streets"]] == [
+        True,
+        False,
+        True,
+        False,
+    ]
+    assert result["streetCount"] == 2
     assert result["totalKm"] == 1

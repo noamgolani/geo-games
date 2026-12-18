@@ -8,13 +8,32 @@ test('naming a street raises the count', async ({ page }) => {
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
 	await expect(count).toHaveText('רחובות שנמצאו: 1');
+	await expect(page.getByText('דיזנגוף · ')).toBeVisible();
 	await box.fill('שדרות רוטשילד');
 	await box.press('Enter');
 	await expect(count).toHaveText('רחובות שנמצאו: 2');
+	await box.fill('רחוב דיזנגוף');
+	await box.press('Enter');
+	await expect(page.getByText('כבר מצאתם את דיזנגוף')).toBeVisible();
+	await expect(count).toHaveText('רחובות שנמצאו: 2');
 	await box.fill('אין רחוב כזה');
 	await box.press('Enter');
-	await expect(page.getByText('לא נמצא')).toBeVisible();
+	await expect(page.getByText('אין רחוב בשם הזה')).toBeVisible();
 	await expect(box).toHaveValue('');
 	await expect(box).toBeFocused();
 	await expect(count).toHaveText('רחובות שנמצאו: 2');
+});
+
+test('the data credit shows and the visit is not counted off the live site', async ({
+	context,
+	page
+}) => {
+	const requests: string[] = [];
+	page.on('request', (request) => requests.push(request.url()));
+	await page.goto('/');
+	await expect(page.getByText(/^נתוני הרחובות: /u)).toBeVisible();
+	await expect(page.locator('.maplibregl-canvas')).toBeAttached();
+	expect(requests.filter((url) => !url.startsWith('http://localhost:4173/'))).toEqual([]);
+	expect(await page.evaluate(() => document.cookie)).toBe('');
+	expect(await context.cookies()).toEqual([]);
 });
