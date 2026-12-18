@@ -1,4 +1,5 @@
 <script lang="ts">
+	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import type {
 		FilterSpecification,
@@ -100,10 +101,7 @@
 		let created: Map | undefined;
 		let removed = false;
 		const load = async () => {
-			const [{ Map, setWorkerUrl }] = await Promise.all([
-				import('maplibre-gl'),
-				import('maplibre-gl/dist/maplibre-gl.css')
-			]);
+			const { Map, setWorkerUrl } = await import('maplibre-gl');
 			if (removed) return;
 			setWorkerUrl(workerUrl);
 			const tokens = mapTokens(getComputedStyle(container));
