@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('the page loads, draws the map and takes a guess with no console errors', async ({ page }) => {
+test('the page loads, draws the map, takes a guess and shares with no console errors', async ({
+	page
+}) => {
 	const errors: string[] = [];
 	page.on('console', (message) => {
 		if (message.type() === 'error') errors.push(message.text());
@@ -17,5 +19,7 @@ test('the page loads, draws the map and takes a guess with no console errors', a
 	await box.press('Enter');
 	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,473 רחובות');
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await page.getByRole('button', { name: 'שיתוף' }).click();
+	await expect(page.getByRole('dialog').getByRole('img')).toHaveJSProperty('complete', true);
 	expect(errors).toEqual([]);
 });
