@@ -24,7 +24,7 @@ test('first visit', async ({ page }) => {
 
 test('after a correct guess', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
-	await expect(page.getByRole('status')).toHaveText('2.3 ק״מ, 22.1% מהעיר, 1 מתוך 5 רחובות');
+	await expect(page.getByRole('status')).toHaveText('רחובות שנמצאו: 1');
 	await matchesPicture(page, 'correct-guess.png');
 });
 
@@ -32,4 +32,19 @@ test('after a wrong guess', async ({ page }) => {
 	await guessStreet(page, 'אין רחוב כזה');
 	await expect(page.getByLabel('שם רחוב')).toHaveValue('אין רחוב כזה');
 	await matchesPicture(page, 'wrong-guess.png');
+});
+
+test('after the how to play note is dismissed', async ({ page }) => {
+	await page.getByRole('button', { name: 'הבנתי' }).click();
+	await expect(page.getByRole('button', { name: 'הבנתי' })).toBeHidden();
+	await matchesPicture(page, 'note-dismissed.png');
+});
+
+test.describe('an English browser', () => {
+	test.use({ locale: 'en-US' });
+
+	test('first visit in English', async ({ page }) => {
+		await expect(page.getByRole('heading')).toHaveText('Tel Aviv by heart');
+		await matchesPicture(page, 'first-visit-english.png');
+	});
 });

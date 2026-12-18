@@ -4,6 +4,14 @@
 		"strict": true,
 		"types": ["$app/types", "node"]
 	},
-	"include": ["src", "e2e", "tools", "vite.config.ts", "playwright.config.ts", "oxlint.config.ts"],
+	"include": [
+		"src",
+		"static/language.js",
+		"e2e",
+		"tools",
+		"vite.config.ts",
+		"playwright.config.ts",
+		"oxlint.config.ts"
+	],
 	"exclude": ["tools/oxlint/anti-slop"]
 }
