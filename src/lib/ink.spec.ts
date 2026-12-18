@@ -53,6 +53,7 @@ test('the map style passes MapLibre validation, which the map skips at start-up'
 				pen: { ...lines, lineMetrics: true },
 				land: lines,
 				water: lines,
+				city: lines,
 				coast: lines,
 				marks: lines
 			},
