@@ -268,10 +268,10 @@ test.describe('the real city', () => {
 			await mapMatches(page, 'kikar-hamedina-revealed.png');
 		});
 
-		test('Kikar Michaels, a small roundabout', async ({ page }) => {
-			await guessStreet(page, 'מיכאלס');
+		test('Kikar Bergner, a small roundabout', async ({ page }) => {
+			await guessStreet(page, 'ברגנר יוסל');
 			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'kikar-michaels.png');
+			await mapMatches(page, 'kikar-bergner.png');
 		});
 
 		test('Chel HaShiryon, cut at the city edge', async ({ page }) => {

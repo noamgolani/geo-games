@@ -515,3 +515,11 @@ def test_a_street_wholly_outside_the_city_leaves_the_file() -> None:
     )
     assert [street["code"] for street in result["streets"]] == [1]
     assert result["totalKm"] == 0.3
+
+
+def test_a_flag_shaped_square_off_the_round_list_stays_as_surveyed() -> None:
+    kite = [(0, 0), (20, 6), (28, 0), (20, -6), (0, 0)]
+    [line] = run(segment(2162, "מיכאלס", kite, kind="כיכר"))["streets"][0]["lines"]
+    assert len(line) == len(kite)
+    for point, corner in zip(grid(line), kite, strict=True):
+        assert math.dist(point, corner) < 1
