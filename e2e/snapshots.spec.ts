@@ -121,11 +121,18 @@ test.describe('an English browser', () => {
 	});
 });
 
+const noteDismissed = {
+	cookies: [],
+	origins: [
+		{ origin: 'http://localhost:4173', localStorage: [{ name: 'note', value: 'dismissed' }] }
+	]
+};
+
 test.describe('the real city', () => {
-	test.use({ sampleStreets: false });
+	test.use({ sampleStreets: false, storageState: noteDismissed });
 
 	test.beforeEach(async ({ page }) => {
-		await page.getByRole('button', { name: 'הבנתי' }).click();
+		await settled(page);
 	});
 
 	test('the whole city', async ({ page }) => {
