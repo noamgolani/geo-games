@@ -3,17 +3,24 @@ name: Update snapshots
 on:
   workflow_dispatch:
 
+concurrency:
+  group: update-snapshots-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions: {}
 
 jobs:
-  pictures:
-    name: Take pictures
+  merge:
+    name: Bring in main
     if: startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: read
+      contents: write
       pull-requests: read
+    outputs:
+      sha: ${{ steps.merge.outputs.sha }}
+      merged: ${{ steps.merge.outputs.merged }}
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -25,6 +32,51 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: merge
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          before=$(git rev-parse HEAD)
+          if ! git merge --no-edit origin/main; then
+            conflicts=$(git diff --name-only --diff-filter=U)
+            others=$(echo "$conflicts" | grep -v '^e2e/snapshots\.spec\.ts-snapshots/' || true)
+            if [ -n "$others" ]; then
+              echo "$others"
+              echo "::error::merge main by hand: $(echo $others)"
+              exit 1
+            fi
+            echo "$conflicts" | while IFS= read -r picture; do
+              if git cat-file -e "origin/main:$picture" 2>/dev/null; then
+                git checkout origin/main -- "$picture"
+              else
+                git rm -q -- "$picture"
+              fi
+            done
+            git commit --no-edit
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$(git rev-parse HEAD)" != "$before" ]; then
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.merge.outputs.merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${GITHUB_REF_NAME}"
+
+  pictures:
+    name: Take pictures
+    needs: merge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.merge.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -42,7 +94,7 @@ jobs:
 
   commit:
     name: Commit pictures
-    needs: pictures
+    needs: [merge, pictures]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -51,6 +103,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.merge.outputs.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -60,13 +113,16 @@ jobs:
           cp "$RUNNER_TEMP"/pictures/*.png e2e/snapshots.spec.ts-snapshots/
           git add e2e/snapshots.spec.ts-snapshots
           git diff --cached --quiet && exit 0
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update UI snapshots'
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - if: env.sha
+          git -c core.hooksPath=/dev/null -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update UI snapshots'
+          echo "committed=true" >> "$GITHUB_ENV"
+      - if: env.committed || needs.merge.outputs.merged
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          if [ -n "$committed" ]; then
+            git -c core.hooksPath=/dev/null push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          fi
+          sha=$(git rev-parse HEAD)
           for _ in $(seq 30); do
             run=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$sha" --event pull_request --json databaseId,conclusion --jq '.[] | select(.conclusion == "action_required") | .databaseId')
             [ -n "$run" ] && break
