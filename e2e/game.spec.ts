@@ -29,10 +29,10 @@ test('an English guess names its street when it is the first thing typed', async
 	await page.goto('/');
 	const box = page.getByLabel('שם רחוב');
 	const score = page.getByRole('status');
-	await expect(score).toHaveText('0 ק״מ, 0% מהעיר, 0 מתוך 2,474 רחובות');
+	await expect(score).toHaveText('0 ק״מ, 0% מהעיר, 0 מתוך 2,473 רחובות');
 	await box.fill('Dizengoff');
 	await box.press('Enter');
-	await expect(score).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	await expect(score).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,473 רחובות');
 	await expect(page.getByText('דיזנגוף · ')).toBeVisible();
 });
 
