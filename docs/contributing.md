@@ -1,0 +1,41 @@
+# Contributing
+
+## Snapshot pictures
+
+- `e2e/snapshots.spec.ts` compares a screenshot of each game state, and of the map on the real city, with the approved pictures in `e2e/snapshots.spec.ts-snapshots/`. Only Linux compares them; on a Mac the test walks every state but skips the comparison.
+- A pull request that changes how anything looks updates the pictures of every state whose look changed and adds snapshot tests for new states. Pictures come only from GitHub's runner, never from a developer's computer.
+- To retake them: push the branch, open the pull request, run `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"`, then `git pull` when it finishes.
+- The workflow first merges `main` into the branch, taking `main`'s pictures where both changed one. If another file conflicts it pushes nothing and lists the files under "merge main by hand": merge `main` yourself, push, and run it again. It refuses `main` and any branch without an open pull request.
+- A failed End-to-end part uploads the expected, actual and difference pictures as the `snapshot-differences-<part>` artifact of the run.
+
+## Speed check
+
+`npm run test:speed` fails when:
+
+- Lighthouse, at phone settings, scores accessibility or best practices below 95, or largest contentful paint is above 2.5 s;
+- with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or over 360 ms of script time;
+- a reveal takes over 350 ms of script time, or a language switch over 150 ms.
+
+The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`.
+
+## Agents and the browser
+
+`playwright.config.ts` refuses to start in an agent's shell (`CLAUDECODE` set) unless it runs on a GitHub runner (`GITHUB_ACTIONS` set) or the shared lock `/tmp/geo-games-browser.lock` is held. Agents run browser tests on GitHub. A person at a terminal is not affected.
+
+## Lint
+
+- `npm ci` points git's `core.hooksPath` at `.githooks/`; the pre-commit hook runs the checks on staged files.
+- The comment check is `tools/no-comments.ts` for TypeScript, JavaScript, Svelte and CSS, and `data/no_comments.py` for Python.
+- Our own oxlint rules live in `tools/oxlint/local/`, each with a test. `tools/oxlint/anti-slop/` is copied byte-identical from [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop); do not edit it.
+
+## Data edits
+
+- Landmarks: edit `data/landmarks.csv` (id, Hebrew and English label, latitude, longitude, the `https` source it was checked against, `true` for a place of grief that is never part of the game, and the gate: Hebrew street names, separated by `|`, whose naming shows the label). Then run `uv run python places.py`.
+- English names: edit `data/english_overrides.csv` (street code, Hebrew name, English name). Each line adds a name; one starting with `-` drops that municipal English name. Then run `uv run python clean.py`, and `places.py` after it.
+- Commit the rebuilt files in `static/` with the change.
+
+## Deploy and the page
+
+- The Deploy job needs the repository secrets `CLOUDFLARE_API_TOKEN` (permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. Without them it passes with a "Not deployed" notice.
+- A new external host the page loads from must be added to `csp` in `vite.config.ts`. The frame policy is in `static/_headers`.
+- Cloudflare Web Analytics counts views on the live site only, once `beaconToken` in `src/lib/visits.ts` holds the site token. It sets no cookies and stores nothing in the browser.
