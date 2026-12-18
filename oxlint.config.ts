@@ -28,6 +28,9 @@ export default defineConfig({
 		'anti-slop/no-unknown-returns': 'error',
 		'anti-slop/no-unknown-type-aliases': 'error'
 	},
-	overrides: [{ files: ['tools/oxlint/**/*.spec.ts'], rules: { 'vitest/valid-title': 'off' } }],
+	overrides: [
+		{ files: ['tools/oxlint/**/*.spec.ts'], rules: { 'vitest/valid-title': 'off' } },
+		{ files: ['speed/speed.spec.ts'], rules: { 'no-await-in-loop': 'off' } }
+	],
 	ignorePatterns: ['data', 'tools/oxlint/anti-slop']
 });
