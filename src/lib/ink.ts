@@ -99,7 +99,7 @@ const markLayers = (tokens: MapTokens): LayerSpecification[] => [
 				['get', 'drawing'],
 				['case', ['get', 'known'], '-ink', '-pencil']
 			],
-			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 14, 0.85, 16, 1],
+			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 0.9, 16, 1.1],
 			'symbol-sort-key': ['case', ['get', 'first'], 0, 1],
 			'text-field': ['step', ['zoom'], '', 12.5, ['get', 'label']],
 			'text-font': [labelFont],
