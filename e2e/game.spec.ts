@@ -1,46 +1,46 @@
 import { expect, test } from '@playwright/test';
 
-test('naming a street raises the count', async ({ page }) => {
+test('naming streets raises the score and a wrong guess clears the box', async ({ page }) => {
 	await page.goto('/');
 	const box = page.getByLabel('שם רחוב');
-	const count = page.getByRole('status');
-	await expect(count).toHaveText('רחובות שנמצאו: 0');
+	const score = page.getByRole('status');
+	await expect(score).toHaveText('0 ק״מ, 0% מהעיר, 0 מתוך 2,474 רחובות');
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
-	await expect(count).toHaveText('רחובות שנמצאו: 1');
+	await expect(score).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
 	await expect(page.getByText('דיזנגוף · ')).toBeVisible();
 	await box.fill('שדרות רוטשילד');
 	await box.press('Enter');
-	await expect(count).toHaveText('רחובות שנמצאו: 2');
+	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,474 רחובות');
 	await box.fill('רחוב דיזנגוף');
 	await box.press('Enter');
 	await expect(page.getByText('כבר מצאתם את דיזנגוף')).toBeVisible();
-	await expect(count).toHaveText('רחובות שנמצאו: 2');
+	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,474 רחובות');
 	await box.fill('אין רחוב כזה');
 	await box.press('Enter');
 	await expect(page.getByText('אין רחוב בשם הזה')).toBeVisible();
 	await expect(box).toHaveValue('');
 	await expect(box).toBeFocused();
-	await expect(count).toHaveText('רחובות שנמצאו: 2');
+	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,474 רחובות');
 });
 
 test('named streets are still named after a reload', async ({ page }) => {
 	await page.goto('/');
 	const box = page.getByLabel('שם רחוב');
 	const count = page.getByRole('status');
-	await expect(count).toHaveText('רחובות שנמצאו: 0');
+	await expect(count).toHaveText('0 ק״מ, 0% מהעיר, 0 מתוך 2,474 רחובות');
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
-	await expect(count).toHaveText('רחובות שנמצאו: 1');
+	await expect(count).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
 	await page.reload();
 	await expect(page.locator('canvas')).toBeVisible();
-	await expect(count).toHaveText('רחובות שנמצאו: 1');
+	await expect(count).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
-	await expect(count).toHaveText('רחובות שנמצאו: 1');
+	await expect(count).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
 	await box.fill('אלנבי');
 	await box.press('Enter');
-	await expect(count).toHaveText('רחובות שנמצאו: 2');
+	await expect(count).toHaveText('4.8 ק״מ, 0.6% מהעיר, 2 מתוך 2,474 רחובות');
 });
 
 test('the game runs without saving when browser storage throws', async ({ page }) => {
@@ -57,10 +57,10 @@ test('the game runs without saving when browser storage throws', async ({ page }
 	await expect(page.locator('canvas')).toBeVisible();
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
-	await expect(count).toHaveText('רחובות שנמצאו: 1');
+	await expect(count).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
 	await page.reload();
 	await expect(page.locator('canvas')).toBeVisible();
-	await expect(count).toHaveText('רחובות שנמצאו: 0');
+	await expect(count).toHaveText('0 ק״מ, 0% מהעיר, 0 מתוך 2,474 רחובות');
 });
 
 test('the data credit shows and the visit is not counted off the live site', async ({

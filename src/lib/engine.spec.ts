@@ -1,12 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import sample from './sample-streets.json';
-import { guess, loadProgress, matcher, newProgress, saveProgress } from './engine';
+import { guess, loadProgress, matcher, newProgress, saveProgress, score } from './engine';
 import type { StreetFile } from './streets';
 
 const file = sample as StreetFile;
 const lookup = matcher(file);
 
-const named = (...texts: string[]) =>
+const play = (...texts: string[]) =>
 	texts.reduce((progress, text) => guess(lookup, progress, text).progress, newProgress());
 
 test('an exact Hebrew name names that street', () => {
@@ -78,7 +79,7 @@ test('a name shared by several streets names and counts all of them', () => {
 });
 
 test('a name that matches nothing changes nothing', () => {
-	const before = named('אלנבי');
+	const before = play('אלנבי');
 	const result = guess(lookup, before, 'אין רחוב כזה');
 	expect(result.matched).toEqual([]);
 	expect(result.added).toEqual([]);
@@ -90,15 +91,68 @@ test('an empty guess names nothing', () => {
 });
 
 test('each named street raises the count by one', () => {
-	expect(named('דיזנגוף', 'אלנבי', 'רוטשילד').named).toHaveLength(3);
+	expect(play('דיזנגוף', 'אלנבי', 'רוטשילד').named).toHaveLength(3);
 });
 
 test('naming a street again matches it but adds nothing', () => {
-	const once = named('אלנבי');
+	const once = play('אלנבי');
 	const twice = guess(lookup, once, 'רחוב אלנבי');
 	expect(twice.matched).toEqual([104]);
 	expect(twice.added).toEqual([]);
 	expect(twice.progress).toEqual(once);
+});
+
+test('a new game scores nothing out of every scored street', () => {
+	expect(score(file, newProgress())).toEqual({ km: 0, percent: 0, named: 0, total: 8 });
+});
+
+test('each guess adds its street to kilometres, percent and count', () => {
+	const first = score(file, play('דיזנגוף'));
+	expect(first.km).toBeCloseTo(2.3);
+	expect(first.percent).toBeCloseTo((2.3 / 12.3) * 100);
+	expect(first.named).toBe(1);
+	const second = score(file, play('דיזנגוף', 'אלנבי', 'דיזנגוף'));
+	expect(second.km).toBeCloseTo(3.8);
+	expect(second.percent).toBeCloseTo((3.8 / 12.3) * 100);
+	expect(second.named).toBe(2);
+	expect(second.total).toBe(8);
+});
+
+test('an unscored street lights up but scores nothing', () => {
+	const progress = play('בן יהודה');
+	expect(progress.named).toEqual([102, 106]);
+	const result = score(file, progress);
+	expect(result.km).toBeCloseTo(2.3);
+	expect(result.named).toBe(1);
+});
+
+test('naming every scored street is exactly 100 percent', () => {
+	const result = score(
+		file,
+		play('דיזנגוף', 'בן יהודה', 'אבן גבירול', 'אלנבי', 'רוטשילד', '355', "ז'בוטינסקי", 'רמב"ם')
+	);
+	expect(result.percent).toBe(100);
+	expect(result.named).toBe(8);
+	expect(result.km).toBeCloseTo(12.3);
+});
+
+const city: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+
+test('the real street file adds up to its own totals', () => {
+	const result = score(city, { named: city.streets.map((street) => street.code) });
+	expect(result.named).toBe(city.streetCount);
+	expect(result.km).toBeCloseTo(city.totalKm, 2);
+	expect(result.percent).toBe(100);
+});
+
+test('the real city with its shortest street missing stays under 100 percent', () => {
+	const shortest = city.streets
+		.filter((street) => !street.unscored)
+		.toSorted((a, b) => a.km - b.km)[0];
+	const named = city.streets.filter((street) => street !== shortest).map((street) => street.code);
+	const result = score(city, { named });
+	expect(result.named).toBe(city.streetCount - 1);
+	expect(result.percent).toBeLessThan(100);
 });
 
 test('saved progress restores the same named streets', () => {

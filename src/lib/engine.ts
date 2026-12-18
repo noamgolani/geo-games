@@ -41,6 +41,17 @@ export const guess = (lookup: Matcher, progress: Progress, text: string): GuessR
 	return { progress: { named: [...progress.named, ...added] }, matched, added };
 };
 
+export type Score = { km: number; percent: number; named: number; total: number };
+
+export const score = (file: StreetFile, progress: Progress): Score => {
+	const named = new Set(progress.named);
+	const scored = file.streets.filter((street) => !street.unscored && named.has(street.code));
+	const km = scored.reduce((sum, street) => sum + street.km, 0);
+	const total = file.streetCount;
+	const percent = scored.length === total ? 100 : (km / file.totalKm) * 100;
+	return { km, percent, named: scored.length, total };
+};
+
 export const saveProgress = (progress: Progress): string => JSON.stringify(progress);
 
 export const loadProgress = (file: StreetFile, saved: string | null): Progress => {

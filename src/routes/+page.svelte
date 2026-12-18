@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
-	import { guess, loadProgress, matcher, newProgress, saveProgress } from '#lib/engine.ts';
+	import { guess, loadProgress, matcher, newProgress, saveProgress, score } from '#lib/engine.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import type { Street, StreetFile } from '#lib/streets.ts';
 	import { beaconToken, countsVisit } from '#lib/visits.ts';
@@ -14,6 +14,17 @@
 	let focus: number[] = $state.raw([]);
 	let box: HTMLInputElement | undefined = $state();
 	const lookup = $derived(file && matcher(file));
+
+	const rounding = {
+		maximumFractionDigits: 1,
+		maximumSignificantDigits: 1,
+		roundingPriority: 'morePrecision',
+		roundingMode: 'trunc'
+	} as const;
+	const km = new Intl.NumberFormat('he', { ...rounding, style: 'unit', unit: 'kilometer' });
+	const percent = new Intl.NumberFormat('he', { ...rounding, style: 'unit', unit: 'percent' });
+	const count = new Intl.NumberFormat('he');
+	const tally = $derived(file && score(file, progress));
 
 	const storageKey = 'geo-games:progress';
 
@@ -65,7 +76,7 @@
 		}
 		text = '';
 		progress = result.progress;
-		save();
+		if (result.added.length > 0) save();
 		found = file.streets.filter((street) => result.matched.includes(street.code));
 		said = result.added.length === 0 ? 'again' : 'found';
 		focus = result.matched;
@@ -94,10 +105,15 @@
 				כבר מצאתם את <bdi>{found[0].he}</bdi>
 			{:else if said === 'found'}
 				<bdi>{found[0].he}</bdi>{found.length > 1 ? ` ועוד ${found.length - 1}` : ''} ·
-				{found.reduce((km, street) => km + street.km, 0).toFixed(1)} ק״מ
+				{found.reduce((sum, street) => sum + street.km, 0).toFixed(1)} ק״מ
 			{/if}
 		</p>
-		<output for="guess" aria-live="polite">רחובות שנמצאו: {progress.named.length}</output>
+		<output for="guess" aria-live="polite">
+			{#if tally}
+				{km.format(tally.km)}, {percent.format(tally.percent)} מהעיר, {count.format(tally.named)} מתוך
+				{count.format(tally.total)} רחובות
+			{/if}
+		</output>
 	</form>
 	{#if file}
 		<StreetMap {file} named={progress.named} {focus} />
