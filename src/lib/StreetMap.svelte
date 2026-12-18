@@ -7,6 +7,7 @@
 	let { file, named }: { file: StreetFile; named: number[] } = $props();
 
 	let map: Map | undefined = $state.raw();
+	let busy = $state(true);
 
 	const lineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5];
 
@@ -70,6 +71,8 @@
 			});
 			created.touchZoomRotate.disableRotation();
 			created.once('load', () => (map = created));
+			created.on('render', () => (busy = true));
+			created.on('idle', () => (busy = false));
 		};
 		void load();
 		return () => {
@@ -84,7 +87,7 @@
 	});
 </script>
 
-<div class="map" {@attach mount}></div>
+<div class="map" aria-busy={busy} {@attach mount}></div>
 
 <style>
 	.map {
