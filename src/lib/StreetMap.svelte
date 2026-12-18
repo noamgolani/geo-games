@@ -1,13 +1,16 @@
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-	import type { Map, StyleSpecification } from 'maplibre-gl';
+	import type { ExpressionSpecification, Map, StyleSpecification } from 'maplibre-gl';
 	import { t } from './language.svelte.ts';
 	import type { StreetFile } from './streets';
 
 	let { file, named }: { file: StreetFile; named: number[] } = $props();
 
 	let map: Map | undefined = $state.raw();
+	let busy = $state(true);
+
+	const lineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5];
 
 	const style = (): StyleSpecification => ({
 		version: 8,
@@ -32,14 +35,17 @@
 				type: 'line',
 				source: 'streets',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
+				paint: { 'line-width': lineWidth, 'line-color': '#a3a3a0' }
+			},
+			{
+				id: 'named-streets',
+				type: 'line',
+				source: 'streets',
+				layout: { 'line-cap': 'round', 'line-join': 'round' },
 				paint: {
-					'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5],
-					'line-color': [
-						'case',
-						['boolean', ['feature-state', 'named'], false],
-						'#e8590c',
-						'#a3a3a0'
-					]
+					'line-width': lineWidth,
+					'line-color': '#e8590c',
+					'line-opacity': ['case', ['boolean', ['feature-state', 'named'], false], 1, 0]
 				}
 			}
 		]
@@ -67,6 +73,8 @@
 			});
 			created.touchZoomRotate.disableRotation();
 			created.once('load', () => (map = created));
+			created.on('render', () => (busy = true));
+			created.on('idle', () => (busy = false));
 		};
 		void load();
 		return () => {
@@ -85,7 +93,7 @@
 	});
 </script>
 
-<div class="map" {@attach mount}></div>
+<div class="map" aria-busy={busy} {@attach mount}></div>
 
 <style>
 	.map {

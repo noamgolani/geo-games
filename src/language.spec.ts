@@ -6,8 +6,7 @@ const script = readFileSync('static/language.js', 'utf8');
 
 const firstPaint = (languages: string[], stored?: Map<string, string>) => {
 	const document = {
-		documentElement: { lang: 'he', dataset: { note: 'open' } },
-		body: { dir: 'rtl' }
+		documentElement: { lang: 'he', dir: 'rtl', dataset: { note: 'open' } }
 	};
 	const context = { document, navigator: { languages } };
 	Object.defineProperty(context, 'localStorage', {
@@ -17,7 +16,11 @@ const firstPaint = (languages: string[], stored?: Map<string, string>) => {
 		}
 	});
 	runInNewContext(script, context);
-	return [document.documentElement.lang, document.body.dir, document.documentElement.dataset.note];
+	return [
+		document.documentElement.lang,
+		document.documentElement.dir,
+		document.documentElement.dataset.note
+	];
 };
 
 test('a Hebrew browser opens in Hebrew, right to left', () => {

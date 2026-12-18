@@ -7,7 +7,8 @@ export const he = {
 	other_language: 'English',
 	how_to_play:
 		'הקלידו שם של רחוב בתל אביב-יפו, בעברית או באנגלית. כל רחוב שתמצאו יידלק על המפה. אין שעון ואין עונש על טעות.',
-	how_to_play_dismiss: 'הבנתי'
+	how_to_play_dismiss: 'הבנתי',
+	data_credit: 'נתונים: עיריית תל אביב-יפו'
 };
 
 export const en: typeof he = {
@@ -19,5 +20,6 @@ export const en: typeof he = {
 	other_language: 'עברית',
 	how_to_play:
 		'Type any street in Tel Aviv-Yafo, in Hebrew or English. Every street you name lights up on the map. No clock, no penalty for a wrong guess.',
-	how_to_play_dismiss: 'Got it'
+	how_to_play_dismiss: 'Got it',
+	data_credit: 'Data: Tel Aviv-Yafo Municipality'
 };

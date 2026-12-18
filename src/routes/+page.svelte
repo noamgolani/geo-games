@@ -2,11 +2,12 @@
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
 	import { guess, newProgress } from '#lib/engine.ts';
-	import { remember, switchLanguage, t } from '#lib/language.svelte.ts';
+	import { remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import { en, he } from '#lib/strings.ts';
 	import type { StreetFile } from '#lib/streets.ts';
 	import Text from '#lib/Text.svelte';
+	import { beaconToken, countsVisit } from '#lib/visits.ts';
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
@@ -14,6 +15,13 @@
 	let box: HTMLInputElement | undefined;
 
 	onMount(async () => {
+		start();
+		if (countsVisit(location.hostname, beaconToken)) {
+			const beacon = document.createElement('script');
+			beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+			beacon.dataset.cfBeacon = JSON.stringify({ token: beaconToken });
+			document.body.append(beacon);
+		}
 		const response = await fetch(asset('streets.json'));
 		file = await response.json();
 	});
@@ -42,9 +50,8 @@
 	<header>
 		<h1><Text of={(s) => s.title} /></h1>
 		<button type="button" onclick={switchLanguage}>
-			<span data-ui="he" lang="en">{he.other_language}</span><span data-ui="en" lang="he">
-				{en.other_language}
-			</span>
+			{#if showing('he')}<span data-ui="he" lang="en">{he.other_language}</span>{/if}
+			{#if showing('en')}<span data-ui="en" lang="he">{en.other_language}</span>{/if}
 		</button>
 	</header>
 	<form onsubmit={submit}>
@@ -67,13 +74,16 @@
 			<Text of={(s) => s.found(progress.named.length)} />
 		</output>
 	</form>
-	{#if file}
-		<StreetMap {file} named={progress.named} />
-	{/if}
-	<aside class="note">
-		<p><Text of={(s) => s.how_to_play} /></p>
-		<button type="button" onclick={dismiss}><Text of={(s) => s.how_to_play_dismiss} /></button>
-	</aside>
+	<div class="play">
+		{#if file}
+			<StreetMap {file} named={progress.named} />
+		{/if}
+		<aside class="note">
+			<p><Text of={(s) => s.how_to_play} /></p>
+			<button type="button" onclick={dismiss}><Text of={(s) => s.how_to_play_dismiss} /></button>
+		</aside>
+	</div>
+	<small><Text of={(s) => s.data_credit} /></small>
 </main>
 
 <style>
@@ -87,7 +97,6 @@
 	}
 
 	main {
-		position: relative;
 		display: flex;
 		flex-direction: column;
 		block-size: 100dvh;
@@ -148,12 +157,20 @@
 		inset-inline-start: calc(0.5rem + 2px);
 		display: flex;
 		align-items: center;
-		color: GrayText;
+		color: #5c574d;
 		pointer-events: none;
 	}
 
 	input:not(:placeholder-shown) + .hint {
 		display: none;
+	}
+
+	.play {
+		position: relative;
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-block-size: 0;
 	}
 
 	.note {
@@ -171,5 +188,11 @@
 
 	.note p {
 		margin: 0;
+	}
+
+	small {
+		margin-block-start: auto;
+		padding: 0.25rem 0.75rem;
+		font-size: 0.75rem;
 	}
 </style>

@@ -15,6 +15,6 @@
 				? 'he'
 				: 'en';
 	document.documentElement.lang = language;
-	document.body.dir = language === 'he' ? 'rtl' : 'ltr';
+	document.documentElement.dir = language === 'he' ? 'rtl' : 'ltr';
 	if (note === 'dismissed') document.documentElement.dataset.note = 'dismissed';
 }
