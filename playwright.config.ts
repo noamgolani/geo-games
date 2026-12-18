@@ -8,8 +8,7 @@ export default defineConfig({
 		{
 			name: 'e2e',
 			testDir: 'e2e',
-			snapshotPathTemplate:
-				'{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-snapshotSuffix}{ext}'
+			snapshotPathTemplate: '{testDir}/{testFileName}-snapshots/{arg}{-snapshotSuffix}{ext}'
 		},
 		{ name: 'speed', testDir: 'speed' }
 	],
