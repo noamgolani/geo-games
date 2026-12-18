@@ -22,6 +22,6 @@ export const remember = (key: string, value: string) => {
 export const switchLanguage = () => {
 	shown = shown === 'en' ? 'he' : 'en';
 	document.documentElement.lang = shown;
-	document.documentElement.dir = shown === 'he' ? 'rtl' : 'ltr';
+	document.body.dir = shown === 'he' ? 'rtl' : 'ltr';
 	remember('language', shown);
 };

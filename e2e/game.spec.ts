@@ -31,14 +31,15 @@ test('switching language keeps the count, flips the direction and is remembered'
 	const html = page.locator('html');
 	const count = page.getByRole('status');
 	await expect(html).toHaveAttribute('lang', 'he');
-	await expect(html).toHaveAttribute('dir', 'rtl');
+	await expect(html).not.toHaveAttribute('dir');
+	await expect(page.locator('body')).toHaveAttribute('dir', 'rtl');
 	await page.getByLabel('שם רחוב').fill('דיזנגוף');
 	await page.getByLabel('שם רחוב').press('Enter');
 	await expect(count).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
 	await page.getByRole('button', { name: 'English' }).click();
 	await expect(count).toHaveText('3 km, 0.4% of the city, 1 of 2,474 streets');
 	await expect(html).toHaveAttribute('lang', 'en');
-	await expect(html).toHaveAttribute('dir', 'ltr');
+	await expect(page.locator('body')).toHaveAttribute('dir', 'ltr');
 	await page.getByRole('button', { name: 'Got it' }).click();
 	await expect(page.getByRole('button', { name: 'Got it' })).toBeHidden();
 	await expect(page.getByLabel('Street name')).toBeFocused();
@@ -54,7 +55,7 @@ test.describe('an English browser', () => {
 	test('opens in English, left to right', async ({ page }) => {
 		await page.goto('/');
 		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-		await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+		await expect(page.locator('body')).toHaveAttribute('dir', 'ltr');
 		await expect(page.getByRole('heading')).toHaveText('Tel Aviv by heart');
 		await expect(page.getByRole('status')).toHaveText('0 km, 0% of the city, 0 of 2,474 streets');
 	});
