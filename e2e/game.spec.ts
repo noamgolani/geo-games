@@ -8,7 +8,13 @@ test('naming a street raises the count', async ({ page }) => {
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
 	await expect(count).toHaveText('רחובות שנמצאו: 1');
+	await box.fill('שדרות רוטשילד');
+	await box.press('Enter');
+	await expect(count).toHaveText('רחובות שנמצאו: 2');
 	await box.fill('אין רחוב כזה');
 	await box.press('Enter');
-	await expect(count).toHaveText('רחובות שנמצאו: 1');
+	await expect(page.getByText('לא נמצא')).toBeVisible();
+	await expect(box).toHaveValue('');
+	await expect(box).toBeFocused();
+	await expect(count).toHaveText('רחובות שנמצאו: 2');
 });

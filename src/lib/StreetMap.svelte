@@ -2,11 +2,34 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import type { Map, StyleSpecification } from 'maplibre-gl';
-	import type { StreetFile } from './streets';
+	import type { Street, StreetFile } from './streets';
 
-	let { file, named }: { file: StreetFile; named: number[] } = $props();
+	let { file, named, focus }: { file: StreetFile; named: number[]; focus: number[] } = $props();
 
 	let map: Map | undefined = $state.raw();
+	const painted = new Set<number>();
+	let flashing: number[] = [];
+
+	const bounds = (streets: Street[]): [number, number, number, number] => {
+		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
+		for (const street of streets)
+			for (const line of street.lines)
+				for (const [lng, lat] of line) {
+					west = Math.min(west, lng);
+					south = Math.min(south, lat);
+					east = Math.max(east, lng);
+					north = Math.max(north, lat);
+				}
+		return [west, south, east, north];
+	};
+
+	const flash = (target: Map, codes: number[]) => {
+		for (const code of flashing)
+			target.setFeatureState({ source: 'streets', id: code }, { flash: false });
+		for (const code of codes)
+			target.setFeatureState({ source: 'streets', id: code }, { flash: true });
+		flashing = codes;
+	};
 
 	const style = (): StyleSpecification => ({
 		version: 8,
@@ -32,7 +55,15 @@
 				source: 'streets',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
 				paint: {
-					'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5],
+					'line-width': [
+						'interpolate',
+						['linear'],
+						['zoom'],
+						11,
+						['case', ['boolean', ['feature-state', 'flash'], false], 4, 1.5],
+						16,
+						['case', ['boolean', ['feature-state', 'flash'], false], 12, 5]
+					],
 					'line-color': [
 						'case',
 						['boolean', ['feature-state', 'named'], false],
@@ -48,15 +79,12 @@
 		let created: Map | undefined;
 		let removed = false;
 		const load = async () => {
-			const { Map, LngLatBounds, setWorkerUrl } = await import('maplibre-gl');
+			const { Map, setWorkerUrl } = await import('maplibre-gl');
 			if (removed) return;
 			setWorkerUrl(workerUrl);
-			const bounds = new LngLatBounds();
-			for (const street of file.streets)
-				for (const line of street.lines) for (const point of line) bounds.extend(point);
 			created = new Map({
 				container,
-				bounds,
+				bounds: bounds(file.streets),
 				fitBoundsOptions: { padding: 24 },
 				dragRotate: false,
 				touchPitch: false,
@@ -75,7 +103,23 @@
 
 	$effect(() => {
 		if (!map) return;
-		for (const code of named) map.setFeatureState({ source: 'streets', id: code }, { named: true });
+		for (const code of named)
+			if (!painted.has(code)) {
+				map.setFeatureState({ source: 'streets', id: code }, { named: true });
+				painted.add(code);
+			}
+	});
+
+	$effect(() => {
+		if (!map || focus.length === 0) return;
+		const codes = focus;
+		map.fitBounds(bounds(file.streets.filter((street) => codes.includes(street.code))), {
+			padding: 48,
+			maxZoom: 16
+		});
+		flash(map, codes);
+		const timer = setTimeout(flash, 1000, map, []);
+		return () => clearTimeout(timer);
 	});
 </script>
 
