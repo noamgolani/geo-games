@@ -84,7 +84,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --only-shell chromium
-      - run: npm run test:e2e -- --update-snapshots
+      - run: npm run test:e2e -- --update-snapshots=changed e2e/snapshots.spec.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: pictures
@@ -100,6 +100,7 @@ jobs:
     permissions:
       contents: write
       actions: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -130,6 +131,8 @@ jobs:
           done
           if [ -n "$run" ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run/approve"
+          elif [ "$(gh pr view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
+            echo "::notice::The pull request is a draft, so no checks run is started; marking it ready starts the full run."
           else
             echo "::notice::GitHub held no Checks run for $sha, so this starts one on $GITHUB_REF_NAME."
             gh workflow run checks.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
