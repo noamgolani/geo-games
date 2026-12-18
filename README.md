@@ -23,6 +23,7 @@ npm run check
 npm run lint
 npm test
 npm run test:e2e
+npm run test:speed
 ```
 
 - `npm ci` installs the dependencies.
@@ -33,6 +34,7 @@ npm run test:e2e
 - `npm run lint` runs oxlint, the prettier format check, stylelint and the comment check.
 - `npm test` runs the unit tests with vitest.
 - `npm run test:e2e` builds the site and runs the Playwright end-to-end test against it, in Chromium at phone size.
+- `npm run test:speed` builds the site and runs the speed checks against it, in `speed/speed.spec.ts`. Lighthouse loads the page at phone settings with its default mobile throttling, and fails below a score of 90 for performance, 95 for accessibility or 95 for best practices, or above 200 ms total blocking time or 2.5 s largest contentful paint. Then, with the processor slowed 4x, a guess on the full street file fails if the score takes over 100 ms to update after Enter, or if any task during it runs over 200 ms. The Lighthouse report is written to `test-results/`. Numbers on your machine differ from those on GitHub's runner, which decide.
 
 ## Data step
 
@@ -52,7 +54,7 @@ uv run python no_comments.py
 
 ## How changes are checked
 
-- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`). A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
+- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`), End-to-end (`npm run test:e2e`) and Speed (`npm run test:speed`). Speed saves its `test-results/` folder, with the Lighthouse report, as the `speed-report` artifact of the run, kept for 7 days. A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
 - **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint, stylelint and the comment checks on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
 - **Custom lint rules**: our own oxlint rules live in `tools/oxlint/local/`, each with a test next to it. The first one, `no-dollar-lib`, rejects imports from `$lib` in favour of `#lib/…`.
 - **Anti-slop lint rules**: twelve third-party oxlint rules that reject low-evidence TypeScript, such as `unknown` parameters, chained type assertions and module mocking. Their source is copied byte-identical from [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) into `tools/oxlint/anti-slop/` and is not edited; lint, prettier, the comment check and the type check skip that folder. The rules are switched on in `oxlint.config.ts`.

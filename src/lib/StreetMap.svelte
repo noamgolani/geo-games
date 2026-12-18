@@ -79,7 +79,7 @@
 	});
 </script>
 
-<div class="map" {@attach mount}></div>
+<div class="map" aria-busy={!map} {@attach mount}></div>
 
 <style>
 	.map {
