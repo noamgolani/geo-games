@@ -28,6 +28,7 @@ export const mapTokens = (style: Declarations) => ({
 	unnamedWidth: stops(style, 'street-unnamed-width'),
 	namedWidth: stops(style, 'street-named-width'),
 	revealedWidth: stops(style, 'street-revealed-width'),
+	revealedOpacity: stops(style, 'street-revealed-opacity'),
 	maxZoom: Number(read(style, 'zoom-max')),
 	panMarginKm: Number(read(style, 'pan-margin-km')),
 	ease: read(style, 'ease'),

@@ -48,3 +48,12 @@ test('only named streets carry labels; the other symbols are the landmark marks'
 		['marks', 'marks']
 	]);
 });
+
+test('after the reveal the missed streets recede at whole-city zoom so the named ink stays darkest', () => {
+	expect(paint('revealed')?.['line-opacity' as never]).toEqual(
+		byZoom([
+			[11, 0.45],
+			[13.5, 1]
+		])
+	);
+});

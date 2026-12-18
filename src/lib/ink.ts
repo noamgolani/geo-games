@@ -130,6 +130,7 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 		paint: {
 			'line-color': tokens.revealed,
 			'line-width': byZoom(tokens.revealedWidth),
+			'line-opacity': byZoom(tokens.revealedOpacity),
 			'line-dasharray': [3, 2]
 		}
 	},
