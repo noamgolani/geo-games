@@ -23,6 +23,8 @@ export const mapTokens = (style: Declarations) => ({
 	inkMuted: read(style, 'ink-muted'),
 	water: read(style, 'water'),
 	coast: read(style, 'coast'),
+	outside: read(style, 'outside'),
+	cityEdge: read(style, 'city-edge'),
 	unnamedWidth: stops(style, 'street-unnamed-width'),
 	namedWidth: stops(style, 'street-named-width'),
 	revealedWidth: stops(style, 'street-revealed-width'),
@@ -35,3 +37,15 @@ export const mapTokens = (style: Declarations) => ({
 });
 
 export type MapTokens = ReturnType<typeof mapTokens>;
+
+export const pictureTokens = (style: Declarations) => ({
+	paper: read(style, 'paper'),
+	unnamed: read(style, 'street-unnamed'),
+	named: read(style, 'street-named'),
+	ink: read(style, 'ink'),
+	muted: read(style, 'ink-muted'),
+	display: read(style, 'font-display'),
+	text: read(style, 'font-text')
+});
+
+export type PictureTokens = ReturnType<typeof pictureTokens>;

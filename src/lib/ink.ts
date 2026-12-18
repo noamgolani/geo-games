@@ -3,8 +3,10 @@ import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-lati
 import type {
 	ExpressionSpecification,
 	FontFacesSpecification,
+	GeoJSONSourceSpecification,
 	LayerSpecification
 } from 'maplibre-gl';
+import type { Street } from './streets';
 import type { MapTokens } from './tokens';
 
 export const wetInk = 1.7;
@@ -64,6 +66,14 @@ export const labelFonts: FontFacesSpecification = {
 
 const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{ id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': tokens.paper } },
+	{ id: 'city', type: 'fill', source: 'city', paint: { 'fill-color': tokens.paper } },
+	{
+		id: 'city-edge',
+		type: 'line',
+		source: 'city',
+		layout: round,
+		paint: { 'line-color': tokens.cityEdge, 'line-width': 1 }
+	},
 	{
 		id: 'water',
 		type: 'line',
@@ -202,3 +212,32 @@ export const cubicBezier = (curve: string) => {
 		return along(y1, y2, (low + high) / 2);
 	};
 };
+
+export const markIcon = (ring: string, paper: string) => {
+	const context = new OffscreenCanvas(32, 32).getContext('2d');
+	if (!context) return;
+	context.fillStyle = paper;
+	context.strokeStyle = ring;
+	context.lineWidth = 2.8;
+	context.beginPath();
+	context.arc(16, 16, 12, 0, 2 * Math.PI);
+	context.fill();
+	context.stroke();
+	context.fillStyle = ring;
+	context.beginPath();
+	context.arc(16, 16, 4, 0, 2 * Math.PI);
+	context.fill();
+	return context.getImageData(0, 0, 32, 32);
+};
+
+export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
+	type: 'FeatureCollection',
+	features: streets.map((street) => ({
+		type: 'Feature',
+		id: street.code,
+		properties: labelled
+			? { he: street.he, unscored: street.unscored ?? false }
+			: { unscored: street.unscored ?? false },
+		geometry: { type: 'MultiLineString', coordinates: street.lines }
+	}))
+});

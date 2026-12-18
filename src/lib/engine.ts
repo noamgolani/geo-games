@@ -1,4 +1,6 @@
 import { consonantNames, guessKeys, hasLatin, secondCheck } from './english';
+
+export { hasLatin } from './english';
 import type { Street, StreetFile } from './streets';
 
 export type Progress = { named: number[]; ended: boolean };

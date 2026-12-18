@@ -4,6 +4,7 @@
 	import { asset } from '$app/paths';
 	import {
 		guess,
+		hasLatin,
 		loadProgress,
 		matcher,
 		type Matcher,
@@ -34,6 +35,13 @@
 	let typing = $state(false);
 
 	const tally = $derived(file && score(file, progress));
+	let sharing:
+		{ preview: string; download: string; text: string; png: File; native: boolean } | undefined =
+		$state();
+	let busy = $state(false);
+	let copied = $state(false);
+	let dialog: HTMLDialogElement | undefined = $state();
+	let shareText: HTMLElement | undefined = $state();
 
 	const storageKey = 'geo-games:progress';
 
@@ -80,7 +88,7 @@
 		progress = loadProgress(loaded, readSaved());
 		lookup = matcher(loaded);
 		file = loaded;
-		(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
+		if (early) apply();
 	});
 
 	const shake = () => {
@@ -96,8 +104,15 @@
 		};
 	};
 
+	let early = false;
+
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
+		early = !file;
+		apply();
+	};
+
+	const apply = () => {
 		if (!file || !lookup || text.trim() === '') return;
 		const result = guess(lookup, progress, text);
 		box?.focus();
@@ -134,6 +149,54 @@
 		remember('note', 'dismissed');
 		box?.focus();
 	};
+
+	const sent = async (png: File, message: string) => {
+		try {
+			await navigator.share({ files: [png], text: message });
+			return true;
+		} catch (error) {
+			return error instanceof DOMException && error.name === 'AbortError';
+		}
+	};
+
+	const share = async () => {
+		if (!file || !tally || sharing || busy) return;
+		busy = true;
+		try {
+			const { picture } = await import('#lib/share.ts');
+			const { km, percent, named } = tally;
+			const message = t().share_text(km, percent, named, location.origin);
+			const rtl = document.documentElement.lang === 'he';
+			const lines = t().share_picture(km, percent, named);
+			const { svg, png } = await picture(file, progress.named, lines, rtl);
+			const native = 'canShare' in navigator && navigator.canShare({ files: [png] });
+			if (native && (await sent(png, message))) return;
+			sharing = { preview: svg, download: URL.createObjectURL(png), text: message, png, native };
+			copied = false;
+			await tick();
+			dialog?.showModal();
+		} finally {
+			busy = false;
+		}
+	};
+
+	const shareAgain = async () => {
+		if (sharing && (await sent(sharing.png, sharing.text))) dialog?.close();
+	};
+
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(sharing?.text ?? '');
+			copied = true;
+		} catch {
+			if (shareText) getSelection()?.selectAllChildren(shareText);
+		}
+	};
+
+	const closed = () => {
+		if (sharing) URL.revokeObjectURL(sharing.download);
+		sharing = undefined;
+	};
 </script>
 
 <svelte:head>
@@ -156,8 +219,10 @@
 					id="guess"
 					bind:this={box}
 					bind:value={text}
-					oninput={() => {
+					oninput={(event) => {
 						if (said === 'missed') said = '';
+						if (hasLatin(event.currentTarget.value))
+							(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
 					}}
 					placeholder=" "
 					dir="auto"
@@ -221,6 +286,16 @@
 			<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
 				<Text of={(s) => s.start_over} />
 			</button>
+			<button
+				type="button"
+				class="primary"
+				onclick={share}
+				disabled={!tally}
+				aria-disabled={busy}
+				aria-busy={busy}
+			>
+				<Text of={(s) => s.share} />
+			</button>
 		</div>
 		<small><Text of={(s) => s.data_credit} /></small>
 	</footer>
@@ -250,6 +325,25 @@
 	<button type="button" autofocus onclick={() => startOverQuestion?.close()}>
 		<Text of={(s) => s.cancel} />
 	</button>
+</dialog>
+
+<dialog bind:this={dialog} onclose={closed} aria-label={t().share}>
+	{#if sharing}
+		<img
+			src={sharing.preview}
+			alt={tally ? t().share_picture(tally.km, tally.percent, tally.named).join(' · ') : ''}
+		/>
+		<p bind:this={shareText} class="text">{sharing.text}</p>
+		<p class="copied" aria-live="polite">{copied ? t().copied : ''}</p>
+		<div class="actions">
+			{#if sharing.native}
+				<button type="button" onclick={shareAgain}>{t().share}</button>
+			{/if}
+			<a href={sharing.download} download="tel-aviv.png">{t().save_picture}</a>
+			<button type="button" onclick={copy}>{t().copy_text}</button>
+			<button type="button" onclick={() => dialog?.close()}>{t().close}</button>
+		</div>
+	{/if}
 </dialog>
 
 <style>
@@ -479,6 +573,11 @@
 		flex: 1 1 auto;
 	}
 
+	.primary {
+		background: var(--ink);
+		color: var(--sheet);
+	}
+
 	.confirm {
 		background: var(--danger);
 		color: var(--sheet);
@@ -587,5 +686,42 @@
 			margin-inline: 0 auto;
 			border-inline-end: var(--border-control);
 		}
+	}
+
+	img {
+		display: block;
+		inline-size: 100%;
+		block-size: auto;
+		max-block-size: 50dvh;
+		object-fit: contain;
+	}
+
+	.text {
+		margin: var(--space-3) 0 0;
+		user-select: text;
+	}
+
+	.copied {
+		min-block-size: var(--space-5);
+		margin: 0;
+		font: var(--type-status);
+	}
+
+	.actions a {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--target);
+		padding-inline: var(--space-4);
+		background: var(--sheet);
+		color: var(--ink);
+		border: var(--border-control);
+		border-radius: var(--radius);
+		font: var(--type-button);
+		text-decoration: none;
+	}
+
+	.actions a:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
 	}
 </style>
