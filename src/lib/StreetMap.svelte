@@ -4,6 +4,7 @@
 	import type {
 		ExpressionSpecification,
 		GeoJSONSource,
+		GeoJSONSourceSpecification,
 		Map,
 		StyleSpecification
 	} from 'maplibre-gl';
@@ -27,7 +28,7 @@
 		return [west, south, east, north];
 	};
 
-	const lines = (streets: Street[]): GeoJSON.FeatureCollection => ({
+	const lines = (streets: Street[]): GeoJSONSourceSpecification['data'] => ({
 		type: 'FeatureCollection',
 		features: streets.map((street) => ({
 			type: 'Feature',
@@ -109,9 +110,15 @@
 		};
 	};
 
+	const lit = new Set<number>();
+
 	$effect(() => {
 		if (!map) return;
-		for (const code of named) map.setFeatureState({ source: 'streets', id: code }, { named: true });
+		for (const code of named) {
+			if (lit.has(code)) continue;
+			lit.add(code);
+			map.setFeatureState({ source: 'streets', id: code }, { named: true });
+		}
 	});
 
 	$effect(() => {

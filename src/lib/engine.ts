@@ -19,6 +19,8 @@ const key = (text: string): string => words(text).join('');
 
 const keys = (street: Street): string[] => [key(street.he)];
 
+const longestSaved = 100_000;
+
 export const newProgress = (): Progress => ({ named: [] });
 
 export const matcher = (file: StreetFile): Matcher => {
@@ -37,4 +39,20 @@ export const guess = (lookup: Matcher, progress: Progress, text: string): GuessR
 	const matched = [...(lookup.get(key(text)) ?? [])];
 	const added = matched.filter((code) => !progress.named.includes(code));
 	return { progress: { named: [...progress.named, ...added] }, matched, added };
+};
+
+export const saveProgress = (progress: Progress): string => JSON.stringify(progress);
+
+export const loadProgress = (file: StreetFile, saved: string | null): Progress => {
+	if (saved === null || saved.length > longestSaved) return newProgress();
+	let parsed: { named?: unknown } | null;
+	try {
+		parsed = JSON.parse(saved);
+	} catch {
+		return newProgress();
+	}
+	const named = parsed?.named;
+	if (!Array.isArray(named)) return newProgress();
+	const codes = new Set(file.streets.map((street) => street.code));
+	return { named: [...new Set(named.filter((code) => codes.has(code)))] };
 };

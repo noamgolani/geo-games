@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
-	import { guess, matcher, newProgress } from '#lib/engine.ts';
+	import { guess, loadProgress, matcher, newProgress, saveProgress } from '#lib/engine.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import type { Street, StreetFile } from '#lib/streets.ts';
 	import { beaconToken, countsVisit } from '#lib/visits.ts';
@@ -15,6 +15,22 @@
 	let box: HTMLInputElement | undefined = $state();
 	const lookup = $derived(file && matcher(file));
 
+	const storageKey = 'geo-games:progress';
+
+	const readSaved = () => {
+		try {
+			return localStorage.getItem(storageKey);
+		} catch {
+			return null;
+		}
+	};
+
+	const save = () => {
+		try {
+			localStorage.setItem(storageKey, saveProgress(progress));
+		} catch {}
+	};
+
 	onMount(async () => {
 		if (countsVisit(location.hostname, beaconToken)) {
 			const beacon = document.createElement('script');
@@ -23,20 +39,33 @@
 			document.body.append(beacon);
 		}
 		const response = await fetch(asset('streets.json'));
-		file = await response.json();
+		const loaded: StreetFile = await response.json();
+		progress = loadProgress(loaded, readSaved());
+		file = loaded;
 	});
+
+	const shake = () => {
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const motion = box?.animate(still ? [] : { translate: ['0', '6px', '-6px', '6px', '0'] }, 320);
+		if (motion)
+			motion.onfinish = () => {
+				if (said === 'missed') text = '';
+			};
+	};
 
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
-		if (!file || !lookup) return;
+		if (!file || !lookup || text.trim() === '') return;
 		const result = guess(lookup, progress, text);
 		box?.focus();
 		if (result.matched.length === 0) {
 			said = 'missed';
+			shake();
 			return;
 		}
 		text = '';
 		progress = result.progress;
+		save();
 		found = file.streets.filter((street) => result.matched.includes(street.code));
 		said = result.added.length === 0 ? 'again' : 'found';
 		focus = result.matched;
@@ -52,9 +81,6 @@
 			bind:value={text}
 			oninput={() => {
 				if (said === 'missed') said = '';
-			}}
-			onanimationend={() => {
-				if (said === 'missed') text = '';
 			}}
 			autocomplete="off"
 			autocapitalize="off"
@@ -122,30 +148,9 @@
 		font-size: 0.75rem;
 	}
 
-	.missed input {
-		animation: shake 320ms;
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.missed input {
 			border: 2px solid #c92a2a;
-			animation-name: hold;
-		}
-	}
-
-	@keyframes shake {
-		25% {
-			translate: 6px;
-		}
-
-		75% {
-			translate: -6px;
-		}
-	}
-
-	@keyframes hold {
-		to {
-			border-color: #c92a2a;
 		}
 	}
 </style>
