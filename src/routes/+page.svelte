@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
-	import { guess, newProgress } from '#lib/engine.ts';
+	import { guess, loadProgress, newProgress, saveProgress } from '#lib/engine.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import type { StreetFile } from '#lib/streets.ts';
 
@@ -9,9 +9,27 @@
 	let progress = $state.raw(newProgress());
 	let text = $state('');
 
+	const storageKey = 'geo-games:progress';
+
+	const readSaved = () => {
+		try {
+			return localStorage.getItem(storageKey);
+		} catch {
+			return null;
+		}
+	};
+
+	const save = () => {
+		try {
+			localStorage.setItem(storageKey, saveProgress(progress));
+		} catch {}
+	};
+
 	onMount(async () => {
 		const response = await fetch(asset('streets.json'));
-		file = await response.json();
+		const loaded: StreetFile = await response.json();
+		progress = loadProgress(loaded, readSaved());
+		file = loaded;
 	});
 
 	const submit = (event: SubmitEvent) => {
@@ -20,6 +38,7 @@
 		const result = guess(file, progress, text);
 		if (result.matched.length === 0) return;
 		progress = result.progress;
+		save();
 		text = '';
 	};
 </script>
