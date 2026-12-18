@@ -25,6 +25,17 @@ test('naming streets raises the score and a wrong guess clears the box', async (
 	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,473 רחובות');
 });
 
+test('an English guess names its street when it is the first thing typed', async ({ page }) => {
+	await page.goto('/');
+	const box = page.getByLabel('שם רחוב');
+	const score = page.getByRole('status');
+	await expect(score).toHaveText('0 ק״מ, 0% מהעיר, 0 מתוך 2,474 רחובות');
+	await box.fill('Dizengoff');
+	await box.press('Enter');
+	await expect(score).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	await expect(page.getByText('דיזנגוף · ')).toBeVisible();
+});
+
 test('switching language keeps the count, flips the direction and is remembered', async ({
 	page
 }) => {

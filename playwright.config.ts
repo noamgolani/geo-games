@@ -16,6 +16,7 @@ export default defineConfig({
 		{
 			name: 'e2e',
 			testDir: 'e2e',
+			fullyParallel: true,
 			snapshotPathTemplate: '{testDir}/{testFileName}-snapshots/{arg}{-snapshotSuffix}{ext}'
 		},
 		{ name: 'speed', testDir: 'speed' }

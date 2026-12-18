@@ -42,7 +42,7 @@ export const zoomAllTheWay = async (page: Page, direction: 'in' | 'out') => {
 		await page.mouse.wheel(0, direction === 'out' ? 1000 : -1000);
 		const now = await camera(page);
 		expect(now.zoom).toBeCloseTo(direction === 'out' ? now.minZoom : now.maxZoom, 3);
-	}).toPass();
+	}).toPass({ intervals: [100] });
 	return settled(page);
 };
 
