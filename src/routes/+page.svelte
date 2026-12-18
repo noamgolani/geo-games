@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { asset } from '$app/paths';
-	import { guess, loadProgress, newProgress, saveProgress, score } from '#lib/engine.ts';
+	import { guess, loadProgress, newProgress, reveal, saveProgress, score } from '#lib/engine.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import type { StreetFile } from '#lib/streets.ts';
 	import { beaconToken, countsVisit } from '#lib/visits.ts';
@@ -9,6 +9,9 @@
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
 	let text = $state('');
+	let revealQuestion: HTMLDialogElement | undefined = $state.raw();
+	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
+	let endedLine: HTMLElement | undefined = $state.raw();
 
 	const rounding = {
 		maximumFractionDigits: 1,
@@ -59,6 +62,20 @@
 		save();
 		text = '';
 	};
+
+	const revealAll = async () => {
+		revealQuestion?.close();
+		progress = reveal(progress);
+		save();
+		await tick();
+		endedLine?.focus();
+	};
+
+	const startOver = () => {
+		startOverQuestion?.close();
+		progress = newProgress();
+		save();
+	};
 </script>
 
 <main>
@@ -79,11 +96,48 @@
 			{/if}
 		</output>
 	</form>
-	{#if file}
-		<StreetMap {file} named={progress.named} />
+	{#if progress.ended}
+		<p class="ended" tabindex="-1" bind:this={endedLine}>
+			המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם
+		</p>
 	{/if}
+	{#if file}
+		<StreetMap {file} named={progress.named} ended={progress.ended} />
+	{/if}
+	<div class="actions">
+		{#if !progress.ended}
+			<button type="button" disabled={!file} onclick={() => revealQuestion?.showModal()}>
+				הצגת כל הרחובות
+			</button>
+		{/if}
+		<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
+			התחלה מחדש
+		</button>
+	</div>
 	<small>נתוני הרחובות: עיריית תל אביב-יפו, GIS, שכבת צירי רחוב</small>
 </main>
+
+<dialog bind:this={revealQuestion} aria-labelledby="reveal-title" aria-describedby="reveal-body">
+	<h2 id="reveal-title">להציג את כל הרחובות?</h2>
+	<p id="reveal-body">המשחק ייגמר, והתוצאה תישאר {count.format(tally?.named ?? 0)} רחובות.</p>
+	<div class="actions">
+		<button type="button" onclick={() => revealQuestion?.close()}>ביטול</button>
+		<button type="button" class="confirm" onclick={revealAll}>להציג ולסיים</button>
+	</div>
+</dialog>
+
+<dialog
+	bind:this={startOverQuestion}
+	aria-labelledby="start-over-title"
+	aria-describedby="start-over-body"
+>
+	<h2 id="start-over-title">להתחיל מחדש?</h2>
+	<p id="start-over-body">כל הרחובות שמצאתם יימחקו.</p>
+	<div class="actions">
+		<button type="button" onclick={() => startOverQuestion?.close()}>ביטול</button>
+		<button type="button" class="confirm" onclick={startOver}>למחוק ולהתחיל</button>
+	</div>
+</dialog>
 
 <style>
 	:global(body) {
@@ -117,8 +171,75 @@
 		flex-basis: 100%;
 	}
 
+	.ended {
+		margin: 0;
+		padding: 0 0.75rem 0.75rem;
+		font-weight: 600;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		padding: 0.75rem 0.75rem 0;
+	}
+
+	button {
+		min-block-size: 3rem;
+		min-inline-size: 3rem;
+		padding: 0.5rem 1rem;
+		font: inherit;
+	}
+
+	.confirm {
+		color: #fff;
+		background: #c8141c;
+		border-color: #c8141c;
+	}
+
+	dialog {
+		max-inline-size: min(24rem, 100vw - 2rem);
+		padding: 1.5rem 1rem;
+		border: 1px solid;
+		border-radius: 2px;
+	}
+
+	dialog::backdrop {
+		background: rgb(235 228 211 / 78%);
+	}
+
+	dialog p {
+		line-height: 1.6;
+	}
+
+	dialog[open] {
+		animation: appear 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+
+	dialog .actions {
+		padding: 0;
+	}
+
+	h2 {
+		margin-block-start: 0;
+		font-size: 1.5rem;
+		font-weight: 500;
+		line-height: 1.2;
+	}
+
+	@keyframes appear {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		dialog[open] {
+			animation: none;
+		}
+	}
+
 	small {
-		margin-block-start: auto;
 		padding: 0.25rem 0.75rem;
 		font-size: 0.75rem;
 	}

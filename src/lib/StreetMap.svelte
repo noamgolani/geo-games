@@ -4,12 +4,21 @@
 	import type { ExpressionSpecification, Map, StyleSpecification } from 'maplibre-gl';
 	import type { StreetFile } from './streets';
 
-	let { file, named }: { file: StreetFile; named: number[] } = $props();
+	let { file, named, ended }: { file: StreetFile; named: number[]; ended: boolean } = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
 
 	const lineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5];
+	const revealedWidth: ExpressionSpecification = [
+		'interpolate',
+		['linear'],
+		['zoom'],
+		11,
+		1,
+		16,
+		3.5
+	];
 
 	const style = (): StyleSpecification => ({
 		version: 8,
@@ -21,7 +30,7 @@
 					features: file.streets.map((street) => ({
 						type: 'Feature',
 						id: street.code,
-						properties: {},
+						properties: street.unscored ? {} : { scored: true },
 						geometry: { type: 'MultiLineString', coordinates: street.lines }
 					}))
 				}
@@ -35,6 +44,14 @@
 				source: 'streets',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
 				paint: { 'line-width': lineWidth, 'line-color': '#a3a3a0' }
+			},
+			{
+				id: 'revealed-streets',
+				type: 'line',
+				source: 'streets',
+				filter: ['has', 'scored'],
+				layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },
+				paint: { 'line-width': revealedWidth, 'line-color': '#d64a36', 'line-dasharray': [3, 2] }
 			},
 			{
 				id: 'named-streets',
@@ -85,11 +102,19 @@
 
 	$effect(() => {
 		if (!map) return;
+		if (named.length < lit.size) {
+			map.removeFeatureState({ source: 'streets' });
+			lit.clear();
+		}
 		for (const code of named) {
 			if (lit.has(code)) continue;
 			lit.add(code);
 			map.setFeatureState({ source: 'streets', id: code }, { named: true });
 		}
+	});
+
+	$effect(() => {
+		map?.setLayoutProperty('revealed-streets', 'visibility', ended ? 'visible' : 'none');
 	});
 </script>
 

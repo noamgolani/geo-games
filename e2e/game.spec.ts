@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test('naming a street raises the score', async ({ page }) => {
 	await page.goto('/');
@@ -64,4 +64,78 @@ test('the data credit shows and the visit is not counted off the live site', asy
 	expect(requests.filter((url) => !url.startsWith('http://localhost:4173/'))).toEqual([]);
 	expect(await page.evaluate(() => document.cookie)).toBe('');
 	expect(await context.cookies()).toEqual([]);
+});
+
+const ended = 'המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם';
+const oneStreet = '3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות';
+const twoStreets = '4.8 ק״מ, 0.6% מהעיר, 2 מתוך 2,474 רחובות';
+
+const guessStreet = async (page: Page, name: string) => {
+	await page.getByLabel('שם רחוב').fill(name);
+	await page.getByLabel('שם רחוב').press('Enter');
+};
+
+test('showing all streets asks first, then ends the run for good', async ({ page }) => {
+	await page.goto('/');
+	const score = page.getByRole('status');
+	const revealButton = page.getByRole('button', { name: 'הצגת כל הרחובות' });
+	const question = page.getByRole('dialog', { name: 'להציג את כל הרחובות?' });
+	await expect(page.locator('canvas')).toBeVisible();
+	await guessStreet(page, 'דיזנגוף');
+	await expect(score).toHaveText(oneStreet);
+
+	await revealButton.click();
+	await expect(question).toHaveAccessibleDescription('המשחק ייגמר, והתוצאה תישאר 1 רחובות.');
+	await expect(question.getByRole('button', { name: 'ביטול' })).toBeFocused();
+	await question.getByRole('button', { name: 'ביטול' }).click();
+	await expect(question).toBeHidden();
+	await revealButton.click();
+	await page.keyboard.press('Escape');
+	await expect(question).toBeHidden();
+	await expect(page.getByText(ended)).toBeHidden();
+	await guessStreet(page, 'אלנבי');
+	await expect(score).toHaveText(twoStreets);
+
+	await revealButton.click();
+	await question.getByRole('button', { name: 'להציג ולסיים' }).click();
+	await expect(page.getByText(ended)).toBeFocused();
+	await expect(revealButton).toBeHidden();
+	await guessStreet(page, 'רוטשילד');
+	await expect(score).toHaveText(twoStreets);
+
+	await page.reload();
+	await expect(page.locator('canvas')).toBeVisible();
+	await expect(score).toHaveText(twoStreets);
+	await expect(page.getByText(ended)).toBeVisible();
+	await expect(revealButton).toBeHidden();
+});
+
+test('starting over asks first, then clears the ended run', async ({ page }) => {
+	await page.goto('/');
+	const score = page.getByRole('status');
+	const startOverButton = page.getByRole('button', { name: 'התחלה מחדש' });
+	const question = page.getByRole('dialog', { name: 'להתחיל מחדש?' });
+	await expect(page.locator('canvas')).toBeVisible();
+	await guessStreet(page, 'דיזנגוף');
+	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+	await page.getByRole('button', { name: 'להציג ולסיים' }).click();
+	await expect(page.getByText(ended)).toBeVisible();
+
+	await startOverButton.click();
+	await expect(question).toHaveAccessibleDescription('כל הרחובות שמצאתם יימחקו.');
+	await question.getByRole('button', { name: 'ביטול' }).click();
+	await expect(question).toBeHidden();
+	await expect(score).toHaveText(oneStreet);
+	await expect(page.getByText(ended)).toBeVisible();
+
+	await startOverButton.click();
+	await question.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
+	await expect(score).toHaveText('0 ק״מ, 0% מהעיר, 0 מתוך 2,474 רחובות');
+	await expect(page.getByText(ended)).toBeHidden();
+	await expect(page.getByRole('button', { name: 'הצגת כל הרחובות' })).toBeVisible();
+	await guessStreet(page, 'אלנבי');
+	await expect(score).toHaveText('1.7 ק״מ, 0.2% מהעיר, 1 מתוך 2,474 רחובות');
+	await page.reload();
+	await expect(score).toHaveText('1.7 ק״מ, 0.2% מהעיר, 1 מתוך 2,474 רחובות');
+	await expect(page.getByText(ended)).toBeHidden();
 });

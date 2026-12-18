@@ -33,3 +33,25 @@ test('after a wrong guess', async ({ page }) => {
 	await expect(page.getByLabel('שם רחוב')).toHaveValue('אין רחוב כזה');
 	await matchesPicture(page, 'wrong-guess.png');
 });
+
+test('asking before showing all streets', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await matchesPicture(page, 'reveal-question.png');
+});
+
+test('asking before starting over', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await matchesPicture(page, 'start-over-question.png');
+});
+
+test('after showing all streets', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+	await page.getByRole('button', { name: 'להציג ולסיים' }).click();
+	await expect(page.getByText('המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם')).toBeFocused();
+	await matchesPicture(page, 'ended.png');
+});

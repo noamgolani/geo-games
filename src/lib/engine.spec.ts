@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import sample from './sample-streets.json';
-import { guess, loadProgress, newProgress, saveProgress, score } from './engine';
+import { guess, loadProgress, newProgress, reveal, saveProgress, score } from './engine';
 import type { StreetFile } from './streets';
 
 const file = sample as StreetFile;
@@ -70,7 +70,7 @@ test('naming every scored street is exactly 100 percent', () => {
 const city: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
 
 test('the real street file adds up to its own totals', () => {
-	const result = score(city, { named: city.streets.map((street) => street.code) });
+	const result = score(city, { named: city.streets.map((street) => street.code), ended: false });
 	expect(result.named).toBe(city.streetCount);
 	expect(result.km).toBeCloseTo(city.totalKm, 2);
 	expect(result.percent).toBe(100);
@@ -81,7 +81,7 @@ test('the real city with its shortest street missing stays under 100 percent', (
 		.filter((street) => !street.unscored)
 		.toSorted((a, b) => a.km - b.km)[0];
 	const named = city.streets.filter((street) => street !== shortest).map((street) => street.code);
-	const result = score(city, { named });
+	const result = score(city, { named, ended: false });
 	expect(result.named).toBe(city.streetCount - 1);
 	expect(result.percent).toBeLessThan(100);
 });
@@ -96,7 +96,7 @@ test('saved progress restores the same named streets', () => {
 
 test('saved progress names streets by code', () => {
 	const progress = guess(file, newProgress(), 'דיזנגוף').progress;
-	expect(JSON.parse(saveProgress(progress))).toEqual({ named: [101] });
+	expect(JSON.parse(saveProgress(progress))).toEqual({ named: [101], ended: false });
 });
 
 test('a saved code that is not in the street file is ignored', () => {
@@ -109,7 +109,10 @@ test('saved codes that are not whole street codes, or repeat, are ignored', () =
 });
 
 test('fields the loader does not know are ignored', () => {
-	expect(loadProgress(file, '{"named":[102],"ended":true}').named).toEqual([102]);
+	expect(loadProgress(file, '{"named":[102],"ended":false,"hints":3}')).toEqual({
+		named: [102],
+		ended: false
+	});
 });
 
 test('missing, broken or foreign saved progress starts a new game', () => {
@@ -131,4 +134,42 @@ test('missing, broken or foreign saved progress starts a new game', () => {
 test('saved progress too long to be real starts a new game', () => {
 	const saved = JSON.stringify({ named: Array.from({ length: 1_000_000 }, () => 101) });
 	expect(loadProgress(file, saved)).toEqual(newProgress());
+});
+
+test('a reveal ends the run and keeps the named streets', () => {
+	const ended = reveal(play('דיזנגוף', 'אלנבי'));
+	expect(ended).toEqual({ named: [101, 104], ended: true });
+});
+
+test('a guess after the reveal matches but changes neither progress nor score', () => {
+	const ended = reveal(play('דיזנגוף'));
+	const result = guess(file, ended, 'אלנבי');
+	expect(result.matched).toEqual([104]);
+	expect(result.progress).toEqual(ended);
+	expect(score(file, result.progress)).toEqual(score(file, ended));
+});
+
+test('an ended run is still ended after saving and loading, with the same score', () => {
+	const ended = reveal(play('דיזנגוף', 'רוטשילד'));
+	const restored = loadProgress(file, saveProgress(ended));
+	expect(restored).toEqual(ended);
+	expect(score(file, restored)).toEqual(score(file, ended));
+});
+
+test('progress saved before runs could end loads as not ended', () => {
+	expect(loadProgress(file, '{"named":[101,104]}')).toEqual({ named: [101, 104], ended: false });
+});
+
+test('only a saved ended of exactly true ends the run', () => {
+	for (const ended of ['"true"', '1', 'null', '{}', '[true]'])
+		expect(loadProgress(file, `{"named":[101],"ended":${ended}}`).ended).toBe(false);
+});
+
+test('starting over after a reveal clears named streets, score and the end', () => {
+	const ended = reveal(play('דיזנגוף', 'אלנבי'));
+	expect(loadProgress(file, saveProgress(ended)).ended).toBe(true);
+	const fresh = newProgress();
+	expect(fresh).toEqual({ named: [], ended: false });
+	expect(score(file, fresh)).toEqual({ km: 0, percent: 0, named: 0, total: 5 });
+	expect(guess(file, fresh, 'אלנבי').progress).toEqual({ named: [104], ended: false });
 });
