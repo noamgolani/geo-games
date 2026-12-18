@@ -232,7 +232,7 @@ test('5 guesses in a row with a 4x slower processor', async ({ browser }, testIn
 		atMost(
 			'Script time, median (ms)',
 			of((run) => run.scriptMs),
-			360,
+			290,
 			true
 		),
 		atMost(
@@ -252,7 +252,7 @@ test('revealing every street with a 4x slower processor', async ({ browser }, te
 	const confirm = page.getByRole('button', { name: 'להציג ולסיים' });
 	const measured = await measure(page, testInfo.outputPath('trace.json'), () => confirm.click());
 	await expect(page.locator('p.ended')).toBeFocused();
-	await verdict('Reveal, 4x slower processor', interaction(350, measured));
+	await verdict('Reveal, 4x slower processor', interaction(250, measured));
 });
 
 test('switching language with a 4x slower processor', async ({ browser }, testInfo) => {
@@ -262,5 +262,5 @@ test('switching language with a 4x slower processor', async ({ browser }, testIn
 		page.getByRole('button', { name: 'English' }).click()
 	);
 	await expect(page.getByLabel('Street name')).toBeVisible();
-	await verdict('Language switch, 4x slower processor', interaction(150, measured));
+	await verdict('Language switch, 4x slower processor', interaction(140, measured));
 });
