@@ -13,5 +13,6 @@ export default defineConfig({
 		'local/no-dollar-lib': 'error',
 		'import/no-unassigned-import': ['error', { allow: ['**/*.css'] }]
 	},
+	overrides: [{ files: ['tools/oxlint/**/*.spec.ts'], rules: { 'vitest/valid-title': 'off' } }],
 	ignorePatterns: ['static', 'data']
 });
