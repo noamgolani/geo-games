@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/tokens.css';
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
 	import { guess, newProgress } from '#lib/engine.ts';
@@ -45,7 +46,9 @@
 <style>
 	:global(body) {
 		margin: 0;
-		font-family: system-ui, sans-serif;
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--type-body);
 	}
 
 	main {
@@ -58,16 +61,27 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
-		padding: 0.75rem;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		border-block-end: var(--border-control);
+		font: var(--type-status);
 	}
 
 	input {
 		flex: 1;
 		min-inline-size: 0;
-		padding: 0.5rem;
-		font: inherit;
-		font-size: 1rem;
+		block-size: var(--field-height);
+		padding-inline: var(--space-4);
+		background: var(--sheet);
+		color: var(--ink);
+		border: var(--border-control);
+		border-radius: var(--radius);
+		font: var(--type-field);
+	}
+
+	input:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
 	}
 
 	output {

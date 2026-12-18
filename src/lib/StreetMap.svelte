@@ -1,17 +1,16 @@
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-	import type { ExpressionSpecification, Map, StyleSpecification } from 'maplibre-gl';
+	import type { Map, StyleSpecification } from 'maplibre-gl';
 	import type { StreetFile } from './streets';
+	import { mapTokens } from './tokens';
 
 	let { file, named }: { file: StreetFile; named: number[] } = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
 
-	const lineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5];
-
-	const style = (): StyleSpecification => ({
+	const style = (tokens: ReturnType<typeof mapTokens>): StyleSpecification => ({
 		version: 8,
 		sources: {
 			streets: {
@@ -28,13 +27,13 @@
 			}
 		},
 		layers: [
-			{ id: 'background', type: 'background', paint: { 'background-color': '#f4f4f2' } },
+			{ id: 'background', type: 'background', paint: { 'background-color': tokens.paper } },
 			{
 				id: 'streets',
 				type: 'line',
 				source: 'streets',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: { 'line-width': lineWidth, 'line-color': '#a3a3a0' }
+				paint: { 'line-width': tokens.unnamedWidth, 'line-color': tokens.unnamed }
 			},
 			{
 				id: 'named-streets',
@@ -42,8 +41,8 @@
 				source: 'streets',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
 				paint: {
-					'line-width': lineWidth,
-					'line-color': '#e8590c',
+					'line-width': tokens.namedWidth,
+					'line-color': tokens.named,
 					'line-opacity': ['case', ['boolean', ['feature-state', 'named'], false], 1, 0]
 				}
 			}
@@ -67,7 +66,7 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
-				style: style()
+				style: style(mapTokens(getComputedStyle(container)))
 			});
 			created.touchZoomRotate.disableRotation();
 			created.once('load', () => (map = created));
