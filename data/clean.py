@@ -11,7 +11,7 @@ from shapely import LineString, MultiLineString, get_parts, line_merge
 RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
 OVERRIDES = Path(__file__).parent / "english_overrides.csv"
-TOLERANCE_METRES = 2
+TOLERANCE_METRES = 0.5
 PAIR_METRES = 20
 PAIR_DEGREES = 10
 STEP_METRES = 5
