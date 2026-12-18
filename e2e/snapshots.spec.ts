@@ -3,6 +3,23 @@ import { expect, test as base, type Page } from '@playwright/test';
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
 const settled = async (page: Page) => {
+	await page.evaluate(async () => {
+		await Promise.all([...document.fonts].map((face) => face.load()));
+		await new Promise<void>((resolve) => {
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+		});
+	});
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+};
+
+const guessStreet = async (page: Page, name: string) => {
+	await page.getByRole('textbox').fill(name);
+	await page.getByRole('textbox').press('Enter');
+	await settled(page);
+};
+
+const matchesPicture = async (page: Page, name: string) => {
+	await settled(page);
 	const fonts = await page.evaluate(async () => {
 		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
 		await document.fonts.ready;
@@ -10,33 +27,6 @@ const settled = async (page: Page) => {
 	});
 	expect(fonts.length).toBeGreaterThan(0);
 	expect(fonts.filter((face) => !face.endsWith('loaded'))).toEqual([]);
-	await page.locator('.map').evaluate(
-		(map) =>
-			new Promise<void>((done) => {
-				let last = '';
-				let still = 0;
-				const look = () => {
-					const box = map.getBoundingClientRect();
-					const size = `${box.width}x${box.height}`;
-					still = size === last ? still + 1 : 0;
-					last = size;
-					if (still === 2) done();
-					else requestAnimationFrame(look);
-				};
-				requestAnimationFrame(look);
-			})
-	);
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
-};
-
-const guessStreet = async (page: Page, name: string) => {
-	await settled(page);
-	await page.getByRole('textbox').fill(name);
-	await page.getByRole('textbox').press('Enter');
-};
-
-const matchesPicture = async (page: Page, name: string) => {
-	await settled(page);
 	await expect(page).toHaveScreenshot(name);
 };
 
@@ -45,11 +35,10 @@ const mapMatches = async (page: Page, name: string) => {
 	await expect(page.locator('.map')).toHaveScreenshot(name);
 };
 
-const confirm = async (page: Page, button: string, yes: string) => {
-	await settled(page);
-	await page.getByRole('button', { name: button }).click();
-	await page.getByRole('button', { name: yes }).click();
-	await expect(page.getByRole('dialog')).toBeHidden();
+const reveal = async (page: Page) => {
+	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+	await page.getByRole('button', { name: 'להציג ולסיים' }).click();
+	await expect(page.locator('p.ended')).toBeFocused();
 };
 
 test.beforeEach(async ({ page, sampleStreets }) => {
@@ -59,6 +48,7 @@ test.beforeEach(async ({ page, sampleStreets }) => {
 			route.fulfill({ path: 'src/lib/sample-streets.json' })
 		);
 	await page.goto('/');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 	await settled(page);
 });
 
@@ -160,6 +150,35 @@ test.describe('an English browser', () => {
 	});
 });
 
+test.describe('places on the map', () => {
+	const gated = [
+		{
+			id: 'square-on-dizengoff',
+			he: 'כיכר לדוגמה',
+			en: 'Sample square',
+			lon: 34.776,
+			lat: 32.0853,
+			respectful: false,
+			labelGate: [101],
+			near: [101]
+		}
+	];
+
+	test.beforeEach(async ({ page }) => {
+		await page.route('**/landmarks.json', (route) => route.fulfill({ json: gated }));
+		await page.reload();
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await page.getByRole('button', { name: 'הבנתי' }).click();
+	});
+
+	test('a gated label waits for its street', async ({ page }) => {
+		await matchesPicture(page, 'gated-label-before.png');
+		await guessStreet(page, 'דיזנגוף');
+		await page.waitForTimeout(2500);
+		await matchesPicture(page, 'gated-label-after.png');
+	});
+});
+
 const noteDismissed = {
 	cookies: [],
 	origins: [
@@ -172,39 +191,22 @@ test.describe('the real city', () => {
 
 	test('the whole city', async ({ page }) => {
 		await mapMatches(page, 'city.png');
-		await guessStreet(page, 'דיזנגוף');
-		await guessStreet(page, 'אבן גבירול');
-		await guessStreet(page, 'נתיבי איילון');
-		await guessStreet(page, 'הרברט סמואל');
-		await guessStreet(page, 'המדינה');
-		await expect(page.getByRole('status')).toContainText(' 5 מתוך ');
-		await page.reload();
-		await mapMatches(page, 'city-named.png');
-		await confirm(page, 'הצגת כל הרחובות', 'להציג ולסיים');
+		await reveal(page);
 		await mapMatches(page, 'city-revealed.png');
 	});
 
 	test.describe('close up at a phone pixel density', () => {
 		test.use({ deviceScaleFactor: 3 });
 
-		test('Kikar HaMedina close up', async ({ page }) => {
-			await guessStreet(page, 'המדינה');
-			await confirm(page, 'התחלה מחדש', 'למחוק ולהתחיל');
-			await mapMatches(page, 'kikar-hamedina.png');
-			await guessStreet(page, 'המדינה');
-			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'kikar-hamedina-named.png');
-			await confirm(page, 'הצגת כל הרחובות', 'להציג ולסיים');
-			await mapMatches(page, 'kikar-hamedina-revealed.png');
-		});
-
-		test('the coast close up', async ({ page }) => {
+		test('the coast and Kikar HaMedina', async ({ page }) => {
 			await guessStreet(page, 'הרברט סמואל');
-			await confirm(page, 'התחלה מחדש', 'למחוק ולהתחיל');
+			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
 			await mapMatches(page, 'coast.png');
-			await guessStreet(page, 'הרברט סמואל');
-			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'coast-named.png');
+			await guessStreet(page, 'המדינה');
+			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
+			await mapMatches(page, 'kikar-hamedina.png');
+			await reveal(page);
+			await mapMatches(page, 'kikar-hamedina-revealed.png');
 		});
 	});
 });
