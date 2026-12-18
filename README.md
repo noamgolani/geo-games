@@ -18,6 +18,7 @@ npm run dev
 npm run build
 npm run preview
 npm run check
+npm run lint
 npm test
 npm run test:e2e
 ```
@@ -27,6 +28,7 @@ npm run test:e2e
 - `npm run dev` starts the dev server.
 - `npm run build` builds the static site into `build/`, and `npm run preview` serves that build.
 - `npm run check` runs the Svelte and TypeScript type check.
+- `npm run lint` runs oxlint, the prettier format check and stylelint.
 - `npm test` runs the unit tests with vitest.
 - `npm run test:e2e` builds the site and runs the Playwright end-to-end test against it, in Chromium at phone size.
 
@@ -44,6 +46,12 @@ uv run ruff check
 - `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`.
 - `uv run pytest` runs the data step's tests.
 - `uv run ruff check` lints the data step.
+
+## How changes are checked
+
+- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`). A Data step job runs ruff and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
+- **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint and stylelint on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
+- **Custom lint rules**: our own oxlint rules live in `tools/oxlint/local/`, each with a test next to it. The first one, `no-dollar-lib`, rejects imports from `$lib` in favour of `#lib/…`.
 
 ## How it is built
 

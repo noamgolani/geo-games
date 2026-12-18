@@ -7,7 +7,7 @@ export default defineConfig({
 		sveltekit({
 			compilerOptions: {
 				runes: ({ filename }) =>
-					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+					filename.split(/[/\\]/u).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter()
 		})
@@ -15,6 +15,6 @@ export default defineConfig({
 	test: {
 		expect: { requireAssertions: true },
 		environment: 'node',
-		include: ['src/**/*.spec.ts']
+		include: ['src/**/*.spec.ts', 'tools/**/*.spec.ts']
 	}
 });
