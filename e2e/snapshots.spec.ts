@@ -17,7 +17,7 @@ const guessStreet = async (page: Page, name: string) => {
 };
 
 const matchesPicture = async (page: Page, name: string) => {
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await settled(page);
 	const fonts = await page.evaluate(async () => {
 		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
 		await document.fonts.ready;
@@ -153,5 +153,34 @@ test.describe('an English browser', () => {
 		await page.getByRole('button', { name: 'Show and end' }).click();
 		await expect(page.locator('p.ended')).toBeFocused();
 		await matchesPicture(page, 'ended-english.png');
+	});
+});
+
+test.describe('places on the map', () => {
+	const gated = [
+		{
+			id: 'square-on-dizengoff',
+			he: 'כיכר לדוגמה',
+			en: 'Sample square',
+			lon: 34.776,
+			lat: 32.0853,
+			respectful: false,
+			labelGate: [101],
+			near: [101]
+		}
+	];
+
+	test.beforeEach(async ({ page }) => {
+		await page.route('**/landmarks.json', (route) => route.fulfill({ json: gated }));
+		await page.reload();
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await page.getByRole('button', { name: 'הבנתי' }).click();
+	});
+
+	test('a gated label waits for its street', async ({ page }) => {
+		await matchesPicture(page, 'gated-label-before.png');
+		await guessStreet(page, 'דיזנגוף');
+		await page.waitForTimeout(2500);
+		await matchesPicture(page, 'gated-label-after.png');
 	});
 });
