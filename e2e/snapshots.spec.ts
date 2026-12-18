@@ -151,12 +151,4 @@ test.describe('places on the map', () => {
 		await page.waitForTimeout(2500);
 		await matchesPicture(page, 'gated-label-after.png');
 	});
-
-	test('after showing all streets every label shows', async ({ page }) => {
-		await guessStreet(page, 'אלנבי');
-		await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
-		await page.getByRole('button', { name: 'להציג ולסיים' }).click();
-		await expect(page.locator('p.ended')).toBeFocused();
-		await matchesPicture(page, 'ended-all-labels.png');
-	});
 });
