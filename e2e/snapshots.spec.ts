@@ -273,5 +273,11 @@ test.describe('the real city', () => {
 			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
 			await mapMatches(page, 'bar-yehuda.png');
 		});
+
+		test('the faint letter lanes of Kfar Shalem, one of them named', async ({ page }) => {
+			await guessStreet(page, "ח'");
+			await expect(page.getByRole('status')).toContainText(' 0 מתוך ');
+			await mapMatches(page, 'kfar-shalem.png');
+		});
 	});
 });
