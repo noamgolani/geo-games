@@ -134,6 +134,7 @@ test.describe('places on the map', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.route('**/landmarks.json', (route) => route.fulfill({ json: gated }));
 		await page.reload();
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 		await page.getByRole('button', { name: 'הבנתי' }).click();
 	});
 
