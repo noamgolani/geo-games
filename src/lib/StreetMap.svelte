@@ -66,6 +66,7 @@
 	const showInk = (target: Map, filter: FilterSpecification | null) => {
 		target.setFilter('ink', filter);
 		target.setFilter('casing', filter);
+		target.setFilter('labels', filter);
 	};
 
 	const draw = (target: Map, tokens: MapTokens, streets: Street[], drawOn: boolean) => {
