@@ -75,3 +75,10 @@ test('a faint lane is drawn in pencil at full width but at the faint opacity, an
 	]);
 	expect(paint('ink')?.['line-opacity' as never]).toBeUndefined();
 });
+
+test('the paper casing lies under the pencil, so a pencil street that meets named ink touches it', () => {
+	const ids = inkLayers(tokens).map((layer) => layer.id);
+	expect(ids.indexOf('casing')).toBeLessThan(ids.indexOf('pencil'));
+	expect(ids.indexOf('pen-casing')).toBeLessThan(ids.indexOf('pencil'));
+	expect(ids.indexOf('casing')).toBeGreaterThan(ids.indexOf('water'));
+});

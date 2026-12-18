@@ -124,6 +124,23 @@ const markLayers = (tokens: MapTokens): LayerSpecification[] => [
 
 const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{
+		id: 'casing',
+		type: 'line',
+		source: 'named',
+		layout: round,
+		paint: { 'line-color': tokens.casing, 'line-width': byZoom(tokens.namedWidth, 1, casingMargin) }
+	},
+	{
+		id: 'pen-casing',
+		type: 'line',
+		source: 'pen',
+		layout: round,
+		paint: {
+			'line-width': penWidths(tokens, wetInk).casing,
+			'line-gradient': drawnUpTo(tokens.casing, 0)
+		}
+	},
+	{
 		id: 'pencil',
 		type: 'line',
 		source: 'streets',
@@ -148,13 +165,6 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 		}
 	},
 	{
-		id: 'casing',
-		type: 'line',
-		source: 'named',
-		layout: round,
-		paint: { 'line-color': tokens.casing, 'line-width': byZoom(tokens.namedWidth, 1, casingMargin) }
-	},
-	{
 		id: 'ink',
 		type: 'line',
 		source: 'named',
@@ -164,16 +174,6 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 ];
 
 const penLayers = (tokens: MapTokens): LayerSpecification[] => [
-	{
-		id: 'pen-casing',
-		type: 'line',
-		source: 'pen',
-		layout: round,
-		paint: {
-			'line-width': penWidths(tokens, wetInk).casing,
-			'line-gradient': drawnUpTo(tokens.casing, 0)
-		}
-	},
 	{
 		id: 'pen',
 		type: 'line',
