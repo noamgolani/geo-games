@@ -95,4 +95,5 @@ jobs:
         with:
           enable-cache: true
       - run: uv run ruff check
+      - run: uv run python no_comments.py
       - run: uv run pytest
