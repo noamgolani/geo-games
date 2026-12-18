@@ -35,3 +35,15 @@ export const mapTokens = (style: Declarations) => ({
 });
 
 export type MapTokens = ReturnType<typeof mapTokens>;
+
+export const pictureTokens = (style: Declarations) => ({
+	paper: read(style, 'paper'),
+	unnamed: read(style, 'street-unnamed'),
+	named: read(style, 'street-named'),
+	ink: read(style, 'ink'),
+	muted: read(style, 'ink-muted'),
+	display: read(style, 'font-display'),
+	text: read(style, 'font-text')
+});
+
+export type PictureTokens = ReturnType<typeof pictureTokens>;
