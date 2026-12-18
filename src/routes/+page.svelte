@@ -4,6 +4,7 @@
 	import { guess, loadProgress, newProgress, saveProgress } from '#lib/engine.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import type { StreetFile } from '#lib/streets.ts';
+	import { beaconToken, countsVisit } from '#lib/visits.ts';
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
@@ -26,6 +27,12 @@
 	};
 
 	onMount(async () => {
+		if (countsVisit(location.hostname, beaconToken)) {
+			const beacon = document.createElement('script');
+			beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+			beacon.dataset.cfBeacon = JSON.stringify({ token: beaconToken });
+			document.body.append(beacon);
+		}
 		const response = await fetch(asset('streets.json'));
 		const loaded: StreetFile = await response.json();
 		progress = loadProgress(loaded, readSaved());
@@ -59,6 +66,7 @@
 	{#if file}
 		<StreetMap {file} named={progress.named} />
 	{/if}
+	<small>נתוני הרחובות: עיריית תל אביב-יפו, GIS, שכבת צירי רחוב</small>
 </main>
 
 <style>
@@ -91,5 +99,11 @@
 
 	output {
 		flex-basis: 100%;
+	}
+
+	small {
+		margin-block-start: auto;
+		padding: 0.25rem 0.75rem;
+		font-size: 0.75rem;
 	}
 </style>
