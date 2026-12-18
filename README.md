@@ -34,7 +34,7 @@ npm run test:speed
 - `npm run lint` runs oxlint, the prettier format check, stylelint and the comment check.
 - `npm test` runs the unit tests with vitest.
 - `npm run test:e2e` builds the site and runs the Playwright end-to-end tests against it, in Chromium at phone size, including the snapshot tests below.
-- `npm run test:speed` builds the site and runs the speed checks against it, in `speed/speed.spec.ts`. Lighthouse loads the page at phone settings with its default mobile throttling, and fails below a score of 90 for performance, 95 for accessibility or 95 for best practices, or above 200 ms total blocking time or 2.5 s largest contentful paint. Then, with the processor slowed 4x, a guess on the full street file fails if the score takes over 100 ms to update after Enter, or if any task during it runs over 200 ms. The Lighthouse report is written to `test-results/`. Numbers on your machine differ from those on GitHub's runner, which decide.
+- `npm run test:speed` builds the site and runs the speed checks against it, in `speed/speed.spec.ts`. Lighthouse loads the page at phone settings with its default mobile throttling, and fails below a score of 90 for performance, 95 for accessibility or 95 for best practices, or above 200 ms total blocking time or 2.5 s largest contentful paint. Then, with the processor slowed 4x, a guess on the full street file fails if the score takes over 100 ms to update after Enter, or if any task from Enter until the map has finished drawing runs over 200 ms. The Lighthouse report is written to `test-results/`. Numbers on your machine differ from those on GitHub's runner, which decide.
 
 ## Snapshot tests
 

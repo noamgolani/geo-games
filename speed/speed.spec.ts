@@ -46,10 +46,10 @@ const openWithSlowProcessor = async (page: Page) => {
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
 };
 
-const measure = async (page: Page, interact: () => Promise<void>) => {
+const startTiming = async (page: Page) => {
 	const score = await page.getByRole('status').elementHandle();
-	const timing = await page.evaluateHandle((status) => {
-		const times = { start: 0, scored: 0, longestTask: 0 };
+	return page.evaluateHandle((status) => {
+		const times = { start: 0, scored: 0, longestTask: 0, drawing: false, drawn: 0 };
 		const tasks = new PerformanceObserver((list) => {
 			for (const task of list.getEntries())
 				times.longestTask = Math.max(times.longestTask, task.duration);
@@ -69,9 +69,25 @@ const measure = async (page: Page, interact: () => Promise<void>) => {
 			characterData: true,
 			childList: true
 		});
+		const map = document.querySelector('.map');
+		new MutationObserver(() => {
+			if (!times.start) return;
+			if (map?.getAttribute('aria-busy') === 'true') times.drawing = true;
+			else if (times.drawing) times.drawn ||= performance.now();
+		}).observe(map ?? document, { attributes: true, attributeFilter: ['aria-busy'] });
 		return { times, tasks };
 	}, score);
+};
+
+const measure = async (page: Page, interact: () => Promise<void>) => {
+	const timing = await startTiming(page);
 	await interact();
+	await expect
+		.poll(() => timing.evaluate(({ times }) => times.drawn), {
+			message: 'the map finished drawing after the interaction',
+			timeout: 15_000
+		})
+		.toBeGreaterThan(0);
 	const measured = await timing.evaluate(async ({ times, tasks }) => {
 		await new Promise((done) => {
 			requestAnimationFrame(() => {
@@ -83,6 +99,7 @@ const measure = async (page: Page, interact: () => Promise<void>) => {
 		tasks.disconnect();
 		return {
 			scoreUpdateMs: times.scored && times.start ? times.scored - times.start : Infinity,
+			mapDrawnMs: times.drawn - times.start,
 			longestTaskMs: times.longestTask
 		};
 	});
