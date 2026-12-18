@@ -16,7 +16,12 @@
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
-	let { file, named, focus }: { file: StreetFile; named: number[]; focus: number[] } = $props();
+	let {
+		file,
+		named,
+		focus,
+		ended
+	}: { file: StreetFile; named: number[]; focus: number[]; ended: boolean } = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
@@ -253,9 +258,15 @@
 
 	$effect(() => {
 		if (!map) return;
+		map.setLayoutProperty('revealed', 'visibility', ended ? 'visible' : 'none');
+		map.setFilter('pencil', ended ? ['to-boolean', ['get', 'unscored']] : null);
+	});
+
+	$effect(() => {
+		if (!map) return;
 		map.getSource<GeoJSONSource>('marks')?.setData({
 			type: 'FeatureCollection',
-			features: marks(landmarks, new Set(named), t() === en)
+			features: marks(landmarks, new Set(named), t() === en, ended)
 		});
 	});
 </script>

@@ -83,13 +83,15 @@ export const land = (coast: Point[]) => {
 
 const labelIn = (landmark: Landmark, english: boolean) => (english ? landmark.en : landmark.he);
 
-export const marks = (landmarks: Landmark[], named: Set<number>, english: boolean) =>
+export const marks = (landmarks: Landmark[], named: Set<number>, english: boolean, ended = false) =>
 	landmarks.map((landmark) => ({
 		type: 'Feature' as const,
 		properties: {
 			known: landmark.respectful || landmark.near.some((code) => named.has(code)),
 			label:
-				landmark.labelGate.length === 0 || landmark.labelGate.some((code) => named.has(code))
+				ended ||
+				landmark.labelGate.length === 0 ||
+				landmark.labelGate.some((code) => named.has(code))
 					? labelIn(landmark, english)
 					: '',
 			first: landmark.respectful

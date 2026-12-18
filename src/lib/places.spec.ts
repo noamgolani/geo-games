@@ -96,3 +96,10 @@ test('the English label of the clock tower no longer names Jaffa', () => {
 	);
 	expect(tower.map((mark) => mark.properties.label)).toEqual(['Clock tower']);
 });
+
+test('after the reveal every label shows, gated ones included', () => {
+	const medina = landmarks.filter((landmark) => landmark.id === 'kikar-hamedina');
+	expect(marks(medina, new Set(), false, true).map((mark) => mark.properties.label)).toEqual([
+		'כיכר המדינה'
+	]);
+});
