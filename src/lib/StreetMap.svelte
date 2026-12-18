@@ -128,10 +128,13 @@
 
 	let pen = 0;
 
-	const paintPen = (target: Map, tokens: MapTokens, drawn: number, wetness: number) => {
-		const widths = penWidths(tokens, wetness);
+	const drawPen = (target: Map, tokens: MapTokens, drawn: number) => {
 		target.setPaintProperty('pen', 'line-gradient', drawnUpTo(tokens.named, drawn));
 		target.setPaintProperty('pen-casing', 'line-gradient', drawnUpTo(tokens.casing, drawn));
+	};
+
+	const wetPen = (target: Map, tokens: MapTokens, wetness: number) => {
+		const widths = penWidths(tokens, wetness);
 		target.setPaintProperty('pen', 'line-width', widths.ink);
 		target.setPaintProperty('pen-casing', 'line-width', widths.casing);
 	};
@@ -148,14 +151,23 @@
 		const drawing = drawOn ? tokens.draw : 0;
 		showInk(target, ['!', ['in', ['id'], ['literal', streets.map((street) => street.code)]]]);
 		target.getSource<GeoJSONSource>('pen')?.setData(lines(streets));
-		paintPen(target, tokens, drawOn ? 0 : 1, wetInk);
+		drawPen(target, tokens, drawOn ? 0 : 1);
+		wetPen(target, tokens, wetInk);
 		const start = performance.now();
+		let inkStillWet = drawOn;
 		const step = (now: number) => {
 			if (own !== pen) return;
 			const elapsed = now - start;
-			const drawn = drawOn ? ease(Math.min(1, elapsed / drawing)) : 1;
-			const settled = ease(Math.min(1, Math.max(0, elapsed - drawing) / tokens.settle));
-			paintPen(target, tokens, drawn, wetInk - (wetInk - 1) * settled);
+			if (elapsed < drawing) drawPen(target, tokens, ease(elapsed / drawing));
+			else if (inkStillWet) {
+				inkStillWet = false;
+				drawPen(target, tokens, 1);
+			} else
+				wetPen(
+					target,
+					tokens,
+					wetInk - (wetInk - 1) * ease(Math.min(1, (elapsed - drawing) / tokens.settle))
+				);
 			if (elapsed < drawing + tokens.settle) {
 				requestAnimationFrame(step);
 				return;
