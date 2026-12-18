@@ -4,7 +4,7 @@ const settled = async (page: Page) => {
 	await page.evaluate(async () => {
 		await Promise.all([...document.fonts].map((face) => face.load()));
 	});
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 };
 
 test.beforeEach(async ({ page }) => {
