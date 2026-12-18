@@ -75,7 +75,7 @@ test('after the how to play note is dismissed', async ({ page }) => {
 
 const atMinimumZoom = async (page: Page, name: string) => {
 	await zoomAllTheWay(page, 'out');
-	await dragBy(page, 150, 150);
+	await dragBy(page, 0.4);
 	await matchesPicture(page, name);
 };
 

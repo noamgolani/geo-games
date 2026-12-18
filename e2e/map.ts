@@ -10,25 +10,33 @@ export const camera = (page: Page) =>
 			zoom: map.getZoom(),
 			minZoom: map.getMinZoom(),
 			maxZoom: map.getMaxZoom(),
-			moving: map.isMoving(),
 			view: map.getBounds().toArray().flat(),
 			limit: map.getMaxBounds()?.toArray().flat() ?? []
 		};
 	});
 
 export const settled = async (page: Page) => {
-	await expect.poll(async () => (await camera(page)).moving).toBe(false);
+	await expect(async () => {
+		const before = await camera(page);
+		await page.waitForTimeout(300);
+		expect(await camera(page)).toEqual(before);
+	}).toPass();
 	return camera(page);
 };
 
-const centre = async (page: Page) => {
+const mapBox = async (page: Page) => {
 	const box = await page.locator('.map').boundingBox();
 	if (!box) throw new Error('the map is not on the page');
-	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	return {
+		x: box.x + box.width / 2,
+		y: box.y + box.height / 2,
+		width: box.width,
+		height: box.height
+	};
 };
 
 export const zoomAllTheWay = async (page: Page, direction: 'in' | 'out') => {
-	const { x, y } = await centre(page);
+	const { x, y } = await mapBox(page);
 	await page.mouse.move(x, y);
 	await expect(async () => {
 		await page.mouse.wheel(0, direction === 'out' ? 1000 : -1000);
@@ -38,11 +46,11 @@ export const zoomAllTheWay = async (page: Page, direction: 'in' | 'out') => {
 	return settled(page);
 };
 
-export const dragBy = async (page: Page, dx: number, dy: number) => {
-	const { x, y } = await centre(page);
+export const dragBy = async (page: Page, share: number) => {
+	const { x, y, width, height } = await mapBox(page);
 	await page.mouse.move(x, y);
 	await page.mouse.down();
-	await page.mouse.move(x + dx, y + dy, { steps: 12 });
+	await page.mouse.move(x + width * share, y + height * share, { steps: 12 });
 	await page.mouse.up();
 	return settled(page);
 };

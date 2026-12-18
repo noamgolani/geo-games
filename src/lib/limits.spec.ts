@@ -63,6 +63,12 @@ test.each(screens)(
 	}
 );
 
-test('a map too small for the padding sets no limits', () => {
-	expect(limits(telAviv, 3, 24, 40, 300)).toBeUndefined();
+test('a map too small for the padding still fits the whole city, with a quarter of its height to spare', () => {
+	const view = limitsFor(915, 25);
+	const city = pixels(telAviv, view.minZoom);
+	expect(city.height).toBeCloseTo(12.5, 6);
+});
+
+test('a map with no size sets no limits', () => {
+	expect(limits(telAviv, 3, 24, 915, 0)).toBeUndefined();
 });

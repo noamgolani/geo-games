@@ -20,10 +20,10 @@ for (const [name, width, height] of screens) {
 		await page.setViewportSize({ width, height });
 		const out = await zoomAllTheWay(page, 'out');
 		expectInside(city, out.view);
-		const panned = await dragBy(page, width / 3, height / 3);
+		const panned = await dragBy(page, 0.4);
 		expectInside(panned.view, panned.limit);
 		expectInside([...cityCentre, ...cityCentre], panned.view);
-		const back = await dragBy(page, -width / 3, -height / 3);
+		const back = await dragBy(page, -0.45);
 		expectInside(back.view, back.limit);
 		expectInside([...cityCentre, ...cityCentre], back.view);
 	});

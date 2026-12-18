@@ -24,9 +24,10 @@ export const limits = (
 		mercatorY(north),
 		mercatorY(south)
 	];
+	const inset = Math.min(padding, width / 4, height / 4);
 	const scale = Math.min(
-		(width - 2 * padding) / (right - left),
-		(height - 2 * padding) / (bottom - top)
+		(width - 2 * inset) / (right - left),
+		(height - 2 * inset) / (bottom - top)
 	);
 	if (scale <= 0) return;
 	const margin = marginKm / (equatorKm * Math.cos(((south + north) / 2) * radians));
