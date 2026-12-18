@@ -4,7 +4,7 @@
 
 GitHub Actions minutes are billed, so the checks run only what a change can affect:
 
-- A draft pull request runs Lint only. Marking it ready runs everything.
+- A draft pull request runs Lint only, and its End-to-end check fails on purpose, so a draft can never merge on skipped checks. Marking it ready runs everything.
 - A change to documentation only (`*.md`, `docs/`) runs Lint only, on pull requests and on `main`, and deploys nothing.
 - A change to `data/` only runs Lint and the Data step. Anything that changes `static/`, the code or the config runs the browser jobs too.
 - Speed runs on `main`, and on pull requests that touch `src/`, `static/`, `speed/`, the package files, `vite.config.ts`, `playwright.config.ts` or `checks.yml`.
