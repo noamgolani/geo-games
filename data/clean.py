@@ -43,8 +43,9 @@ SHARP_DEGREES = 75
 DOG_LEG_DEGREES = 30
 DOG_LEG_METRES = 30
 CHAIKIN_PASSES = 4
-CHAIKIN_METRES = 3
+CHAIKIN_METRES = 6
 THIN_METRES = 0.2
+ARC_THIN_METRES = 0.15
 SQUARE = "כיכר"
 TOUCH_METRES = 0.5
 GAP_METRES = 15
@@ -236,6 +237,7 @@ def chaikin(line: list[Coords], keep: list[bool], turns: list[float]) -> list[Co
     closed = line[0] == line[-1]
     points = line[:-1] if closed else line
     marked = []
+    arcs = set()
     for at, corner in enumerate(points):
         before, after = points[at - 1], points[(at + 1) % len(points)]
         bulge = math.hypot(*(2 * corner[i] - before[i] - after[i] for i in (0, 1))) / 8
@@ -245,9 +247,9 @@ def chaikin(line: list[Coords], keep: list[bool], turns: list[float]) -> list[Co
             marked.append((corner, True))
         else:
             share = min(CHAIKIN_METRES / bulge, 0.5)
-            marked.append((towards(corner, before, share), False))
-            marked.append((corner, True))
-            marked.append((towards(corner, after, share), False))
+            start, end = towards(corner, before, share), towards(corner, after, share)
+            arcs |= {start, end}
+            marked.extend([(start, False), (corner, True), (end, False)])
     for _ in range(CHAIKIN_PASSES):
         cut = []
         for at, (point, free) in enumerate(marked):
@@ -259,7 +261,7 @@ def chaikin(line: list[Coords], keep: list[bool], turns: list[float]) -> list[Co
         marked = cut
     cut = [point for point, _ in marked]
     cut = [*cut, cut[0]] if closed else cut
-    return simplified(cut, set(points), THIN_METRES)
+    return simplified(cut, set(points) | arcs, THIN_METRES, arcs)
 
 
 def pins(lines: list[LineString]) -> list[set[Coords]]:
@@ -281,12 +283,17 @@ def pinned(line: LineString, points: set[Coords]) -> list[Coords]:
 
 
 def simplified(
-    line: list[Coords], kept: set[Coords], tolerance: float = TOLERANCE_METRES
+    line: list[Coords],
+    kept: set[Coords],
+    tolerance: float = TOLERANCE_METRES,
+    arcs: frozenset[Coords] = frozenset(),
 ) -> list[Coords]:
     cuts = [0, *(at for at in range(1, len(line) - 1) if line[at] in kept), len(line) - 1]
     out = [line[0]]
     for start, end in itertools.pairwise(cuts):
-        out.extend(LineString(line[start : end + 1]).simplify(tolerance).coords[1:])
+        fine = line[start] in arcs and line[end] in arcs
+        piece = LineString(line[start : end + 1])
+        out.extend(piece.simplify(ARC_THIN_METRES if fine else tolerance).coords[1:])
     return out
 
 
