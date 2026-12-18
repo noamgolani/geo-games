@@ -130,12 +130,37 @@ test('while the keyboard is open', async ({ page }) => {
 	await matchesPicture(page, 'keyboard-open.png');
 });
 
-test.describe('a landscape phone', () => {
-	test.use({ viewport: { width: 915, height: 412 } });
+const landscape = { width: 915, height: 412 };
+const few = ['דיזנגוף', 'אלנבי', 'רוטשילד'];
 
-	test('after a correct guess in landscape', async ({ page }) => {
-		await guessStreet(page, 'דיזנגוף');
-		await matchesPicture(page, 'landscape.png');
+const nameFew = (page: Page) =>
+	few.reduce((guessed, name) => guessed.then(() => guessStreet(page, name)), Promise.resolve());
+
+test.describe('a landscape phone', () => {
+	test.use({ viewport: landscape });
+
+	test('first visit in landscape', async ({ page }) => {
+		await matchesPicture(page, 'landscape-first-visit.png');
+	});
+
+	test('after a few correct guesses in landscape', async ({ page }) => {
+		await nameFew(page);
+		await expect(page.getByRole('status')).toContainText('3 מתוך 15 רחובות');
+		await matchesPicture(page, 'landscape-few-named.png');
+	});
+});
+
+test.describe('a landscape phone in English', () => {
+	test.use({ locale: 'en-US', viewport: landscape });
+
+	test('first visit in landscape in English', async ({ page }) => {
+		await matchesPicture(page, 'landscape-first-visit-english.png');
+	});
+
+	test('after a few correct guesses in landscape in English', async ({ page }) => {
+		await nameFew(page);
+		await expect(page.getByRole('status')).toContainText('3 of 15 streets');
+		await matchesPicture(page, 'landscape-few-named-english.png');
 	});
 });
 
@@ -236,11 +261,5 @@ test.describe('an English browser at play', () => {
 		await guessStreet(page, 'דיזנגוף');
 		await openKeyboard(page);
 		await matchesPicture(page, 'keyboard-open-english.png');
-	});
-
-	test('after a correct guess in landscape in English', async ({ page }) => {
-		await page.setViewportSize({ width: 915, height: 412 });
-		await guessStreet(page, 'דיזנגוף');
-		await matchesPicture(page, 'landscape-english.png');
 	});
 });
