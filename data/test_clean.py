@@ -1,4 +1,5 @@
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ NO_RULES = {
     "scored_codes": [],
     "not_drawn_codes": [],
     "held_bridges": [],
+    "groups": {},
 }
 
 EAST = 180000
@@ -294,6 +296,7 @@ def test_street_codes_can_be_excepted_from_the_rule_by_type_either_way() -> None
         "scored_codes": [2],
         "not_drawn_codes": [],
         "held_bridges": [],
+        "groups": {},
     }
     result = run(
         segment(1, "בר יהודה", [(-50, 50), (50, 50)], kind="גשר"),
@@ -494,3 +497,57 @@ def test_two_ends_within_half_a_metre_meet_at_their_midpoint_and_km_do_not_chang
     assert allenby["lines"][0][-1] == herzl["lines"][0][0]
     assert math.dist(grid([herzl["lines"][0][0]])[0], (0.2, 100)) < 1
     assert [allenby["km"], herzl["km"]] == [0.1, 0.111]
+
+
+def lanes(treatment: str) -> dict:
+    return {
+        **NO_RULES,
+        "groups": {
+            **SCORING["groups"],
+            "letter_lanes": {**SCORING["groups"]["letter_lanes"], "treatment": treatment},
+        },
+    }
+
+
+KFAR_SHALEM = (
+    segment(1, "אנקאווא", [(0, 0), (0, 300)]),
+    segment(4087, "ח'", [(0, 100), (60, 100)]),
+    segment(4095, "ט״ז", [(0, 200), (80, 200)]),
+)
+
+
+def test_groups_select_letter_lanes_and_numbered_paths_by_name_and_type() -> None:
+    groups = SCORING["groups"]
+    names = ["ח'", 'ט"ז', 'י"א', 'נ"ו', "כ'", 'רש"י', 'חב"ד', 'ח"ן', 'נ"ס', "הס", "אב", "355"]
+    assert [n for n in names if re.fullmatch(groups["letter_lanes"]["name"], n)] == names[:5]
+    assert [n for n in names if re.fullmatch(groups["single_letter_lanes"]["name"], n)] == [
+        "ח'",
+        "כ'",
+    ]
+    assert re.fullmatch(groups["numbered_paths"]["name"], "8126")
+    assert groups["numbered_paths"]["types"] == ["שביל"]
+    assert not re.fullmatch(groups["numbered_paths"]["name"], "8126 א")
+    assert {group["treatment"] for group in groups.values()} == {"normal"}
+
+
+def test_a_group_treated_as_normal_is_drawn_and_scored_as_without_the_table() -> None:
+    assert run(*KFAR_SHALEM, scoring=lanes("normal")) == run(*KFAR_SHALEM)
+
+
+def test_a_group_treated_as_faint_is_drawn_but_unscored() -> None:
+    result = run(*KFAR_SHALEM, scoring=lanes("faint"))
+    street, het, tet_zayin = result["streets"]
+    assert "unscored" not in street
+    assert het["unscored"] is True
+    assert tet_zayin["unscored"] is True
+    assert [len(street["lines"]) for street in result["streets"]] == [1, 1, 1]
+    assert result["streetCount"] == 1
+    assert result["totalKm"] == 0.3
+
+
+def test_a_group_treated_as_not_drawn_leaves_the_file_so_no_guess_can_name_it() -> None:
+    result = run(*KFAR_SHALEM, scoring=lanes("not_drawn"))
+    assert [street["code"] for street in result["streets"]] == [1]
+    assert not {"ח'", 'ט"ז'} & {street["he"] for street in result["streets"]}
+    assert result["streetCount"] == 1
+    assert result["totalKm"] == 0.3

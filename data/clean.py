@@ -44,6 +44,7 @@ BESIDE_DEGREES = 20
 BESIDE_SHARE = 0.6
 FOOTBRIDGE_METRES = 40
 SNAP_METRES = 5
+TREATMENTS = ("normal", "faint", "not_drawn")
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -53,6 +54,16 @@ SCORING = {
     "scored_codes": [],
     "not_drawn_codes": [1314, 9024, 9073, 9078],
     "held_bridges": [9018, 9067, 9074],
+    "groups": {
+        "letter_lanes": {
+            "name": "[א-ט]'|[יכלמנסעפצ]('|\"[א-ט])|ט\"[וז]",
+            "types": [],
+            "treatment": "normal",
+        },
+        "single_letter_lanes": {"name": "[א-ת]'?", "types": [], "treatment": "normal"},
+        "numbered_paths": {"name": "[0-9]+", "types": ["שביל"], "treatment": "normal"},
+        "numbered_streets": {"name": "[0-9]+", "types": [], "treatment": "normal"},
+    },
 }
 MARKS = str.maketrans(
     {
@@ -459,6 +470,26 @@ def snapped(streets: list[list[LineString]]) -> list[list[LineString]]:
     return [[next(shaped) for _ in street] for street in streets]
 
 
+def treated(streets: list[dict], groups: dict) -> list[dict]:
+    kept = []
+    for street in streets:
+        treatment = max(
+            (
+                TREATMENTS.index(group["treatment"])
+                for group in groups.values()
+                if re.fullmatch(group["name"], street["he"])
+                and (not group["types"] or street["type"] in group["types"])
+            ),
+            default=0,
+        )
+        if TREATMENTS[treatment] == "not_drawn":
+            continue
+        if TREATMENTS[treatment] == "faint":
+            street["unscored"] = True
+        kept.append(street)
+    return kept
+
+
 def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
     for code, names in overrides.items():
         for en in map(clean_name, names):
@@ -522,6 +553,7 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
         unscored = unscored or street["code"] in scoring["unscored_codes"]
         if unscored and street["code"] not in scoring["scored_codes"]:
             street["unscored"] = True
+    ordered = treated(ordered, scoring["groups"])
     ordered = bridges(ordered, scoring["held_bridges"], dropped)
     surveyed = snapped([street["lines"] for street in ordered])
     drawn, exact = draw(links(surveyed, dropped))
