@@ -39,7 +39,7 @@ jobs:
       - if: steps.browser.outputs.cache-hit != 'true'
         run: npx playwright install --only-shell chromium
       - run: |
-          for v in before script after; do
+          for v in before after worker; do
             git fetch -q origin "throwaway-noa-50-r2-$v"
             git checkout -q FETCH_HEAD -- src static
             npm run build > /dev/null
@@ -48,7 +48,7 @@ jobs:
           ln -sfn build-before served
           python3 -m http.server 4173 --directory served > /dev/null 2>&1 &
           for i in 1 2 3 4 5 6; do
-            if [ $((i % 2)) = 0 ]; then order="before script after"; else order="after script before"; fi
+            if [ $((i % 2)) = 0 ]; then order="before after worker"; else order="worker after before"; fi
             for v in $order; do
               ln -sfn "build-$v" served
               CI= npx playwright test --project speed -g "Start-up" --reporter=line 2>&1 | grep -o '"Script time until the map is idle (ms)":[0-9.]*' | sed "s/^/$i $v /" | tee -a times.txt || true
