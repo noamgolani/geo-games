@@ -23,7 +23,7 @@ test('Enter before the app has started keeps the page and the text in the box', 
 	page
 }) => {
 	const start = Promise.withResolvers<void>();
-	await page.route('**/_app/immutable/**', async (route) => {
+	await page.route('**/_app/immutable/**/*.js', async (route) => {
 		await start.promise;
 		await route.continue();
 	});
