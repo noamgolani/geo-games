@@ -1,15 +1,14 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { expect, test, type Page } from '@playwright/test';
+import { chromium, expect, test, type Page } from '@playwright/test';
 import type { Result } from 'lighthouse';
 
 const port = 9222;
 
-test.use({ launchOptions: { args: [`--remote-debugging-port=${port}`] } });
-
 test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 	const report = testInfo.outputPath('lighthouse');
+	const browser = await chromium.launch({ args: [`--remote-debugging-port=${port}`] });
 	await promisify(execFile)('npx', [
 		'lighthouse',
 		baseURL ?? '',
@@ -19,7 +18,7 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 		'--output=json',
 		`--output-path=${report}`,
 		'--quiet'
-	]);
+	]).finally(() => browser.close());
 	const lhr: Result = JSON.parse(await readFile(`${report}.report.json`, 'utf8'));
 	const score = (id: string) => (lhr.categories[id]?.score ?? 0) * 100;
 	const audit = (id: string) => lhr.audits[id]?.numericValue ?? Infinity;
