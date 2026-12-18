@@ -84,11 +84,40 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --only-shell chromium
-      - run: npm run test:e2e -- --update-snapshots=changed e2e/snapshots.spec.ts
+      - id: specs
+        run: |
+          helpers=$(grep -l toHaveScreenshot e2e/*.ts | grep -v '\.spec\.ts$' | sed 's|^e2e/||; s|\.ts$||' | paste -sd '|' -)
+          pattern=toHaveScreenshot
+          if [ -n "$helpers" ]; then pattern="$pattern|from '\./($helpers)(\.ts)?'"; fi
+          specs=$({
+            grep -lE "$pattern" e2e/*.spec.ts || true
+            for folder in e2e/*.spec.ts-snapshots; do
+              if [ -d "$folder" ]; then echo "${folder%-snapshots}"; fi
+            done
+          } | sort -u)
+          if [ -z "$specs" ]; then
+            echo "::error::No snapshot tests found under e2e/."
+            exit 1
+          fi
+          for spec in e2e/*.spec.ts; do
+            if ! echo "$specs" | grep -qx "$spec" && grep -qE 'toHaveScreenshot|toMatchSnapshot|Picture\(|Matches\(' "$spec"; then
+              echo "::error file=$spec::This file takes pictures in a way this workflow cannot see, so they would not be retaken. Call toHaveScreenshot directly, or import the helper that calls it from a file directly in e2e/."
+              exit 1
+            fi
+          done
+          echo "Retaking pictures from:"
+          echo "$specs"
+          echo "files=$(echo $specs)" >> "$GITHUB_OUTPUT"
+      - env:
+          FILES: ${{ steps.specs.outputs.files }}
+        run: npm run test:e2e -- --update-snapshots=changed $FILES
+      - run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp --parents e2e/*.spec.ts-snapshots/*.png "$RUNNER_TEMP/out/"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: pictures
-          path: e2e/snapshots.spec.ts-snapshots/*.png
+          path: ${{ runner.temp }}/out
           if-no-files-found: error
           retention-days: 1
 
@@ -111,8 +140,16 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
       - run: |
-          cp "$RUNNER_TEMP"/pictures/*.png e2e/snapshots.spec.ts-snapshots/
-          git add e2e/snapshots.spec.ts-snapshots
+          for folder in "$RUNNER_TEMP"/pictures/e2e/*/; do
+            name=$(basename "$folder")
+            if ! printf '%s' "$name" | grep -qE '^[A-Za-z0-9._-]+\.spec\.ts-snapshots$' || [ ! -f "e2e/${name%-snapshots}" ]; then
+              echo "::error::Unexpected picture folder $name: no matching spec file in e2e/."
+              exit 1
+            fi
+            mkdir -p "e2e/$name"
+            cp "$folder"*.png "e2e/$name/"
+          done
+          git add e2e/*.spec.ts-snapshots
           git diff --cached --quiet && exit 0
           git -c core.hooksPath=/dev/null -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update UI snapshots'
           echo "committed=true" >> "$GITHUB_ENV"
