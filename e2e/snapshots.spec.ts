@@ -1,5 +1,6 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { dragBy, settled as settledCamera, zoomAllTheWay } from './map';
+import { places } from './views';
 
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
@@ -268,25 +269,17 @@ test.describe('the real city', () => {
 			await mapMatches(page, 'kikar-hamedina-revealed.png');
 		});
 
-		test('Kikar Bergner, a small roundabout', async ({ page }) => {
-			await guessStreet(page, 'ברגנר יוסל');
-			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'kikar-bergner.png');
-		});
-
-		test('Chel HaShiryon, cut at the city edge', async ({ page }) => {
-			await guessStreet(page, 'חיל השריון');
-			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'chel-hashiryon.png');
-		});
-
-		test('the marina without its hairline piers', async ({ page }) => {
-			await guessStreet(page, 'נמיר- אתרים');
-			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await page.locator('.map canvas').press('ArrowLeft');
-			await page.locator('.map canvas').press('ArrowLeft');
-			await settledCamera(page);
-			await mapMatches(page, 'marina.png');
-		});
+		for (const place of places) {
+			test(place.title, async ({ page }) => {
+				await guessStreet(page, place.street);
+				await expect(page.getByRole('status')).toContainText(place.status);
+				if (place.pan) {
+					await page.locator('.map canvas').press('ArrowLeft');
+					await page.locator('.map canvas').press('ArrowLeft');
+				}
+				await settledCamera(page);
+				await mapMatches(page, place.picture);
+			});
+		}
 	});
 });

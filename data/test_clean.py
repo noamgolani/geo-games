@@ -1,4 +1,5 @@
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,8 @@ NO_RULES = {
     "unscored_codes": [],
     "scored_codes": [],
     "not_drawn_codes": [],
+    "kept_gaps": [],
+    "groups": {},
 }
 
 EAST = 180000
@@ -296,9 +299,11 @@ def test_street_codes_can_be_excepted_from_the_rule_by_type_either_way() -> None
         "unscored_codes": [3],
         "scored_codes": [2],
         "not_drawn_codes": [],
+        "kept_gaps": [],
+        "groups": {},
     }
     result = run(
-        segment(1, "בר יהודה", [(0, 0), (0, 100)], kind="גשר"),
+        segment(1, "בר יהודה", [(-50, 50), (50, 50)], kind="גשר"),
         segment(2, "מודעי יצחק", [(0, 0), (0, 200)], kind="גשר"),
         segment(3, "יעוד ודרך", [(0, 0), (0, 400)]),
         segment(4, "אלנבי", [(0, 0), (0, 800)]),
@@ -354,6 +359,60 @@ def test_streets_on_the_not_drawn_list_leave_the_file() -> None:
     assert [street["code"] for street in result["streets"]] == [1]
     assert result["streetCount"] == 1
     assert result["totalKm"] == 0.1
+
+
+def test_a_bridge_alongside_a_street_is_not_drawn_while_one_crossing_a_street_is() -> None:
+    result = run(
+        segment(1, "אבן גבירול", [(0, 0), (0, 300)]),
+        segment(9018, "אבן גבירול", [(4, 50), (4, 250)], kind="גשר"),
+        segment(9019, "ההגנה", [(-100, 150), (100, 150)], kind="גשר"),
+        segment(9020, "לבון", [(-3, 0), (-3, 100), (100, 200)], kind="גשר"),
+        scoring={**NO_RULES, "unscored_types": ["גשר"]},
+    )
+    assert [street["code"] for street in result["streets"]] == [1, 9019, 9020]
+    assert result["streetCount"] == 1
+    assert result["totalKm"] == 0.3
+
+
+def test_a_footbridge_under_40_m_touching_nothing_is_not_drawn() -> None:
+    result = run(
+        segment(1, "דיזנגוף", [(0, 0), (0, 300)]),
+        segment(9046, "9046", [(-15, 100), (15, 100)], kind="גשר"),
+        segment(9047, "9047", [(0, 200), (30, 200)], kind="גשר"),
+        segment(9048, "9048", [(-25, 250), (25, 250)], kind="גשר"),
+        scoring={**NO_RULES, "unscored_types": ["גשר"]},
+    )
+    assert [street["code"] for street in result["streets"]] == [1, 9047, 9048]
+
+
+def test_a_bridge_with_its_own_name_is_held_and_a_scored_bridge_stays_with_km_unchanged() -> None:
+    result = run(
+        segment(1, "אבן גבירול", [(0, 0), (0, 300)]),
+        segment(9018, "בר יהודה", [(4, 50), (4, 250)], kind="גשר"),
+        segment(9067, "מודעי יצחק", [(-4, 50), (-4, 250)], kind="גשר"),
+        scoring={**NO_RULES, "unscored_types": ["גשר"], "scored_codes": [9067]},
+    )
+    assert [street["code"] for street in result["streets"]] == [1, 9018, 9067]
+    assert [len(street["lines"]) for street in result["streets"]] == [1, 1, 1]
+    assert result["streetCount"] == 2
+    assert result["totalKm"] == 0.5
+
+
+def test_a_bridge_answered_by_a_remaining_street_or_named_by_digits_goes_and_others_stay() -> None:
+    result = run(
+        segment(1, "אבן גבירול", [(0, 0), (0, 300)]),
+        segment(2, "לוינסקי", [(200, 0), (200, 300)]),
+        segment(3, "לבון פנחס", [(400, 0), (400, 300)]),
+        segment(9004, "לוינסקי", [(4, 20), (4, 100)], kind="גשר"),
+        segment(9005, "גבירול אבן", [(-4, 200), (-4, 280)], kind="גשר"),
+        segment(9030, "לבון", [(-4, 100), (-4, 190)], kind="גשר"),
+        segment(9015, "9015", [(-4, 20), (-4, 90)], kind="גשר"),
+        segment(9020, "בן אליעזר", [(4, 150), (4, 250)], kind="גשר"),
+        segment(9074, "שבע טחנות", [(-15, 290), (15, 290)], kind="גשר"),
+        scoring={**NO_RULES, "unscored_types": ["גשר"]},
+    )
+    assert [street["code"] for street in result["streets"]] == [1, 2, 3, 9020, 9074]
+    assert result["totalKm"] == 0.9
 
 
 GRID = Transformer.from_crs(4326, 2039, always_xy=True)
@@ -526,7 +585,7 @@ def test_a_flag_shaped_square_off_the_round_list_stays_as_surveyed() -> None:
 
 
 def test_a_ring_on_the_not_round_list_stays_as_surveyed() -> None:
-    ring = [*polygon(10, 8)[:-1], (10, 0.3)]
+    ring = [*polygon(10, 8)[:-1], (10, 1)]
     [line] = run(segment(2411, "2411", ring, kind="כיכר"))["streets"][0]["lines"]
     assert len(line) == len(ring)
     for point, corner in zip(grid(line), ring, strict=True):
@@ -548,3 +607,137 @@ def test_a_street_along_the_edge_that_goes_12_m_out_and_stays_out_is_cut() -> No
     assert street["km"] == round(LineString(leaving[:3]).length / 1000 + 0.005, 3)
     [line] = street["lines"]
     assert max(x for x, _ in grid(line)) < 1010.5
+
+
+def test_an_end_8_m_short_of_the_street_it_points_at_is_snapped_and_one_16_m_short_is_not() -> None:
+    result = run(
+        segment(1, "נחלת בנימין", [(0, 0), (0, 300)]),
+        segment(6, "יהודה הלוי", [(3, 100), (100, 100)]),
+        segment(7, "מונטיפיורי", [(8, 200), (100, 200)]),
+        segment(8, "אלנבי", [(100, 0), (100, 300)]),
+        segment(9, "רוטשילד", [(16, 250), (100, 250)]),
+    )
+    _, halevi, montefiore, _, rothschild = result["streets"]
+    assert min(x for x, _ in grid(halevi["lines"][0])) < 1
+    assert min(x for x, _ in grid(montefiore["lines"][0])) < 1
+    assert min(x for x, _ in grid(rothschild["lines"][0])) > 15
+    assert [halevi["km"], montefiore["km"], rothschild["km"]] == [0.097, 0.092, 0.084]
+    assert result["totalKm"] == 0.873
+
+
+def test_a_far_end_is_snapped_only_within_30_degrees_and_with_no_street_in_the_way() -> None:
+    rise = 90 * math.tan(math.radians(20))
+    result = run(
+        segment(1, "נחלת בנימין", [(0, 0), (0, 300)]),
+        segment(8, "אלנבי", [(100, 0), (100, 300)]),
+        segment(10, "שינקין", [(100, 50 + rise), (10, 50)]),
+        segment(11, "גן", [(5, 49.5), (5, 56)]),
+        segment(12, "מלצ'ט", [(100, 150 + rise), (10, 150)]),
+        segment(13, "בלפור", [(100, 290), (10, 200)]),
+    )
+    ends = {
+        street["code"]: min(x for x, _ in grid(street["lines"][0])) for street in result["streets"]
+    }
+    assert ends[10] > 9
+    assert ends[12] < 1
+    assert ends[13] > 9
+
+
+def test_an_end_on_the_kept_gaps_list_is_not_snapped() -> None:
+    lon, lat = Transformer.from_crs(2039, 4326, always_xy=True).transform(EAST + 3, NORTH + 100)
+    result = run(
+        segment(1, "נחלת בנימין", [(0, 0), (0, 300)]),
+        segment(6, "יהודה הלוי", [(3, 100), (100, 100)]),
+        segment(8, "אלנבי", [(100, 0), (100, 300)]),
+        scoring={**NO_RULES, "kept_gaps": [[round(lon, 5), round(lat, 5)]]},
+    )
+    assert min(x for x, _ in grid(result["streets"][1]["lines"][0])) > 2
+
+
+def test_an_end_beside_a_street_but_not_pointing_at_it_is_not_snapped() -> None:
+    result = run(
+        segment(1, "נחלת בנימין", [(0, 0), (0, 300)]),
+        segment(6, "יהודה הלוי", [(3, 100), (3, 200)]),
+        segment(8, "אלנבי", [(3, 200), (100, 200)]),
+    )
+    assert min(y for _, y in grid(result["streets"][1]["lines"][0])) > 99
+
+
+def test_two_ends_within_half_a_metre_meet_at_their_midpoint_and_km_do_not_change() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(2, "הרצל", [(0.4, 100), (100, 150)]),
+    )
+    allenby, herzl = result["streets"]
+    assert allenby["lines"][0][-1] == herzl["lines"][0][0]
+    assert math.dist(grid([herzl["lines"][0][0]])[0], (0.2, 100)) < 1
+    assert [allenby["km"], herzl["km"]] == [0.1, 0.111]
+
+
+def lanes(treatment: str) -> dict:
+    return {
+        **NO_RULES,
+        "groups": {
+            "letter_lanes": {**SCORING["groups"]["letter_lanes"], "treatment": treatment},
+        },
+    }
+
+
+KFAR_SHALEM = (
+    segment(1, "אנקאווא", [(0, 0), (0, 300)]),
+    segment(4087, "ח'", [(0, 100), (60, 100)]),
+    segment(4095, "ט״ז", [(0, 200), (80, 200)]),
+)
+
+
+def test_groups_select_letter_lanes_and_numbered_paths_by_name_and_type() -> None:
+    groups = SCORING["groups"]
+    names = ["ח'", 'ט"ז', 'י"א', 'נ"ו', "כ'", 'רש"י', 'חב"ד', 'ח"ן', 'נ"ס', "הס", "אב", "355"]
+    assert [n for n in names if re.fullmatch(groups["letter_lanes"]["name"], n)] == names[:5]
+    assert [n for n in names if re.fullmatch(groups["single_letter_lanes"]["name"], n)] == [
+        "ח'",
+        "כ'",
+    ]
+    assert re.fullmatch(groups["numbered_paths"]["name"], "8126")
+    assert groups["numbered_paths"]["types"] == ["שביל"]
+    assert not re.fullmatch(groups["numbered_paths"]["name"], "8126 א")
+    assert [group["treatment"] for group in groups.values()] == [
+        "faint",
+        "faint",
+        "normal",
+        "normal",
+    ]
+
+
+def test_a_group_treated_as_normal_is_drawn_and_scored_as_without_the_table() -> None:
+    assert run(*KFAR_SHALEM, scoring=lanes("normal")) == run(*KFAR_SHALEM)
+
+
+def test_a_group_treated_as_faint_is_drawn_but_unscored() -> None:
+    result = run(*KFAR_SHALEM, scoring=lanes("faint"))
+    street, het, tet_zayin = result["streets"]
+    assert "unscored" not in street
+    assert "faint" not in street
+    assert (het["unscored"], het["faint"]) == (True, True)
+    assert (tet_zayin["unscored"], tet_zayin["faint"]) == (True, True)
+    assert [len(street["lines"]) for street in result["streets"]] == [1, 1, 1]
+    assert result["streetCount"] == 1
+    assert result["totalKm"] == 0.3
+
+
+def test_a_group_treated_as_not_drawn_leaves_the_file_so_no_guess_can_name_it() -> None:
+    result = run(*KFAR_SHALEM, scoring=lanes("not_drawn"))
+    assert [street["code"] for street in result["streets"]] == [1]
+    assert not {"ח'", 'ט"ז'} & {street["he"] for street in result["streets"]}
+    assert result["streetCount"] == 1
+    assert result["totalKm"] == 0.3
+
+
+def test_the_kkl_sliver_bridge_is_not_drawn_while_kkl_boulevard_still_answers_its_name() -> None:
+    result = run(
+        segment(1257, "קרן קיימת לישראל", [(0, 0), (300, 0)], kind="שדרות"),
+        segment(9006, "קק'ל-נתיבי-אילון", [(20, 8), (160, 9)], kind="גשר"),
+        scoring=SCORING,
+    )
+    assert [street["code"] for street in result["streets"]] == [1257]
+    assert result["streetCount"] == 1

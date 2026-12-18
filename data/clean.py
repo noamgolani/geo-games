@@ -54,6 +54,17 @@ NOT_ROUND_CODES = [2411]
 EDGE_METRES = 10
 ALONG_METRES = 30
 RETURN_METRES = 35
+BRIDGE = "גשר"
+BESIDE_METRES = 6
+BESIDE_DEGREES = 20
+BESIDE_SHARE = 0.6
+FOOTBRIDGE_METRES = 40
+PART_LETTERS = 3
+GIVEN_NAMES = 2
+SNAP_METRES = 5
+SNAP_DEGREES = 30
+KEPT_METRES = 1
+TREATMENTS = ("normal", "faint", "not_drawn")
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -61,7 +72,18 @@ SCORING = {
     "unscored_types": ["גשר", "כביש ש"],
     "unscored_codes": [],
     "scored_codes": [],
-    "not_drawn_codes": [1314, 9024, 9073, 9078],
+    "not_drawn_codes": [1314, 9006, 9024, 9073, 9078],
+    "kept_gaps": [[34.8408, 32.11446], [34.77841, 32.05438]],
+    "groups": {
+        "letter_lanes": {
+            "name": "[א-ט]'|[יכלמנסעפצ]('|\"[א-ט])|ט\"[וז]",
+            "types": [],
+            "treatment": "faint",
+        },
+        "single_letter_lanes": {"name": "[א-ת]'?", "types": [], "treatment": "faint"},
+        "numbered_paths": {"name": "[0-9]+", "types": ["שביל"], "treatment": "normal"},
+        "numbered_streets": {"name": "[0-9]+", "types": [], "treatment": "normal"},
+    },
 }
 MARKS = str.maketrans(
     {
@@ -80,6 +102,7 @@ MARKS = str.maketrans(
     }
 )
 TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
+TO_GRID = Transformer.from_crs(4326, 2039, always_xy=True)
 
 
 def clean_name(name: str | None) -> str:
@@ -263,14 +286,16 @@ def simplified(line: list[Coords], kept: set[Coords]) -> list[Coords]:
     return out
 
 
-def draw(streets: list[list[LineString]]) -> tuple[list[list[list[Coords]]], set[Coords]]:
+def draw(
+    streets: list[list[LineString]], hidden: list[LineString]
+) -> tuple[list[list[list[Coords]]], set[Coords]]:
     flat = [line for lines in streets for line in lines]
     rings = {}
     offset = 0
     for lines in streets:
         rings.update({offset + index: circle for index, circle in circles(lines).items()})
         offset += len(lines)
-    touching = pins(flat)
+    touching = pins(flat + hidden)[: len(flat)]
     moved = {
         point: onto_circle(point, circle)
         for index, circle in rings.items()
@@ -491,6 +516,161 @@ def inside_city(raw: dict, city: Polygon) -> dict:
     return {**raw, "features": features}
 
 
+def beside(line: LineString, roads: list[LineString], tree: STRtree) -> float:
+    steps = max(1, round(line.length / STEP_METRES))
+    along = 0
+    for step in range(steps):
+        at = (step + 0.5) * line.length / steps
+        point = line.interpolate(at)
+        for road in (roads[index] for index in tree.query(point, "dwithin", BESIDE_METRES)):
+            turn = abs(heading(line, at) - heading(road, road.project(point)))
+            if min(turn, 180 - turn) <= BESIDE_DEGREES:
+                along += 1
+                break
+    return along / steps
+
+
+def floating(line: LineString, code: int, owners: list[int], tree: STRtree) -> bool:
+    return not any(
+        owners[index] != code
+        for end in (line.coords[0], line.coords[-1])
+        for index in tree.query(Point(end), "dwithin", TOUCH_METRES)
+    )
+
+
+def words(name: str) -> list[str]:
+    return re.findall(r"\w+", name.replace("'", "").replace('"', ""))
+
+
+def answered(name: str, streets: list[dict]) -> bool:
+    asked = words(name)
+    scored = [words(street["he"]) for street in streets if "unscored" not in street]
+    later = sum(asked[0] in own[1:] for own in scored)
+    return (
+        name.isdigit()
+        or any(set(asked) == set(words(street["he"])) for street in streets)
+        or any(set(asked) < set(own) for own in scored)
+        or (
+            len(asked[0]) >= PART_LETTERS
+            and later < GIVEN_NAMES
+            and any(own[0] == asked[0] for own in scored)
+        )
+    )
+
+
+def bridges(streets: list[dict], dropped: list[LineString]) -> list[dict]:
+    roads = [line for street in streets if "unscored" not in street for line in street["lines"]]
+    tree = STRtree(roads)
+    owners = [street["code"] for street in streets for _ in street["lines"]] + [0] * len(dropped)
+    everything = STRtree([line for street in streets for line in street["lines"]] + dropped)
+    drawn = {}
+    for street in streets:
+        if street["type"] == BRIDGE and "unscored" in street:
+            lines = list(get_parts(line_merge(MultiLineString(street["lines"]))))
+            drawn[street["code"]] = [
+                line
+                for line in lines
+                if beside(line, roads, tree) < BESIDE_SHARE
+                and not (
+                    line.length < FOOTBRIDGE_METRES
+                    and floating(line, street["code"], owners, everything)
+                )
+            ]
+            if 0 < len(drawn[street["code"]]) < len(lines):
+                street["lines"] = drawn[street["code"]]
+    staying = [street for street in streets if drawn.get(street["code"]) != []]
+    return [
+        street
+        for street in streets
+        if drawn.get(street["code"]) != [] or not answered(street["he"], staying)
+    ]
+
+
+def reach(
+    index: int, side: int, lines: list[LineString], tree: STRtree, kept: list[Point]
+) -> Coords | None:
+    line = lines[index]
+    end = Point(line.coords[side])
+    if any(other != index for other in tree.query(end, "dwithin", TOUCH_METRES)):
+        return None
+    if any(end.dwithin(point, KEPT_METRES) for point in kept):
+        return None
+    back = line.interpolate(min(SNAP_METRES, line.length) if side == 0 else -SNAP_METRES)
+    dx, dy = end.x - back.x, end.y - back.y
+    size = math.hypot(dx, dy)
+    if not size:
+        return None
+    ray = LineString([end, (end.x + dx / size * GAP_METRES, end.y + dy / size * GAP_METRES)])
+    hits = sorted(
+        (end.distance(ray.intersection(lines[other])), int(other))
+        for other in tree.query(ray, "intersects")
+        if other != index
+    )
+    if not hits:
+        return None
+    gap, target = hits[0]
+    if gap <= SNAP_METRES:
+        return ray.interpolate(gap).coords[0]
+    near = lines[target].interpolate(lines[target].project(end))
+    turn = math.remainder(math.atan2(near.y - end.y, near.x - end.x) - math.atan2(dy, dx), math.tau)
+    path = LineString([end, near])
+    blocked = any(
+        other not in (index, target) and lines[other].distance(near) > TOUCH_METRES
+        for other in tree.query(path, "intersects")
+    )
+    return None if blocked or abs(turn) > math.radians(SNAP_DEGREES) else near.coords[0]
+
+
+def meeting(lines: list[LineString]) -> dict[Coords, Coords]:
+    ends = list({line.coords[side] for line in lines for side in (0, -1)})
+    tree = STRtree([Point(end) for end in ends])
+    near = {end: tree.query(Point(end), "dwithin", TOUCH_METRES) for end in ends}
+    return {
+        end: tuple(np.mean([ends[other] for other in others], axis=0).tolist())
+        for end, others in near.items()
+        if len(others) > 1
+    }
+
+
+def snapped(
+    streets: list[list[LineString]], kept_gaps: list[list[float]]
+) -> list[list[LineString]]:
+    kept = [Point(TO_GRID.transform(*point)) for point in kept_gaps]
+    lines = [line for street in streets for line in street]
+    tree = STRtree(lines)
+    moved = meeting([line for line in lines if line.coords[0] != line.coords[-1]])
+    out = []
+    for index, line in enumerate(lines):
+        coords = [moved.get(point, point) for point in line.coords]
+        if coords[0] != coords[-1]:
+            start, end = (reach(index, side, lines, tree, kept) for side in (0, -1))
+            coords = [start] * bool(start) + coords + [end] * bool(end)
+        out.append(LineString(coords))
+    shaped = iter(out)
+    return [[next(shaped) for _ in street] for street in streets]
+
+
+def treated(streets: list[dict], groups: dict) -> list[dict]:
+    kept = []
+    for street in streets:
+        treatment = max(
+            (
+                TREATMENTS.index(group["treatment"])
+                for group in groups.values()
+                if re.fullmatch(group["name"], street["he"])
+                and (not group["types"] or street["type"] in group["types"])
+            ),
+            default=0,
+        )
+        if TREATMENTS[treatment] == "not_drawn":
+            continue
+        if TREATMENTS[treatment] == "faint":
+            street["unscored"] = True
+            street["faint"] = True
+        kept.append(street)
+    return kept
+
+
 def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
     for code, names in overrides.items():
         for en in map(clean_name, names):
@@ -555,8 +735,14 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict, city: Polyg
         unscored = unscored or street["code"] in scoring["unscored_codes"]
         if unscored and street["code"] not in scoring["scored_codes"]:
             street["unscored"] = True
-    lines = links([street["lines"] for street in ordered], dropped)
-    drawn, exact = draw(roundabouts(lines, [street["code"] for street in ordered]))
+    ordered = treated(ordered, scoring["groups"])
+    bridged = [line for street in ordered for line in street["lines"]]
+    ordered = bridges(ordered, dropped)
+    kept = {line for street in ordered for line in street["lines"]}
+    hidden = [line for line in bridged if line not in kept]
+    surveyed = snapped([street["lines"] for street in ordered], scoring["kept_gaps"])
+    lines = links(surveyed, dropped)
+    drawn, exact = draw(roundabouts(lines, [street["code"] for street in ordered]), hidden)
     for street, lines in zip(ordered, drawn, strict=True):
         street["lines"] = [to_wgs84(line, exact) for line in lines]
     scored = [street for street in ordered if "unscored" not in street]
