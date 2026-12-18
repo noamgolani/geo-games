@@ -5,6 +5,36 @@ const guessStreet = async (page: Page, name: string) => {
 	await page.getByRole('textbox').press('Enter');
 };
 
+const many = [
+	'דיזנגוף',
+	'בן יהודה',
+	'אבן גבירול',
+	'אלנבי',
+	'רוטשילד',
+	'355',
+	"ז'בוטינסקי",
+	'רמב"ם',
+	'בגין',
+	'נתיבי איילון',
+	'קהילת ונציה',
+	'בן גוריון'
+];
+
+const nameMany = async (page: Page) => {
+	await many.reduce(
+		(guessed, name) => guessed.then(() => guessStreet(page, name)),
+		Promise.resolve()
+	);
+	await page.getByRole('textbox').blur();
+};
+
+const openKeyboard = async (page: Page) => {
+	await page.getByRole('textbox').focus();
+	const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+	await page.setViewportSize({ width, height: Math.round(height * 0.55) });
+	await expect(page.locator('footer')).toBeHidden();
+};
+
 const matchesPicture = async (page: Page, name: string) => {
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 	const fonts = await page.evaluate(async () => {
@@ -72,6 +102,52 @@ test('after the how to play note is dismissed', async ({ page }) => {
 	await matchesPicture(page, 'note-dismissed.png');
 });
 
+test('after many correct guesses', async ({ page }) => {
+	await page.getByRole('button', { name: 'הבנתי' }).click();
+	await nameMany(page);
+	await expect(page.getByRole('status')).toHaveText('16.3 ק״מ, 91.5% מהעיר, 12 מתוך 15 רחובות');
+	await matchesPicture(page, 'many-named.png');
+});
+
+test('while the keyboard is open', async ({ page }) => {
+	await page.getByRole('button', { name: 'הבנתי' }).click();
+	await guessStreet(page, 'דיזנגוף');
+	await openKeyboard(page);
+	await matchesPicture(page, 'keyboard-open.png');
+});
+
+test.describe('a landscape phone', () => {
+	test.use({ viewport: { width: 915, height: 412 } });
+
+	test('after a correct guess in landscape', async ({ page }) => {
+		await guessStreet(page, 'דיזנגוף');
+		await matchesPicture(page, 'landscape.png');
+	});
+});
+
+test.describe('a desktop window', () => {
+	test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+	test('after a correct guess on a desktop', async ({ page }) => {
+		await guessStreet(page, 'דיזנגוף');
+		await matchesPicture(page, 'desktop.png');
+	});
+});
+
+test.describe('a desktop window in English', () => {
+	test.use({
+		locale: 'en-US',
+		viewport: { width: 1280, height: 800 },
+		isMobile: false,
+		hasTouch: false
+	});
+
+	test('after a correct guess on a desktop in English', async ({ page }) => {
+		await guessStreet(page, 'דיזנגוף');
+		await matchesPicture(page, 'desktop-english.png');
+	});
+});
+
 test.describe('an English browser', () => {
 	test.use({ locale: 'en-US' });
 
@@ -100,5 +176,50 @@ test.describe('an English browser', () => {
 		await page.getByRole('button', { name: 'Show and end' }).click();
 		await expect(page.locator('p.ended')).toBeFocused();
 		await matchesPicture(page, 'ended-english.png');
+	});
+});
+
+test.describe('an English browser at play', () => {
+	test.use({ locale: 'en-US' });
+
+	test('after a correct guess in English', async ({ page }) => {
+		await guessStreet(page, 'דיזנגוף');
+		await expect(page.getByRole('status')).toHaveText('2.3 km, 12.9% of the city, 1 of 15 streets');
+		await matchesPicture(page, 'correct-guess-english.png');
+	});
+
+	test('after many correct guesses in English', async ({ page }) => {
+		await page.getByRole('button', { name: 'Got it' }).click();
+		await nameMany(page);
+		await expect(page.getByRole('status')).toHaveText(
+			'16.3 km, 91.5% of the city, 12 of 15 streets'
+		);
+		await matchesPicture(page, 'many-named-english.png');
+	});
+
+	test('after a wrong guess in English', async ({ page }) => {
+		await guessStreet(page, 'Via Dolorosa');
+		await expect(page.getByText('No street by that name')).toBeVisible();
+		await expect(page.getByLabel('Street name')).toHaveValue('');
+		await matchesPicture(page, 'wrong-guess-english.png');
+	});
+
+	test('after the how to play note is dismissed in English', async ({ page }) => {
+		await page.getByRole('button', { name: 'Got it' }).click();
+		await expect(page.getByRole('button', { name: 'Got it' })).toBeHidden();
+		await matchesPicture(page, 'note-dismissed-english.png');
+	});
+
+	test('while the keyboard is open in English', async ({ page }) => {
+		await page.getByRole('button', { name: 'Got it' }).click();
+		await guessStreet(page, 'דיזנגוף');
+		await openKeyboard(page);
+		await matchesPicture(page, 'keyboard-open-english.png');
+	});
+
+	test('after a correct guess in landscape in English', async ({ page }) => {
+		await page.setViewportSize({ width: 915, height: 412 });
+		await guessStreet(page, 'דיזנגוף');
+		await matchesPicture(page, 'landscape-english.png');
 	});
 });
