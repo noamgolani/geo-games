@@ -1,3 +1,5 @@
+import pytest
+
 from clean import clean
 
 EAST = 180000
@@ -21,8 +23,8 @@ def segment(code: int, name: str, path: list, en: str = "", kind: str = "רחו�
     }
 
 
-def run(*segments: dict) -> dict:
-    return clean({"spatialReference": {"wkid": 2039}, "features": list(segments)})
+def run(*segments: dict, overrides: dict[int, str] | None = None) -> dict:
+    return clean({"spatialReference": {"wkid": 2039}, "features": list(segments)}, overrides or {})
 
 
 def test_segments_are_grouped_into_streets_by_code() -> None:
@@ -101,6 +103,45 @@ def test_names_are_cleaned() -> None:
 def test_a_street_without_an_english_name_gets_an_empty_list() -> None:
     result = run(segment(1, "טאגור", [(0, 0), (0, 100)]))
     assert result["streets"][0]["en"] == []
+
+
+def test_an_override_fills_a_missing_english_name() -> None:
+    result = run(segment(1, "טאגור", [(0, 0), (0, 100)]), overrides={1: " Tagore "})
+    assert result["streets"][0]["en"] == ["Tagore"]
+
+
+def test_a_municipal_english_name_is_kept_beside_an_override() -> None:
+    result = run(
+        segment(1, 'חב"ד', [(0, 0), (0, 100)], "H?abad Blvd"),
+        segment(2, "אלנבי", [(0, 0), (0, 100)], "ALLENBY"),
+        overrides={1: "Chabad"},
+    )
+    assert [street["en"] for street in result["streets"]] == [
+        ["H?abad Blvd", "Chabad"],
+        ["ALLENBY"],
+    ]
+
+
+def test_an_override_for_a_street_code_that_does_not_exist_is_reported(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    result = run(segment(1, "טאגור", [(0, 0), (0, 100)]), overrides={1: "Tagore", 99: "Gone"})
+    assert [street["code"] for street in result["streets"]] == [1]
+    assert capsys.readouterr().out == "Override for a street code that does not exist: 99 Gone\n"
+
+
+def test_real_streets_with_no_latin_english_name_are_listed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run(
+        segment(1, "טאגור", [(0, 0), (0, 100)]),
+        segment(2, "סוניה", [(0, 0), (0, 100)], "2"),
+        segment(3, "אלנבי", [(0, 0), (0, 100)], "ALLENBY"),
+        segment(4, "4", [(0, 0), (0, 100)], "4"),
+        segment(5, "וולפסון", [(0, 0), (0, 100)]),
+        overrides={5: "Wolfson"},
+    )
+    assert capsys.readouterr().out == "No English name: 1 טאגור\nNo English name: 2 סוניה\n"
 
 
 def test_lines_are_simplified_and_written_in_wgs84_after_measuring() -> None:
