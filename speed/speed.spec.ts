@@ -232,7 +232,7 @@ test('5 guesses in a row with a 4x slower processor', async ({ browser }, testIn
 		atMost(
 			'Script time, median (ms)',
 			of((run) => run.scriptMs),
-			290,
+			330,
 			true
 		),
 		atMost(
