@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { mapTokens } from './tokens';
+import { mapTokens, milliseconds } from './tokens';
 
 const declared = new Map(
 	[
@@ -26,4 +26,10 @@ test('the map reads its colours, widths and timing from tokens.css', () => {
 
 test('a token missing from tokens.css stops the map instead of drawing it wrong', () => {
 	expect(() => mapTokens({ getPropertyValue: () => '' })).toThrow('--paper');
+});
+
+test('a duration reads the same whether written in ms or as the minifier writes it in s', () => {
+	expect(milliseconds('900ms')).toBe(900);
+	expect(milliseconds('.9s')).toBe(900);
+	expect(milliseconds('0.65s')).toBe(650);
 });
