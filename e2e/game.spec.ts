@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
 test('naming streets raises the score and a wrong guess clears the box', async ({ page }) => {
@@ -115,6 +116,66 @@ test('the data credit shows and the visit is not counted off the live site', asy
 	expect(requests.filter((url) => !url.startsWith('http://localhost:4173/'))).toEqual([]);
 	expect(await page.evaluate(() => document.cookie)).toBe('');
 	expect(await context.cookies()).toEqual([]);
+});
+
+test('without a share sheet, the player can save the picture and copy the text', async ({
+	context,
+	page
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('/');
+	await page.getByLabel('שם רחוב').fill('דיזנגוף');
+	await page.getByLabel('שם רחוב').press('Enter');
+	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	const shareButton = page.getByRole('button', { name: 'שיתוף' });
+	await shareButton.click();
+	const dialog = page.getByRole('dialog', { name: 'שיתוף' });
+	await expect(dialog.getByRole('button', { name: 'שיתוף' })).toHaveCount(0);
+	await expect(shareButton).toHaveAttribute('aria-busy', 'false');
+	const text =
+		'מצאתי 1 רחובות בתל אביב-יפו, 3 ק״מ (0.4% מהעיר). כמה אתם מכירים? http://localhost:4173';
+	await expect(dialog).toContainText(text);
+	const download = page.waitForEvent('download');
+	await dialog.getByRole('link', { name: 'שמירת התמונה' }).click();
+	const saved = await download;
+	expect(saved.suggestedFilename()).toBe('tel-aviv.png');
+	const bytes = await readFile(await saved.path());
+	expect([...bytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+	await dialog.getByRole('button', { name: 'העתקת הטקסט' }).click();
+	await expect(dialog).toContainText('הטקסט הועתק');
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(shareButton).toBeFocused();
+});
+
+test('when the share sheet is refused after the first tap, the dialog offers it again', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const calls: string[] = [];
+		Object.assign(navigator, {
+			canShare: () => true,
+			share: (shared: ShareData) => {
+				calls.push(`${shared.files?.[0]?.type} ${shared.text}`);
+				document.documentElement.dataset.shared = calls.join('|');
+				return calls.length === 1
+					? Promise.reject(new DOMException('activation spent', 'NotAllowedError'))
+					: Promise.resolve();
+			}
+		});
+	});
+	await page.goto('/');
+	await page.getByLabel('שם רחוב').fill('דיזנגוף');
+	await page.getByLabel('שם רחוב').press('Enter');
+	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	await page.getByRole('button', { name: 'שיתוף' }).click();
+	const dialog = page.getByRole('dialog', { name: 'שיתוף' });
+	await dialog.getByRole('button', { name: 'שיתוף' }).click();
+	await expect(dialog).toBeHidden();
+	const sent =
+		'image/png מצאתי 1 רחובות בתל אביב-יפו, 3 ק״מ (0.4% מהעיר). כמה אתם מכירים? http://localhost:4173';
+	await expect(page.locator('html')).toHaveAttribute('data-shared', `${sent}|${sent}`);
 });
 
 test('the map works and names streets when the place files are missing', async ({ page }) => {
