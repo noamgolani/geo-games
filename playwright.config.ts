@@ -3,11 +3,10 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
 	ignoreSnapshots: process.platform !== 'linux',
 	expect: { toHaveScreenshot: { threshold: 0 } },
-	use: { ...devices['Pixel 7'], baseURL: 'http://localhost:4173' },
+	use: { ...devices['Pixel 7'], locale: 'he-IL', baseURL: 'http://localhost:4173' },
 	projects: [
 		{ name: 'e2e', testDir: 'e2e' },
-		{ name: 'speed', testDir: 'speed' },
-		{ name: 'speed-next', testDir: 'speed-next' }
+		{ name: 'speed', testDir: 'speed' }
 	],
 	webServer: {
 		command: 'npm run build && npm run preview',

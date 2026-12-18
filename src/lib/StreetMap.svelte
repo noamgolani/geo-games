@@ -9,10 +9,16 @@
 		StyleSpecification
 	} from 'maplibre-gl';
 	import { cubicBezier, drawnUpTo, inkLayers, penWidths, wetInk } from './ink';
+	import { t } from './language.svelte.ts';
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
-	let { file, named, focus }: { file: StreetFile; named: number[]; focus: number[] } = $props();
+	let {
+		file,
+		named,
+		focus,
+		ended
+	}: { file: StreetFile; named: number[]; focus: number[]; ended: boolean } = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
@@ -106,6 +112,7 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
+				locale: { 'Map.Title': t().map_label },
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
@@ -125,6 +132,10 @@
 
 	let inked: MapTokens | undefined;
 	let shown = new Set<number>();
+
+	$effect(() => {
+		map?.getCanvas().setAttribute('aria-label', t().map_label);
+	});
 
 	$effect(() => {
 		if (!map || !inked || focus.length === 0) return;
@@ -166,6 +177,12 @@
 			.getSource<GeoJSONSource>('named')
 			?.setData(lines(file.streets.filter((street) => now.has(street.code))));
 		shown = now;
+	});
+
+	$effect(() => {
+		if (!map) return;
+		map.setLayoutProperty('revealed', 'visibility', ended ? 'visible' : 'none');
+		map.setFilter('pencil', ended ? ['to-boolean', ['get', 'unscored']] : null);
 	});
 </script>
 
