@@ -41,7 +41,7 @@ jobs:
       - run: |
           for v in before after worker; do
             git fetch -q origin "throwaway-noa-50-r2-$v"
-            git checkout -q FETCH_HEAD -- src static
+            git checkout -q FETCH_HEAD -- src static vite.config.ts
             npm run build > /dev/null
             mv build "build-$v"
           done
