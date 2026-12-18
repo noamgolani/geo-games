@@ -13,7 +13,7 @@ export type PlaceFile = {
 	type: 'FeatureCollection';
 	features: {
 		type: 'Feature';
-		properties: { kind: 'sea' | 'water' };
+		properties: { kind: 'sea' | 'water' | 'city' };
 		geometry:
 			| { type: 'Polygon'; coordinates: [number, number][][] }
 			| { type: 'MultiPolygon'; coordinates: [number, number][][][] };
