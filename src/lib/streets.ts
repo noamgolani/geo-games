@@ -11,5 +11,6 @@ export type Street = {
 export type StreetFile = {
 	totalKm: number;
 	streetCount: number;
+	bounds: [number, number, number, number];
 	streets: Street[];
 };

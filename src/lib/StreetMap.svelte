@@ -101,7 +101,7 @@
 			const tokens = mapTokens(getComputedStyle(container));
 			created = new Map({
 				container,
-				bounds: bounds(file.streets),
+				bounds: file.bounds,
 				fitBoundsOptions: { padding: 24 },
 				dragRotate: false,
 				touchPitch: false,

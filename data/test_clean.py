@@ -187,6 +187,18 @@ def test_lines_are_simplified_and_written_in_wgs84_after_measuring() -> None:
         assert round(lat, 5) == lat
 
 
+def test_the_bounds_hold_every_street_unscored_ones_too() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (50, 100)]),
+        segment(2, "גשר הרצל", [(300, 500), (400, 650)], kind="גשר"),
+        segment(3, "הרצל", [(100, 200), (200, 300)]),
+        scoring=SCORING,
+    )
+    allenby, bridge, _ = result["streets"]
+    assert bridge["unscored"]
+    assert result["bounds"] == [*allenby["lines"][0][0], *bridge["lines"][0][-1]]
+
+
 def test_touching_segments_of_a_street_are_joined_into_one_line() -> None:
     result = run(
         segment(1, "אלנבי", [(0, 0), (0, 100)]),

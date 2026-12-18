@@ -147,9 +147,13 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
         if unscored and street["code"] not in scoring["scored_codes"]:
             street["unscored"] = True
     scored = [street for street in ordered if "unscored" not in street]
+    lons, lats = zip(
+        *(point for street in ordered for line in street["lines"] for point in line), strict=True
+    )
     return {
         "totalKm": round(sum(street["km"] for street in scored), 3),
         "streetCount": len(scored),
+        "bounds": [min(lons), min(lats), max(lons), max(lats)],
         "streets": ordered,
     }
 
