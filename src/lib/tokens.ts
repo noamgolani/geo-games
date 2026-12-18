@@ -1,5 +1,3 @@
-import type { ExpressionSpecification } from 'maplibre-gl';
-
 type Declarations = Pick<CSSStyleDeclaration, 'getPropertyValue'>;
 
 const read = (style: Declarations, name: string) => {
@@ -8,25 +6,27 @@ const read = (style: Declarations, name: string) => {
 	return value;
 };
 
-const byZoom = (style: Declarations, name: string, scale = 1): ExpressionSpecification => [
-	'interpolate',
-	['exponential', 1.5],
-	['zoom'],
-	...read(style, name)
+const stops = (style: Declarations, name: string) =>
+	read(style, name)
 		.split(',')
-		.flatMap((stop) => {
-			const [zoom = 0, width = 0] = stop.trim().split(/\s+/u).map(Number);
-			return [zoom, width * scale];
-		})
-];
+		.map((stop) => stop.trim().split(/\s+/u).map(Number));
+
+export const milliseconds = (time: string) =>
+	time.endsWith('ms') ? Number(time.slice(0, -2)) : Number(time.slice(0, -1)) * 1000;
 
 export const mapTokens = (style: Declarations) => ({
 	paper: read(style, 'paper'),
 	unnamed: read(style, 'street-unnamed'),
 	named: read(style, 'street-named'),
-	unnamedWidth: byZoom(style, 'street-unnamed-width'),
-	namedWidth: byZoom(style, 'street-named-width'),
-	flashWidth: byZoom(style, 'street-named-width', 1.7)
+	revealed: read(style, 'street-revealed'),
+	casing: read(style, 'street-casing'),
+	unnamedWidth: stops(style, 'street-unnamed-width'),
+	namedWidth: stops(style, 'street-named-width'),
+	revealedWidth: stops(style, 'street-revealed-width'),
+	ease: read(style, 'ease'),
+	fly: milliseconds(read(style, 'duration-fly')),
+	draw: milliseconds(read(style, 'duration-draw')),
+	settle: milliseconds(read(style, 'duration-settle'))
 });
 
 export type MapTokens = ReturnType<typeof mapTokens>;

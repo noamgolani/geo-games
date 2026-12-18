@@ -2,11 +2,13 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import type {
+		FilterSpecification,
 		GeoJSONSource,
 		GeoJSONSourceSpecification,
 		Map,
 		StyleSpecification
 	} from 'maplibre-gl';
+	import { cubicBezier, drawnUpTo, inkLayers, penWidths, wetInk } from './ink';
 	import { t } from './language.svelte.ts';
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
@@ -29,57 +31,66 @@
 		return [west, south, east, north];
 	};
 
+	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 	const lines = (streets: Street[]): GeoJSONSourceSpecification['data'] => ({
 		type: 'FeatureCollection',
 		features: streets.map((street) => ({
 			type: 'Feature',
 			id: street.code,
-			properties: {},
+			properties: { unscored: street.unscored ?? false },
 			geometry: { type: 'MultiLineString', coordinates: street.lines }
 		}))
 	});
-
-	const flash = (target: Map, streets: Street[]) =>
-		target.getSource<GeoJSONSource>('flash')?.setData(lines(streets));
 
 	const style = (tokens: MapTokens): StyleSpecification => ({
 		version: 8,
 		sources: {
 			streets: { type: 'geojson', data: lines(file.streets) },
-			flash: { type: 'geojson', data: lines([]) }
+			named: { type: 'geojson', data: lines([]) },
+			pen: { type: 'geojson', data: lines([]), lineMetrics: true }
 		},
-		layers: [
-			{ id: 'background', type: 'background', paint: { 'background-color': tokens.paper } },
-			{
-				id: 'streets',
-				type: 'line',
-				source: 'streets',
-				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: { 'line-width': tokens.unnamedWidth, 'line-color': tokens.unnamed }
-			},
-			{
-				id: 'named-streets',
-				type: 'line',
-				source: 'streets',
-				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: {
-					'line-width': tokens.namedWidth,
-					'line-color': tokens.named,
-					'line-opacity': ['case', ['boolean', ['feature-state', 'named'], false], 1, 0]
-				}
-			},
-			{
-				id: 'flash',
-				type: 'line',
-				source: 'flash',
-				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: {
-					'line-width': tokens.flashWidth,
-					'line-color': tokens.named
-				}
-			}
-		]
+		layers: inkLayers(tokens)
 	});
+
+	let pen = 0;
+
+	const paintPen = (target: Map, tokens: MapTokens, drawn: number, wetness: number) => {
+		const widths = penWidths(tokens, wetness);
+		target.setPaintProperty('pen', 'line-gradient', drawnUpTo(tokens.named, drawn));
+		target.setPaintProperty('pen-casing', 'line-gradient', drawnUpTo(tokens.casing, drawn));
+		target.setPaintProperty('pen', 'line-width', widths.ink);
+		target.setPaintProperty('pen-casing', 'line-width', widths.casing);
+	};
+
+	const showInk = (target: Map, filter: FilterSpecification | null) => {
+		target.setFilter('ink', filter);
+		target.setFilter('casing', filter);
+	};
+
+	const draw = (target: Map, tokens: MapTokens, streets: Street[], drawOn: boolean) => {
+		const own = pen;
+		const ease = cubicBezier(tokens.ease);
+		const drawing = drawOn ? tokens.draw : 0;
+		showInk(target, ['!', ['in', ['id'], ['literal', streets.map((street) => street.code)]]]);
+		target.getSource<GeoJSONSource>('pen')?.setData(lines(streets));
+		paintPen(target, tokens, drawOn ? 0 : 1, wetInk);
+		const start = performance.now();
+		const step = (now: number) => {
+			if (own !== pen) return;
+			const elapsed = now - start;
+			const drawn = drawOn ? ease(Math.min(1, elapsed / drawing)) : 1;
+			const settled = ease(Math.min(1, Math.max(0, elapsed - drawing) / tokens.settle));
+			paintPen(target, tokens, drawn, wetInk - (wetInk - 1) * settled);
+			if (elapsed < drawing + tokens.settle) {
+				requestAnimationFrame(step);
+				return;
+			}
+			showInk(target, null);
+			target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
+		};
+		requestAnimationFrame(step);
+	};
 
 	const mount = (container: HTMLElement) => {
 		let created: Map | undefined;
@@ -88,6 +99,7 @@
 			const { Map, setWorkerUrl } = await import('maplibre-gl');
 			if (removed) return;
 			setWorkerUrl(workerUrl);
+			const tokens = mapTokens(getComputedStyle(container));
 			created = new Map({
 				container,
 				bounds: bounds(file.streets),
@@ -96,10 +108,13 @@
 				touchPitch: false,
 				attributionControl: false,
 				locale: { 'Map.Title': t().map_label },
-				style: style(mapTokens(getComputedStyle(container)))
+				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
-			created.once('load', () => (map = created));
+			created.once('load', () => {
+				inked = tokens;
+				map = created;
+			});
 			created.on('render', () => (busy = true));
 			created.on('idle', () => (busy = false));
 		};
@@ -110,36 +125,53 @@
 		};
 	};
 
-	const lit = new Set<number>();
+	let inked: MapTokens | undefined;
+	let shown = new Set<number>();
 
 	$effect(() => {
 		map?.getCanvas().setAttribute('aria-label', t().map_label);
 	});
 
 	$effect(() => {
-		if (!map) return;
-		for (const code of named) {
-			if (lit.has(code)) continue;
-			lit.add(code);
-			map.setFeatureState({ source: 'streets', id: code }, { named: true });
-		}
-	});
-
-	$effect(() => {
-		if (!map || focus.length === 0) return;
+		if (!map || !inked || focus.length === 0) return;
+		const target = map;
+		const tokens = inked;
 		const codes = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
+		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds(streets);
-		const camera = map.cameraForBounds([west, south, east, north], { padding: 48, maxZoom: 16 });
-		const view = map.getBounds();
+		const camera = target.cameraForBounds([west, south, east, north], { padding: 48, maxZoom: 16 });
+		const view = target.getBounds();
 		const comfortable =
 			view.contains([west, south]) &&
 			view.contains([east, north]) &&
-			map.getZoom() > (camera?.zoom ?? 0) - 1;
-		if (camera && !comfortable) map.flyTo({ ...camera, duration: 900 });
-		flash(map, streets);
-		const timer = setTimeout(flash, 1500, map, []);
-		return () => clearTimeout(timer);
+			target.getZoom() > (camera?.zoom ?? 0) - 1;
+		pen += 1;
+		showInk(target, null);
+		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
+		if (still()) {
+			if (camera && !comfortable) target.jumpTo(camera);
+			return;
+		}
+		const own = pen;
+		const begin = () => {
+			if (own === pen) draw(target, tokens, streets, drawOn);
+		};
+		if (!camera || comfortable) {
+			begin();
+			return;
+		}
+		target.flyTo({ ...camera, duration: tokens.fly });
+		target.once('moveend', begin);
+	});
+
+	$effect(() => {
+		if (!map || !inked) return;
+		const now = new Set(named);
+		map
+			.getSource<GeoJSONSource>('named')
+			?.setData(lines(file.streets.filter((street) => now.has(street.code))));
+		shown = now;
 	});
 </script>
 

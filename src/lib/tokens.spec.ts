@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { mapTokens } from './tokens';
+import { mapTokens, milliseconds } from './tokens';
 
 const declared = new Map(
 	[
@@ -11,25 +11,25 @@ const declared = new Map(
 );
 const fromTokensFile = { getPropertyValue: (name: string) => declared.get(name) ?? '' };
 
-test('the map reads its colours and widths from tokens.css', () => {
+test('the map reads its colours, widths and timing from tokens.css', () => {
 	const tokens = mapTokens(fromTokensFile);
 	expect(tokens.paper).toBe('#ebe4d3');
 	expect(tokens.named).toBe('#1d1c19');
 	expect(tokens.namedWidth).toEqual([
-		'interpolate',
-		['exponential', 1.5],
-		['zoom'],
-		11,
-		1.3,
-		13,
-		2.1,
-		15,
-		3.6,
-		17,
-		6
+		[11, 1.3],
+		[13, 2.1],
+		[15, 3.6],
+		[17, 6]
 	]);
+	expect(tokens.draw).toBe(650);
 });
 
 test('a token missing from tokens.css stops the map instead of drawing it wrong', () => {
 	expect(() => mapTokens({ getPropertyValue: () => '' })).toThrow('--paper');
+});
+
+test('a duration reads the same whether written in ms or as the minifier writes it in s', () => {
+	expect(milliseconds('900ms')).toBe(900);
+	expect(milliseconds('.9s')).toBe(900);
+	expect(milliseconds('0.65s')).toBe(650);
 });
