@@ -1,15 +1,18 @@
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-	import type { ExpressionSpecification, Map, StyleSpecification } from 'maplibre-gl';
+	import type {
+		ExpressionSpecification,
+		GeoJSONSource,
+		Map,
+		StyleSpecification
+	} from 'maplibre-gl';
 	import type { Street, StreetFile } from './streets';
 
 	let { file, named, focus }: { file: StreetFile; named: number[]; focus: number[] } = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
-	const painted = new Set<number>();
-	let flashing: number[] = [];
 
 	const bounds = (streets: Street[]): [number, number, number, number] => {
 		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -24,31 +27,26 @@
 		return [west, south, east, north];
 	};
 
-	const flash = (target: Map, codes: number[]) => {
-		for (const code of flashing)
-			target.setFeatureState({ source: 'streets', id: code }, { flash: false });
-		for (const code of codes)
-			target.setFeatureState({ source: 'streets', id: code }, { flash: true });
-		flashing = codes;
-	};
+	const lines = (streets: Street[]): GeoJSON.FeatureCollection => ({
+		type: 'FeatureCollection',
+		features: streets.map((street) => ({
+			type: 'Feature',
+			id: street.code,
+			properties: {},
+			geometry: { type: 'MultiLineString', coordinates: street.lines }
+		}))
+	});
+
+	const flash = (target: Map, streets: Street[]) =>
+		target.getSource<GeoJSONSource>('flash')?.setData(lines(streets));
 
 	const lineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5];
 
 	const style = (): StyleSpecification => ({
 		version: 8,
 		sources: {
-			streets: {
-				type: 'geojson',
-				data: {
-					type: 'FeatureCollection',
-					features: file.streets.map((street) => ({
-						type: 'Feature',
-						id: street.code,
-						properties: {},
-						geometry: { type: 'MultiLineString', coordinates: street.lines }
-					}))
-				}
-			}
+			streets: { type: 'geojson', data: lines(file.streets) },
+			flash: { type: 'geojson', data: lines([]) }
 		},
 		layers: [
 			{ id: 'background', type: 'background', paint: { 'background-color': '#f4f4f2' } },
@@ -65,17 +63,19 @@
 				source: 'streets',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
 				paint: {
-					'line-width': [
-						'interpolate',
-						['linear'],
-						['zoom'],
-						11,
-						['case', ['boolean', ['feature-state', 'flash'], false], 4, 1.5],
-						16,
-						['case', ['boolean', ['feature-state', 'flash'], false], 12, 5]
-					],
+					'line-width': lineWidth,
 					'line-color': '#e8590c',
 					'line-opacity': ['case', ['boolean', ['feature-state', 'named'], false], 1, 0]
+				}
+			},
+			{
+				id: 'flash',
+				type: 'line',
+				source: 'flash',
+				layout: { 'line-cap': 'round', 'line-join': 'round' },
+				paint: {
+					'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 12],
+					'line-color': '#e8590c'
 				}
 			}
 		]
@@ -111,19 +111,14 @@
 
 	$effect(() => {
 		if (!map) return;
-		for (const code of named)
-			if (!painted.has(code)) {
-				map.setFeatureState({ source: 'streets', id: code }, { named: true });
-				painted.add(code);
-			}
+		for (const code of named) map.setFeatureState({ source: 'streets', id: code }, { named: true });
 	});
 
 	$effect(() => {
 		if (!map || focus.length === 0) return;
 		const codes = focus;
-		const [west, south, east, north] = bounds(
-			file.streets.filter((street) => codes.includes(street.code))
-		);
+		const streets = file.streets.filter((street) => codes.includes(street.code));
+		const [west, south, east, north] = bounds(streets);
 		const camera = map.cameraForBounds([west, south, east, north], { padding: 48, maxZoom: 16 });
 		const view = map.getBounds();
 		const comfortable =
@@ -131,7 +126,7 @@
 			view.contains([east, north]) &&
 			map.getZoom() > (camera?.zoom ?? 0) - 1;
 		if (camera && !comfortable) map.flyTo({ ...camera, duration: 900 });
-		flash(map, codes);
+		flash(map, streets);
 		const timer = setTimeout(flash, 1500, map, []);
 		return () => clearTimeout(timer);
 	});
