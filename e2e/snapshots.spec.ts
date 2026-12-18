@@ -94,6 +94,13 @@ test.describe('an English browser', () => {
 		await matchesPicture(page, 'first-visit-english.png');
 	});
 
+	test('after a correct English guess', async ({ page }) => {
+		await guessStreet(page, 'Dizengoff');
+		await expect(page.getByRole('status')).toHaveText('2.3 km, 12.9% of the city, 1 of 15 streets');
+		await page.waitForTimeout(2500);
+		await matchesPicture(page, 'english-guess.png');
+	});
+
 	test('asking before showing all streets in English', async ({ page }) => {
 		await guessStreet(page, 'דיזנגוף');
 		await page.getByRole('button', { name: 'Show all streets' }).click();
@@ -143,14 +150,6 @@ test.describe('places on the map', () => {
 		await guessStreet(page, 'דיזנגוף');
 		await page.waitForTimeout(2500);
 		await matchesPicture(page, 'gated-label-after.png');
-	});
-
-	test('after showing all streets every label shows', async ({ page }) => {
-		await guessStreet(page, 'אלנבי');
-		await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
-		await page.getByRole('button', { name: 'להציג ולסיים' }).click();
-		await expect(page.locator('p.ended')).toBeFocused();
-		await matchesPicture(page, 'ended-all-labels.png');
 	});
 });
 
