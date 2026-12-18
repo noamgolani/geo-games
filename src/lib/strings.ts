@@ -24,7 +24,18 @@ export const he = {
 	how_to_play:
 		'הקלידו שם של רחוב בתל אביב-יפו, בעברית או באנגלית. כל רחוב שתמצאו יידלק על המפה. אין שעון ואין עונש על טעות.',
 	how_to_play_dismiss: 'הבנתי',
-	data_credit: 'נתונים: עיריית תל אביב-יפו'
+	data_credit: 'נתונים: עיריית תל אביב-יפו',
+	reveal: 'הצגת כל הרחובות',
+	reveal_question: 'להציג את כל הרחובות?',
+	reveal_body: (named: number) => `המשחק ייגמר, והתוצאה תישאר ${heCount.format(named)} רחובות.`,
+	reveal_yes: 'להציג ולסיים',
+	start_over: 'התחלה מחדש',
+	start_over_question: 'להתחיל מחדש?',
+	start_over_body: 'כל הרחובות שמצאתם יימחקו.',
+	start_over_yes: 'למחוק ולהתחיל',
+	cancel: 'ביטול',
+	ended: 'המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם',
+	over: 'המשחק נגמר. אפשר להתחיל מחדש'
 };
 
 export const en: typeof he = {
@@ -42,5 +53,16 @@ export const en: typeof he = {
 	how_to_play:
 		'Type any street in Tel Aviv-Yafo, in Hebrew or English. Every street you name lights up on the map. No clock, no penalty for a wrong guess.',
 	how_to_play_dismiss: 'Got it',
-	data_credit: 'Data: Tel Aviv-Yafo Municipality'
+	data_credit: 'Data: Tel Aviv-Yafo Municipality',
+	reveal: 'Show all streets',
+	reveal_question: 'Show all streets?',
+	reveal_body: (named: number) => `This ends your game at ${enCount.format(named)} streets.`,
+	reveal_yes: 'Show and end',
+	start_over: 'Start over',
+	start_over_question: 'Start over?',
+	start_over_body: 'Every street you named will be cleared.',
+	start_over_yes: 'Clear and start',
+	cancel: 'Cancel',
+	ended: 'Game over · Dashed lines are the streets you missed',
+	over: 'The game is over. You can start over'
 };
