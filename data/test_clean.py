@@ -536,7 +536,6 @@ def lanes(treatment: str) -> dict:
     return {
         **NO_RULES,
         "groups": {
-            **SCORING["groups"],
             "letter_lanes": {**SCORING["groups"]["letter_lanes"], "treatment": treatment},
         },
     }
@@ -560,7 +559,12 @@ def test_groups_select_letter_lanes_and_numbered_paths_by_name_and_type() -> Non
     assert re.fullmatch(groups["numbered_paths"]["name"], "8126")
     assert groups["numbered_paths"]["types"] == ["שביל"]
     assert not re.fullmatch(groups["numbered_paths"]["name"], "8126 א")
-    assert {group["treatment"] for group in groups.values()} == {"normal"}
+    assert [group["treatment"] for group in groups.values()] == [
+        "faint",
+        "faint",
+        "normal",
+        "normal",
+    ]
 
 
 def test_a_group_treated_as_normal_is_drawn_and_scored_as_without_the_table() -> None:
@@ -571,8 +575,9 @@ def test_a_group_treated_as_faint_is_drawn_but_unscored() -> None:
     result = run(*KFAR_SHALEM, scoring=lanes("faint"))
     street, het, tet_zayin = result["streets"]
     assert "unscored" not in street
-    assert het["unscored"] is True
-    assert tet_zayin["unscored"] is True
+    assert "faint" not in street
+    assert (het["unscored"], het["faint"]) == (True, True)
+    assert (tet_zayin["unscored"], tet_zayin["faint"]) == (True, True)
     assert [len(street["lines"]) for street in result["streets"]] == [1, 1, 1]
     assert result["streetCount"] == 1
     assert result["totalKm"] == 0.3

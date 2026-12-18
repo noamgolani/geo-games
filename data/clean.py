@@ -61,9 +61,9 @@ SCORING = {
         "letter_lanes": {
             "name": "[א-ט]'|[יכלמנסעפצ]('|\"[א-ט])|ט\"[וז]",
             "types": [],
-            "treatment": "normal",
+            "treatment": "faint",
         },
-        "single_letter_lanes": {"name": "[א-ת]'?", "types": [], "treatment": "normal"},
+        "single_letter_lanes": {"name": "[א-ת]'?", "types": [], "treatment": "faint"},
         "numbered_paths": {"name": "[0-9]+", "types": ["שביל"], "treatment": "normal"},
         "numbered_streets": {"name": "[0-9]+", "types": [], "treatment": "normal"},
     },
@@ -509,6 +509,7 @@ def treated(streets: list[dict], groups: dict) -> list[dict]:
             continue
         if TREATMENTS[treatment] == "faint":
             street["unscored"] = True
+            street["faint"] = True
         kept.append(street)
     return kept
 
