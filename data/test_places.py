@@ -1,10 +1,11 @@
 import csv
 import json
 import re
+from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
-from shapely import Polygon
+from shapely import Point, Polygon, box
 
 from clean import clean_name
 from places import (
@@ -15,9 +16,11 @@ from places import (
     area,
     build,
     encode,
+    keep_list,
     landmarks,
     places,
     street_lines,
+    without_slivers,
 )
 
 EAST = 180000
@@ -121,7 +124,7 @@ BOUNDARY = area(
 
 
 def test_sea_water_and_city_are_three_features_with_only_a_kind() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon())
     assert [feature["properties"] for feature in place_file["features"]] == [
         {"kind": "sea"},
         {"kind": "water"},
@@ -131,7 +134,7 @@ def test_sea_water_and_city_are_three_features_with_only_a_kind() -> None:
 
 
 def test_sea_is_clipped_to_the_streets_plus_two_kilometres() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon())
     [sea] = to_grid(place_file["features"][0])
     west, south, _, north = sea.bounds
     assert west == pytest.approx(EAST - 2500, abs=2)
@@ -140,13 +143,13 @@ def test_sea_is_clipped_to_the_streets_plus_two_kilometres() -> None:
 
 
 def test_islands_under_three_thousand_square_metres_are_dropped() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon())
     [sea] = to_grid(place_file["features"][0])
     assert [round(Polygon(hole).area, -2) for hole in sea.interiors] == [3600]
 
 
 def test_the_coast_is_simplified_to_eight_metres() -> None:
-    _, sea = places(WATER_RAW, BOUNDARY, STREETS)
+    _, sea = places(WATER_RAW, BOUNDARY, STREETS, Polygon())
     east_edge = {
         (round(x - EAST), round(y - NORTH)) for x, y in sea.exterior.coords if x > EAST - 100
     }
@@ -154,7 +157,7 @@ def test_the_coast_is_simplified_to_eight_metres() -> None:
 
 
 def test_the_city_stops_at_the_coast_and_drops_the_sliver_left_on_an_island() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon())
     [city] = to_grid(place_file["features"][2])
     west, south, east, north = city.bounds
     assert west == pytest.approx(EAST, abs=2)
@@ -163,16 +166,47 @@ def test_the_city_stops_at_the_coast_and_drops_the_sliver_left_on_an_island() ->
 
 
 def test_the_city_and_the_sea_meet_without_overlapping() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon())
     [sea], [city] = to_grid(place_file["features"][0]), to_grid(place_file["features"][2])
     assert city.intersection(sea).area < 1
     assert city.distance(sea) == 0
 
 
 def test_coordinates_are_rounded_to_five_decimals() -> None:
-    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS)
+    place_file, _ = places(WATER_RAW, BOUNDARY, STREETS, Polygon())
     text = json.dumps(place_file)
     assert not re.search(r"\.\d{6}", text)
+
+
+COAST = box(-1000, -1000, 0, 1000)
+
+
+def test_a_two_metre_pier_is_removed_from_the_coast() -> None:
+    sea = COAST.difference(box(-60, -1, 0, 1)).simplify(8)
+    assert without_slivers(sea, 15, Polygon()).equals(COAST)
+
+
+def test_a_twenty_metre_jetty_is_kept() -> None:
+    sea = COAST.difference(box(-80, -10, 0, 10))
+    assert without_slivers(sea, 15, Polygon()).symmetric_difference(sea).area < 1
+
+
+def test_a_square_corner_is_not_rounded_off() -> None:
+    bay = COAST.difference(box(-200, -200, 0, 0))
+    kept = without_slivers(bay, 15, Polygon())
+    assert kept.symmetric_difference(bay).area < 1
+    assert (-200, -200) in kept.exterior.coords
+
+
+def test_a_keep_list_entry_protects_a_sliver(tmp_path: Path) -> None:
+    lon, lat = TO_WGS84.transform(EAST - 30, NORTH)
+    kept = tmp_path / "kept.csv"
+    kept.write_text(f"lat,lon,metres\n{lat},{lon},10\n", encoding="utf-8")
+    keep = keep_list(kept)
+    assert keep.contains(Point(EAST - 30, NORTH))
+    sea = box(EAST - 1000, NORTH - 1000, EAST, NORTH + 1000)
+    pier = sea.difference(box(EAST - 60, NORTH - 1, EAST, NORTH + 1)).simplify(8)
+    assert without_slivers(pier, 15, keep).symmetric_difference(pier).area < 1
 
 
 CITY = Polygon(shell(EAST - 3000, NORTH - 3000, EAST + 3000, NORTH + 3000))
