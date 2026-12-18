@@ -174,3 +174,13 @@ test('when the share sheet is refused after the first tap, the dialog offers it 
 		'image/png מצאתי 1 רחובות בתל אביב-יפו, 3 ק״מ (0.4% מהעיר). כמה אתם מכירים? http://localhost:4173';
 	await expect(page.locator('html')).toHaveAttribute('data-shared', `${sent}|${sent}`);
 });
+
+test('a zero in Hebrew text is a full-height digit, not the font’s small Hebrew zero', async ({
+	page
+}) => {
+	await page.goto('/');
+	const features = await page
+		.locator('output')
+		.evaluate((element) => getComputedStyle(element).fontFeatureSettings);
+	expect(features).toContain('"locl" 0');
+});
