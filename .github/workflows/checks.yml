@@ -114,8 +114,8 @@ jobs:
     steps:
       - id: secrets
         env:
-          TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-          ACCOUNT_SET: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN_UNSET != '' }}
+          ACCOUNT_SET: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_UNSET != '' }}
         run: |
           missing=""
           [ "$TOKEN_SET" = true ] || missing="$missing CLOUDFLARE_API_TOKEN"
@@ -144,8 +144,8 @@ jobs:
       - id: deploy
         if: steps.secrets.outputs.ready
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_UNSET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_UNSET }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.json
         run: |
