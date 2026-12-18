@@ -5,7 +5,7 @@ import pytest
 from pyproj import Transformer
 from shapely import LineString, Point
 
-from clean import CHAIKIN_METRES, SCORING, THIN_METRES, clean, fit_circle, read_overrides
+from clean import CHAIKIN_METRES, SCORING, clean, fit_circle, read_overrides
 
 NO_RULES = {"one_road": {}, "unscored_types": [], "unscored_codes": [], "scored_codes": []}
 
@@ -403,7 +403,7 @@ def test_the_corners_of_a_square_stay_sharp() -> None:
     assert len(line) == len(square)
 
 
-def test_a_thinned_run_keeps_every_pinned_point_and_stays_within_the_cap() -> None:
+def test_a_cut_run_keeps_every_pinned_point_and_stays_within_the_cap() -> None:
     street = [(0, 0), (50, 0.1), (100, 0), (150, 30), (200, 80)]
     result = run(
         segment(1, "אלנבי", street),
@@ -412,5 +412,4 @@ def test_a_thinned_run_keeps_every_pinned_point_and_stays_within_the_cap() -> No
     drawn, stub = (found["lines"][0] for found in result["streets"])
     assert stub[0] in drawn
     line = LineString(grid(drawn))
-    assert line.distance(Point(street[3])) < CHAIKIN_METRES + THIN_METRES
-    assert len(drawn) < 30
+    assert line.distance(Point(street[3])) < CHAIKIN_METRES
