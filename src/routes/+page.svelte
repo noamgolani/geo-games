@@ -2,12 +2,16 @@
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
 	import { guess, newProgress } from '#lib/engine.ts';
+	import { remember, switchLanguage, t } from '#lib/language.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
+	import { en, he } from '#lib/strings.ts';
 	import type { StreetFile } from '#lib/streets.ts';
+	import Text from '#lib/Text.svelte';
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
 	let text = $state('');
+	let box: HTMLInputElement | undefined;
 
 	onMount(async () => {
 		const response = await fetch(asset('streets.json'));
@@ -22,24 +26,54 @@
 		progress = result.progress;
 		text = '';
 	};
+
+	const dismiss = () => {
+		document.documentElement.dataset.note = 'dismissed';
+		remember('note', 'dismissed');
+		box?.focus();
+	};
 </script>
 
+<svelte:head>
+	<title>{t().title}</title>
+</svelte:head>
+
 <main>
+	<header>
+		<h1><Text of={(s) => s.title} /></h1>
+		<button type="button" onclick={switchLanguage}>
+			<span data-ui="he" lang="en">{he.other_language}</span><span data-ui="en" lang="he">
+				{en.other_language}
+			</span>
+		</button>
+	</header>
 	<form onsubmit={submit}>
-		<label for="guess">שם רחוב</label>
-		<input
-			id="guess"
-			bind:value={text}
-			autocomplete="off"
-			autocapitalize="off"
-			spellcheck="false"
-			enterkeyhint="go"
-		/>
-		<output for="guess" aria-live="polite">רחובות שנמצאו: {progress.named.length}</output>
+		<label for="guess" class="hidden"><Text of={(s) => s.street_name} /></label>
+		<div class="field">
+			<input
+				id="guess"
+				bind:this={box}
+				bind:value={text}
+				placeholder=" "
+				dir="auto"
+				autocomplete="off"
+				autocapitalize="off"
+				spellcheck="false"
+				enterkeyhint="go"
+			/>
+			<span class="hint" aria-hidden="true"><Text of={(s) => s.street_placeholder} /></span>
+		</div>
+		<output for="guess" aria-live="polite">
+			<Text of={(s) => s.found(progress.named.length)} />
+		</output>
 	</form>
 	{#if file}
 		<StreetMap {file} named={progress.named} />
 	{/if}
+	<aside class="note">
+		<p><Text of={(s) => s.how_to_play} /></p>
+		<button type="button" onclick={dismiss}><Text of={(s) => s.how_to_play_dismiss} /></button>
+	</aside>
 </main>
 
 <style>
@@ -48,18 +82,56 @@
 		font-family: system-ui, sans-serif;
 	}
 
+	:global(:root[data-note='dismissed']) .note {
+		display: none;
+	}
+
 	main {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		block-size: 100dvh;
 	}
 
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding-block: 0.5rem 0;
+		padding-inline: 0.75rem;
+	}
+
+	h1 {
+		margin: 0;
+		font-size: 1.2rem;
+	}
+
+	button {
+		min-block-size: 44px;
+		min-inline-size: 44px;
+		font: inherit;
+	}
+
 	form {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
+		flex-direction: column;
 		gap: 0.5rem;
 		padding: 0.75rem;
+	}
+
+	.hidden {
+		position: absolute;
+		overflow: hidden;
+		clip-path: inset(50%);
+		inline-size: 1px;
+		block-size: 1px;
+		white-space: nowrap;
+	}
+
+	.field {
+		position: relative;
+		display: flex;
 	}
 
 	input {
@@ -70,7 +142,34 @@
 		font-size: 1rem;
 	}
 
-	output {
-		flex-basis: 100%;
+	.hint {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: calc(0.5rem + 2px);
+		display: flex;
+		align-items: center;
+		color: GrayText;
+		pointer-events: none;
+	}
+
+	input:not(:placeholder-shown) + .hint {
+		display: none;
+	}
+
+	.note {
+		position: absolute;
+		inset-block-end: 1rem;
+		inset-inline: 1rem;
+		display: flex;
+		flex-direction: column;
+		align-items: start;
+		gap: 0.5rem;
+		padding: 0.75rem 1rem;
+		background: white;
+		border: 1px solid;
+	}
+
+	.note p {
+		margin: 0;
 	}
 </style>

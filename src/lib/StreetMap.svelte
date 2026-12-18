@@ -2,6 +2,7 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import type { Map, StyleSpecification } from 'maplibre-gl';
+	import { t } from './language.svelte.ts';
 	import type { StreetFile } from './streets';
 
 	let { file, named }: { file: StreetFile; named: number[] } = $props();
@@ -61,6 +62,7 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
+				locale: { 'Map.Title': t().map_label },
 				style: style()
 			});
 			created.touchZoomRotate.disableRotation();
@@ -72,6 +74,10 @@
 			created?.remove();
 		};
 	};
+
+	$effect(() => {
+		map?.getCanvas().setAttribute('aria-label', t().map_label);
+	});
 
 	$effect(() => {
 		if (!map) return;
