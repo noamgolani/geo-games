@@ -19,7 +19,10 @@
 	const lookup = $derived(file && matcher(file));
 
 	const tally = $derived(file && score(file, progress));
-	let sharing: { preview: string; download: string; text: string } | undefined = $state();
+	let sharing:
+		{ preview: string; download: string; text: string; png: File; native: boolean } | undefined =
+		$state();
+	let busy = $state(false);
 	let copied = $state(false);
 	let dialog: HTMLDialogElement | undefined = $state();
 	let shareText: HTMLElement | undefined = $state();
@@ -87,25 +90,38 @@
 		box?.focus();
 	};
 
+	const sent = async (png: File, message: string) => {
+		try {
+			await navigator.share({ files: [png], text: message });
+			return true;
+		} catch (error) {
+			return error instanceof DOMException && error.name === 'AbortError';
+		}
+	};
+
 	const share = async () => {
-		if (!file || !tally || sharing) return;
-		const { picture } = await import('#lib/share.ts');
-		const { km, percent, named } = tally;
-		const message = t().share_text(km, percent, named, location.origin);
-		const rtl = document.documentElement.dir === 'rtl';
-		const lines = t().share_picture(km, percent, named);
-		const { svg, png } = await picture(file, progress.named, lines, rtl);
-		if ('canShare' in navigator && navigator.canShare({ files: [png] }))
-			try {
-				await navigator.share({ files: [png], text: message });
-				return;
-			} catch (error) {
-				if (error instanceof DOMException && error.name === 'AbortError') return;
-			}
-		sharing = { preview: svg, download: URL.createObjectURL(png), text: message };
-		copied = false;
-		await tick();
-		dialog?.showModal();
+		if (!file || !tally || sharing || busy) return;
+		busy = true;
+		try {
+			const { picture } = await import('#lib/share.ts');
+			const { km, percent, named } = tally;
+			const message = t().share_text(km, percent, named, location.origin);
+			const rtl = document.documentElement.dir === 'rtl';
+			const lines = t().share_picture(km, percent, named);
+			const { svg, png } = await picture(file, progress.named, lines, rtl);
+			const native = 'canShare' in navigator && navigator.canShare({ files: [png] });
+			if (native && (await sent(png, message))) return;
+			sharing = { preview: svg, download: URL.createObjectURL(png), text: message, png, native };
+			copied = false;
+			await tick();
+			dialog?.showModal();
+		} finally {
+			busy = false;
+		}
+	};
+
+	const shareAgain = async () => {
+		if (sharing && (await sent(sharing.png, sharing.text))) dialog?.close();
 	};
 
 	const copy = async () => {
@@ -183,7 +199,9 @@
 		<StreetMap {file} named={progress.named} {focus} />
 	{/if}
 	<footer>
-		<button type="button" onclick={share} disabled={!tally}><Text of={(s) => s.share} /></button>
+		<button type="button" onclick={share} disabled={!tally} aria-disabled={busy} aria-busy={busy}>
+			<Text of={(s) => s.share} />
+		</button>
 		<small><Text of={(s) => s.data_credit} /></small>
 	</footer>
 </main>
@@ -197,6 +215,9 @@
 		<p bind:this={shareText} class="text">{sharing.text}</p>
 		<p class="copied" aria-live="polite">{copied ? t().copied : ''}</p>
 		<div class="actions">
+			{#if sharing.native}
+				<button type="button" onclick={shareAgain}>{t().share}</button>
+			{/if}
 			<a href={sharing.download} download="tel-aviv.png">{t().save_picture}</a>
 			<button type="button" onclick={copy}>{t().copy_text}</button>
 			<button type="button" onclick={() => dialog?.close()}>{t().close}</button>

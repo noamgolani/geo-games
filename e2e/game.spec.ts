@@ -126,6 +126,8 @@ test('without a share sheet, the player can save the picture and copy the text',
 	const shareButton = page.getByRole('button', { name: 'שיתוף' });
 	await shareButton.click();
 	const dialog = page.getByRole('dialog', { name: 'שיתוף' });
+	await expect(dialog.getByRole('button', { name: 'שיתוף' })).toHaveCount(0);
+	await expect(shareButton).toHaveAttribute('aria-busy', 'false');
 	const text =
 		'מצאתי 1 רחובות בתל אביב-יפו, 3 ק״מ (0.4% מהעיר). כמה אתם מכירים? http://localhost:4173';
 	await expect(dialog).toContainText(text);
@@ -141,4 +143,33 @@ test('without a share sheet, the player can save the picture and copy the text',
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 	await expect(shareButton).toBeFocused();
+});
+
+test('when the share sheet is refused after the first tap, the dialog offers it again', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const calls: string[] = [];
+		Object.assign(navigator, {
+			canShare: () => true,
+			share: (shared: ShareData) => {
+				calls.push(`${shared.files?.[0]?.type} ${shared.text}`);
+				document.documentElement.dataset.shared = calls.join('|');
+				return calls.length === 1
+					? Promise.reject(new DOMException('activation spent', 'NotAllowedError'))
+					: Promise.resolve();
+			}
+		});
+	});
+	await page.goto('/');
+	await page.getByLabel('שם רחוב').fill('דיזנגוף');
+	await page.getByLabel('שם רחוב').press('Enter');
+	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	await page.getByRole('button', { name: 'שיתוף' }).click();
+	const dialog = page.getByRole('dialog', { name: 'שיתוף' });
+	await dialog.getByRole('button', { name: 'שיתוף' }).click();
+	await expect(dialog).toBeHidden();
+	const sent =
+		'image/png מצאתי 1 רחובות בתל אביב-יפו, 3 ק״מ (0.4% מהעיר). כמה אתם מכירים? http://localhost:4173';
+	await expect(page.locator('html')).toHaveAttribute('data-shared', `${sent}|${sent}`);
 });
