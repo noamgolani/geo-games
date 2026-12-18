@@ -43,6 +43,7 @@ BESIDE_METRES = 6
 BESIDE_DEGREES = 20
 BESIDE_SHARE = 0.6
 FOOTBRIDGE_METRES = 40
+SNAP_METRES = 5
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -413,6 +414,39 @@ def bridges(streets: list[dict], held: list[int], dropped: list[LineString]) -> 
     return kept
 
 
+def reach(index: int, side: int, lines: list[LineString], tree: STRtree) -> Coords | None:
+    line = lines[index]
+    end = Point(line.coords[side])
+    if any(other != index for other in tree.query(end, "dwithin", TOUCH_METRES)):
+        return None
+    back = line.interpolate(min(SNAP_METRES, line.length) if side == 0 else -SNAP_METRES)
+    dx, dy = end.x - back.x, end.y - back.y
+    size = math.hypot(dx, dy)
+    if not size:
+        return None
+    ray = LineString([end, (end.x + dx / size * SNAP_METRES, end.y + dy / size * SNAP_METRES)])
+    hits = [
+        end.distance(ray.intersection(lines[other]))
+        for other in tree.query(ray, "intersects")
+        if other != index
+    ]
+    return ray.interpolate(min(hits)).coords[0] if hits else None
+
+
+def snapped(streets: list[list[LineString]]) -> list[list[LineString]]:
+    lines = [line for street in streets for line in street]
+    tree = STRtree(lines)
+    out = []
+    for index, line in enumerate(lines):
+        coords = list(line.coords)
+        if coords[0] != coords[-1]:
+            start, end = reach(index, 0, lines, tree), reach(index, -1, lines, tree)
+            coords = [start] * bool(start) + coords + [end] * bool(end)
+        out.append(LineString(coords))
+    shaped = iter(out)
+    return [[next(shaped) for _ in street] for street in streets]
+
+
 def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
     for code, names in overrides.items():
         for en in map(clean_name, names):
@@ -477,7 +511,8 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
         if unscored and street["code"] not in scoring["scored_codes"]:
             street["unscored"] = True
     ordered = bridges(ordered, scoring["held_bridges"], dropped)
-    drawn, exact = draw(links([street["lines"] for street in ordered], dropped))
+    surveyed = snapped([street["lines"] for street in ordered])
+    drawn, exact = draw(links(surveyed, dropped))
     for street, lines in zip(ordered, drawn, strict=True):
         street["lines"] = [to_wgs84(line, exact) for line in lines]
     scored = [street for street in ordered if "unscored" not in street]

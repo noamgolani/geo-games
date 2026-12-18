@@ -460,3 +460,26 @@ def test_a_street_ending_in_the_middle_of_a_segment_still_touches_it_after_simpl
     assert result["streets"][0]["km"] == round(
         LineString([(0, 0), (100, 1.5), (200, 0)]).length / 1000, 3
     )
+
+
+def test_an_end_3_m_short_of_the_street_it_points_at_is_snapped_and_one_8_m_short_is_not() -> None:
+    result = run(
+        segment(1, "נחלת בנימין", [(0, 0), (0, 300)]),
+        segment(6, "יהודה הלוי", [(3, 100), (100, 100)]),
+        segment(7, "מונטיפיורי", [(8, 200), (100, 200)]),
+        segment(8, "אלנבי", [(100, 0), (100, 300)]),
+    )
+    street, halevi, montefiore, allenby = result["streets"]
+    assert min(x for x, _ in grid(halevi["lines"][0])) < 1
+    assert min(x for x, _ in grid(montefiore["lines"][0])) > 7
+    assert [street["km"], halevi["km"], montefiore["km"], allenby["km"]] == [0.3, 0.097, 0.092, 0.3]
+    assert result["totalKm"] == 0.789
+
+
+def test_an_end_beside_a_street_but_not_pointing_at_it_is_not_snapped() -> None:
+    result = run(
+        segment(1, "נחלת בנימין", [(0, 0), (0, 300)]),
+        segment(6, "יהודה הלוי", [(3, 100), (3, 200)]),
+        segment(8, "אלנבי", [(3, 200), (100, 200)]),
+    )
+    assert min(y for _, y in grid(result["streets"][1]["lines"][0])) > 99
