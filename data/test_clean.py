@@ -10,6 +10,7 @@ from shapely import LineString, Point, Polygon, box, union_all
 
 from clean import (
     CHAIKIN_METRES,
+    OUT,
     OVERRIDES,
     RAW,
     SCORING,
@@ -810,3 +811,27 @@ def test_the_kkl_sliver_bridge_is_not_drawn_while_kkl_boulevard_still_answers_it
     )
     assert [street["code"] for street in result["streets"]] == [1257]
     assert result["streetCount"] == 1
+
+
+def test_every_street_end_at_a_drawn_circle_lies_on_the_circle() -> None:
+    lines = [
+        [GRID.transform(*point) for point in line]
+        for street in json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+        for line in street["lines"]
+    ]
+    rings = []
+    for line in lines:
+        if len(line) >= 16 and math.dist(line[0], line[-1]) < 0.05:
+            x, y, radius, rms = fit_circle(LineString(line))
+            if rms < 0.15:
+                rings.append(((x, y), radius, LineString(line)))
+    ends = [
+        ring.distance(Point(end))
+        for centre, radius, ring in rings
+        for line in lines
+        for end in (line[0], line[-1])
+        if abs(math.dist(end, centre) - radius) < 3 and math.dist(line[0], line[-1]) > 0.05
+    ]
+    assert len(rings) > 40
+    assert len(ends) > 140
+    assert max(ends) < 0.1

@@ -150,17 +150,29 @@ def is_circle(ring: LineString, radius: float, rms: float) -> bool:
     return round_enough and abs(ring.length / (math.tau * radius) - 1) <= CIRCLE_SHARE
 
 
-def on_circle(line: LineString, circle: tuple[float, float, float, float]) -> list[Coords]:
+def on_circle(
+    line: LineString, circle: tuple[float, float, float, float], junctions: list[Coords]
+) -> list[Coords]:
     x, y, radius, _ = circle
     xs, ys = np.asarray(line.coords).T
     angles = np.unwrap(np.arctan2(ys - y, xs - x))
     sweep = angles[-1] - angles[0]
     step = 2 * math.acos(1 - CHORD_METRES / radius)
     steps = max(1, math.ceil(abs(sweep) / step))
-    return [
-        (x + radius * math.cos(angle), y + radius * math.sin(angle))
-        for angle in angles[0] + sweep * np.arange(steps + 1) / steps
+    along = [
+        (share, (x + radius * math.cos(angle), y + radius * math.sin(angle)))
+        for share, angle in zip(
+            np.arange(steps + 1) / steps,
+            angles[0] + sweep * np.arange(steps + 1) / steps,
+            strict=True,
+        )
     ]
+    turn = math.copysign(math.tau, sweep) if sweep else math.tau
+    for point in junctions:
+        share = (math.atan2(point[1] - y, point[0] - x) - angles[0]) % turn / (sweep or math.tau)
+        if 0 < share < 1:
+            along.append((share, point))
+    return [point for _, point in sorted(along)]
 
 
 def onto_circle(point: Coords, circle: tuple[float, float, float, float]) -> Coords:
@@ -298,7 +310,9 @@ def draw(
     result = []
     for index, line in enumerate(flat):
         if index in rings:
-            result.append(on_circle(line, rings[index]))
+            result.append(
+                on_circle(line, rings[index], [moved[point] for point in touching[index]])
+            )
             continue
         points = simplified(pinned(line, touching[index]), touching[index])
         fixed = touching[index] | {point for point in points if owners[point] > 1}
