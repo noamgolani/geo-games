@@ -127,7 +127,7 @@
 		justify-content: space-between;
 		gap: 0.5rem;
 		padding-block: 0.5rem 0;
-		padding-inline: 0.75rem;
+		padding-inline: 1rem;
 	}
 
 	h1 {
@@ -136,8 +136,8 @@
 	}
 
 	button {
-		min-block-size: 44px;
-		min-inline-size: 44px;
+		min-block-size: 48px;
+		min-inline-size: 48px;
 		font: inherit;
 	}
 
@@ -145,7 +145,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
-		padding: 0.75rem;
+		padding: 0.75rem 1rem;
 	}
 
 	.hidden {
@@ -165,6 +165,7 @@
 	input {
 		flex: 1;
 		min-inline-size: 0;
+		min-block-size: 52px;
 		padding: 0.5rem;
 		font: inherit;
 		font-size: 1rem;
@@ -211,7 +212,7 @@
 
 	small {
 		margin-block-start: auto;
-		padding: 0.25rem 0.75rem;
+		padding: 0.25rem 1rem;
 		font-size: 0.75rem;
 	}
 </style>
