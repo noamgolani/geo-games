@@ -8,6 +8,7 @@
 		"src",
 		"static/language.js",
 		"e2e",
+		"speed",
 		"tools",
 		"vite.config.ts",
 		"playwright.config.ts",
