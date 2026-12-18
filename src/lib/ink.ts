@@ -4,10 +4,8 @@ import type {
 	ExpressionSpecification,
 	FontFacesSpecification,
 	GeoJSONSourceSpecification,
-	LayerSpecification,
-	Map
+	LayerSpecification
 } from 'maplibre-gl';
-import { drawings, point } from './marks';
 import type { Street } from './streets';
 import type { MapTokens } from './tokens';
 
@@ -227,41 +225,57 @@ export const cubicBezier = (curve: string) => {
 	};
 };
 
-const markIcon = (drawing: string, ink: string, paper: string) => {
-	const context = new OffscreenCanvas(48, 48).getContext('2d');
-	if (!context) return;
-	context.scale(2, 2);
-	context.fillStyle = paper;
-	context.beginPath();
-	context.arc(12, 12, 11.5, 0, 2 * Math.PI);
-	context.fill();
-	context.strokeStyle = ink;
-	context.lineWidth = 1.6;
-	context.lineCap = 'round';
-	context.lineJoin = 'round';
-	context.stroke(new Path2D(drawing));
-	return context.getImageData(0, 0, 48, 48);
+const kmPerDegree = 111.32;
+const ownLabelKm = 0.5;
+
+const km = (line: [number, number][]) =>
+	line.slice(1).reduce((total, [lng, lat], index) => {
+		const [fromLng, fromLat] = line[index] ?? [lng, lat];
+		const across = (lng - fromLng) * Math.cos((lat * Math.PI) / 180);
+		return total + Math.hypot(across, lat - fromLat) * kmPerDegree;
+	}, 0);
+
+const carriesName = (pieces: [number, number][][]) => {
+	const longest = pieces.reduce<[number, number][]>(
+		(best, piece) => (km(piece) > km(best) ? piece : best),
+		[]
+	);
+	return (piece: [number, number][]) => piece === longest || km(piece) >= ownLabelKm;
 };
+
+const feature = (
+	code: number,
+	properties: { unscored: boolean; faint: boolean; he?: string },
+	coordinates: [number, number][][]
+) =>
+	coordinates.length > 0
+		? [
+				{
+					type: 'Feature' as const,
+					id: code,
+					properties,
+					geometry: { type: 'MultiLineString' as const, coordinates }
+				}
+			]
+		: [];
 
 export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
 	type: 'FeatureCollection',
-	features: streets.map((street) => ({
-		type: 'Feature',
-		id: street.code,
-		properties: labelled
-			? { he: street.he, unscored: street.unscored ?? false, faint: street.faint ?? false }
-			: { unscored: street.unscored ?? false, faint: street.faint ?? false },
-		geometry: { type: 'MultiLineString', coordinates: street.lines }
-	}))
+	features: streets.flatMap((street) => {
+		const pencil = street.unscored ?? false;
+		const lane = street.faint ?? false;
+		const named = labelled ? carriesName(street.lines) : () => false;
+		return [
+			...feature(
+				street.code,
+				{ unscored: pencil, faint: lane, he: street.he },
+				street.lines.filter(named)
+			),
+			...feature(
+				street.code,
+				{ unscored: pencil, faint: lane },
+				street.lines.filter((piece) => !named(piece))
+			)
+		];
+	})
 });
-
-export const addMarkImages = (target: Map, tokens: MapTokens) => {
-	for (const [name, drawing] of [['point', point], ...Object.entries(drawings)])
-		for (const [tone, ink] of [
-			['ink', tokens.named],
-			['pencil', tokens.unnamed]
-		]) {
-			const icon = markIcon(drawing, ink, tokens.paper);
-			if (icon) target.addImage(`mark-${name}-${tone}`, icon, { pixelRatio: 2 });
-		}
-};

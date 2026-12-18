@@ -84,10 +84,10 @@ test('the score column sits at the inline end in Hebrew and the inline start in 
 	);
 });
 
-test('with the place files the plate has a hatched sea, a coastline and thirteen marks', () => {
+test('with the place files the plate has a hatched sea, a coastline and fourteen marks', () => {
 	const svg = sharePicture(file, [], hebrew, tokens, { waters, landmarks }, '');
 	expect(svg).toContain('fill="url(#hatch)"');
-	expect(svg.match(/<circle [^>]*r="7"/gu)).toHaveLength(13);
+	expect(svg.match(/<circle [^>]*r="7"/gu)).toHaveLength(14);
 });
 
 test('without the place files the plate is streets on paper', () => {

@@ -1,5 +1,7 @@
 import { drawings } from './marks';
 
+export { addMarkImages } from './marks';
+
 export type Landmark = {
 	id: string;
 	he: string;
