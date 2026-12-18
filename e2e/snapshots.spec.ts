@@ -7,9 +7,13 @@ const guessStreet = async (page: Page, name: string) => {
 
 const matchesPicture = async (page: Page, name: string) => {
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
-	await page.evaluate(async () => {
+	const fonts = await page.evaluate(async () => {
+		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
 		await document.fonts.ready;
+		return faces.map((face) => `${face.family} ${face.weight} ${face.status}`);
 	});
+	expect(fonts.length).toBeGreaterThan(0);
+	expect(fonts.filter((face) => !face.endsWith('loaded'))).toEqual([]);
 	await expect(page).toHaveScreenshot(name);
 };
 
@@ -28,7 +32,7 @@ test('first visit', async ({ page }) => {
 
 test('after a correct guess', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
-	await expect(page.getByRole('status')).toHaveText('2.3 ק״מ, 18.6% מהעיר, 1 מתוך 8 רחובות');
+	await expect(page.getByRole('status')).toHaveText('2.3 ק״מ, 12.9% מהעיר, 1 מתוך 15 רחובות');
 	await page.waitForTimeout(2500);
 	await matchesPicture(page, 'correct-guess.png');
 });
