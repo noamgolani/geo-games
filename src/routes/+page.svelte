@@ -228,7 +228,7 @@
 		outline-offset: 2px;
 	}
 
-	p {
+	form p {
 		flex-basis: 100%;
 		margin: 0;
 	}
