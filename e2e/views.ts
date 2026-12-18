@@ -33,5 +33,19 @@ export const places = [
 		status: ' 0 מתוך ',
 		pan: false,
 		picture: 'kfar-shalem.png'
+	},
+	{
+		title: 'the Uri Zvi Greenberg loop, its bends rounded',
+		street: 'אורי צבי גרינברג',
+		status: ' 1 מתוך ',
+		pan: false,
+		picture: 'greenberg.png'
+	},
+	{
+		title: 'Ibn Gabirol, a long street that must not bow',
+		street: 'אבן גבירול',
+		status: ' 1 מתוך ',
+		pan: false,
+		picture: 'ibn-gabirol.png'
 	}
 ];
