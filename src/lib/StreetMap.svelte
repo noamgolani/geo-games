@@ -7,6 +7,7 @@
 	let { file, named, focus }: { file: StreetFile; named: number[]; focus: number[] } = $props();
 
 	let map: Map | undefined = $state.raw();
+	let busy = $state(true);
 	const painted = new Set<number>();
 	let flashing: number[] = [];
 
@@ -93,6 +94,8 @@
 			});
 			created.touchZoomRotate.disableRotation();
 			created.once('load', () => (map = created));
+			created.on('render', () => (busy = true));
+			created.on('idle', () => (busy = false));
 		};
 		void load();
 		return () => {
@@ -123,7 +126,7 @@
 	});
 </script>
 
-<div class="map" {@attach mount}></div>
+<div class="map" aria-busy={busy} {@attach mount}></div>
 
 <style>
 	.map {
