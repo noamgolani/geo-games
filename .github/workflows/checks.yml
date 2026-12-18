@@ -2,6 +2,7 @@ name: Checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -30,6 +31,8 @@ jobs:
 
   unit:
     name: Unit tests
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -43,6 +46,8 @@ jobs:
 
   e2e-part:
     name: End-to-end part ${{ matrix.part }}
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
@@ -81,14 +86,19 @@ jobs:
 
   e2e:
     name: End-to-end
-    needs: e2e-part
-    if: always()
+    needs: [changes, e2e-part]
+    if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
           RESULT: ${{ needs.e2e-part.result }}
+          APP: ${{ needs.changes.outputs.app }}
         run: |
+          if [ "$RESULT" = skipped ] && [ "$APP" = false ]; then
+            echo "Only documentation or data outside static/ changed, so the End-to-end parts did not run."
+            exit 0
+          fi
           if [ "$RESULT" != success ]; then
             echo "::error title=End-to-end did not pass::One or more End-to-end parts ended as $RESULT. Open the failed End-to-end part's log in this run."
             exit 1
@@ -97,7 +107,7 @@ jobs:
   speed:
     name: Speed
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.speed == 'true'
+    if: needs.changes.outputs.app == 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.speed == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -126,6 +136,7 @@ jobs:
 
   changes:
     name: Data changes
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -134,6 +145,7 @@ jobs:
     outputs:
       data: ${{ steps.filter.outputs.data }}
       speed: ${{ steps.filter.outputs.speed }}
+      app: ${{ steps.app.outputs.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - id: filter
@@ -152,6 +164,16 @@ jobs:
               - 'vite.config.ts'
               - 'playwright.config.ts'
               - '.github/workflows/checks.yml'
+      - id: app
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+        with:
+          predicate-quantifier: every
+          filters: |
+            app:
+              - '**'
+              - '!data/**'
+              - '!docs/**'
+              - '!**/*.md'
 
   python:
     name: Data step
@@ -173,7 +195,8 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: [lint, unit, e2e]
+    needs: [lint, unit, e2e, changes]
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

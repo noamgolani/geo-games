@@ -41,7 +41,7 @@ A static SvelteKit site in TypeScript, with no backend.
 
 ## Contributing
 
-- Checks: `.github/workflows/checks.yml` runs Lint, Unit tests, End-to-end, Speed and, when `data/` changes, the Data step on every pull request and every push to `main`.
+- Checks: `.github/workflows/checks.yml` runs Lint, Unit tests, End-to-end, Speed and, when `data/` changes, the Data step on pull requests and pushes to `main`. Drafts and documentation-only changes run Lint only; see [docs/contributing.md](docs/contributing.md).
 - Deploys: once Lint, Unit tests and End-to-end pass, the same workflow publishes to Cloudflare Pages, a preview address for each pull request and the live site from `main`.
 - No comments: lint rejects every code comment, lint-silencing ones included.
 - Snapshots, speed limits, the agent guard and data edits: [docs/contributing.md](docs/contributing.md).
