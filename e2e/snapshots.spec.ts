@@ -2,13 +2,7 @@ import { expect, test as base, type Page } from '@playwright/test';
 
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
-const guessStreet = async (page: Page, name: string) => {
-	await page.getByRole('textbox').fill(name);
-	await page.getByRole('textbox').press('Enter');
-};
-
 const settled = async (page: Page) => {
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 	const fonts = await page.evaluate(async () => {
 		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
 		await document.fonts.ready;
@@ -16,6 +10,29 @@ const settled = async (page: Page) => {
 	});
 	expect(fonts.length).toBeGreaterThan(0);
 	expect(fonts.filter((face) => !face.endsWith('loaded'))).toEqual([]);
+	await page.locator('.map').evaluate(
+		(map) =>
+			new Promise<void>((done) => {
+				let last = '';
+				let still = 0;
+				const look = () => {
+					const box = map.getBoundingClientRect();
+					const size = `${box.width}x${box.height}`;
+					still = size === last ? still + 1 : 0;
+					last = size;
+					if (still === 2) done();
+					else requestAnimationFrame(look);
+				};
+				requestAnimationFrame(look);
+			})
+	);
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+};
+
+const guessStreet = async (page: Page, name: string) => {
+	await settled(page);
+	await page.getByRole('textbox').fill(name);
+	await page.getByRole('textbox').press('Enter');
 };
 
 const matchesPicture = async (page: Page, name: string) => {
@@ -29,6 +46,7 @@ const mapMatches = async (page: Page, name: string) => {
 };
 
 const confirm = async (page: Page, button: string, yes: string) => {
+	await settled(page);
 	await page.getByRole('button', { name: button }).click();
 	await page.getByRole('button', { name: yes }).click();
 	await expect(page.getByRole('dialog')).toBeHidden();
@@ -41,7 +59,7 @@ test.beforeEach(async ({ page, sampleStreets }) => {
 			route.fulfill({ path: 'src/lib/sample-streets.json' })
 		);
 	await page.goto('/');
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await settled(page);
 });
 
 test('first visit', async ({ page }) => {
@@ -144,10 +162,6 @@ const noteDismissed = {
 
 test.describe('the real city', () => {
 	test.use({ sampleStreets: false, storageState: noteDismissed });
-
-	test.beforeEach(async ({ page }) => {
-		await settled(page);
-	});
 
 	test('the whole city', async ({ page }) => {
 		await mapMatches(page, 'city.png');
