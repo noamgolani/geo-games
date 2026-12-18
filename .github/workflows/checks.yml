@@ -14,19 +14,16 @@ permissions:
   contents: read
 
 jobs:
-  speed:
-    name: Speed ${{ matrix.ref }} ${{ matrix.run }}
+  paired:
+    name: Paired ${{ matrix.run }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        ref: [throwaway-noa-50-r2-before, throwaway-noa-50-r2-script, throwaway-noa-50-r2-preload, throwaway-noa-50-r2-after]
-        run: [1, 2, 3, 4, 5]
+        run: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ matrix.ref }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
@@ -41,10 +38,20 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - if: steps.browser.outputs.cache-hit != 'true'
         run: npx playwright install --only-shell chromium
-      - run: npm run test:speed
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: speed-report-${{ matrix.ref }}-${{ matrix.run }}
-          path: test-results
-          retention-days: 7
+      - run: |
+          for v in before script after; do
+            git fetch -q origin "throwaway-noa-50-r2-$v"
+            git checkout -q FETCH_HEAD -- src static
+            npm run build > /dev/null
+            mv build "build-$v"
+          done
+          ln -sfn build-before served
+          python3 -m http.server 4173 --directory served > /dev/null 2>&1 &
+          for i in 1 2 3 4 5 6; do
+            if [ $((i % 2)) = 0 ]; then order="before script after"; else order="after script before"; fi
+            for v in $order; do
+              ln -sfn "build-$v" served
+              CI= npx playwright test --project speed -g "Start-up" --reporter=line 2>&1 | grep -o '"Script time until the map is idle (ms)":[0-9.]*' | sed "s/^/$i $v /" | tee -a times.txt || true
+            done
+          done
+          cat times.txt >> "$GITHUB_STEP_SUMMARY"
