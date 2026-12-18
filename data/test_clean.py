@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from pyproj import Transformer
-from shapely import LineString, Point
+from shapely import LineString, Point, Polygon, box
 
 from clean import SCORING, clean, fit_circle, read_overrides
 
@@ -17,6 +17,7 @@ NO_RULES = {
 
 EAST = 180000
 NORTH = 665000
+CITY = box(EAST - 9000, NORTH - 9000, EAST + 9000, NORTH + 9000)
 
 
 def segment(code: int, name: str, path: list, en: str = "", kind: str = "רחוב") -> dict:
@@ -37,10 +38,13 @@ def segment(code: int, name: str, path: list, en: str = "", kind: str = "רחו�
 
 
 def run(
-    *segments: dict, overrides: dict[int, list[str]] | None = None, scoring: dict = NO_RULES
+    *segments: dict,
+    overrides: dict[int, list[str]] | None = None,
+    scoring: dict = NO_RULES,
+    city: Polygon = CITY,
 ) -> dict:
     raw = {"spatialReference": {"wkid": 2039}, "features": list(segments)}
-    return clean(raw, overrides or {}, scoring)
+    return clean(raw, overrides or {}, scoring, city)
 
 
 def test_segments_are_grouped_into_streets_by_code() -> None:
@@ -470,3 +474,28 @@ def test_a_square_on_the_round_list_is_drawn_as_the_smallest_circle_around_it() 
     kite = [(0, 0), (20, 6), (28, 0), (20, -6), (0, 0)]
     [line] = run(segment(435, "הכנסת", kite, kind="כיכר"))["streets"][0]["lines"]
     assert max(abs(math.dist(point, (14, 0)) - 14) for point in grid(line)) < 0.15
+
+
+SMALL_CITY = box(EAST, NORTH - 500, EAST + 1000, NORTH + 500)
+
+
+def test_a_street_crossing_the_city_edge_is_cut_10_m_outside_and_scores_only_that() -> None:
+    street = run(segment(1, "אלנבי", [(500, 0), (1500, 0)]), city=SMALL_CITY)["streets"][0]
+    assert street["km"] == 0.51
+    [line] = street["lines"]
+    assert [round(x) for x, _ in grid(line)] == [500, 1010]
+
+
+def test_a_street_inside_the_city_is_unchanged_by_the_edge() -> None:
+    inside = segment(1, "אלנבי", [(100, 0), (300, 50), (400, 0)])
+    assert run(inside, city=SMALL_CITY) == run(inside)
+
+
+def test_a_street_wholly_outside_the_city_leaves_the_file() -> None:
+    result = run(
+        segment(1, "אלנבי", [(100, 0), (400, 0)]),
+        segment(2, "גלילות", [(1100, 0), (1400, 0)]),
+        city=SMALL_CITY,
+    )
+    assert [street["code"] for street in result["streets"]] == [1]
+    assert result["totalKm"] == 0.3

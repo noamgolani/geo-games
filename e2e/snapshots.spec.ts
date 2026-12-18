@@ -273,5 +273,11 @@ test.describe('the real city', () => {
 			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
 			await mapMatches(page, 'kikar-michaels.png');
 		});
+
+		test('Chel HaShiryon, cut at the city edge', async ({ page }) => {
+			await guessStreet(page, 'חיל השריון');
+			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+			await mapMatches(page, 'chel-hashiryon.png');
+		});
 	});
 });

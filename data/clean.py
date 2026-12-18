@@ -20,6 +20,7 @@ from shapely import (
     minimum_bounding_circle,
     minimum_bounding_radius,
     polygonize,
+    prepare,
     shortest_line,
     union_all,
 )
@@ -27,6 +28,7 @@ from shapely import (
 RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
 OVERRIDES = Path(__file__).parent / "english_overrides.csv"
+CITY = Path(__file__).parent / "raw" / "city_boundary.json"
 TOLERANCE_METRES = 2
 PAIR_METRES = 20
 PAIR_DEGREES = 10
@@ -48,6 +50,7 @@ RING_SPREAD_DEGREES = 75
 RING_SEGMENTS = 64
 RING_POINTS = 5
 ROUND_CODES = [435, 2162]
+EDGE_METRES = 10
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -446,6 +449,24 @@ def roundabouts(streets: list[list[LineString]], codes: list[int]) -> list[list[
     return out
 
 
+def inside_city(raw: dict, city: Polygon) -> dict:
+    zone = city.buffer(EDGE_METRES)
+    prepare(zone)
+    features = []
+    for feature in raw["features"]:
+        paths = []
+        for path in feature["geometry"]["paths"]:
+            line = LineString(path)
+            if zone.contains(line):
+                paths.append(path)
+            else:
+                parts = get_parts(line.intersection(zone))
+                paths += [[list(point) for point in part.coords] for part in parts if part.length]
+        if paths:
+            features.append({**feature, "geometry": {**feature["geometry"], "paths": paths}})
+    return {**raw, "features": features}
+
+
 def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
     for code, names in overrides.items():
         for en in map(clean_name, names):
@@ -461,7 +482,8 @@ def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
             print(f"No English name: {code} {street['he']}")
 
 
-def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
+def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict, city: Polygon) -> dict:
+    raw = inside_city(raw, city)
     kept = {code: codes[0] for codes in scoring["one_road"].values() for code in codes}
     road_names = {codes[0]: he for he, codes in scoring["one_road"].items()}
     streets = {}
@@ -522,8 +544,12 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
 
 
 if __name__ == "__main__":
+    rings = json.loads(CITY.read_text(encoding="utf-8"))["features"][0]["geometry"]["rings"]
     street_file = clean(
-        json.loads(RAW.read_text(encoding="utf-8")), read_overrides(OVERRIDES), SCORING
+        json.loads(RAW.read_text(encoding="utf-8")),
+        read_overrides(OVERRIDES),
+        SCORING,
+        union_all([Polygon(ring) for ring in rings]),
     )
     OUT.write_text(
         json.dumps(street_file, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"

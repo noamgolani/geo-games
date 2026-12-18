@@ -6,9 +6,10 @@ from urllib.parse import urlparse
 import pytest
 from shapely import Polygon
 
-from clean import clean_name
+from clean import EDGE_METRES, TOLERANCE_METRES, clean_name
 from places import (
     DATA,
+    SIMPLIFY_METRES,
     STATIC,
     TO_GRID,
     TO_WGS84,
@@ -23,27 +24,7 @@ from places import (
 EAST = 180000
 NORTH = 665000
 COMMON_NOUNS = [["מגדל"], ["שוק"], ["שלום"]]
-OUTSIDE_METRES = 15
-CROSS_THE_EDGE = {
-    802,
-    1261,
-    2004,
-    2226,
-    3000,
-    3004,
-    3384,
-    3585,
-    3715,
-    3777,
-    3834,
-    3855,
-    9025,
-    9053,
-    9062,
-    9067,
-    9071,
-    9550,
-}
+OUTSIDE_METRES = EDGE_METRES + SIMPLIFY_METRES + TOLERANCE_METRES
 
 
 def shell(x0: float, y0: float, x1: float, y1: float) -> list:
@@ -296,14 +277,14 @@ def test_the_committed_city_and_sea_overlap_by_under_ten_square_metres() -> None
     assert sum(a.intersection(b).area for a in to_grid(city) for b in to_grid(sea)) < 10
 
 
-def test_streets_stay_in_the_city_except_where_they_cross_its_edge() -> None:
+def test_streets_stay_in_the_city() -> None:
     [city] = to_grid(committed("places.json")["features"][2])
     outside = {
         street["code"]
         for street in committed("streets.json")["streets"]
         if street_lines(street).difference(city.buffer(OUTSIDE_METRES)).length > 0
     }
-    assert outside == CROSS_THE_EDGE
+    assert outside == set()
 
 
 def test_committed_files_match_a_fresh_build() -> None:
