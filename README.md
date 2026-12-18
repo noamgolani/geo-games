@@ -33,8 +33,22 @@ npm run test:speed
 - `npm run check` runs the Svelte and TypeScript type check.
 - `npm run lint` runs oxlint, the prettier format check, stylelint and the comment check.
 - `npm test` runs the unit tests with vitest.
-- `npm run test:e2e` builds the site and runs the Playwright end-to-end test against it, in Chromium at phone size.
+- `npm run test:e2e` builds the site and runs the Playwright end-to-end tests against it, in Chromium at phone size, including the snapshot tests below.
 - `npm run test:speed` builds the site and runs the speed checks against it, in `speed/speed.spec.ts`. Lighthouse loads the page at phone settings with its default mobile throttling, and fails below a score of 90 for performance, 95 for accessibility or 95 for best practices, or above 200 ms total blocking time or 2.5 s largest contentful paint. Then, with the processor slowed 4x, a guess on the full street file fails if the score takes over 100 ms to update after Enter, or if any task during it runs over 200 ms. The Lighthouse report is written to `test-results/`. Numbers on your machine differ from those on GitHub's runner, which decide.
+
+## Snapshot tests
+
+`e2e/snapshots.spec.ts` takes a screenshot of the game screen in each state (first visit, after a correct guess, after a wrong guess) and compares it pixel for pixel with the approved pictures in `e2e/snapshots.spec.ts-snapshots/`. They load the small sample street file `src/lib/sample-streets.json` instead of the whole city.
+
+- The approved pictures come from the GitHub runner, and only Linux compares them. On a Mac, `npm run test:e2e` still walks through every state but skips the picture comparison, because a Mac draws fonts and map lines differently, and so does the official Playwright Docker image.
+- A failed End-to-end job uploads the expected, actual and difference pictures as the `snapshot-differences` artifact of the run.
+- A pull request that changes how the screen looks updates the approved pictures in the same pull request. Push the branch and open the pull request, then run:
+
+  ```sh
+  gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"
+  ```
+
+  The Update snapshots workflow takes new pictures on the runner, commits them to the branch, and approves the Checks run that GitHub holds for a commit made by a workflow, so the pull request shows its checks as usual. Run `git pull` afterwards. The workflow refuses `main` and any branch without an open pull request. Its first job installs and runs the code with read-only access; only its second job, which runs no repository code, can push.
 
 ## Data step
 
@@ -48,13 +62,14 @@ uv run ruff check
 uv run python no_comments.py
 ```
 
-- `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`.
+- `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`. It prints any real (non-numbered) street that still has no English name in Latin letters, and any override whose street code does not exist.
+- To correct an English name, edit its line in `data/english_overrides.csv` (street code, Hebrew name for the reader, English name), then rerun `uv run python clean.py` and commit the regenerated street file with it.
 - `uv run pytest` runs the data step's tests.
 - `uv run ruff check` lints the data step, and `uv run python no_comments.py` rejects comments in it.
 
 ## How changes are checked
 
-- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`), End-to-end (`npm run test:e2e`) and Speed (`npm run test:speed`). Speed saves its `test-results/` folder, with the Lighthouse report, as the `speed-report` artifact of the run, kept for 7 days. A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
+- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`), End-to-end (`npm run test:e2e`, snapshot tests included) and Speed (`npm run test:speed`). Speed saves its `test-results/` folder, with the Lighthouse report, as the `speed-report` artifact of the run, kept for 7 days. A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
 - **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint, stylelint and the comment checks on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
 - **Custom lint rules**: our own oxlint rules live in `tools/oxlint/local/`, each with a test next to it. The first one, `no-dollar-lib`, rejects imports from `$lib` in favour of `#lib/…`.
 - **Anti-slop lint rules**: twelve third-party oxlint rules that reject low-evidence TypeScript, such as `unknown` parameters, chained type assertions and module mocking. Their source is copied byte-identical from [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) into `tools/oxlint/anti-slop/` and is not edited; lint, prettier, the comment check and the type check skip that folder. The rules are switched on in `oxlint.config.ts`.
@@ -62,21 +77,26 @@ uv run python no_comments.py
 
 ## How changes are deployed
 
-- **Deploy job**: the Deploy job in `.github/workflows/checks.yml` publishes the site to the Cloudflare Pages project `geo-games`, and runs only after Lint, Unit tests and End-to-end have all passed. It uploads the `build/` folder that End-to-end built and tested, with wrangler, and creates the Pages project on its first run.
+- **Deploy job**: the Deploy job in `.github/workflows/checks.yml` publishes the site to the Cloudflare Pages project `geo-games`, and runs only after Lint, Unit tests and End-to-end have all passed. It uploads the `build/` folder that End-to-end built and tested, with wrangler, and creates the Pages project on its first run. Wrangler is pinned with its whole dependency tree in `tools/deploy/package-lock.json`, apart from the rest of the project; the Deploy job installs only that, and the Cloudflare secrets reach only its deploy step.
 - **Pull request**: each pull request gets its own preview address. The job posts it in one comment on the pull request and updates that comment on each push.
 - **`main`**: a push to `main` updates the live site, https://geo-games.pages.dev.
-- **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job is skipped, the other checks still pass, and the run shows a "Not deployed" notice.
+- **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job stops after checking them and still passes, and the run shows a "Not deployed" notice naming the missing secret.
 - The address of each deploy is in the Deploy job's summary.
+- **Security policy**: the content security policy is the `csp` setting in `vite.config.ts`, which SvelteKit writes into the page as a `<meta>` tag; the frame policy is in `static/_headers`. Any new external host the page loads from must be added to `csp`, or the browser blocks it.
 
 ## How it is built
 
 A static SvelteKit site in TypeScript, with no backend.
 
-- **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, measures lengths in metres in the Israeli grid (EPSG:2039), counts the stretches where two lines of the same street run side by side within 20 m once instead of twice, joins each street's segments that meet end to end into one line, and writes simplified lines in WGS84. The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
-- **Street file**: `static/streets.json`. Per street it holds a code, the Hebrew name, English names, the type, the kilometres and the lines; it also holds the city total kilometres and the street count. Its types are in `src/lib/streets.ts`. It is the only contract between the street data and the game.
+- **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, adds the English names from `data/english_overrides.csv` (hand-reviewed, keyed by street code) after any municipal English name, measures lengths in metres in the Israeli grid (EPSG:2039), counts the stretches where two lines of the same street run side by side within 20 m once instead of twice, joins each street's segments that meet end to end into one line, and writes simplified lines in WGS84. What scores is set as data in `SCORING` at the top of `data/clean.py`: street codes that are one road (the Ayalon's two directions become one street, `נתיבי איילון`, whose length is the average of the two), street types that do not score (bridges `גשר` and access roads `כביש ש`), and street codes excepted from the type rule in either direction (none today). The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
+- **Street file**: `static/streets.json`. Per street it holds a code, the Hebrew name, English names, the type, the kilometres and the lines, and `unscored: true` on a street that is drawn and can be named but does not count toward the score; the field is absent on every other street. It also holds the city total kilometres and the street count, both of scored streets only. Its types are in `src/lib/streets.ts`. It is the only contract between the street data and the game.
 - **Game engine**: `src/lib/engine.ts`. Pure logic with no map and no browser APIs. It takes the street file and the player's guesses and returns the named streets.
-- **Game screen**: `src/routes/+page.svelte` and `src/lib/StreetMap.svelte`. The text box, the count of named streets, and a MapLibre map that draws only the lines from the street file.
+- **Game screen**: `src/routes/+page.svelte` and `src/lib/StreetMap.svelte`. The text box, the count of named streets, a MapLibre map that draws only the lines from the street file, and the data credit below the map.
 
 ## Data source
 
-Street data: Tel Aviv-Yafo Municipality GIS, street-axis layer (צירי רחוב).
+Street data: Tel Aviv-Yafo Municipality GIS, street-axis layer (צירי רחוב). The game screen credits it below the map; the wording is in `src/routes/+page.svelte`.
+
+## Visitor counting
+
+Cloudflare Web Analytics counts page views on the live site, https://geo-games.pages.dev, and nowhere else: preview addresses and local runs never load its script. It sets no cookies and stores nothing in the browser. The page loads the script only when `beaconToken` in `src/lib/visits.ts` holds the site token from the Web Analytics dashboard; while it is empty, nothing is counted.
