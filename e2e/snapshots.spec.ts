@@ -247,5 +247,27 @@ test.describe('the real city', () => {
 			await reveal(page);
 			await mapMatches(page, 'kikar-hamedina-revealed.png', 'device');
 		});
+
+		test('timing device', async ({ page }) => {
+			await guessStreet(page, 'הרברט סמואל');
+			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+			await mapMatches(page, 't-coast-device.png', 'device');
+			await guessStreet(page, 'המדינה');
+			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
+			await mapMatches(page, 't-kikar-hamedina-device.png', 'device');
+			await reveal(page);
+			await mapMatches(page, 't-kikar-hamedina-revealed-device.png', 'device');
+		});
+
+		test('timing css', async ({ page }) => {
+			await guessStreet(page, 'הרברט סמואל');
+			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+			await mapMatches(page, 't-coast-css.png', 'css');
+			await guessStreet(page, 'המדינה');
+			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
+			await mapMatches(page, 't-kikar-hamedina-css.png', 'css');
+			await reveal(page);
+			await mapMatches(page, 't-kikar-hamedina-revealed-css.png', 'css');
+		});
 	});
 });

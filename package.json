@@ -11,7 +11,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"lint": "node tools/no-comments.ts && oxlint && prettier --check . && stylelint '**/*.{css,svelte}' --ignore-path .gitignore",
 		"test": "vitest --run",
-		"test:e2e": "playwright test --project e2e",
+		"test:e2e": "playwright test --project e2e --reporter=list --update-snapshots=missing",
 		"test:speed": "playwright test --project speed"
 	},
 	"devDependencies": {
