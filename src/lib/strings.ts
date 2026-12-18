@@ -35,7 +35,18 @@ export const he = {
 	start_over_yes: 'למחוק ולהתחיל',
 	cancel: 'ביטול',
 	ended: 'המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם',
-	over: 'המשחק נגמר. אפשר להתחיל מחדש'
+	over: 'המשחק נגמר. אפשר להתחיל מחדש',
+	share: 'שיתוף',
+	share_text: (km: number, percent: number, named: number, url: string) =>
+		`מצאתי ${heCount.format(named)} רחובות בתל אביב-יפו, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+	share_picture: (km: number, percent: number, named: number) => [
+		`${heCount.format(named)} רחובות`,
+		`${heDecimal.format(km)} ק״מ · ${heDecimal.format(percent)}% מהעיר`
+	],
+	save_picture: 'שמירת התמונה',
+	copy_text: 'העתקת הטקסט',
+	copied: 'הטקסט הועתק',
+	close: 'סגירה'
 };
 
 export const en: typeof he = {
@@ -65,5 +76,16 @@ export const en: typeof he = {
 	start_over_yes: 'Clear and start',
 	cancel: 'Cancel',
 	ended: 'Game over · Dashed lines are the streets you missed',
-	over: 'The game is over. You can start over'
+	over: 'The game is over. You can start over',
+	share: 'Share',
+	share_text: (km: number, percent: number, named: number, url: string) =>
+		`I named ${enCount.format(named)} streets in Tel Aviv-Yafo, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
+	share_picture: (km: number, percent: number, named: number) => [
+		`${enCount.format(named)} streets`,
+		`${enDecimal.format(km)} km · ${enDecimal.format(percent)}% of the city`
+	],
+	save_picture: 'Save picture',
+	copy_text: 'Copy text',
+	copied: 'Text copied',
+	close: 'Close'
 };
