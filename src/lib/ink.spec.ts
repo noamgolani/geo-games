@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { expect, test } from 'vitest';
 import { byZoom, cubicBezier, inkLayers, penWidths } from './ink';
 import { mapTokens } from './tokens';
@@ -39,4 +40,15 @@ test('the easing curve starts at 0, ends at 1 and front-loads the motion', () =>
 	expect(ease(1)).toBeCloseTo(1, 5);
 	expect(ease(0.25)).toBeGreaterThan(0.5);
 	expect(ease(0.5)).toBeGreaterThan(ease(0.25));
+});
+
+test('the map style passes MapLibre validation, which the map skips at start-up', () => {
+	const lines = { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } as const;
+	expect(
+		validateStyleMin({
+			version: 8,
+			sources: { streets: lines, named: lines, pen: { ...lines, lineMetrics: true } },
+			layers: inkLayers(tokens)
+		})
+	).toEqual([]);
 });

@@ -106,6 +106,7 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
+				validateStyle: false,
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
