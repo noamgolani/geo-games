@@ -43,6 +43,8 @@ BESIDE_METRES = 6
 BESIDE_DEGREES = 20
 BESIDE_SHARE = 0.6
 FOOTBRIDGE_METRES = 40
+PART_LETTERS = 3
+GIVEN_NAMES = 2
 SNAP_METRES = 5
 SNAP_DEGREES = 30
 KEPT_METRES = 1
@@ -55,7 +57,6 @@ SCORING = {
     "unscored_codes": [],
     "scored_codes": [],
     "not_drawn_codes": [1314, 9006, 9024, 9073, 9078],
-    "held_bridges": [9018, 9067, 9074],
     "kept_gaps": [],
     "groups": {
         "letter_lanes": {
@@ -403,16 +404,36 @@ def floating(line: LineString, code: int, owners: list[int], tree: STRtree) -> b
     )
 
 
-def bridges(streets: list[dict], held: list[int], dropped: list[LineString]) -> list[dict]:
+def words(name: str) -> list[str]:
+    return re.findall(r"\w+", name.replace("'", "").replace('"', ""))
+
+
+def answered(name: str, streets: list[dict]) -> bool:
+    asked = words(name)
+    scored = [words(street["he"]) for street in streets if "unscored" not in street]
+    later = sum(asked[0] in own[1:] for own in scored)
+    return (
+        name.isdigit()
+        or any(set(asked) == set(words(street["he"])) for street in streets)
+        or any(set(asked) < set(own) for own in scored)
+        or (
+            len(asked[0]) >= PART_LETTERS
+            and later < GIVEN_NAMES
+            and any(own[0] == asked[0] for own in scored)
+        )
+    )
+
+
+def bridges(streets: list[dict], dropped: list[LineString]) -> list[dict]:
     roads = [line for street in streets if "unscored" not in street for line in street["lines"]]
     tree = STRtree(roads)
     owners = [street["code"] for street in streets for _ in street["lines"]] + [0] * len(dropped)
     everything = STRtree([line for street in streets for line in street["lines"]] + dropped)
-    kept = []
+    drawn = {}
     for street in streets:
-        if street["type"] == BRIDGE and "unscored" in street and street["code"] not in held:
+        if street["type"] == BRIDGE and "unscored" in street:
             lines = list(get_parts(line_merge(MultiLineString(street["lines"]))))
-            drawn = [
+            drawn[street["code"]] = [
                 line
                 for line in lines
                 if beside(line, roads, tree) < BESIDE_SHARE
@@ -421,12 +442,14 @@ def bridges(streets: list[dict], held: list[int], dropped: list[LineString]) -> 
                     and floating(line, street["code"], owners, everything)
                 )
             ]
-            if not drawn:
-                continue
-            if len(drawn) < len(lines):
-                street["lines"] = drawn
-        kept.append(street)
-    return kept
+            if 0 < len(drawn[street["code"]]) < len(lines):
+                street["lines"] = drawn[street["code"]]
+    staying = [street for street in streets if drawn.get(street["code"]) != []]
+    return [
+        street
+        for street in streets
+        if drawn.get(street["code"]) != [] or not answered(street["he"], staying)
+    ]
 
 
 def reach(
@@ -578,7 +601,7 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
         if unscored and street["code"] not in scoring["scored_codes"]:
             street["unscored"] = True
     ordered = treated(ordered, scoring["groups"])
-    ordered = bridges(ordered, scoring["held_bridges"], dropped)
+    ordered = bridges(ordered, dropped)
     surveyed = snapped([street["lines"] for street in ordered], scoring["kept_gaps"])
     drawn, exact = draw(links(surveyed, dropped))
     for street, lines in zip(ordered, drawn, strict=True):
