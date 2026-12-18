@@ -107,7 +107,7 @@
 			const { picture } = await import('#lib/share.ts');
 			const { km, percent, named } = tally;
 			const message = t().share_text(km, percent, named, location.origin);
-			const rtl = document.documentElement.dir === 'rtl';
+			const rtl = document.documentElement.lang === 'he';
 			const lines = t().share_picture(km, percent, named);
 			const { svg, png } = await picture(file, progress.named, lines, rtl);
 			const native = 'canShare' in navigator && navigator.canShare({ files: [png] });
