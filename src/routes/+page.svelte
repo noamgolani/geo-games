@@ -70,6 +70,7 @@
 		progress = loadProgress(loaded, readSaved());
 		lookup = matcher(loaded);
 		file = loaded;
+		if (early) apply();
 	});
 
 	const shake = () => {
@@ -81,8 +82,15 @@
 			};
 	};
 
+	let early = false;
+
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
+		early = !file;
+		apply();
+	};
+
+	const apply = () => {
 		if (!file || !lookup || text.trim() === '') return;
 		const result = guess(lookup, progress, text);
 		box?.focus();
