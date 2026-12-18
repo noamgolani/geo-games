@@ -7,6 +7,9 @@ const guessStreet = async (page: Page, name: string) => {
 
 const matchesPicture = async (page: Page, name: string) => {
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+	});
 	await expect(page).toHaveScreenshot(name);
 };
 

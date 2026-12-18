@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/tokens.css';
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
 	import { guess, loadProgress, matcher, newProgress, saveProgress, score } from '#lib/engine.ts';
@@ -138,7 +139,9 @@
 	</form>
 	<aside class="note">
 		<p><Text of={(s) => s.how_to_play} /></p>
-		<button type="button" onclick={dismiss}><Text of={(s) => s.how_to_play_dismiss} /></button>
+		<button type="button" class="primary" onclick={dismiss}>
+			<Text of={(s) => s.how_to_play_dismiss} />
+		</button>
 	</aside>
 	{#if file}
 		<StreetMap {file} named={progress.named} {focus} />
@@ -149,7 +152,13 @@
 <style>
 	:global(body) {
 		margin: 0;
-		font-family: system-ui, sans-serif;
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--type-body);
+	}
+
+	:global(:root:lang(en) body) {
+		font: var(--type-body-latin);
 	}
 
 	:global(:root[data-note='dismissed']) .note {
@@ -166,27 +175,44 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
-		padding-block: 0.5rem 0;
-		padding-inline: 1rem;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-4) 0;
 	}
 
 	h1 {
 		margin: 0;
-		font-size: 1.2rem;
+		font: var(--type-title);
 	}
 
 	button {
-		min-block-size: 48px;
-		min-inline-size: 48px;
-		font: inherit;
+		min-block-size: var(--target);
+		min-inline-size: var(--target);
+		padding-inline: var(--space-4);
+		background: var(--sheet);
+		color: var(--ink);
+		border: var(--border-control);
+		border-radius: var(--radius);
+		font: var(--type-button);
+	}
+
+	button.primary {
+		background: var(--ink);
+		color: var(--sheet);
+	}
+
+	button:focus-visible,
+	input:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
 	}
 
 	form {
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
-		padding: 0.75rem 1rem;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		border-block-end: var(--border-control);
+		font: var(--type-status);
 	}
 
 	.hidden {
@@ -206,19 +232,26 @@
 	input {
 		flex: 1;
 		min-inline-size: 0;
-		min-block-size: 52px;
-		padding: 0.5rem;
-		font: inherit;
-		font-size: 1rem;
+		block-size: var(--field-height);
+		padding-inline: var(--space-4);
+		background: var(--sheet);
+		color: var(--ink);
+		border: var(--border-control);
+		border-radius: var(--radius);
+		font: var(--type-field);
 	}
 
 	.hint {
 		position: absolute;
 		inset-block: 0;
-		inset-inline-start: calc(0.5rem + 2px);
+		inset-inline-start: 0;
 		display: flex;
 		align-items: center;
-		color: #5c574d;
+		padding-inline: var(--space-4);
+		color: var(--ink-muted);
+		border: var(--border-control);
+		border-color: transparent;
+		font: var(--type-field);
 		pointer-events: none;
 	}
 
@@ -226,35 +259,40 @@
 		display: none;
 	}
 
+	form p {
+		margin: 0;
+	}
+
 	.note {
 		display: flex;
 		flex-direction: column;
 		align-items: start;
-		gap: 0.5rem;
-		margin-block: 0 0.75rem;
-		margin-inline: 1rem;
-		padding: 0.75rem 1rem;
-		background: white;
-		border: 1px solid;
+		gap: var(--space-3);
+		margin: var(--space-3) var(--space-4) 0;
+		padding: var(--space-3) var(--space-4);
+		background: var(--sheet);
+		border: var(--border-rule);
+		border-radius: var(--radius);
 	}
 
 	.note p {
 		margin: 0;
 	}
 
-	form p {
-		margin: 0;
-	}
-
 	small {
 		margin-block-start: auto;
-		padding: 0.25rem 1rem;
-		font-size: 0.75rem;
+		padding: var(--space-2) var(--space-4);
+		color: var(--ink-muted);
+		font: var(--type-credit);
+		text-align: center;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.missed input {
-			outline: 2px solid #c92a2a;
-		}
+	.missed input {
+		border: 2px solid var(--danger);
+	}
+
+	.missed p {
+		color: var(--danger);
+		font-weight: 600;
 	}
 </style>
