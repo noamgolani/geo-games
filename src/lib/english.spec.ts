@@ -225,13 +225,16 @@ test('every English name in the real city names its own street', () => {
 	expect(lost).toEqual([]);
 });
 
-test('the English name is the last one in mixed case, else the first in title case, else the Hebrew', () => {
-	expect(englishName(street(1, 'דיזנגוף', ['MEIR DIZENGOFF']))).toBe('Meir Dizengoff');
+test('the English name is the last one in mixed case', () => {
 	expect(englishName(street(2, 'ארלוזורוב', ['ARLOZOROV', 'Arlosoroff']))).toBe('Arlosoroff');
 	expect(englishName(street(3, 'עדה (מימון)', ['|Ada', 'Ada Maimon']))).toBe('Ada Maimon');
 	expect(englishName(street(4, 'שינקין מנחם', ['Sheinkin Menahem', 'Menachem Sheinkin']))).toBe(
 		'Menachem Sheinkin'
 	);
+});
+
+test('with no name in mixed case, the English name is the first one in title case', () => {
+	expect(englishName(street(1, 'דיזנגוף', ['MEIR DIZENGOFF']))).toBe('Meir Dizengoff');
 	expect(englishName(street(5, 'לוי יוסף גונדר', ['levi yosef']))).toBe('Levi Yosef');
 	expect(englishName(street(6, 'אלון יגאל', ["YIG'AL ALLON"]))).toBe("Yig'al Allon");
 	expect(englishName(street(7, 'פלד (רופין) רות ד"ר', ['PELED (RUPPIN) RUTH']))).toBe(
@@ -239,5 +242,8 @@ test('the English name is the last one in mixed case, else the first in title ca
 	);
 	expect(englishName(street(8, "ב' בנובמבר", ['2 NOVEMBER']))).toBe('2 November');
 	expect(englishName(street(9, '1247', ['1247']))).toBe('1247');
+});
+
+test('a street with no English name keeps its Hebrew name', () => {
 	expect(englishName(street(10, 'הזית', []))).toBe('הזית');
 });
