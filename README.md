@@ -28,7 +28,7 @@ npm run test:e2e
 - `npm run dev` starts the dev server.
 - `npm run build` builds the static site into `build/`, and `npm run preview` serves that build.
 - `npm run check` runs the Svelte and TypeScript type check.
-- `npm run lint` runs oxlint, the prettier format check and stylelint.
+- `npm run lint` runs oxlint, the prettier format check, stylelint and the comment check.
 - `npm test` runs the unit tests with vitest.
 - `npm run test:e2e` builds the site and runs the Playwright end-to-end test against it, in Chromium at phone size.
 
@@ -41,17 +41,19 @@ cd data
 uv run python clean.py
 uv run pytest
 uv run ruff check
+uv run python no_comments.py
 ```
 
 - `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`.
 - `uv run pytest` runs the data step's tests.
-- `uv run ruff check` lints the data step.
+- `uv run ruff check` lints the data step, and `uv run python no_comments.py` rejects comments in it.
 
 ## How changes are checked
 
-- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`). A Data step job runs ruff and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
-- **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint and stylelint on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
+- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`). A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
+- **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint, stylelint and the comment checks on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
 - **Custom lint rules**: our own oxlint rules live in `tools/oxlint/local/`, each with a test next to it. The first one, `no-dollar-lib`, rejects imports from `$lib` in favour of `#lib/…`.
+- **No comments**: lint rejects every comment in hand-written code, lint-silencing ones such as `eslint-disable`, `@ts-ignore` and `noqa` included, and says what to do instead. `tools/no-comments.ts` checks TypeScript, JavaScript, Svelte (script, markup and style) and CSS with the TypeScript and Svelte parsers, in `npm run lint` and the pre-commit hook. `data/no_comments.py` checks Python with Python's tokenizer, in the Data step job and the pre-commit hook. A shebang is allowed on the first line of a Python file, and ruff rejects it unless the file is executable. Paths the check skips are listed in `excludedPaths` at the top of `tools/no-comments.ts`; the list is empty today, and git-ignored files such as `build/` are never checked.
 
 ## How it is built
 
