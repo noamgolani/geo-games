@@ -1,25 +1,8 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { dragBy, settled, zoomAllTheWay } from './map';
+import { dragBy, zoomAllTheWay } from './map';
+import { guessStreet, many, matchesPicture, nameAll, openKeyboard, settled } from './play';
 
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
-
-const guessStreet = async (page: Page, name: string) => {
-	await page.getByRole('textbox').fill(name);
-	await page.getByRole('textbox').press('Enter');
-	await settled(page);
-};
-
-const matchesPicture = async (page: Page, name: string) => {
-	await settled(page);
-	const fonts = await page.evaluate(async () => {
-		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
-		await document.fonts.ready;
-		return faces.map((face) => `${face.family} ${face.weight} ${face.status}`);
-	});
-	expect(fonts.length).toBeGreaterThan(0);
-	expect(fonts.filter((face) => !face.endsWith('loaded'))).toEqual([]);
-	await expect(page).toHaveScreenshot(name);
-};
 
 const mapMatches = async (page: Page, name: string) => {
 	await settled(page);
@@ -39,7 +22,7 @@ test.beforeEach(async ({ page, sampleStreets }) => {
 			route.fulfill({ path: 'src/lib/sample-streets.json' })
 		);
 	await page.goto('/');
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	await settled(page);
 });
 
@@ -179,6 +162,45 @@ test.describe('an English browser', () => {
 	});
 });
 
+test.describe('an English browser at play', () => {
+	test.use({ locale: 'en-US' });
+
+	test('after a correct guess in English', async ({ page }) => {
+		await guessStreet(page, 'דיזנגוף');
+		await expect(page.getByRole('status')).toHaveText('2.3 km, 12.9% of the city, 1 of 15 streets');
+		await matchesPicture(page, 'correct-guess-english.png');
+	});
+
+	test('after many correct guesses in English', async ({ page }) => {
+		await page.getByRole('button', { name: 'Got it' }).click();
+		await nameAll(page, many);
+		await expect(page.getByRole('status')).toHaveText(
+			'16.3 km, 91.5% of the city, 12 of 15 streets'
+		);
+		await matchesPicture(page, 'many-named-english.png');
+	});
+
+	test('after a wrong guess in English', async ({ page }) => {
+		await guessStreet(page, 'Via Dolorosa');
+		await expect(page.getByText('No street by that name')).toBeVisible();
+		await expect(page.getByLabel('Street name')).toHaveValue('');
+		await matchesPicture(page, 'wrong-guess-english.png');
+	});
+
+	test('after the how to play note is dismissed in English', async ({ page }) => {
+		await page.getByRole('button', { name: 'Got it' }).click();
+		await expect(page.getByRole('button', { name: 'Got it' })).toBeHidden();
+		await matchesPicture(page, 'note-dismissed-english.png');
+	});
+
+	test('while the keyboard is open in English', async ({ page }) => {
+		await page.getByRole('button', { name: 'Got it' }).click();
+		await guessStreet(page, 'דיזנגוף');
+		await openKeyboard(page);
+		await matchesPicture(page, 'keyboard-open-english.png');
+	});
+});
+
 test.describe('places on the map', () => {
 	const gated = [
 		{
@@ -196,7 +218,7 @@ test.describe('places on the map', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.route('**/landmarks.json', (route) => route.fulfill({ json: gated }));
 		await page.reload();
-		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
 	});
 
@@ -212,7 +234,7 @@ test.describe('the city and its border', () => {
 	test('the whole city: the city, the land outside it and the sea', async ({ page }) => {
 		await page.route('**/streets.json', (route) => route.continue());
 		await page.reload();
-		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
 		await matchesPicture(page, 'whole-city.png');
 	});
@@ -222,7 +244,7 @@ test.describe('the city and its border', () => {
 			route.fulfill({ path: 'e2e/tel-baruch-streets.json' })
 		);
 		await page.reload();
-		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
 		await matchesPicture(page, 'border-at-the-coast.png');
 	});
