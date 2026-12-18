@@ -1,3 +1,4 @@
 package-lock.json
 /static/
 /data/
+/tools/oxlint/anti-slop/
