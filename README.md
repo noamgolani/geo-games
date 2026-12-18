@@ -38,13 +38,13 @@ npm run test:e2e
 
 - The approved pictures come from the GitHub runner, and only Linux compares them. On a Mac, `npm run test:e2e` still walks through every state but skips the picture comparison, because a Mac draws fonts and map lines differently, and so does the official Playwright Docker image.
 - A failed End-to-end job uploads the expected, actual and difference pictures as the `snapshot-differences` artifact of the run.
-- A pull request that changes how the screen looks updates the approved pictures in the same pull request. Push the branch, then run:
+- A pull request that changes how the screen looks updates the approved pictures in the same pull request. Push the branch and open the pull request, then run:
 
   ```sh
   gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"
   ```
 
-  The Update snapshots workflow takes new pictures on the runner, commits them to the branch, and starts the Checks workflow on that commit. Run `git pull` afterwards.
+  The Update snapshots workflow takes new pictures on the runner, commits them to the branch, and approves the Checks run that GitHub holds for a commit made by a workflow, so the pull request shows its checks as usual. Run `git pull` afterwards. The workflow refuses `main` and any branch without an open pull request. Its first job installs and runs the code with read-only access; only its second job, which runs no repository code, can push.
 
 ## Data step
 
