@@ -135,7 +135,7 @@ jobs:
           cache: npm
           cache-dependency-path: tools/deploy/package-lock.json
       - if: steps.secrets.outputs.ready
-        run: npm ci --ignore-scripts --omit=optional --prefix tools/deploy
+        run: npm ci --ignore-scripts --prefix tools/deploy
       - if: steps.secrets.outputs.ready
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
