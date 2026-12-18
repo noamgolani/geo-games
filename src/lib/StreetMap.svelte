@@ -1,7 +1,7 @@
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-	import type { Map, StyleSpecification } from 'maplibre-gl';
+	import type { ExpressionSpecification, Map, StyleSpecification } from 'maplibre-gl';
 	import type { Street, StreetFile } from './streets';
 
 	let { file, named, focus }: { file: StreetFile; named: number[]; focus: number[] } = $props();
@@ -32,6 +32,8 @@
 		flashing = codes;
 	};
 
+	const lineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5];
+
 	const style = (): StyleSpecification => ({
 		version: 8,
 		sources: {
@@ -55,6 +57,13 @@
 				type: 'line',
 				source: 'streets',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
+				paint: { 'line-width': lineWidth, 'line-color': '#a3a3a0' }
+			},
+			{
+				id: 'named-streets',
+				type: 'line',
+				source: 'streets',
+				layout: { 'line-cap': 'round', 'line-join': 'round' },
 				paint: {
 					'line-width': [
 						'interpolate',
@@ -65,12 +74,8 @@
 						16,
 						['case', ['boolean', ['feature-state', 'flash'], false], 12, 5]
 					],
-					'line-color': [
-						'case',
-						['boolean', ['feature-state', 'named'], false],
-						'#e8590c',
-						'#a3a3a0'
-					]
+					'line-color': '#e8590c',
+					'line-opacity': ['case', ['boolean', ['feature-state', 'named'], false], 1, 0]
 				}
 			}
 		]
