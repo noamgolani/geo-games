@@ -88,14 +88,19 @@ jobs:
   e2e:
     name: End-to-end
     needs: [changes, e2e-part]
-    if: always() && github.event_name != 'push' && github.event.pull_request.draft != true
+    if: always() && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
+          DRAFT: ${{ github.event.pull_request.draft }}
           RESULT: ${{ needs.e2e-part.result }}
           APP: ${{ needs.changes.outputs.app }}
         run: |
+          if [ "$DRAFT" = true ]; then
+            echo "::error title=Draft pull request::The checks run when it is marked ready for review, so End-to-end fails on a draft and it cannot merge."
+            exit 1
+          fi
           if [ "$RESULT" = skipped ] && [ "$APP" = false ]; then
             echo "Only documentation or data outside static/ changed, so the End-to-end parts did not run."
             exit 0
