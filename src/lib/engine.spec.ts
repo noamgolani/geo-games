@@ -31,3 +31,7 @@ test('naming the same street twice counts it once', () => {
 	expect(twice.matched).toEqual([104]);
 	expect(twice.progress.named).toEqual([104]);
 });
+
+test('proof: deliberately failing', () => {
+	expect(1).toBe(2);
+});
