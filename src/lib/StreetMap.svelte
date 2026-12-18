@@ -45,12 +45,14 @@
 
 	const nothing: GeoJSONSourceSpecification['data'] = { type: 'FeatureCollection', features: [] };
 
-	const lines = (streets: Street[]): GeoJSONSourceSpecification['data'] => ({
+	const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
 		type: 'FeatureCollection',
 		features: streets.map((street) => ({
 			type: 'Feature',
 			id: street.code,
-			properties: { he: street.he, unscored: street.unscored ?? false },
+			properties: labelled
+				? { he: street.he, unscored: street.unscored ?? false }
+				: { unscored: street.unscored ?? false },
 			geometry: { type: 'MultiLineString', coordinates: street.lines }
 		}))
 	});
@@ -252,9 +254,12 @@
 	$effect(() => {
 		if (!map || !inked) return;
 		const now = new Set(named);
-		map
-			.getSource<GeoJSONSource>('named')
-			?.setData(lines(file.streets.filter((street) => now.has(street.code))));
+		map.getSource<GeoJSONSource>('named')?.setData(
+			lines(
+				file.streets.filter((street) => now.has(street.code)),
+				true
+			)
+		);
 		shown = now;
 	});
 
