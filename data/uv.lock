@@ -24,6 +24,7 @@ name = "geo-games-data"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "numpy" },
     { name = "pyproj" },
     { name = "shapely" },
 ]
@@ -36,6 +37,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "numpy", specifier = ">=2.5" },
     { name = "pyproj", specifier = ">=3.7" },
     { name = "shapely", specifier = ">=2.1" },
 ]
