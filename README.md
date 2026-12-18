@@ -2,11 +2,12 @@
 
 A mobile-first website for people who know Tel Aviv: a gray map of streets with no names, and a text box. Type a street's name and the street lights up.
 
-This is an early version. The map shows five hand-made sample streets, and a guess must be the exact Hebrew name, for example `דיזנגוף`.
+This is an early version. The map shows every street of Tel Aviv-Yafo, and a guess must be the exact Hebrew name, for example `דיזנגוף`.
 
 ## Requirements
 
 - Node 24 (the version in `.nvmrc`) and the npm that comes with it.
+- [uv](https://docs.astral.sh/uv/), for the data step. It installs the Python version and packages the data step needs on first use.
 
 ## Commands
 
@@ -31,6 +32,21 @@ npm run test:e2e
 - `npm test` runs the unit tests with vitest.
 - `npm run test:e2e` builds the site and runs the Playwright end-to-end test against it, in Chromium at phone size.
 
+## Data step
+
+Run from the repository root:
+
+```sh
+cd data
+uv run python clean.py
+uv run pytest
+uv run ruff check
+```
+
+- `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`.
+- `uv run pytest` runs the data step's tests.
+- `uv run ruff check` lints the data step.
+
 ## How changes are checked
 
 - **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`). A Data step job runs ruff and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
@@ -41,6 +57,11 @@ npm run test:e2e
 
 A static SvelteKit site in TypeScript, with no backend.
 
+- **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, measures lengths in metres in the Israeli grid (EPSG:2039), and writes simplified lines in WGS84. The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
 - **Street file**: `static/streets.json`. Per street it holds a code, the Hebrew name, English names, the type, the kilometres and the lines; it also holds the city total kilometres and the street count. Its types are in `src/lib/streets.ts`. It is the only contract between the street data and the game.
 - **Game engine**: `src/lib/engine.ts`. Pure logic with no map and no browser APIs. It takes the street file and the player's guesses and returns the named streets.
 - **Game screen**: `src/routes/+page.svelte` and `src/lib/StreetMap.svelte`. The text box, the count of named streets, and a MapLibre map that draws only the lines from the street file.
+
+## Data source
+
+Street data: Tel Aviv-Yafo Municipality GIS, street-axis layer (צירי רחוב).

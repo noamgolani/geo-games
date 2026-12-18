@@ -1,0 +1,116 @@
+from clean import clean
+
+EAST = 180000
+NORTH = 665000
+
+
+def segment(code: int, name: str, path: list, en: str = "", kind: str = "רחוב") -> dict:
+    return {
+        "attributes": {
+            "oid_rechov": code,
+            "k_rechov": code,
+            "t_rechov": name,
+            "shem_angli": en,
+            "ms_lamas": 0,
+            "t_sug": kind,
+            "k_kivun": 0,
+            "k_reka": 100,
+            "UniqueId": f"507-{code}",
+        },
+        "geometry": {"paths": [[[EAST + x, NORTH + y] for x, y in path]]},
+    }
+
+
+def run(*segments: dict) -> dict:
+    return clean({"spatialReference": {"wkid": 2039}, "features": list(segments)})
+
+
+def test_segments_are_grouped_into_streets_by_code() -> None:
+    result = run(
+        segment(2, "הרצל", [(0, 0), (300, 400)], "HERZL"),
+        segment(1, "אלנבי", [(0, 0), (0, 100)], "ALLENBY"),
+        segment(2, "הרצל", [(300, 400), (300, 650)], "HERZL"),
+    )
+    assert [
+        (street["code"], street["he"], len(street["lines"])) for street in result["streets"]
+    ] == [
+        (1, "אלנבי", 1),
+        (2, "הרצל", 2),
+    ]
+    assert result["streetCount"] == 2
+
+
+def test_lengths_are_metres_in_the_israeli_grid_stored_as_kilometres() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (300, 400)]),
+        segment(1, "אלנבי", [(300, 400), (300, 650)]),
+        segment(2, "הרצל", [(0, 0), (0, 100)]),
+    )
+    assert [street["km"] for street in result["streets"]] == [0.75, 0.1]
+    assert result["totalKm"] == 0.85
+
+
+def test_segments_without_a_usable_name_are_dropped() -> None:
+    result = run(
+        segment(1, "*", [(0, 0), (0, 100)]),
+        segment(2, "  ", [(0, 0), (0, 100)]),
+        segment(0, "0", [(0, 0), (0, 100)], "UKNOWN"),
+        segment(3, "אלנבי", [(0, 0), (0, 100)]),
+    )
+    assert [street["code"] for street in result["streets"]] == [3]
+
+
+def test_numbered_streets_and_every_street_type_are_kept() -> None:
+    types = ["רחוב", "שדרות", "דרך", "שביל", "סמטת", "כיכר", "גשר", "מתחם"]
+    types += ["כביש", "רציף", "מבוא", "משעול", "רחבה", "כביש ש", "מדרגות", "טיילת"]
+    result = run(
+        *(
+            segment(code, f"שם {code}", [(0, 0), (0, 100)], kind=kind)
+            for code, kind in enumerate(types, 1)
+        ),
+        segment(8126, "8126", [(0, 0), (0, 100)], "8126", "שביל"),
+    )
+    assert [street["type"] for street in result["streets"]] == [*types, "שביל"]
+    assert result["streets"][-1]["he"] == "8126"
+    assert result["streets"][-1]["en"] == ["8126"]
+
+
+def test_exact_duplicate_segments_are_dropped() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(1, "אלנבי", [(0, 100), (0, 200)]),
+    )
+    assert len(result["streets"][0]["lines"]) == 2
+    assert result["streets"][0]["km"] == 0.2
+
+
+def test_names_are_cleaned() -> None:
+    result = run(
+        segment(1, "  לוין   שלום  ד״ר ", [(0, 0), (0, 100)], "DR  LEVIN SHALOM "),
+        segment(2, "דולצ׳ין\u00a0אריה", [(0, 0), (0, 100)], "Sha’ul HaMelekh"),
+        segment(3, "בר־כוכבא", [(0, 0), (0, 100)], "Bar\u2013Kochba"),
+    )
+    assert [(street["he"], street["en"]) for street in result["streets"]] == [
+        ('לוין שלום ד"ר', ["DR LEVIN SHALOM"]),
+        ("דולצ'ין אריה", ["Sha'ul HaMelekh"]),
+        ("בר-כוכבא", ["Bar-Kochba"]),
+    ]
+
+
+def test_a_street_without_an_english_name_gets_an_empty_list() -> None:
+    result = run(segment(1, "טאגור", [(0, 0), (0, 100)]))
+    assert result["streets"][0]["en"] == []
+
+
+def test_lines_are_simplified_and_written_in_wgs84_after_measuring() -> None:
+    zigzag = [(x, 1.9 * (x % 4 == 2)) for x in range(0, 101, 2)]
+    street = run(segment(1, "אלנבי", zigzag))["streets"][0]
+    assert street["km"] == 0.138
+    [line] = street["lines"]
+    assert len(line) == 2
+    for lon, lat in line:
+        assert 34.7 < lon < 34.9
+        assert 32.0 < lat < 32.2
+        assert round(lon, 5) == lon
+        assert round(lat, 5) == lat
