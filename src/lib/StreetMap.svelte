@@ -1,56 +1,100 @@
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-	import type { ExpressionSpecification, Map, StyleSpecification } from 'maplibre-gl';
+	import type {
+		ExpressionSpecification,
+		GeoJSONSource,
+		LayerSpecification,
+		Map,
+		StyleSpecification
+	} from 'maplibre-gl';
 	import type { StreetFile } from './streets';
 
 	let { file, named }: { file: StreetFile; named: number[] } = $props();
+
+	const v = new URLSearchParams(location.search).get('v') ?? 'base';
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
 
 	const lineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5];
 
-	const style = (): StyleSpecification => ({
-		version: 8,
-		sources: {
-			streets: {
-				type: 'geojson',
-				data: {
-					type: 'FeatureCollection',
-					features: file.streets.map((street) => ({
-						type: 'Feature',
-						id: street.code,
-						properties: {},
-						geometry: { type: 'MultiLineString', coordinates: street.lines }
-					}))
+	const features = (streets: StreetFile['streets']) => ({
+		type: 'FeatureCollection' as const,
+		features: streets.map((street) => ({
+			type: 'Feature' as const,
+			id: street.code,
+			properties: { unscored: street.unscored === true },
+			geometry: { type: 'MultiLineString' as const, coordinates: street.lines }
+		}))
+	});
+
+	const layers = (): LayerSpecification[] => {
+		const background: LayerSpecification = {
+			id: 'background',
+			type: 'background',
+			paint: { 'background-color': '#f4f4f2' }
+		};
+		const gray: LayerSpecification = {
+			id: 'streets',
+			type: 'line',
+			source: 'streets',
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: { 'line-width': lineWidth, 'line-color': '#a3a3a0' }
+		};
+		if (v === 'empty') return [background];
+		if (v === 'gray') return [background, gray];
+		if (v === 'base')
+			return [
+				background,
+				gray,
+				{
+					id: 'named-streets',
+					type: 'line',
+					source: 'streets',
+					layout: { 'line-cap': 'round', 'line-join': 'round' },
+					paint: {
+						'line-width': lineWidth,
+						'line-color': '#e8590c',
+						'line-opacity': ['case', ['boolean', ['feature-state', 'named'], false], 1, 0]
+					}
 				}
-			}
-		},
-		layers: [
-			{ id: 'background', type: 'background', paint: { 'background-color': '#f4f4f2' } },
+			];
+		const split: LayerSpecification[] = [
+			gray,
 			{
-				id: 'streets',
+				id: 'revealed-streets',
 				type: 'line',
 				source: 'streets',
-				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: { 'line-width': lineWidth, 'line-color': '#a3a3a0' }
+				filter: ['==', ['get', 'unscored'], false],
+				layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+				paint: { 'line-width': lineWidth, 'line-color': '#e8590c' }
 			},
 			{
 				id: 'named-streets',
 				type: 'line',
-				source: 'streets',
+				source: 'named',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: {
-					'line-width': lineWidth,
-					'line-color': '#e8590c',
-					'line-opacity': ['case', ['boolean', ['feature-state', 'named'], false], 1, 0]
-				}
+				paint: { 'line-width': lineWidth, 'line-color': '#e8590c' }
 			}
-		]
+		];
+		return v === 'nobg' ? split : [background, ...split];
+	};
+
+	const style = (): StyleSpecification => ({
+		version: 8,
+		sources: {
+			streets: { type: 'geojson', data: features(file.streets) },
+			named: { type: 'geojson', data: features([]) }
+		},
+		layers: layers()
 	});
 
 	const mount = (container: HTMLElement) => {
+		if (v === 'nomap') {
+			busy = false;
+			return;
+		}
 		let created: Map | undefined;
 		let removed = false;
 		const load = async () => {
@@ -67,6 +111,7 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
+				pixelRatio: v === 'px1' ? 1 : devicePixelRatio,
 				style: style()
 			});
 			created.touchZoomRotate.disableRotation();
@@ -85,11 +130,22 @@
 
 	$effect(() => {
 		if (!map) return;
-		for (const code of named) {
-			if (lit.has(code)) continue;
-			lit.add(code);
-			map.setFeatureState({ source: 'streets', id: code }, { named: true });
+		if (v === 'base') {
+			for (const code of named) {
+				if (lit.has(code)) continue;
+				lit.add(code);
+				map.setFeatureState({ source: 'streets', id: code }, { named: true });
+			}
+			return;
 		}
+		if (v === 'empty' || v === 'gray') {
+			if (named.length) map.triggerRepaint();
+			return;
+		}
+		const codes = new Set(named);
+		map
+			.getSource<GeoJSONSource>('named')
+			?.setData(features(file.streets.filter((street) => codes.has(street.code))));
 	});
 </script>
 
@@ -99,5 +155,6 @@
 	.map {
 		flex: 1;
 		min-block-size: 0;
+		background: #f4f4f2;
 	}
 </style>

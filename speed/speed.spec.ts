@@ -55,12 +55,12 @@ const categories = [
 	'gpu'
 ];
 
-const openWithSlowProcessor = async (page: Page, tracePath?: string) => {
+const openWithSlowProcessor = async (page: Page, tracePath?: string, path = '/') => {
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 	if (tracePath)
 		await page.context().browser()?.startTracing(page, { path: tracePath, categories });
-	await page.goto('/');
+	await page.goto(path);
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
 	if (tracePath) await page.context().browser()?.stopTracing();
 };
@@ -114,20 +114,22 @@ const measure = async (page: Page, interact: () => Promise<void>) => {
 	return measured;
 };
 
-test('a guess on the full city with a 4x slower processor', async ({ page }, testInfo) => {
-	await openWithSlowProcessor(page);
-	await page
-		.context()
-		.browser()
-		?.startTracing(page, { path: testInfo.outputPath('guess.trace.json'), categories });
-	const box = page.getByLabel('שם רחוב');
-	const status = page.getByRole('status');
-	const { scoreUpdateMs, longestTaskMs } = await measure(page, async () => {
-		await box.fill('דיזנגוף');
-		await box.press('Enter');
-		await expect(status).toContainText(' 1 מתוך');
+for (const variant of ['base', 'split', 'gray', 'nobg', 'px1', 'empty', 'nomap'])
+	test(`a guess, variant ${variant}`, async ({ page }, testInfo) => {
+		await openWithSlowProcessor(page, undefined, `/?v=${variant}`);
+		await page
+			.context()
+			.browser()
+			?.startTracing(page, { path: testInfo.outputPath('guess.trace.json'), categories });
+		const box = page.getByLabel('שם רחוב');
+		const status = page.getByRole('status');
+		const { scoreUpdateMs, longestTaskMs } = await measure(page, async () => {
+			await box.fill('דיזנגוף');
+			await box.press('Enter');
+			await expect(status).toContainText(' 1 מתוך');
+		});
+		await page.context().browser()?.stopTracing();
+		console.log(`variant ${variant} ${JSON.stringify({ scoreUpdateMs, longestTaskMs })}`);
+		expect.soft(scoreUpdateMs, 'time from Enter to the new score').toBeLessThanOrEqual(100);
+		expect.soft(longestTaskMs, 'longest task').toBeLessThanOrEqual(200);
 	});
-	await page.context().browser()?.stopTracing();
-	expect.soft(scoreUpdateMs, 'time from Enter to the new score').toBeLessThanOrEqual(100);
-	expect.soft(longestTaskMs, 'longest task').toBeLessThanOrEqual(200);
-});
