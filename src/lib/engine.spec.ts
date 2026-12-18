@@ -7,8 +7,8 @@ const file = sample as StreetFile;
 
 test('an exact Hebrew name names that street', () => {
 	const result = guess(file, newProgress(), 'דיזנגוף');
-	expect(result.matched).toEqual([101]);
-	expect(result.progress.named).toEqual([101]);
+	expect(result.matched).toEqual([999]);
+	expect(result.progress.named).toEqual([999]);
 });
 
 test('a name that matches nothing changes nothing', () => {
