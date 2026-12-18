@@ -29,5 +29,5 @@ export default defineConfig({
 		'anti-slop/no-unknown-type-aliases': 'error'
 	},
 	overrides: [{ files: ['tools/oxlint/**/*.spec.ts'], rules: { 'vitest/valid-title': 'off' } }],
-	ignorePatterns: ['static', 'data', 'tools/oxlint/anti-slop']
+	ignorePatterns: ['data', 'tools/oxlint/anti-slop']
 });
