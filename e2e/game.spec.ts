@@ -76,3 +76,13 @@ test('the data credit shows and the visit is not counted off the live site', asy
 	expect(await page.evaluate(() => document.cookie)).toBe('');
 	expect(await context.cookies()).toEqual([]);
 });
+
+test('a zero in Hebrew text is a full-height digit, not the font’s small Hebrew zero', async ({
+	page
+}) => {
+	await page.goto('/');
+	const features = await page
+		.locator('output')
+		.evaluate((element) => getComputedStyle(element).fontFeatureSettings);
+	expect(features).toContain('"locl" 0');
+});
