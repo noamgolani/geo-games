@@ -44,6 +44,8 @@ BESIDE_DEGREES = 20
 BESIDE_SHARE = 0.6
 FOOTBRIDGE_METRES = 40
 SNAP_METRES = 5
+SNAP_DEGREES = 30
+KEPT_METRES = 1
 TREATMENTS = ("normal", "faint", "not_drawn")
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
@@ -54,6 +56,7 @@ SCORING = {
     "scored_codes": [],
     "not_drawn_codes": [1314, 9006, 9024, 9073, 9078],
     "held_bridges": [9018, 9067, 9074],
+    "kept_gaps": [],
     "groups": {
         "letter_lanes": {
             "name": "[א-ט]'|[יכלמנסעפצ]('|\"[א-ט])|ט\"[וז]",
@@ -82,6 +85,7 @@ MARKS = str.maketrans(
     }
 )
 TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
+TO_GRID = Transformer.from_crs(4326, 2039, always_xy=True)
 
 
 def clean_name(name: str | None) -> str:
@@ -425,23 +429,39 @@ def bridges(streets: list[dict], held: list[int], dropped: list[LineString]) -> 
     return kept
 
 
-def reach(index: int, side: int, lines: list[LineString], tree: STRtree) -> Coords | None:
+def reach(
+    index: int, side: int, lines: list[LineString], tree: STRtree, kept: list[Point]
+) -> Coords | None:
     line = lines[index]
     end = Point(line.coords[side])
     if any(other != index for other in tree.query(end, "dwithin", TOUCH_METRES)):
+        return None
+    if any(end.dwithin(point, KEPT_METRES) for point in kept):
         return None
     back = line.interpolate(min(SNAP_METRES, line.length) if side == 0 else -SNAP_METRES)
     dx, dy = end.x - back.x, end.y - back.y
     size = math.hypot(dx, dy)
     if not size:
         return None
-    ray = LineString([end, (end.x + dx / size * SNAP_METRES, end.y + dy / size * SNAP_METRES)])
-    hits = [
-        end.distance(ray.intersection(lines[other]))
+    ray = LineString([end, (end.x + dx / size * GAP_METRES, end.y + dy / size * GAP_METRES)])
+    hits = sorted(
+        (end.distance(ray.intersection(lines[other])), int(other))
         for other in tree.query(ray, "intersects")
         if other != index
-    ]
-    return ray.interpolate(min(hits)).coords[0] if hits else None
+    )
+    if not hits:
+        return None
+    gap, target = hits[0]
+    if gap <= SNAP_METRES:
+        return ray.interpolate(gap).coords[0]
+    near = lines[target].interpolate(lines[target].project(end))
+    turn = math.remainder(math.atan2(near.y - end.y, near.x - end.x) - math.atan2(dy, dx), math.tau)
+    path = LineString([end, near])
+    blocked = any(
+        other not in (index, target) and lines[other].distance(near) > TOUCH_METRES
+        for other in tree.query(path, "intersects")
+    )
+    return None if blocked or abs(turn) > math.radians(SNAP_DEGREES) else near.coords[0]
 
 
 def meeting(lines: list[LineString]) -> dict[Coords, Coords]:
@@ -455,7 +475,10 @@ def meeting(lines: list[LineString]) -> dict[Coords, Coords]:
     }
 
 
-def snapped(streets: list[list[LineString]]) -> list[list[LineString]]:
+def snapped(
+    streets: list[list[LineString]], kept_gaps: list[list[float]]
+) -> list[list[LineString]]:
+    kept = [Point(TO_GRID.transform(*point)) for point in kept_gaps]
     lines = [line for street in streets for line in street]
     tree = STRtree(lines)
     moved = meeting([line for line in lines if line.coords[0] != line.coords[-1]])
@@ -463,7 +486,7 @@ def snapped(streets: list[list[LineString]]) -> list[list[LineString]]:
     for index, line in enumerate(lines):
         coords = [moved.get(point, point) for point in line.coords]
         if coords[0] != coords[-1]:
-            start, end = reach(index, 0, lines, tree), reach(index, -1, lines, tree)
+            start, end = (reach(index, side, lines, tree, kept) for side in (0, -1))
             coords = [start] * bool(start) + coords + [end] * bool(end)
         out.append(LineString(coords))
     shaped = iter(out)
@@ -555,7 +578,7 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
             street["unscored"] = True
     ordered = treated(ordered, scoring["groups"])
     ordered = bridges(ordered, scoring["held_bridges"], dropped)
-    surveyed = snapped([street["lines"] for street in ordered])
+    surveyed = snapped([street["lines"] for street in ordered], scoring["kept_gaps"])
     drawn, exact = draw(links(surveyed, dropped))
     for street, lines in zip(ordered, drawn, strict=True):
         street["lines"] = [to_wgs84(line, exact) for line in lines]

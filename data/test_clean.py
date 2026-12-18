@@ -15,6 +15,7 @@ NO_RULES = {
     "scored_codes": [],
     "not_drawn_codes": [],
     "held_bridges": [],
+    "kept_gaps": [],
     "groups": {},
 }
 
@@ -296,6 +297,7 @@ def test_street_codes_can_be_excepted_from_the_rule_by_type_either_way() -> None
         "scored_codes": [2],
         "not_drawn_codes": [],
         "held_bridges": [],
+        "kept_gaps": [],
         "groups": {},
     }
     result = run(
@@ -465,18 +467,49 @@ def test_a_street_ending_in_the_middle_of_a_segment_still_touches_it_after_simpl
     )
 
 
-def test_an_end_3_m_short_of_the_street_it_points_at_is_snapped_and_one_8_m_short_is_not() -> None:
+def test_an_end_8_m_short_of_the_street_it_points_at_is_snapped_and_one_16_m_short_is_not() -> None:
     result = run(
         segment(1, "נחלת בנימין", [(0, 0), (0, 300)]),
         segment(6, "יהודה הלוי", [(3, 100), (100, 100)]),
         segment(7, "מונטיפיורי", [(8, 200), (100, 200)]),
         segment(8, "אלנבי", [(100, 0), (100, 300)]),
+        segment(9, "רוטשילד", [(16, 250), (100, 250)]),
     )
-    street, halevi, montefiore, allenby = result["streets"]
+    _, halevi, montefiore, _, rothschild = result["streets"]
     assert min(x for x, _ in grid(halevi["lines"][0])) < 1
-    assert min(x for x, _ in grid(montefiore["lines"][0])) > 7
-    assert [street["km"], halevi["km"], montefiore["km"], allenby["km"]] == [0.3, 0.097, 0.092, 0.3]
-    assert result["totalKm"] == 0.789
+    assert min(x for x, _ in grid(montefiore["lines"][0])) < 1
+    assert min(x for x, _ in grid(rothschild["lines"][0])) > 15
+    assert [halevi["km"], montefiore["km"], rothschild["km"]] == [0.097, 0.092, 0.084]
+    assert result["totalKm"] == 0.873
+
+
+def test_a_far_end_is_snapped_only_within_30_degrees_and_with_no_street_in_the_way() -> None:
+    rise = 90 * math.tan(math.radians(20))
+    result = run(
+        segment(1, "נחלת בנימין", [(0, 0), (0, 300)]),
+        segment(8, "אלנבי", [(100, 0), (100, 300)]),
+        segment(10, "שינקין", [(100, 50 + rise), (10, 50)]),
+        segment(11, "גן", [(5, 49.5), (5, 56)]),
+        segment(12, "מלצ'ט", [(100, 150 + rise), (10, 150)]),
+        segment(13, "בלפור", [(100, 290), (10, 200)]),
+    )
+    ends = {
+        street["code"]: min(x for x, _ in grid(street["lines"][0])) for street in result["streets"]
+    }
+    assert ends[10] > 9
+    assert ends[12] < 1
+    assert ends[13] > 9
+
+
+def test_an_end_on_the_kept_gaps_list_is_not_snapped() -> None:
+    lon, lat = Transformer.from_crs(2039, 4326, always_xy=True).transform(EAST + 3, NORTH + 100)
+    result = run(
+        segment(1, "נחלת בנימין", [(0, 0), (0, 300)]),
+        segment(6, "יהודה הלוי", [(3, 100), (100, 100)]),
+        segment(8, "אלנבי", [(100, 0), (100, 300)]),
+        scoring={**NO_RULES, "kept_gaps": [[round(lon, 5), round(lat, 5)]]},
+    )
+    assert min(x for x, _ in grid(result["streets"][1]["lines"][0])) > 2
 
 
 def test_an_end_beside_a_street_but_not_pointing_at_it_is_not_snapped() -> None:
