@@ -40,3 +40,8 @@ test('the easing curve starts at 0, ends at 1 and front-loads the motion', () =>
 	expect(ease(0.25)).toBeGreaterThan(0.5);
 	expect(ease(0.5)).toBeGreaterThan(ease(0.25));
 });
+
+test('only named streets carry labels', () => {
+	const labels = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
+	expect(labels.map((layer) => layer.source)).toEqual(['named']);
+});
