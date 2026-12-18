@@ -216,6 +216,20 @@ const interaction = (scriptLimitMs: number, measured: Awaited<ReturnType<typeof 
 	)
 ];
 
+test('an English first guess with a 4x slower processor', async ({ page }, testInfo) => {
+	await open(page);
+	const box = page.getByLabel('שם רחוב');
+	const measured = await measure(page, testInfo.outputPath('trace.json'), async () => {
+		await box.fill('Dizengoff');
+		await box.press('Enter');
+		await expect(page.getByRole('status')).toHaveText(/\s1 מתוך\s/u);
+	});
+	await verdict('An English first guess, 4x slower processor', [
+		atMost('Guess to new score (ms)', measured.scoreUpdateMs, 100, true),
+		...interaction(360, measured)
+	]);
+});
+
 test('a guess on the full city with a 4x slower processor', async ({ page }, testInfo) => {
 	await open(page);
 	const box = page.getByLabel('שם רחוב');
