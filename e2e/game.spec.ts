@@ -128,3 +128,13 @@ test('the map works and names streets when the place files are missing', async (
 	await expect(page.getByRole('status').first()).toContainText('1 מתוך');
 	expect(errors).toEqual([]);
 });
+
+test('a zero in Hebrew text is a full-height digit, not the font’s small Hebrew zero', async ({
+	page
+}) => {
+	await page.goto('/');
+	const features = await page
+		.locator('output')
+		.evaluate((element) => getComputedStyle(element).fontFeatureSettings);
+	expect(features).toContain('"locl" 0');
+});

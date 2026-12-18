@@ -52,6 +52,12 @@
 	unicode-range: U+0000-00FF, U+2000-206F;
 }
 
+* {
+	font-feature-settings:
+		'locl' 0,
+		'tnum' 1 !important;
+}
+
 :root {
 	--paper: #ebe4d3;
 	--sheet: #f6f2e8;
