@@ -52,7 +52,7 @@ SCORING = {
     "unscored_types": ["גשר", "כביש ש"],
     "unscored_codes": [],
     "scored_codes": [],
-    "not_drawn_codes": [1314, 9024, 9073, 9078],
+    "not_drawn_codes": [1314, 9006, 9024, 9073, 9078],
     "held_bridges": [9018, 9067, 9074],
     "groups": {
         "letter_lanes": {

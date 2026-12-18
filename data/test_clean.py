@@ -551,3 +551,13 @@ def test_a_group_treated_as_not_drawn_leaves_the_file_so_no_guess_can_name_it() 
     assert not {"ח'", 'ט"ז'} & {street["he"] for street in result["streets"]}
     assert result["streetCount"] == 1
     assert result["totalKm"] == 0.3
+
+
+def test_the_kkl_sliver_bridge_is_not_drawn_while_kkl_boulevard_still_answers_its_name() -> None:
+    result = run(
+        segment(1257, "קרן קיימת לישראל", [(0, 0), (300, 0)], kind="שדרות"),
+        segment(9006, "קק'ל-נתיבי-אילון", [(20, 8), (160, 9)], kind="גשר"),
+        scoring=SCORING,
+    )
+    assert [street["code"] for street in result["streets"]] == [1257]
+    assert result["streetCount"] == 1
