@@ -57,7 +57,7 @@ SCORING = {
     "unscored_codes": [],
     "scored_codes": [],
     "not_drawn_codes": [1314, 9006, 9024, 9073, 9078],
-    "kept_gaps": [],
+    "kept_gaps": [[34.8408, 32.11446], [34.77841, 32.05438]],
     "groups": {
         "letter_lanes": {
             "name": "[א-ט]'|[יכלמנסעפצ]('|\"[א-ט])|ט\"[וז]",
