@@ -1,8 +1,11 @@
+import math
 from pathlib import Path
 
 import pytest
+from pyproj import Transformer
+from shapely import LineString, Point
 
-from clean import SCORING, clean, read_overrides
+from clean import SCORING, clean, fit_circle, read_overrides
 
 NO_RULES = {"one_road": {}, "unscored_types": [], "unscored_codes": [], "scored_codes": []}
 
@@ -298,3 +301,74 @@ def test_street_codes_can_be_excepted_from_the_rule_by_type_either_way() -> None
     ]
     assert result["streetCount"] == 2
     assert result["totalKm"] == 1
+
+
+GRID = Transformer.from_crs(4326, 2039, always_xy=True)
+
+
+def grid(line: list) -> list[tuple[float, float]]:
+    xs, ys = GRID.transform(*zip(*line, strict=True))
+    return [(x - EAST, y - NORTH) for x, y in zip(xs, ys, strict=True)]
+
+
+def test_a_ring_of_points_on_a_circle_is_drawn_round_and_keeps_its_surveyed_length() -> None:
+    ring = [(50 * math.cos(math.tau * i / 24), 50 * math.sin(math.tau * i / 24)) for i in range(25)]
+    ring[-1] = ring[0]
+    street = run(segment(1, "כיכר", ring, kind="כיכר"))["streets"][0]
+    assert street["km"] == round(LineString(ring).length / 1000, 3)
+    assert street["km"] != round(math.tau * 50 / 1000, 3)
+    [line] = street["lines"]
+    assert len(line) > 48
+    assert any(round(lon, 5) != lon for lon, _ in line)
+    drawn = LineString(grid(line)).segmentize(0.05)
+    x, y, radius, _ = fit_circle(drawn)
+    assert max(abs(math.dist((x, y), point) - radius) for point in drawn.coords) < 0.15
+
+
+def test_a_straight_street_with_small_wiggles_keeps_only_its_ends() -> None:
+    wiggly = [(x, 0.4 * math.sin(x)) for x in range(0, 501, 10)]
+    [line] = run(segment(1, "אלנבי", wiggly))["streets"][0]["lines"]
+    assert len(line) == 2
+
+
+def test_a_real_corner_stays_sharp() -> None:
+    corner = [(0, 0), (0, 50), (0, 100), (50, 100), (100, 100)]
+    [line] = run(segment(1, "אלנבי", corner))["streets"][0]["lines"]
+    expected = [(0, 0), (0, 100), (100, 100)]
+    assert len(line) == len(expected)
+    for point, corner in zip(grid(line), expected, strict=True):
+        assert math.dist(point, corner) < 1
+
+
+def test_a_gentle_curve_is_smoothed_through_its_surveyed_points() -> None:
+    curve = [(100 * math.sin(i / 10), 100 - 100 * math.cos(i / 10)) for i in range(20)]
+    [line] = run(segment(1, "אלנבי", curve))["streets"][0]["lines"]
+    simplified = LineString(curve).simplify(2)
+    assert len(line) > len(simplified.coords)
+    drawn = LineString(grid(line))
+    assert max(drawn.distance(Point(point)) for point in curve) < max(
+        simplified.distance(Point(point)) for point in curve
+    )
+
+
+def test_a_point_shared_by_two_streets_does_not_move() -> None:
+    curve = [(100 * math.sin(i / 10), 100 - 100 * math.cos(i / 10)) for i in range(8)]
+    result = run(
+        segment(1, "אלנבי", curve),
+        segment(2, "הרצל", [curve[3], (curve[3][0], -100)]),
+    )
+    curved, stub = (street["lines"][0] for street in result["streets"])
+    assert stub[0] in curved
+
+
+def test_a_street_ending_in_the_middle_of_a_segment_still_touches_it_after_simplifying() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (100, 1.5), (200, 0)]),
+        segment(2, "הרצל", [(50, 0.75), (50, 100)]),
+    )
+    kinked, stub = (street["lines"][0] for street in result["streets"])
+    assert len(kinked) == 3
+    assert stub[0] in kinked
+    assert result["streets"][0]["km"] == round(
+        LineString([(0, 0), (100, 1.5), (200, 0)]).length / 1000, 3
+    )
