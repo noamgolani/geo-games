@@ -5,7 +5,12 @@ export default defineConfig({
 	expect: { toHaveScreenshot: { threshold: 0 } },
 	use: { ...devices['Pixel 7'], locale: 'he-IL', baseURL: 'http://localhost:4173' },
 	projects: [
-		{ name: 'e2e', testDir: 'e2e' },
+		{
+			name: 'e2e',
+			testDir: 'e2e',
+			snapshotPathTemplate:
+				'{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-snapshotSuffix}{ext}'
+		},
 		{ name: 'speed', testDir: 'speed' }
 	],
 	webServer: {
