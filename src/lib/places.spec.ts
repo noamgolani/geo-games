@@ -48,15 +48,16 @@ test('with no coast the land is plain paper everywhere', () => {
 
 test('a mark turns to ink once a street within 300 m is named', () => {
 	const bloomfield = landmarks.filter((landmark) => landmark.id === 'bloomfield');
-	expect(marks(bloomfield, new Set()).map((mark) => mark.properties.known)).toEqual([false]);
+	expect(marks(bloomfield, new Set(), false).map((mark) => mark.properties.known)).toEqual([false]);
 	const near = new Set(bloomfield.flatMap((landmark) => landmark.near.slice(0, 1)));
-	expect(marks(bloomfield, near).map((mark) => mark.properties.known)).toEqual([true]);
+	expect(marks(bloomfield, near, false).map((mark) => mark.properties.known)).toEqual([true]);
 });
 
 test('Hostages Square is always a plain ink mark with its name', () => {
 	const square = marks(
 		landmarks.filter((landmark) => landmark.respectful),
-		new Set()
+		new Set(),
+		false
 	);
 	expect(square).toHaveLength(1);
 	expect(square[0]?.properties).toEqual({ known: true, label: 'כיכר החטופים', first: true });
@@ -64,16 +65,34 @@ test('Hostages Square is always a plain ink mark with its name', () => {
 
 test('a gated label waits until its square is named', () => {
 	const medina = landmarks.filter((landmark) => landmark.id === 'kikar-hamedina');
-	expect(marks(medina, new Set()).map((mark) => mark.properties.label)).toEqual(['']);
+	expect(marks(medina, new Set(), false).map((mark) => mark.properties.label)).toEqual(['']);
 	const gate = new Set(medina.flatMap((landmark) => landmark.labelGate));
-	expect(marks(medina, gate).map((mark) => mark.properties.label)).toEqual(['כיכר המדינה']);
+	expect(marks(medina, gate, false).map((mark) => mark.properties.label)).toEqual(['כיכר המדינה']);
 });
 
 test('no label shown before any guess contains a street name, except the word מגדל', () => {
 	const names = [...new Set(streets.streets.map((street) => street.he))];
-	const shown = marks(landmarks, new Set()).map((mark) => mark.properties.label);
+	const shown = marks(landmarks, new Set(), false).map((mark) => mark.properties.label);
 	const shared = shown.flatMap((label) =>
 		names.filter((name) => ` ${label} `.includes(` ${name} `)).map((name) => `${label}: ${name}`)
 	);
 	expect(shared).toEqual(['מגדל השעון: מגדל', 'מגדל שלום: מגדל']);
+});
+
+test('no English label shown before any guess contains a street name in English', () => {
+	const names = [...new Set(streets.streets.flatMap((street) => street.en))];
+	const shown = marks(landmarks, new Set(), true).map((mark) => mark.properties.label);
+	const shared = shown.flatMap((label) =>
+		names.filter((name) => ` ${label} `.includes(` ${name} `)).map((name) => `${label}: ${name}`)
+	);
+	expect(shared).toEqual([]);
+});
+
+test('the English label of the clock tower no longer names Jaffa', () => {
+	const tower = marks(
+		landmarks.filter((landmark) => landmark.id === 'jaffa-clock-tower'),
+		new Set(),
+		true
+	);
+	expect(tower.map((mark) => mark.properties.label)).toEqual(['Clock tower']);
 });

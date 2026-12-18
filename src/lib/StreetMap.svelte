@@ -1,8 +1,6 @@
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-	import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-500-normal.woff2?url';
-	import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
 	import { asset } from '$app/paths';
 	import type {
 		FilterSpecification,
@@ -11,8 +9,10 @@
 		Map,
 		StyleSpecification
 	} from 'maplibre-gl';
-	import { cubicBezier, drawnUpTo, inkLayers, penWidths, wetInk } from './ink';
+	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, penWidths, wetInk } from './ink';
 	import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
+	import { t } from './language.svelte.ts';
+	import { en } from './strings.ts';
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
@@ -65,12 +65,7 @@
 			marks: { type: 'geojson', data: nothing }
 		},
 		layers: inkLayers(tokens),
-		'font-faces': {
-			'Frank Ruhl Libre 500': [
-				{ url: frankHebrew, 'unicode-range': ['U+0590-05FF', 'U+FB1D-FB4F'] },
-				{ url: frankLatin, 'unicode-range': ['U+0000-00FF', 'U+2000-206F'] }
-			]
-		}
+		'font-faces': labelFonts
 	});
 
 	const markIcon = (ring: string, paper: string) => {
@@ -180,6 +175,7 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
+				locale: { 'Map.Title': t().map_label },
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
@@ -208,6 +204,10 @@
 
 	let inked: MapTokens | undefined;
 	let shown = new Set<number>();
+
+	$effect(() => {
+		map?.getCanvas().setAttribute('aria-label', t().map_label);
+	});
 
 	$effect(() => {
 		if (!map || !inked || focus.length === 0) return;
@@ -253,9 +253,10 @@
 
 	$effect(() => {
 		if (!map) return;
-		map
-			.getSource<GeoJSONSource>('marks')
-			?.setData({ type: 'FeatureCollection', features: marks(landmarks, new Set(named)) });
+		map.getSource<GeoJSONSource>('marks')?.setData({
+			type: 'FeatureCollection',
+			features: marks(landmarks, new Set(named), t() === en)
+		});
 	});
 </script>
 

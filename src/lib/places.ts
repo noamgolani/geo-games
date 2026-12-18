@@ -81,14 +81,16 @@ export const land = (coast: Point[]) => {
 	return { coast: shore, land: { type: 'Polygon' as const, coordinates: [world, hole] } };
 };
 
-export const marks = (landmarks: Landmark[], named: Set<number>) =>
+const labelIn = (landmark: Landmark, english: boolean) => (english ? landmark.en : landmark.he);
+
+export const marks = (landmarks: Landmark[], named: Set<number>, english: boolean) =>
 	landmarks.map((landmark) => ({
 		type: 'Feature' as const,
 		properties: {
 			known: landmark.respectful || landmark.near.some((code) => named.has(code)),
 			label:
 				landmark.labelGate.length === 0 || landmark.labelGate.some((code) => named.has(code))
-					? landmark.he
+					? labelIn(landmark, english)
 					: '',
 			first: landmark.respectful
 		},

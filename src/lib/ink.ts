@@ -1,4 +1,10 @@
-import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
+import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-500-normal.woff2?url';
+import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
+import type {
+	ExpressionSpecification,
+	FontFacesSpecification,
+	LayerSpecification
+} from 'maplibre-gl';
 import type { MapTokens } from './tokens';
 
 export const wetInk = 1.7;
@@ -47,6 +53,15 @@ export const drawnUpTo = (color: string, progress: number): ExpressionSpecificat
 
 const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
+const labelFont = 'Frank Ruhl Libre';
+
+export const labelFonts: FontFacesSpecification = {
+	[labelFont]: [
+		{ url: frankHebrew, 'unicode-range': ['U+0590-05FF', 'U+FB1D-FB4F'] },
+		{ url: frankLatin, 'unicode-range': ['U+0000-00FF', 'U+2000-206F'] }
+	]
+};
+
 const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{ id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': tokens.paper } },
 	{
@@ -74,7 +89,7 @@ const markLayers = (tokens: MapTokens): LayerSpecification[] => [
 			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 3.5 / 6, 14, 1],
 			'symbol-sort-key': ['case', ['get', 'first'], 0, 1],
 			'text-field': ['step', ['zoom'], '', 12.5, ['get', 'label']],
-			'text-font': ['Frank Ruhl Libre 500'],
+			'text-font': [labelFont],
 			'text-size': 13,
 			'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
 			'text-radial-offset': 0.8,
