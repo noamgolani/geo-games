@@ -38,6 +38,11 @@ CIRCLE_CHORD_METRES = 0.1
 CIRCLE_DECIMALS = 6
 TOUCH_METRES = 0.5
 GAP_METRES = 15
+BRIDGE = "גשר"
+BESIDE_METRES = 6
+BESIDE_DEGREES = 20
+BESIDE_SHARE = 0.6
+FOOTBRIDGE_METRES = 40
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -46,6 +51,7 @@ SCORING = {
     "unscored_codes": [],
     "scored_codes": [],
     "not_drawn_codes": [1314, 9024, 9073, 9078],
+    "held_bridges": [9018, 9067, 9074],
 }
 MARKS = str.maketrans(
     {
@@ -359,6 +365,54 @@ def links(streets: list[list[LineString]], dropped: list[LineString]) -> list[li
     ]
 
 
+def beside(line: LineString, roads: list[LineString], tree: STRtree) -> float:
+    steps = max(1, round(line.length / STEP_METRES))
+    along = 0
+    for step in range(steps):
+        at = (step + 0.5) * line.length / steps
+        point = line.interpolate(at)
+        for road in (roads[index] for index in tree.query(point, "dwithin", BESIDE_METRES)):
+            turn = abs(heading(line, at) - heading(road, road.project(point)))
+            if min(turn, 180 - turn) <= BESIDE_DEGREES:
+                along += 1
+                break
+    return along / steps
+
+
+def floating(line: LineString, code: int, owners: list[int], tree: STRtree) -> bool:
+    return not any(
+        owners[index] != code
+        for end in (line.coords[0], line.coords[-1])
+        for index in tree.query(Point(end), "dwithin", TOUCH_METRES)
+    )
+
+
+def bridges(streets: list[dict], held: list[int], dropped: list[LineString]) -> list[dict]:
+    roads = [line for street in streets if "unscored" not in street for line in street["lines"]]
+    tree = STRtree(roads)
+    owners = [street["code"] for street in streets for _ in street["lines"]] + [0] * len(dropped)
+    everything = STRtree([line for street in streets for line in street["lines"]] + dropped)
+    kept = []
+    for street in streets:
+        if street["type"] == BRIDGE and "unscored" in street and street["code"] not in held:
+            lines = list(get_parts(line_merge(MultiLineString(street["lines"]))))
+            drawn = [
+                line
+                for line in lines
+                if beside(line, roads, tree) < BESIDE_SHARE
+                and not (
+                    line.length < FOOTBRIDGE_METRES
+                    and floating(line, street["code"], owners, everything)
+                )
+            ]
+            if not drawn:
+                continue
+            if len(drawn) < len(lines):
+                street["lines"] = drawn
+        kept.append(street)
+    return kept
+
+
 def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
     for code, names in overrides.items():
         for en in map(clean_name, names):
@@ -422,6 +476,7 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
         unscored = unscored or street["code"] in scoring["unscored_codes"]
         if unscored and street["code"] not in scoring["scored_codes"]:
             street["unscored"] = True
+    ordered = bridges(ordered, scoring["held_bridges"], dropped)
     drawn, exact = draw(links([street["lines"] for street in ordered], dropped))
     for street, lines in zip(ordered, drawn, strict=True):
         street["lines"] = [to_wgs84(line, exact) for line in lines]

@@ -13,6 +13,7 @@ NO_RULES = {
     "unscored_codes": [],
     "scored_codes": [],
     "not_drawn_codes": [],
+    "held_bridges": [],
 }
 
 EAST = 180000
@@ -292,9 +293,10 @@ def test_street_codes_can_be_excepted_from_the_rule_by_type_either_way() -> None
         "unscored_codes": [3],
         "scored_codes": [2],
         "not_drawn_codes": [],
+        "held_bridges": [],
     }
     result = run(
-        segment(1, "בר יהודה", [(0, 0), (0, 100)], kind="גשר"),
+        segment(1, "בר יהודה", [(-50, 50), (50, 50)], kind="גשר"),
         segment(2, "מודעי יצחק", [(0, 0), (0, 200)], kind="גשר"),
         segment(3, "יעוד ודרך", [(0, 0), (0, 400)]),
         segment(4, "אלנבי", [(0, 0), (0, 800)]),
@@ -350,6 +352,43 @@ def test_streets_on_the_not_drawn_list_leave_the_file() -> None:
     assert [street["code"] for street in result["streets"]] == [1]
     assert result["streetCount"] == 1
     assert result["totalKm"] == 0.1
+
+
+def test_a_bridge_alongside_a_street_is_not_drawn_while_one_crossing_a_street_is() -> None:
+    result = run(
+        segment(1, "אבן גבירול", [(0, 0), (0, 300)]),
+        segment(9018, "בר יהודה", [(4, 50), (4, 250)], kind="גשר"),
+        segment(9019, "ההגנה", [(-100, 150), (100, 150)], kind="גשר"),
+        segment(9020, "לבון", [(-3, 0), (-3, 100), (100, 200)], kind="גשר"),
+        scoring={**NO_RULES, "unscored_types": ["גשר"]},
+    )
+    assert [street["code"] for street in result["streets"]] == [1, 9019, 9020]
+    assert result["streetCount"] == 1
+    assert result["totalKm"] == 0.3
+
+
+def test_a_footbridge_under_40_m_touching_nothing_is_not_drawn() -> None:
+    result = run(
+        segment(1, "דיזנגוף", [(0, 0), (0, 300)]),
+        segment(9046, "9046", [(-15, 100), (15, 100)], kind="גשר"),
+        segment(9047, "9047", [(0, 200), (30, 200)], kind="גשר"),
+        segment(9048, "9048", [(-25, 250), (25, 250)], kind="גשר"),
+        scoring={**NO_RULES, "unscored_types": ["גשר"]},
+    )
+    assert [street["code"] for street in result["streets"]] == [1, 9047, 9048]
+
+
+def test_a_held_bridge_and_a_scored_bridge_stay_drawn_and_km_do_not_change() -> None:
+    street = segment(1, "אבן גבירול", [(0, 0), (0, 300)])
+    held = segment(9018, "בר יהודה", [(4, 50), (4, 250)], kind="גשר")
+    scored = segment(9067, "מודעי יצחק", [(-4, 50), (-4, 250)], kind="גשר")
+    scoring = {**NO_RULES, "unscored_types": ["גשר"], "scored_codes": [9067]}
+    result = run(street, held, scored, scoring={**scoring, "held_bridges": [9018]})
+    assert [street["code"] for street in result["streets"]] == [1, 9018, 9067]
+    assert [len(street["lines"]) for street in result["streets"]] == [1, 1, 1]
+    assert result["streetCount"] == 2
+    assert result["totalKm"] == 0.5
+    assert run(street, held, scored, scoring=scoring)["totalKm"] == result["totalKm"]
 
 
 GRID = Transformer.from_crs(4326, 2039, always_xy=True)
