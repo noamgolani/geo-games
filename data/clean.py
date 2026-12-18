@@ -47,9 +47,12 @@ def clean_name(name: str | None) -> str:
     return " ".join(unicodedata.normalize("NFKC", name or "").translate(MARKS).split())
 
 
-def read_overrides(path: Path) -> dict[int, str]:
+def read_overrides(path: Path) -> dict[int, list[str]]:
+    overrides = {}
     with path.open(encoding="utf-8", newline="") as file:
-        return {int(row["code"]): row["en"] for row in csv.DictReader(file)}
+        for row in csv.DictReader(file):
+            overrides.setdefault(int(row["code"]), []).append(row["en"])
+    return overrides
 
 
 def to_wgs84(line: LineString) -> list[list[float]]:
@@ -83,19 +86,22 @@ def counted_metres(line: LineString, street_lines: list[LineString]) -> float:
     return line.length * (1 - paired / steps / 2)
 
 
-def add_english(streets: dict, overrides: dict[int, str]) -> None:
-    for code, en in overrides.items():
-        if code in streets:
-            streets[code]["en"].append(clean_name(en))
-        else:
-            print(f"Override for a street code that does not exist: {code} {en}")
+def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
+    for code, names in overrides.items():
+        for en in map(clean_name, names):
+            if code not in streets:
+                print(f"Override for a street code that does not exist: {code} {en}")
+            elif en.startswith("-"):
+                streets[code]["en"].remove(en[1:])
+            else:
+                streets[code]["en"].append(en)
     for code in sorted(streets):
         street = streets[code]
         if not street["he"].isdigit() and not any(LATIN.search(en) for en in street["en"]):
             print(f"No English name: {code} {street['he']}")
 
 
-def clean(raw: dict, overrides: dict[int, str], scoring: dict) -> dict:
+def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
     kept = {code: codes[0] for codes in scoring["one_road"].values() for code in codes}
     road_names = {codes[0]: he for he, codes in scoring["one_road"].items()}
     streets = {}
