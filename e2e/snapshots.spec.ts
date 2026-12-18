@@ -43,3 +43,18 @@ test('after a wrong guess', async ({ page }) => {
 	await expect(page.getByLabel('שם רחוב')).toHaveValue('');
 	await matchesPicture(page, 'wrong-guess.png');
 });
+
+test('after the how to play note is dismissed', async ({ page }) => {
+	await page.getByRole('button', { name: 'הבנתי' }).click();
+	await expect(page.getByRole('button', { name: 'הבנתי' })).toBeHidden();
+	await matchesPicture(page, 'note-dismissed.png');
+});
+
+test.describe('an English browser', () => {
+	test.use({ locale: 'en-US' });
+
+	test('first visit in English', async ({ page }) => {
+		await expect(page.getByRole('heading')).toHaveText('Tel Aviv by heart');
+		await matchesPicture(page, 'first-visit-english.png');
+	});
+});
