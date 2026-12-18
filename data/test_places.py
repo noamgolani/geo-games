@@ -37,13 +37,11 @@ CROSS_THE_EDGE = {
     3777,
     3834,
     3855,
-    9024,
     9025,
     9053,
     9062,
     9067,
     9071,
-    9073,
     9550,
 }
 
@@ -281,7 +279,7 @@ def test_gated_labels_wait_for_the_streets_they_name() -> None:
 def test_every_landmark_source_is_an_https_address_kept_out_of_the_page() -> None:
     with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
         sources = [row["source"] for row in csv.DictReader(file)]
-    assert len(sources) == 13
+    assert len(sources) == 14
     assert all(urlparse(source).scheme == "https" and urlparse(source).netloc for source in sources)
     assert all("source" not in landmark for landmark in committed("landmarks.json"))
 

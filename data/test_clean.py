@@ -4,7 +4,13 @@ import pytest
 
 from clean import SCORING, clean, read_overrides
 
-NO_RULES = {"one_road": {}, "unscored_types": [], "unscored_codes": [], "scored_codes": []}
+NO_RULES = {
+    "one_road": {},
+    "unscored_types": [],
+    "unscored_codes": [],
+    "scored_codes": [],
+    "not_drawn_codes": [],
+}
 
 EAST = 180000
 NORTH = 665000
@@ -204,10 +210,10 @@ def test_touching_segments_of_a_street_are_joined_into_one_line() -> None:
 def test_segments_of_a_street_that_do_not_touch_stay_separate_lines() -> None:
     result = run(
         segment(1, "אלנבי", [(0, 0), (0, 100)]),
-        segment(1, "אלנבי", [(0, 101), (0, 200)]),
+        segment(1, "אלנבי", [(0, 120), (0, 200)]),
     )
     assert len(result["streets"][0]["lines"]) == 2
-    assert result["streets"][0]["km"] == 0.199
+    assert result["streets"][0]["km"] == 0.18
 
 
 def test_a_parallel_pair_of_a_street_counts_the_length_of_one_line() -> None:
@@ -282,6 +288,7 @@ def test_street_codes_can_be_excepted_from_the_rule_by_type_either_way() -> None
         "unscored_types": ["גשר"],
         "unscored_codes": [3],
         "scored_codes": [2],
+        "not_drawn_codes": [],
     }
     result = run(
         segment(1, "בר יהודה", [(0, 0), (0, 100)], kind="גשר"),
@@ -298,3 +305,45 @@ def test_street_codes_can_be_excepted_from_the_rule_by_type_either_way() -> None
     ]
     assert result["streetCount"] == 2
     assert result["totalKm"] == 1
+
+
+def test_a_piece_cut_off_by_a_dropped_segment_is_drawn_with_the_segment_that_joins_it() -> None:
+    result = run(
+        segment(2, "הרצל", [(0, 0), (500, 0)]),
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(1, "אלנבי", [(200, 200), (300, 300)]),
+        segment(0, "0", [(300, 300), (300, 0)]),
+        segment(30001, "*", [(300, 300), (400, 400)]),
+        segment(0, "0", [(1000, 1000), (1000, 1100)]),
+    )
+    allenby, herzl = result["streets"]
+    assert sorted(len(line) for line in allenby["lines"]) == [2, 3]
+    assert len(herzl["lines"]) == 1
+    assert allenby["km"] == 0.241
+    assert result["streetCount"] == 2
+    assert result["totalKm"] == 0.741
+
+
+def test_a_gap_under_15_m_to_the_streets_is_closed_and_a_wider_one_is_not() -> None:
+    result = run(
+        segment(2, "הרצל", [(0, 0), (500, 0)]),
+        segment(3, "ביאליק", [(100, 10), (150, 100)]),
+        segment(4, "גורדון", [(300, 20), (300, 100)]),
+    )
+    herzl, bialik, gordon = result["streets"]
+    assert [len(line) for line in bialik["lines"]] == [3]
+    assert min(lat for _, lat in bialik["lines"][0]) <= max(lat for _, lat in herzl["lines"][0])
+    assert [len(line) for line in gordon["lines"]] == [2]
+    assert len(herzl["lines"]) == 1
+    assert [herzl["km"], bialik["km"], gordon["km"]] == [0.5, 0.103, 0.08]
+
+
+def test_streets_on_the_not_drawn_list_leave_the_file() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(1314, 'אוניברסיטת ת"א', [(50, 50), (50, 150)], kind="מתחם"),
+        scoring={**NO_RULES, "not_drawn_codes": [1314]},
+    )
+    assert [street["code"] for street in result["streets"]] == [1]
+    assert result["streetCount"] == 1
+    assert result["totalKm"] == 0.1

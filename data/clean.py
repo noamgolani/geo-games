@@ -6,7 +6,17 @@ import unicodedata
 from pathlib import Path
 
 from pyproj import Transformer
-from shapely import LineString, MultiLineString, get_parts, line_merge
+from shapely import (
+    LineString,
+    MultiLineString,
+    Polygon,
+    STRtree,
+    buffer,
+    get_parts,
+    line_merge,
+    shortest_line,
+    union_all,
+)
 
 RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
@@ -16,6 +26,8 @@ PAIR_METRES = 20
 PAIR_DEGREES = 10
 STEP_METRES = 5
 DECIMALS = 5
+TOUCH_METRES = 0.5
+GAP_METRES = 15
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -23,6 +35,7 @@ SCORING = {
     "unscored_types": ["גשר", "כביש ש"],
     "unscored_codes": [],
     "scored_codes": [],
+    "not_drawn_codes": [1314, 9024, 9073, 9078],
 }
 MARKS = str.maketrans(
     {
@@ -86,6 +99,52 @@ def counted_metres(line: LineString, street_lines: list[LineString]) -> float:
     return line.length * (1 - paired / steps / 2)
 
 
+def network(lines: list[LineString]) -> tuple[Polygon, list[Polygon]]:
+    blobs = list(get_parts(union_all(buffer(lines, TOUCH_METRES / 2))))
+    main = max(blobs, key=lambda blob: blob.area)
+    return main, [blob for blob in blobs if blob is not main]
+
+
+def dropped_path(island: Polygon, main: Polygon, dropped: list[LineString]) -> list[LineString]:
+    tree = STRtree(dropped)
+    came = {int(at): -1 for at in tree.query(island, predicate="dwithin", distance=TOUCH_METRES)}
+    queue = list(came)
+    for at in queue:
+        if dropped[at].dwithin(main, TOUCH_METRES / 2):
+            path = [at]
+            while came[path[-1]] >= 0:
+                path.append(came[path[-1]])
+            return [dropped[step] for step in path]
+        for near in map(int, tree.query(dropped[at], predicate="dwithin", distance=TOUCH_METRES)):
+            if near not in came:
+                came[near] = at
+                queue.append(near)
+    return []
+
+
+def links(streets: list[list[LineString]], dropped: list[LineString]) -> list[list[LineString]]:
+    owner = [index for index, lines in enumerate(streets) for _ in lines]
+    lines = [line for street in streets for line in street]
+    main, islands = network(lines)
+    on_main = [index for index, line in enumerate(lines) if line.intersects(main)]
+    main_tree = STRtree([lines[index] for index in on_main])
+    added = [[] for _ in streets]
+    for island in islands:
+        inside = [index for index, line in enumerate(lines) if line.within(island)]
+        path = dropped_path(island, main, dropped) if dropped else []
+        if path:
+            start = min(inside, key=lambda index: lines[index].distance(path[-1]))
+            added[owner[start]] += path
+            continue
+        index, near = min(
+            ((index, on_main[int(main_tree.query_nearest(lines[index])[0])]) for index in inside),
+            key=lambda pair: lines[pair[0]].distance(lines[pair[1]]),
+        )
+        if lines[index].distance(lines[near]) < GAP_METRES:
+            added[owner[index]].append(shortest_line(lines[index], lines[near]))
+    return added
+
+
 def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
     for code, names in overrides.items():
         for en in map(clean_name, names):
@@ -106,13 +165,17 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
     road_names = {codes[0]: he for he, codes in scoring["one_road"].items()}
     streets = {}
     segments = {}
+    dropped = []
     seen = set()
     for feature in raw["features"]:
         attributes = feature["attributes"]
         he = clean_name(attributes["t_rechov"])
-        if he in UNUSABLE_NAMES:
-            continue
         source = attributes["k_rechov"]
+        if he in UNUSABLE_NAMES:
+            dropped.extend(LineString(path) for path in feature["geometry"]["paths"])
+            continue
+        if source in scoring["not_drawn_codes"]:
+            continue
         code = kept.get(source, source)
         en = clean_name(attributes["shem_angli"])
         street = streets.setdefault(
@@ -140,12 +203,15 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
         groups = segments[street["code"]].values()
         metres = sum(counted_metres(line, lines) for lines in groups for line in lines)
         street["km"] = round(metres / len(groups) / 1000, 3)
-        joined = line_merge(MultiLineString([line for lines in groups for line in lines]))
-        street["lines"] = [to_wgs84(line) for line in get_parts(joined)]
+        street["lines"] = [line for lines in groups for line in lines]
         unscored = street["type"] in scoring["unscored_types"]
         unscored = unscored or street["code"] in scoring["unscored_codes"]
         if unscored and street["code"] not in scoring["scored_codes"]:
             street["unscored"] = True
+    surveyed = [street["lines"] for street in ordered]
+    for street, extra in zip(ordered, links(surveyed, dropped), strict=True):
+        joined = line_merge(MultiLineString(street["lines"] + extra))
+        street["lines"] = [to_wgs84(line) for line in get_parts(joined)]
     scored = [street for street in ordered if "unscored" not in street]
     return {
         "totalKm": round(sum(street["km"] for street in scored), 3),
