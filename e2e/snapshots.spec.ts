@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const guessStreet = async (page: Page, name: string) => {
-	await page.getByLabel('שם רחוב').fill(name);
-	await page.getByLabel('שם רחוב').press('Enter');
+	await page.getByRole('textbox').fill(name);
+	await page.getByRole('textbox').press('Enter');
 };
 
 const matchesPicture = async (page: Page, name: string) => {
