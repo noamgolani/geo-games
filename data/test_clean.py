@@ -1,6 +1,8 @@
 import pytest
 
-from clean import clean
+from clean import SCORING, clean
+
+NO_RULES = {"one_road": {}, "unscored_types": [], "unscored_codes": [], "scored_codes": []}
 
 EAST = 180000
 NORTH = 665000
@@ -23,8 +25,9 @@ def segment(code: int, name: str, path: list, en: str = "", kind: str = "רחו�
     }
 
 
-def run(*segments: dict, overrides: dict[int, str] | None = None) -> dict:
-    return clean({"spatialReference": {"wkid": 2039}, "features": list(segments)}, overrides or {})
+def run(*segments: dict, overrides: dict[int, str] | None = None, scoring: dict = NO_RULES) -> dict:
+    raw = {"spatialReference": {"wkid": 2039}, "features": list(segments)}
+    return clean(raw, overrides or {}, scoring)
 
 
 def test_segments_are_grouped_into_streets_by_code() -> None:
@@ -206,4 +209,65 @@ def test_two_different_streets_running_close_together_are_not_halved() -> None:
         segment(2, "הרצל", [(10, 0), (10, 500)]),
     )
     assert [street["km"] for street in result["streets"]] == [0.5, 0.5]
+    assert result["totalKm"] == 1
+
+
+def test_the_two_directions_of_the_ayalon_are_one_street_counted_once() -> None:
+    result = run(
+        segment(2226, "נתיבי אילון דרום", [(0, 0), (0, 1000)], "AYALON SOUTH", "כביש"),
+        segment(2227, "נתיבי אילון צפון", [(40, 1100), (40, 600)], "AYALON NORTH", "כביש"),
+        segment(2227, "נתיבי אילון צפון", [(40, 600), (40, 0)], "AYALON NORTH", "כביש"),
+        segment(1, "אלנבי", [(100, 0), (100, 100)]),
+        scoring=SCORING,
+    )
+    allenby, ayalon = result["streets"]
+    assert ayalon["code"] == 2226
+    assert ayalon["he"] == "נתיבי איילון"
+    assert ayalon["en"] == ["AYALON SOUTH", "AYALON NORTH"]
+    assert ayalon["km"] == 1.05
+    assert len(ayalon["lines"]) == 2
+    assert "unscored" not in ayalon
+    assert allenby["km"] == 0.1
+    assert result["streetCount"] == 2
+    assert result["totalKm"] == 1.15
+
+
+def test_bridges_and_access_roads_are_kept_but_not_scored() -> None:
+    result = run(
+        segment(1, "לוינסקי", [(0, 0), (0, 100)]),
+        segment(9004, "לוינסקי", [(0, 100), (0, 300)], kind="גשר"),
+        segment(5229, "כניסה דרומית לחניון אביב", [(50, 0), (50, 300)], kind="כביש ש"),
+        scoring=SCORING,
+    )
+    street, access, bridge = result["streets"]
+    assert "unscored" not in street
+    assert bridge["unscored"] is True
+    assert access["unscored"] is True
+    assert [bridge["km"], access["km"]] == [0.2, 0.3]
+    assert len(bridge["lines"]) == 1
+    assert result["streetCount"] == 1
+    assert result["totalKm"] == 0.1
+
+
+def test_street_codes_can_be_excepted_from_the_rule_by_type_either_way() -> None:
+    scoring = {
+        "one_road": {},
+        "unscored_types": ["גשר"],
+        "unscored_codes": [3],
+        "scored_codes": [2],
+    }
+    result = run(
+        segment(1, "בר יהודה", [(0, 0), (0, 100)], kind="גשר"),
+        segment(2, "מודעי יצחק", [(0, 0), (0, 200)], kind="גשר"),
+        segment(3, "יעוד ודרך", [(0, 0), (0, 400)]),
+        segment(4, "אלנבי", [(0, 0), (0, 800)]),
+        scoring=scoring,
+    )
+    assert [street.get("unscored", False) for street in result["streets"]] == [
+        True,
+        False,
+        True,
+        False,
+    ]
+    assert result["streetCount"] == 2
     assert result["totalKm"] == 1
