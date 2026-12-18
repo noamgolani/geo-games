@@ -49,8 +49,11 @@ RING_ROUND_SHARE = 0.1
 RING_SPREAD_DEGREES = 75
 RING_SEGMENTS = 64
 RING_POINTS = 5
-ROUND_CODES = [435, 2162]
+ROUND_CODES = [435]
+NOT_ROUND_CODES = [2411]
 EDGE_METRES = 10
+ALONG_METRES = 30
+RETURN_METRES = 35
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -416,7 +419,7 @@ def cut_at_ring(line: LineString, circle: Circle) -> list[LineString]:
 
 
 def small_ring(code: int, line: LineString) -> Circle | None:
-    if math.dist(line.coords[0], line.coords[-1]) > RING_ENDS_METRES:
+    if code in NOT_ROUND_CODES or math.dist(line.coords[0], line.coords[-1]) > RING_ENDS_METRES:
         return None
     if code in ROUND_CODES:
         x, y = minimum_bounding_circle(line).centroid.coords[0]
@@ -449,9 +452,30 @@ def roundabouts(streets: list[list[LineString]], codes: list[int]) -> list[list[
     return out
 
 
+def along_edge(line: LineString, city: Polygon, zone: Polygon, wide: Polygon) -> list[LineString]:
+    kept = []
+    for part in get_parts(line.difference(city)):
+        if zone.contains(part):
+            kept.append(part)
+            continue
+        ends = {part.coords[0], part.coords[-1]}
+        back = [
+            out
+            for out in get_parts(part.difference(zone))
+            if wide.contains(out) and ends.isdisjoint({out.coords[0], out.coords[-1]})
+        ]
+        near = [piece for piece in [*get_parts(part.intersection(zone)), *back] if piece.length]
+        runs = get_parts(line_merge(MultiLineString(near)))
+        kept += [run for run in runs if run.length > ALONG_METRES]
+    return kept
+
+
 def inside_city(raw: dict, city: Polygon) -> dict:
     zone = city.buffer(EDGE_METRES)
+    wide = city.buffer(RETURN_METRES)
+    prepare(city)
     prepare(zone)
+    prepare(wide)
     features = []
     for feature in raw["features"]:
         paths = []
@@ -460,7 +484,7 @@ def inside_city(raw: dict, city: Polygon) -> dict:
             if zone.contains(line):
                 paths.append(path)
             else:
-                parts = get_parts(line.intersection(zone))
+                parts = [*get_parts(line.intersection(city)), *along_edge(line, city, zone, wide)]
                 paths += [[list(point) for point in part.coords] for part in parts if part.length]
         if paths:
             features.append({**feature, "geometry": {**feature["geometry"], "paths": paths}})
