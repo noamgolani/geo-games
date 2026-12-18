@@ -32,3 +32,15 @@ export const openKeyboard = async (page: Page) => {
 	await page.setViewportSize({ width, height: Math.round(height * 0.55) });
 	await expect(page.locator('footer')).toBeHidden();
 };
+
+export const matchesPicture = async (page: Page, name: string) => {
+	await settled(page);
+	const fonts = await page.evaluate(async () => {
+		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
+		await document.fonts.ready;
+		return faces.map((face) => `${face.family} ${face.weight} ${face.status}`);
+	});
+	expect(fonts.length).toBeGreaterThan(0);
+	expect(fonts.filter((face) => !face.endsWith('loaded'))).toEqual([]);
+	await expect(page).toHaveScreenshot(name);
+};
