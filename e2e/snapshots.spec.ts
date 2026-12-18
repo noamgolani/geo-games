@@ -102,3 +102,39 @@ test.describe('an English browser', () => {
 		await matchesPicture(page, 'ended-english.png');
 	});
 });
+
+test.describe('places on the map', () => {
+	const gated = [
+		{
+			id: 'square-on-dizengoff',
+			he: 'כיכר לדוגמה',
+			en: 'Sample square',
+			lon: 34.776,
+			lat: 32.0853,
+			respectful: false,
+			labelGate: [101],
+			near: [101]
+		}
+	];
+
+	test.beforeEach(async ({ page }) => {
+		await page.route('**/landmarks.json', (route) => route.fulfill({ json: gated }));
+		await page.reload();
+		await page.getByRole('button', { name: 'הבנתי' }).click();
+	});
+
+	test('a gated label waits for its street', async ({ page }) => {
+		await matchesPicture(page, 'gated-label-before.png');
+		await guessStreet(page, 'דיזנגוף');
+		await page.waitForTimeout(2500);
+		await matchesPicture(page, 'gated-label-after.png');
+	});
+
+	test('after showing all streets every label shows', async ({ page }) => {
+		await guessStreet(page, 'אלנבי');
+		await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+		await page.getByRole('button', { name: 'להציג ולסיים' }).click();
+		await expect(page.locator('p.ended')).toBeFocused();
+		await matchesPicture(page, 'ended-all-labels.png');
+	});
+});
