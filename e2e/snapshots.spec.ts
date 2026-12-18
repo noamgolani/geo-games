@@ -27,7 +27,7 @@ test('first visit', async ({ page }) => {
 
 test('after a correct guess', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
-	await expect(page.getByRole('status')).toHaveText('רחובות שנמצאו: 1');
+	await expect(page.getByRole('status')).toHaveText('2.3 ק״מ, 22.1% מהעיר, 1 מתוך 5 רחובות');
 	await matchesPicture(page, 'correct-guess.png');
 });
 
