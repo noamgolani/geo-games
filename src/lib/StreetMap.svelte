@@ -1,53 +1,80 @@
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-	import type { Map, StyleSpecification } from 'maplibre-gl';
-	import type { StreetFile } from './streets';
-	import { mapTokens } from './tokens';
+	import type {
+		FilterSpecification,
+		GeoJSONSource,
+		GeoJSONSourceSpecification,
+		Map,
+		StyleSpecification
+	} from 'maplibre-gl';
+	import { cubicBezier, drawnUpTo, inkLayers, penWidths, wetInk } from './ink';
+	import type { Street, StreetFile } from './streets';
+	import { mapTokens, type MapTokens } from './tokens';
 
 	let { file, named }: { file: StreetFile; named: number[] } = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
 
-	const style = (tokens: ReturnType<typeof mapTokens>): StyleSpecification => ({
+	const lines = (streets: Street[]): GeoJSONSourceSpecification['data'] => ({
+		type: 'FeatureCollection',
+		features: streets.map((street) => ({
+			type: 'Feature',
+			id: street.code,
+			properties: { unscored: street.unscored ?? false },
+			geometry: { type: 'MultiLineString', coordinates: street.lines }
+		}))
+	});
+
+	const style = (tokens: MapTokens): StyleSpecification => ({
 		version: 8,
 		sources: {
-			streets: {
-				type: 'geojson',
-				data: {
-					type: 'FeatureCollection',
-					features: file.streets.map((street) => ({
-						type: 'Feature',
-						id: street.code,
-						properties: {},
-						geometry: { type: 'MultiLineString', coordinates: street.lines }
-					}))
-				}
-			}
+			streets: { type: 'geojson', data: lines(file.streets) },
+			named: { type: 'geojson', data: lines([]) },
+			pen: { type: 'geojson', data: lines([]), lineMetrics: true }
 		},
-		layers: [
-			{ id: 'background', type: 'background', paint: { 'background-color': tokens.paper } },
-			{
-				id: 'streets',
-				type: 'line',
-				source: 'streets',
-				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: { 'line-width': tokens.unnamedWidth, 'line-color': tokens.unnamed }
-			},
-			{
-				id: 'named-streets',
-				type: 'line',
-				source: 'streets',
-				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: {
-					'line-width': tokens.namedWidth,
-					'line-color': tokens.named,
-					'line-opacity': ['case', ['boolean', ['feature-state', 'named'], false], 1, 0]
-				}
-			}
-		]
+		layers: inkLayers(tokens)
 	});
+
+	let pen = 0;
+
+	const paintPen = (target: Map, tokens: MapTokens, drawn: number, wetness: number) => {
+		const widths = penWidths(tokens, wetness);
+		target.setPaintProperty('pen', 'line-gradient', drawnUpTo(tokens.named, drawn));
+		target.setPaintProperty('pen-casing', 'line-gradient', drawnUpTo(tokens.casing, drawn));
+		target.setPaintProperty('pen', 'line-width', widths.ink);
+		target.setPaintProperty('pen-casing', 'line-width', widths.casing);
+	};
+
+	const showInk = (target: Map, filter: FilterSpecification | null) => {
+		target.setFilter('ink', filter);
+		target.setFilter('casing', filter);
+	};
+
+	const draw = (target: Map, tokens: MapTokens, streets: Street[]) => {
+		pen += 1;
+		const own = pen;
+		const ease = cubicBezier(tokens.ease);
+		showInk(target, ['!', ['in', ['id'], ['literal', streets.map((street) => street.code)]]]);
+		target.getSource<GeoJSONSource>('pen')?.setData(lines(streets));
+		paintPen(target, tokens, 0, wetInk);
+		const start = performance.now();
+		const step = (now: number) => {
+			if (own !== pen) return;
+			const elapsed = now - start;
+			const drawn = ease(Math.min(1, elapsed / tokens.draw));
+			const settled = ease(Math.min(1, Math.max(0, elapsed - tokens.draw) / tokens.settle));
+			paintPen(target, tokens, drawn, wetInk - (wetInk - 1) * settled);
+			if (elapsed < tokens.draw + tokens.settle) {
+				requestAnimationFrame(step);
+				return;
+			}
+			showInk(target, null);
+			target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
+		};
+		requestAnimationFrame(step);
+	};
 
 	const mount = (container: HTMLElement) => {
 		let created: Map | undefined;
@@ -59,6 +86,7 @@
 			const bounds = new LngLatBounds();
 			for (const street of file.streets)
 				for (const line of street.lines) for (const point of line) bounds.extend(point);
+			const tokens = mapTokens(getComputedStyle(container));
 			created = new Map({
 				container,
 				bounds,
@@ -66,10 +94,13 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
-				style: style(mapTokens(getComputedStyle(container)))
+				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
-			created.once('load', () => (map = created));
+			created.once('load', () => {
+				inked = tokens;
+				map = created;
+			});
 			created.on('render', () => (busy = true));
 			created.on('idle', () => (busy = false));
 		};
@@ -80,15 +111,19 @@
 		};
 	};
 
-	const lit = new Set<number>();
+	let inked: MapTokens | undefined;
+	let shown: Set<number> | undefined;
 
 	$effect(() => {
-		if (!map) return;
-		for (const code of named) {
-			if (lit.has(code)) continue;
-			lit.add(code);
-			map.setFeatureState({ source: 'streets', id: code }, { named: true });
-		}
+		if (!map || !inked) return;
+		const now = new Set(named);
+		const streets = file.streets.filter((street) => now.has(street.code));
+		map.getSource<GeoJSONSource>('named')?.setData(lines(streets));
+		const before = shown;
+		shown = now;
+		if (!before || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const fresh = streets.filter((street) => !before.has(street.code));
+		if (fresh.length > 0) draw(map, inked, fresh);
 	});
 </script>
 

@@ -11,23 +11,17 @@ const declared = new Map(
 );
 const fromTokensFile = { getPropertyValue: (name: string) => declared.get(name) ?? '' };
 
-test('the map reads its colours and widths from tokens.css', () => {
+test('the map reads its colours, widths and timing from tokens.css', () => {
 	const tokens = mapTokens(fromTokensFile);
 	expect(tokens.paper).toBe('#ebe4d3');
 	expect(tokens.named).toBe('#1d1c19');
 	expect(tokens.namedWidth).toEqual([
-		'interpolate',
-		['exponential', 1.5],
-		['zoom'],
-		11,
-		1.3,
-		13,
-		2.1,
-		15,
-		3.6,
-		17,
-		6
+		[11, 1.3],
+		[13, 2.1],
+		[15, 3.6],
+		[17, 6]
 	]);
+	expect(tokens.draw).toBe(650);
 });
 
 test('a token missing from tokens.css stops the map instead of drawing it wrong', () => {
