@@ -4,8 +4,10 @@ import type {
 	ExpressionSpecification,
 	FontFacesSpecification,
 	GeoJSONSourceSpecification,
-	LayerSpecification
+	LayerSpecification,
+	Map
 } from 'maplibre-gl';
+import { drawings, point } from './marks';
 import type { Street } from './streets';
 import type { MapTokens } from './tokens';
 
@@ -97,14 +99,19 @@ const markLayers = (tokens: MapTokens): LayerSpecification[] => [
 		type: 'symbol',
 		source: 'marks',
 		layout: {
-			'icon-image': ['case', ['get', 'known'], 'mark-ink', 'mark-pencil'],
-			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 3.5 / 6, 14, 1],
+			'icon-image': [
+				'concat',
+				'mark-',
+				['get', 'drawing'],
+				['case', ['get', 'known'], '-ink', '-pencil']
+			],
+			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 0.9, 16, 1.1],
 			'symbol-sort-key': ['case', ['get', 'first'], 0, 1],
 			'text-field': ['step', ['zoom'], '', 12.5, ['get', 'label']],
 			'text-font': [labelFont],
 			'text-size': 13,
 			'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
-			'text-radial-offset': 0.8,
+			'text-radial-offset': 1.1,
 			'text-optional': true
 		},
 		paint: {
@@ -220,21 +227,20 @@ export const cubicBezier = (curve: string) => {
 	};
 };
 
-export const markIcon = (ring: string, paper: string) => {
-	const context = new OffscreenCanvas(32, 32).getContext('2d');
+const markIcon = (drawing: string, ink: string, paper: string) => {
+	const context = new OffscreenCanvas(48, 48).getContext('2d');
 	if (!context) return;
+	context.scale(2, 2);
 	context.fillStyle = paper;
-	context.strokeStyle = ring;
-	context.lineWidth = 2.8;
 	context.beginPath();
-	context.arc(16, 16, 12, 0, 2 * Math.PI);
+	context.arc(12, 12, 11.5, 0, 2 * Math.PI);
 	context.fill();
-	context.stroke();
-	context.fillStyle = ring;
-	context.beginPath();
-	context.arc(16, 16, 4, 0, 2 * Math.PI);
-	context.fill();
-	return context.getImageData(0, 0, 32, 32);
+	context.strokeStyle = ink;
+	context.lineWidth = 1.6;
+	context.lineCap = 'round';
+	context.lineJoin = 'round';
+	context.stroke(new Path2D(drawing));
+	return context.getImageData(0, 0, 48, 48);
 };
 
 export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
@@ -248,3 +254,14 @@ export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecifi
 		geometry: { type: 'MultiLineString', coordinates: street.lines }
 	}))
 });
+
+export const addMarkImages = (target: Map, tokens: MapTokens) => {
+	for (const [name, drawing] of [['point', point], ...Object.entries(drawings)])
+		for (const [tone, ink] of [
+			['ink', tokens.named],
+			['pencil', tokens.unnamed]
+		]) {
+			const icon = markIcon(drawing, ink, tokens.paper);
+			if (icon) target.addImage(`mark-${name}-${tone}`, icon, { pixelRatio: 2 });
+		}
+};
