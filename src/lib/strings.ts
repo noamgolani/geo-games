@@ -16,7 +16,8 @@ export const he = {
 	street_placeholder: 'הקלידו שם של רחוב',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${heDecimal.format(km)} ק״מ, ${heDecimal.format(percent)}% מהעיר, ${heCount.format(named)} מתוך ${heCount.format(total)} רחובות`,
-	found: (more: number, km: number) => `${more > 0 ? ` ועוד ${more}` : ''} · ${km.toFixed(1)} ק״מ`,
+	found: (more: number, km: number) =>
+		`${more > 0 ? ` ועוד ${more}` : ''} · ${heDecimal.format(km)} ק״מ`,
 	again: 'כבר מצאתם את ',
 	missed: 'אין רחוב בשם הזה',
 	map_label: 'מפת תל אביב-יפו',
@@ -58,7 +59,7 @@ export const en: typeof he = {
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${enDecimal.format(km)} km, ${enDecimal.format(percent)}% of the city, ${enCount.format(named)} of ${enCount.format(total)} streets`,
 	found: (more: number, km: number) =>
-		`${more > 0 ? ` and ${more} more` : ''} · ${km.toFixed(1)} km`,
+		`${more > 0 ? ` and ${more} more` : ''} · ${enDecimal.format(km)} km`,
 	again: 'Already named: ',
 	missed: 'No street by that name',
 	map_label: 'Map of Tel Aviv-Yafo',
