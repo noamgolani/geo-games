@@ -41,9 +41,11 @@ npm run test:speed
 
 `e2e/snapshots.spec.ts` takes a screenshot of the game screen in each state (first visit, after a correct guess, after a wrong guess, named streets with their names on the map, a street name with brackets, after the how-to-play note is dismissed, each confirmation, an ended run, a first visit in an English browser, and each confirmation and the ended run in English) and compares it pixel for pixel with the approved pictures in `e2e/snapshots.spec.ts-snapshots/`. They load the small sample street file `src/lib/sample-streets.json` instead of the whole city.
 
+The same file also pictures the map alone on the real city, the street, place and landmark files as the built site serves them, with the how-to-play note already dismissed: the whole city on arrival and after the reveal; the coast with Herbert Samuel named; and Kikar HaMedina named and after the reveal. The coast and Kikar HaMedina are taken at a phone's pixel density, three device pixels to the CSS pixel, so facets on a curve show as they do on a phone. A close view is reached by naming its street with reduced motion, so the map jumps straight to that street. A change to the street file, the place files or the map's look changes these pictures.
+
 - The approved pictures come from the GitHub runner, and only Linux compares them. On a Mac, `npm run test:e2e` still walks through every state but skips the picture comparison, because a Mac draws fonts and map lines differently, and so does the official Playwright Docker image.
 - A failed End-to-end part uploads the expected, actual and difference pictures as the `snapshot-differences-<part>` artifact of the run, such as `snapshot-differences-2`.
-- A pull request that changes how the screen looks updates the approved pictures in the same pull request. Push the branch and open the pull request, then run:
+- A pull request that changes how anything looks carries its pictures: it updates the pictures of every state whose look changed and adds snapshot tests for any new state or view. That includes the game screen, the map style, map data that changes what is drawn, fonts, tokens, copy that changes layout and zoom limits. The new pictures are committed to the pull request, so the reviewer sees old and new side by side in "Files changed"; a visual pull request with no picture change is not ready. Pictures come only from the runner, never from a developer's computer. Push the branch and open the pull request, then run:
 
   ```sh
   gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"
