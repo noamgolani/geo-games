@@ -1,6 +1,8 @@
+from pathlib import Path
+
 import pytest
 
-from clean import SCORING, clean
+from clean import SCORING, clean, read_overrides
 
 NO_RULES = {"one_road": {}, "unscored_types": [], "unscored_codes": [], "scored_codes": []}
 
@@ -25,7 +27,9 @@ def segment(code: int, name: str, path: list, en: str = "", kind: str = "רחו�
     }
 
 
-def run(*segments: dict, overrides: dict[int, str] | None = None, scoring: dict = NO_RULES) -> dict:
+def run(
+    *segments: dict, overrides: dict[int, list[str]] | None = None, scoring: dict = NO_RULES
+) -> dict:
     raw = {"spatialReference": {"wkid": 2039}, "features": list(segments)}
     return clean(raw, overrides or {}, scoring)
 
@@ -109,7 +113,7 @@ def test_a_street_without_an_english_name_gets_an_empty_list() -> None:
 
 
 def test_an_override_fills_a_missing_english_name() -> None:
-    result = run(segment(1, "טאגור", [(0, 0), (0, 100)]), overrides={1: " Tagore "})
+    result = run(segment(1, "טאגור", [(0, 0), (0, 100)]), overrides={1: [" Tagore "]})
     assert result["streets"][0]["en"] == ["Tagore"]
 
 
@@ -117,7 +121,7 @@ def test_a_municipal_english_name_is_kept_beside_an_override() -> None:
     result = run(
         segment(1, 'חב"ד', [(0, 0), (0, 100)], "H?abad Blvd"),
         segment(2, "אלנבי", [(0, 0), (0, 100)], "ALLENBY"),
-        overrides={1: "Chabad"},
+        overrides={1: ["Chabad"]},
     )
     assert [street["en"] for street in result["streets"]] == [
         ["H?abad Blvd", "Chabad"],
@@ -125,10 +129,33 @@ def test_a_municipal_english_name_is_kept_beside_an_override() -> None:
     ]
 
 
+def test_a_street_code_repeated_in_the_overrides_file_adds_each_name(tmp_path: Path) -> None:
+    path = tmp_path / "overrides.csv"
+    path.write_text(
+        "code,he,en\n406,המלך ג'ורג',King George\n1,יפו,Jaffa\n406,המלך ג'ורג',HaMelech George\n",
+        encoding="utf-8",
+    )
+    overrides = read_overrides(path)
+    assert overrides == {406: ["King George", "HaMelech George"], 1: ["Jaffa"]}
+    result = run(
+        segment(406, "המלך ג'ורג'", [(0, 0), (0, 100)], "HA-MELEKH GEORGE"), overrides=overrides
+    )
+    assert result["streets"][0]["en"] == ["HA-MELEKH GEORGE", "King George", "HaMelech George"]
+
+
+def test_an_override_starting_with_a_dash_drops_that_municipal_english_name() -> None:
+    result = run(
+        segment(2129, "שורר חיים", [(0, 0), (0, 100)], "SHORASHIM"),
+        segment(3691, "שרשים", [(0, 0), (0, 100)], "SHORASHIM"),
+        overrides={2129: ["Shorer Haim", " -SHORASHIM "]},
+    )
+    assert [street["en"] for street in result["streets"]] == [["Shorer Haim"], ["SHORASHIM"]]
+
+
 def test_an_override_for_a_street_code_that_does_not_exist_is_reported(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    result = run(segment(1, "טאגור", [(0, 0), (0, 100)]), overrides={1: "Tagore", 99: "Gone"})
+    result = run(segment(1, "טאגור", [(0, 0), (0, 100)]), overrides={1: ["Tagore"], 99: ["Gone"]})
     assert [street["code"] for street in result["streets"]] == [1]
     assert capsys.readouterr().out == "Override for a street code that does not exist: 99 Gone\n"
 
@@ -142,7 +169,7 @@ def test_real_streets_with_no_latin_english_name_are_listed(
         segment(3, "אלנבי", [(0, 0), (0, 100)], "ALLENBY"),
         segment(4, "4", [(0, 0), (0, 100)], "4"),
         segment(5, "וולפסון", [(0, 0), (0, 100)]),
-        overrides={5: "Wolfson"},
+        overrides={5: ["Wolfson"]},
     )
     assert capsys.readouterr().out == "No English name: 1 טאגור\nNo English name: 2 סוניה\n"
 
