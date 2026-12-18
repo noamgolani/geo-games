@@ -20,7 +20,8 @@ test('a name that matches nothing changes nothing', () => {
 
 test('each named street raises the count by one', () => {
 	let progress = newProgress();
-	for (const name of ['דיזנגוף', 'אלנבי', 'רוטשילד']) progress = guess(file, progress, name).progress;
+	for (const name of ['דיזנגוף', 'אלנבי', 'רוטשילד'])
+		progress = guess(file, progress, name).progress;
 	expect(progress.named).toHaveLength(3);
 });
 
