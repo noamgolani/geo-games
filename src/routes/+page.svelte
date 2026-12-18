@@ -62,6 +62,7 @@
 		progress = loadProgress(loaded, readSaved());
 		lookup = matcher(loaded);
 		file = loaded;
+		(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
 	});
 
 	const shake = () => {
