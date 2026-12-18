@@ -9,7 +9,21 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/u).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			csp: {
+				mode: 'hash',
+				directives: {
+					'default-src': ['self'],
+					'script-src': ['self', 'https://static.cloudflareinsights.com/beacon.min.js'],
+					'connect-src': ['self', 'https://cloudflareinsights.com'],
+					'style-src': ['self'],
+					'style-src-attr': ['unsafe-inline'],
+					'worker-src': ['self'],
+					'object-src': ['none'],
+					'base-uri': ['none'],
+					'form-action': ['self']
+				}
+			}
 		})
 	],
 	test: {
