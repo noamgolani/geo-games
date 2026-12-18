@@ -97,7 +97,7 @@ test('a guess on the full city with a 4x slower processor', async ({ page }) => 
 	const { scoreUpdateMs, longestTaskMs } = await measure(page, async () => {
 		await box.fill('דיזנגוף');
 		await box.press('Enter');
-		await expect(status).toHaveText('רחובות שנמצאו: 1');
+		await expect(status).toHaveText(/ 1 מתוך /u);
 	});
 	expect.soft(scoreUpdateMs, 'time from Enter to the new score').toBeLessThanOrEqual(100);
 	expect.soft(longestTaskMs, 'longest task').toBeLessThanOrEqual(200);
