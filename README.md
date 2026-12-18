@@ -58,10 +58,10 @@ uv run python no_comments.py
 
 ## How changes are deployed
 
-- **Deploy job**: the Deploy job in `.github/workflows/checks.yml` publishes the site to the Cloudflare Pages project `geo-games`, and runs only after Lint, Unit tests and End-to-end have all passed. It uploads the `build/` folder that End-to-end built and tested, with wrangler, and creates the Pages project on its first run.
+- **Deploy job**: the Deploy job in `.github/workflows/checks.yml` publishes the site to the Cloudflare Pages project `geo-games`, and runs only after Lint, Unit tests and End-to-end have all passed. It uploads the `build/` folder that End-to-end built and tested, with wrangler, and creates the Pages project on its first run. Wrangler is pinned with its whole dependency tree in `tools/deploy/package-lock.json`, apart from the rest of the project; the Deploy job installs only that, and the Cloudflare secrets reach only its deploy step.
 - **Pull request**: each pull request gets its own preview address. The job posts it in one comment on the pull request and updates that comment on each push.
 - **`main`**: a push to `main` updates the live site.
-- **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job is skipped, the other checks still pass, and the run shows a "Not deployed" notice.
+- **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job stops after checking them and still passes, and the run shows a "Not deployed" notice naming the missing secret.
 - The address of each deploy is in the Deploy job's summary.
 
 ## How it is built
