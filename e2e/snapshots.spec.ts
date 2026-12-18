@@ -1,11 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
+
+const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
 const guessStreet = async (page: Page, name: string) => {
 	await page.getByRole('textbox').fill(name);
 	await page.getByRole('textbox').press('Enter');
 };
 
-const matchesPicture = async (page: Page, name: string) => {
+const settled = async (page: Page) => {
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 	const fonts = await page.evaluate(async () => {
 		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
@@ -14,14 +16,30 @@ const matchesPicture = async (page: Page, name: string) => {
 	});
 	expect(fonts.length).toBeGreaterThan(0);
 	expect(fonts.filter((face) => !face.endsWith('loaded'))).toEqual([]);
+};
+
+const matchesPicture = async (page: Page, name: string) => {
+	await settled(page);
 	await expect(page).toHaveScreenshot(name);
 };
 
-test.beforeEach(async ({ page }) => {
+const mapMatches = async (page: Page, name: string) => {
+	await settled(page);
+	await expect(page.locator('.map')).toHaveScreenshot(name);
+};
+
+const confirm = async (page: Page, button: string, yes: string) => {
+	await page.getByRole('button', { name: button }).click();
+	await page.getByRole('button', { name: yes }).click();
+	await expect(page.getByRole('dialog')).toBeHidden();
+};
+
+test.beforeEach(async ({ page, sampleStreets }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.route('**/streets.json', (route) =>
-		route.fulfill({ path: 'src/lib/sample-streets.json' })
-	);
+	if (sampleStreets)
+		await page.route('**/streets.json', (route) =>
+			route.fulfill({ path: 'src/lib/sample-streets.json' })
+		);
 	await page.goto('/');
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 });
@@ -100,5 +118,47 @@ test.describe('an English browser', () => {
 		await page.getByRole('button', { name: 'Show and end' }).click();
 		await expect(page.locator('p.ended')).toBeFocused();
 		await matchesPicture(page, 'ended-english.png');
+	});
+});
+
+test.describe('the real city', () => {
+	test.use({ sampleStreets: false });
+
+	test.beforeEach(async ({ page }) => {
+		await page.getByRole('button', { name: 'הבנתי' }).click();
+	});
+
+	test('the whole city', async ({ page }) => {
+		await mapMatches(page, 'city.png');
+		await guessStreet(page, 'דיזנגוף');
+		await guessStreet(page, 'אבן גבירול');
+		await guessStreet(page, 'נתיבי איילון');
+		await guessStreet(page, 'הרברט סמואל');
+		await guessStreet(page, 'המדינה');
+		await expect(page.getByRole('status')).toContainText(' 5 מתוך ');
+		await page.reload();
+		await mapMatches(page, 'city-named.png');
+		await confirm(page, 'הצגת כל הרחובות', 'להציג ולסיים');
+		await mapMatches(page, 'city-revealed.png');
+	});
+
+	test('Kikar HaMedina close up', async ({ page }) => {
+		await guessStreet(page, 'המדינה');
+		await confirm(page, 'התחלה מחדש', 'למחוק ולהתחיל');
+		await mapMatches(page, 'kikar-hamedina.png');
+		await guessStreet(page, 'המדינה');
+		await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+		await mapMatches(page, 'kikar-hamedina-named.png');
+		await confirm(page, 'הצגת כל הרחובות', 'להציג ולסיים');
+		await mapMatches(page, 'kikar-hamedina-revealed.png');
+	});
+
+	test('the coast close up', async ({ page }) => {
+		await guessStreet(page, 'הרברט סמואל');
+		await confirm(page, 'התחלה מחדש', 'למחוק ולהתחיל');
+		await mapMatches(page, 'coast.png');
+		await guessStreet(page, 'הרברט סמואל');
+		await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+		await mapMatches(page, 'coast-named.png');
 	});
 });
