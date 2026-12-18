@@ -37,7 +37,7 @@
 					'line-color': [
 						'case',
 						['boolean', ['feature-state', 'named'], false],
-						'#e8590c',
+						'#e8590d',
 						'#a3a3a0'
 					]
 				}
