@@ -50,7 +50,7 @@
 		features: streets.map((street) => ({
 			type: 'Feature',
 			id: street.code,
-			properties: { unscored: street.unscored ?? false },
+			properties: { he: street.he, unscored: street.unscored ?? false },
 			geometry: { type: 'MultiLineString', coordinates: street.lines }
 		}))
 	});
@@ -70,8 +70,8 @@
 			coast: { type: 'geojson', data: nothing },
 			marks: { type: 'geojson', data: nothing }
 		},
-		layers: inkLayers(tokens),
-		'font-faces': labelFonts
+		'font-faces': labelFonts,
+		layers: inkLayers(tokens)
 	});
 
 	const markIcon = (ring: string, paper: string) => {
@@ -145,6 +145,7 @@
 	const showInk = (target: Map, filter: FilterSpecification | null) => {
 		target.setFilter('ink', filter);
 		target.setFilter('casing', filter);
+		target.setFilter('labels', filter);
 	};
 
 	const draw = (target: Map, tokens: MapTokens, streets: Street[], drawOn: boolean) => {
