@@ -1,4 +1,10 @@
-import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
+import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-500-normal.woff2?url';
+import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
+import type {
+	ExpressionSpecification,
+	FontFacesSpecification,
+	LayerSpecification
+} from 'maplibre-gl';
 import type { MapTokens } from './tokens';
 
 export const wetInk = 1.7;
@@ -107,10 +113,39 @@ const penLayers = (tokens: MapTokens): LayerSpecification[] => [
 	}
 ];
 
+const labelFont = 'Frank Ruhl Libre';
+
+export const labelFonts: FontFacesSpecification = {
+	[labelFont]: [
+		{ url: frankHebrew, 'unicode-range': ['U+0590-05FF', 'U+FB1D-FB4F'] },
+		{ url: frankLatin, 'unicode-range': ['U+0000-00FF', 'U+2000-206F'] }
+	]
+};
+
+const labelLayer = (tokens: MapTokens): LayerSpecification => ({
+	id: 'labels',
+	type: 'symbol',
+	source: 'named',
+	minzoom: 11,
+	layout: {
+		'symbol-placement': 'line',
+		'symbol-spacing': 300,
+		'text-field': ['get', 'he'],
+		'text-font': [labelFont],
+		'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 15, 14],
+		'text-offset': [0, 1]
+	},
+	paint: { 'text-color': tokens.named, 'text-halo-color': tokens.paper, 'text-halo-width': 2 }
+});
+
 const along = (first: number, second: number, t: number) =>
 	3 * first * t * (1 - t) ** 2 + 3 * second * t ** 2 * (1 - t) + t ** 3;
 
-export const inkLayers = (tokens: MapTokens) => [...streetLayers(tokens), ...penLayers(tokens)];
+export const inkLayers = (tokens: MapTokens) => [
+	...streetLayers(tokens),
+	...penLayers(tokens),
+	labelLayer(tokens)
+];
 
 export const cubicBezier = (curve: string) => {
 	const [x1 = 0, y1 = 0, x2 = 1, y2 = 1] = curve.match(/-?[\d.]+/gu)?.map(Number) ?? [];
