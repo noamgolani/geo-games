@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const browserLock = '/tmp/geo-games-browser.lock';
 
-if (process.env.CLAUDECODE && !process.env.CI && !existsSync(browserLock))
+if (process.env.CLAUDECODE && !process.env.GITHUB_ACTIONS && !existsSync(browserLock))
 	throw new Error(
 		`Agents run browser tests on GitHub's runners, not on this machine. To take one screenshot of your own work, hold the shared lock ${browserLock} first.`
 	);
