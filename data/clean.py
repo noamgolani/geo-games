@@ -51,6 +51,7 @@ RING_SEGMENTS = 64
 RING_POINTS = 5
 ROUND_CODES = [435, 2162]
 EDGE_METRES = 10
+ALONG_METRES = 30
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -449,8 +450,21 @@ def roundabouts(streets: list[list[LineString]], codes: list[int]) -> list[list[
     return out
 
 
+def along_edge(line: LineString, city: Polygon, zone: Polygon) -> list[LineString]:
+    kept = []
+    for part in get_parts(line.difference(city)):
+        if zone.contains(part):
+            kept.append(part)
+        else:
+            kept += [
+                near for near in get_parts(part.intersection(zone)) if near.length > ALONG_METRES
+            ]
+    return kept
+
+
 def inside_city(raw: dict, city: Polygon) -> dict:
     zone = city.buffer(EDGE_METRES)
+    prepare(city)
     prepare(zone)
     features = []
     for feature in raw["features"]:
@@ -460,7 +474,7 @@ def inside_city(raw: dict, city: Polygon) -> dict:
             if zone.contains(line):
                 paths.append(path)
             else:
-                parts = get_parts(line.intersection(zone))
+                parts = [*get_parts(line.intersection(city)), *along_edge(line, city, zone)]
                 paths += [[list(point) for point in part.coords] for part in parts if part.length]
         if paths:
             features.append({**feature, "geometry": {**feature["geometry"], "paths": paths}})

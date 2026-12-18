@@ -479,11 +479,27 @@ def test_a_square_on_the_round_list_is_drawn_as_the_smallest_circle_around_it() 
 SMALL_CITY = box(EAST, NORTH - 500, EAST + 1000, NORTH + 500)
 
 
-def test_a_street_crossing_the_city_edge_is_cut_10_m_outside_and_scores_only_that() -> None:
+def test_a_street_crossing_the_city_edge_is_cut_at_the_edge_and_scores_only_the_inside() -> None:
     street = run(segment(1, "אלנבי", [(500, 0), (1500, 0)]), city=SMALL_CITY)["streets"][0]
-    assert street["km"] == 0.51
+    assert street["km"] == 0.5
     [line] = street["lines"]
-    assert [round(x) for x, _ in grid(line)] == [500, 1010]
+    assert [round(x) for x, _ in grid(line)] == [500, 1000]
+
+
+def test_a_street_running_along_the_city_edge_within_10_m_is_kept_whole() -> None:
+    along = [(800, -200), (1005, -200), (1005, 200)]
+    street = run(segment(1, "אלנבי", along), city=SMALL_CITY)["streets"][0]
+    assert street["km"] == 0.605
+    [line] = street["lines"]
+    assert [(round(x), round(y)) for x, y in grid(line)] == along
+
+
+def test_a_street_running_along_the_edge_then_leaving_keeps_10_m_of_the_way_out() -> None:
+    leaving = [(800, -200), (1005, -200), (1005, 200), (1105, 200)]
+    street = run(segment(1, "אלנבי", leaving), city=SMALL_CITY)["streets"][0]
+    assert street["km"] == 0.61
+    [line] = street["lines"]
+    assert [(round(x), round(y)) for x, y in grid(line)][-1] == (1010, 200)
 
 
 def test_a_street_inside_the_city_is_unchanged_by_the_edge() -> None:
