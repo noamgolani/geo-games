@@ -223,3 +223,39 @@ test.describe('the city and its border', () => {
 		await matchesPicture(page, 'border-at-the-coast.png');
 	});
 });
+
+test('every landmark mark, drawn in pencil and in ink', async ({ page }) => {
+	const ids = [
+		'central-bus-station',
+		'ben-gurion-headstand',
+		'hostages-square',
+		'jaffa-clock-tower',
+		'hanging-orange-tree',
+		'uri-geller-spoon',
+		'shalom-tower',
+		'azrieli-towers',
+		'luna-park',
+		'hatikva-market',
+		'bloomfield',
+		'kikar-hamedina',
+		'atarim-square',
+		'tel-aviv-university'
+	];
+	const grid = ids.map((id, index) => ({
+		id,
+		he: '',
+		en: '',
+		lon: 34.768 + (index % 4) * 0.005,
+		lat: 32.084 - Math.floor(index / 4) * 0.005,
+		respectful: id === 'hostages-square',
+		labelGate: [],
+		near: index % 2 === 0 ? [101] : []
+	}));
+	await page.route('**/landmarks.json', (route) => route.fulfill({ json: grid }));
+	await page.reload();
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await page.getByRole('button', { name: 'הבנתי' }).click();
+	await guessStreet(page, 'דיזנגוף');
+	await page.waitForTimeout(2500);
+	await matchesPicture(page, 'landmark-marks.png');
+});
