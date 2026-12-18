@@ -3,6 +3,10 @@ name: Update snapshots
 on:
   workflow_dispatch:
 
+concurrency:
+  group: update-snapshots-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions: {}
 
 jobs:
