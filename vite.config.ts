@@ -16,6 +16,7 @@ export default defineConfig({
 					'default-src': ['self'],
 					'script-src': ['self', 'https://static.cloudflareinsights.com/beacon.min.js'],
 					'connect-src': ['self', 'https://cloudflareinsights.com'],
+					'img-src': ['self', 'data:'],
 					'style-src': ['self'],
 					'style-src-attr': ['unsafe-inline'],
 					'worker-src': ['self'],
