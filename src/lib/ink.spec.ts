@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { expect, test } from 'vitest';
-import { byZoom, cubicBezier, inkLayers, penWidths } from './ink';
+import { byZoom, cubicBezier, inkLayers, labelFonts, penWidths } from './ink';
 import { mapTokens } from './tokens';
 
 const declared = new Map(
@@ -48,7 +48,13 @@ test('the map style passes MapLibre validation, which the map skips at start-up'
 		validateStyleMin({
 			version: 8,
 			sources: { streets: lines, named: lines, pen: { ...lines, lineMetrics: true } },
+			'font-faces': labelFonts,
 			layers: inkLayers(tokens)
 		})
 	).toEqual([]);
+});
+
+test('only named streets carry labels', () => {
+	const labels = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
+	expect(labels.map((layer) => layer.source)).toEqual(['named']);
 });
