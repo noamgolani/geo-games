@@ -1,0 +1,222 @@
+import json
+import re
+
+import pytest
+from shapely import Polygon
+
+from clean import clean_name
+from places import STATIC, TO_GRID, TO_WGS84, area, build, encode, landmarks, places
+
+EAST = 180000
+NORTH = 665000
+COMMON_NOUNS = [["מגדל"], ["שוק"], ["שלום"]]
+
+
+def shell(x0: float, y0: float, x1: float, y1: float) -> list:
+    return [[x0, y0], [x0, y1], [x1, y1], [x1, y0], [x0, y0]]
+
+
+def island(x0: float, y0: float, x1: float, y1: float) -> list:
+    return shell(x0, y0, x1, y1)[::-1]
+
+
+def water(name: str, *rings: list) -> dict:
+    return {"attributes": {"teur": name}, "geometry": {"rings": list(rings)}}
+
+
+def street(code: int, he: str, path: list, **extra: bool) -> dict:
+    lines = [[list(TO_WGS84.transform(EAST + x, NORTH + y)) for x, y in path]]
+    return {"code": code, "he": he, "en": [], "lines": lines, **extra}
+
+
+def to_grid(feature: dict) -> list[Polygon]:
+    geometry = feature["geometry"]
+    polygons = (
+        [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]
+    )
+    return [
+        Polygon(
+            [TO_GRID.transform(*point) for point in rings[0]],
+            [[TO_GRID.transform(*point) for point in ring] for ring in rings[1:]],
+        )
+        for rings in polygons
+    ]
+
+
+SEA_RINGS = [
+    [
+        [EAST - 9000, NORTH - 9000],
+        [EAST - 9000, NORTH + 9000],
+        [EAST, NORTH + 9000],
+        [EAST, NORTH + 1200],
+        [EAST + 20, NORTH + 1000],
+        [EAST, NORTH + 800],
+        [EAST + 3, NORTH],
+        [EAST, NORTH - 800],
+        [EAST, NORTH - 9000],
+        [EAST - 9000, NORTH - 9000],
+    ],
+    island(EAST - 1000, NORTH, EAST - 960, NORTH + 50),
+    island(EAST - 1000, NORTH + 500, EAST - 940, NORTH + 560),
+]
+WATER_RAW = {
+    "features": [
+        water("הים התיכון", *SEA_RINGS),
+        water("הירקון", shell(EAST + 500, NORTH, EAST + 600, NORTH + 400)),
+        water("הירקון ואילון", shell(EAST + 700, NORTH, EAST + 800, NORTH + 400)),
+        water("האגם", shell(EAST + 900, NORTH, EAST + 950, NORTH + 50)),
+        water("בריכה", shell(EAST + 1000, NORTH, EAST + 1100, NORTH + 100)),
+    ]
+}
+STREETS = [street(1, "אלנבי", [(-500, 0), (500, 100)])]
+
+
+def test_sea_and_water_are_two_features_with_only_a_kind() -> None:
+    place_file, _ = places(WATER_RAW, STREETS)
+    assert [feature["properties"] for feature in place_file["features"]] == [
+        {"kind": "sea"},
+        {"kind": "water"},
+    ]
+    assert len(to_grid(place_file["features"][1])) == 3
+
+
+def test_sea_is_clipped_to_the_streets_plus_two_kilometres() -> None:
+    place_file, _ = places(WATER_RAW, STREETS)
+    [sea] = to_grid(place_file["features"][0])
+    west, south, _, north = sea.bounds
+    assert west == pytest.approx(EAST - 2500, abs=2)
+    assert south == pytest.approx(NORTH - 2000, abs=2)
+    assert north == pytest.approx(NORTH + 2100, abs=2)
+
+
+def test_islands_under_three_thousand_square_metres_are_dropped() -> None:
+    place_file, _ = places(WATER_RAW, STREETS)
+    [sea] = to_grid(place_file["features"][0])
+    assert [round(Polygon(hole).area, -2) for hole in sea.interiors] == [3600]
+
+
+def test_the_coast_is_simplified_to_eight_metres() -> None:
+    _, sea = places(WATER_RAW, STREETS)
+    east_edge = {
+        (round(x - EAST), round(y - NORTH)) for x, y in sea.exterior.coords if x > EAST - 100
+    }
+    assert east_edge == {(0, -2000), (0, 800), (0, 1200), (0, 2100), (20, 1000)}
+
+
+def test_coordinates_are_rounded_to_five_decimals() -> None:
+    place_file, _ = places(WATER_RAW, STREETS)
+    text = json.dumps(place_file)
+    assert not re.search(r"\.\d{6}", text)
+
+
+CITY = Polygon(shell(EAST - 3000, NORTH - 3000, EAST + 3000, NORTH + 3000))
+SEA = Polygon(shell(EAST - 3000, NORTH - 3000, EAST - 2000, NORTH + 3000))
+
+
+def row(east: float, north: float, gate: str = "", respectful: str = "false") -> dict:
+    lon, lat = TO_WGS84.transform(EAST + east, NORTH + north)
+    return {
+        "id": "spot",
+        "he": "נקודה",
+        "en": "Spot",
+        "lat": str(lat),
+        "lon": str(lon),
+        "source": "https://www.openstreetmap.org/node/1",
+        "respectful": respectful,
+        "gate": gate,
+    }
+
+
+NEAR_STREETS = [
+    street(10, "קרוב", [(250, -100), (250, 100)]),
+    street(11, "רחוק", [(350, -100), (350, 100)]),
+    street(12, "גשר", [(-100, 100), (100, 100)], unscored=True),
+    street(13, "המדינה", [(2000, 0), (2100, 0)]),
+    street(14, "המדינה", [(2000, 50), (2100, 50)]),
+]
+
+
+def test_near_lists_every_street_within_300_metres_scored_or_not() -> None:
+    [spot] = landmarks([row(0, 0)], NEAR_STREETS, CITY, SEA)
+    assert spot["near"] == [10, 12]
+
+
+def test_a_gate_names_streets_and_holds_every_code_with_those_names() -> None:
+    [spot] = landmarks([row(0, 0, "המדינה|רחוק", "true")], NEAR_STREETS, CITY, SEA)
+    assert spot["labelGate"] == [11, 13, 14]
+    assert spot["respectful"] is True
+    assert [spot["lon"], spot["lat"]] == [round(spot["lon"], 5), round(spot["lat"], 5)]
+
+
+def test_a_gate_naming_no_street_is_refused() -> None:
+    with pytest.raises(ValueError, match="אין"):
+        landmarks([row(0, 0, "אין")], NEAR_STREETS, CITY, SEA)
+
+
+@pytest.mark.parametrize(("east", "north"), [(4000, 0), (-2500, 0)])
+def test_a_landmark_outside_the_city_or_in_the_sea_is_refused(east: int, north: int) -> None:
+    with pytest.raises(ValueError, match="spot"):
+        landmarks([row(east, north)], NEAR_STREETS, CITY, SEA)
+
+
+def test_esri_rings_become_a_polygon_with_its_large_islands() -> None:
+    shape = area(SEA_RINGS)
+    assert len(shape.interiors) == 1
+
+
+def words(text: str) -> list[str]:
+    found = re.findall(r"[\w'\"]+", clean_name(text).lower())
+    found = [re.sub(r"(.)\1", r"\1", word) for word in found]
+    return [word[1:] if word.startswith("ה") and len(word) > 2 else word for word in found]
+
+
+def contains(outer: list[str], inner: list[str]) -> bool:
+    size = len(inner)
+    return any(outer[i : i + size] == inner for i in range(len(outer) - size + 1))
+
+
+def reveals(label: str, name: str) -> bool:
+    a, b = words(label), words(name)
+    return bool(a and b) and b not in COMMON_NOUNS and (contains(a, b) or contains(b, a))
+
+
+def committed(name: str) -> dict | list:
+    return json.loads((STATIC / name).read_text(encoding="utf-8"))
+
+
+def test_no_label_shows_a_street_name_before_its_gate_opens() -> None:
+    streets = committed("streets.json")["streets"]
+    for landmark in committed("landmarks.json"):
+        shown = {
+            street["code"]
+            for street in streets
+            if reveals(landmark["he"], street["he"])
+            or any(reveals(landmark["en"], en) for en in street["en"])
+        }
+        assert shown <= set(landmark["labelGate"]), landmark["id"]
+
+
+def test_gated_labels_wait_for_the_streets_they_name() -> None:
+    names = {street["code"]: street["he"] for street in committed("streets.json")["streets"]}
+    gates = {
+        landmark["id"]: sorted(names[code] for code in landmark["labelGate"])
+        for landmark in committed("landmarks.json")
+        if landmark["labelGate"]
+    }
+    assert gates == {
+        "hatikva-market": ["התקוה"],
+        "kikar-hamedina": ["המדינה"],
+        "atarim-square": ["כיכר אתרים (רגלי)", "נמיר- אתרים"],
+    }
+
+
+def test_only_hostages_square_is_respectful() -> None:
+    respectful = [
+        landmark["id"] for landmark in committed("landmarks.json") if landmark["respectful"]
+    ]
+    assert respectful == ["hostages-square"]
+
+
+def test_committed_files_match_a_fresh_build() -> None:
+    for name, value in build().items():
+        assert (STATIC / name).read_text(encoding="utf-8") == encode(value), name

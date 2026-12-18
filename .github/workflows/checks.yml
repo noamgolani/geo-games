@@ -90,6 +90,7 @@ jobs:
           filters: |
             data:
               - 'data/**'
+              - 'static/*.json'
 
   python:
     name: Data step
