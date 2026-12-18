@@ -229,7 +229,9 @@ test('the English name is the last one in mixed case, else the first in title ca
 	expect(englishName(street(1, 'דיזנגוף', ['MEIR DIZENGOFF']))).toBe('Meir Dizengoff');
 	expect(englishName(street(2, 'ארלוזורוב', ['ARLOZOROV', 'Arlosoroff']))).toBe('Arlosoroff');
 	expect(englishName(street(3, 'עדה (מימון)', ['|Ada', 'Ada Maimon']))).toBe('Ada Maimon');
-	expect(englishName(street(4, 'שינקין מנחם', ['Sheinkin Menahem']))).toBe('Sheinkin Menahem');
+	expect(englishName(street(4, 'שינקין מנחם', ['Sheinkin Menahem', 'Menachem Sheinkin']))).toBe(
+		'Menachem Sheinkin'
+	);
 	expect(englishName(street(5, 'לוי יוסף גונדר', ['levi yosef']))).toBe('Levi Yosef');
 	expect(englishName(street(6, 'אלון יגאל', ["YIG'AL ALLON"]))).toBe("Yig'al Allon");
 	expect(englishName(street(7, 'פלד (רופין) רות ד"ר', ['PELED (RUPPIN) RUTH']))).toBe(
