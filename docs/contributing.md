@@ -8,6 +8,8 @@ GitHub Actions minutes are billed, so the checks run only what a change can affe
 - A change to documentation only (`*.md`, `docs/`) runs Lint only, on pull requests and on `main`, and deploys nothing.
 - A change to `data/` only runs Lint and the Data step. Anything that changes `static/`, the code or the config runs the browser jobs too.
 - Speed runs on `main`, and on pull requests that touch `src/`, `static/`, `speed/`, the package files, `vite.config.ts`, `playwright.config.ts` or `checks.yml`.
+- A pull request merges only when it contains current `main` and Lint, Unit tests and End-to-end are green on that head. Its run therefore tested exactly the tree that lands on `main`, so after a merge `main` runs only Build, Deploy and Speed (since 2026-12-18; this replaces Deploy waiting for Lint, Unit tests and End-to-end on `main`). If the build fails, nothing deploys. `gh workflow run checks.yml --ref main` runs everything on `main` when needed.
+- To bring a pull request up to date: `git fetch && git merge origin/main && git push`, one push and one run. For a pull request that changes pictures, `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"` does the merge and the retake in one go; it works on any pull request, but takes pictures that a non-visual one does not need.
 - A newer push to a pull request cancels its older run. On `main` a running check finishes, and if several merges queue up behind it, only the newest one runs.
 
 A pull request that changes pictures costs one retake and one full run when done in this order:
