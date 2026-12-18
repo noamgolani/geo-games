@@ -180,6 +180,7 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
+				fadeDuration: still() ? 0 : 300,
 				locale: { 'Map.Title': t().map_label },
 				style: style(tokens)
 			});
