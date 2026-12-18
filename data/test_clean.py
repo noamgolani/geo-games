@@ -137,3 +137,32 @@ def test_segments_of_a_street_that_do_not_touch_stay_separate_lines() -> None:
     )
     assert len(result["streets"][0]["lines"]) == 2
     assert result["streets"][0]["km"] == 0.199
+
+
+def test_a_parallel_pair_of_a_street_counts_the_length_of_one_line() -> None:
+    result = run(
+        segment(1, "רוטשילד", [(0, 0), (0, 500)]),
+        segment(1, "רוטשילד", [(15, 500), (15, 0)]),
+    )
+    street = result["streets"][0]
+    assert street["km"] == 0.5
+    assert len(street["lines"]) == 2
+
+
+def test_a_street_drawn_as_a_single_line_keeps_its_full_length() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(1, "אלנבי", [(0, 100), (0, 300)]),
+        segment(1, "אלנבי", [(0, 300), (50, 300)]),
+        segment(1, "אלנבי", [(50, 300), (50, 0)]),
+    )
+    assert result["streets"][0]["km"] == 0.65
+
+
+def test_two_different_streets_running_close_together_are_not_halved() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 500)]),
+        segment(2, "הרצל", [(10, 0), (10, 500)]),
+    )
+    assert [street["km"] for street in result["streets"]] == [0.5, 0.5]
+    assert result["totalKm"] == 1
