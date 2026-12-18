@@ -9,7 +9,16 @@
 		Map,
 		StyleSpecification
 	} from 'maplibre-gl';
-	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, penWidths, wetInk } from './ink';
+	import {
+		cubicBezier,
+		drawnUpTo,
+		inkLayers,
+		labelFonts,
+		lines,
+		markIcon,
+		penWidths,
+		wetInk
+	} from './ink';
 	import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
 	import { t } from './language.svelte.ts';
 	import { limits, type Box } from './limits';
@@ -54,18 +63,6 @@
 
 	const nothing: GeoJSONSourceSpecification['data'] = { type: 'FeatureCollection', features: [] };
 
-	const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
-		type: 'FeatureCollection',
-		features: streets.map((street) => ({
-			type: 'Feature',
-			id: street.code,
-			properties: labelled
-				? { he: street.he, unscored: street.unscored ?? false }
-				: { unscored: street.unscored ?? false },
-			geometry: { type: 'MultiLineString', coordinates: street.lines }
-		}))
-	});
-
 	const style = (tokens: MapTokens): StyleSpecification => ({
 		version: 8,
 		sources: {
@@ -78,29 +75,13 @@
 				maxzoom: tokens.maxZoom
 			},
 			water: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+			city: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
 			coast: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
 			marks: { type: 'geojson', data: nothing }
 		},
 		'font-faces': labelFonts,
 		layers: inkLayers(tokens)
 	});
-
-	const markIcon = (ring: string, paper: string) => {
-		const context = new OffscreenCanvas(32, 32).getContext('2d');
-		if (!context) return;
-		context.fillStyle = paper;
-		context.strokeStyle = ring;
-		context.lineWidth = 2.8;
-		context.beginPath();
-		context.arc(16, 16, 12, 0, 2 * Math.PI);
-		context.fill();
-		context.stroke();
-		context.fillStyle = ring;
-		context.beginPath();
-		context.arc(16, 16, 4, 0, 2 * Math.PI);
-		context.fill();
-		return context.getImageData(0, 0, 32, 32);
-	};
 
 	const fetchJson = async <T,>(name: 'places.json' | 'landmarks.json'): Promise<T | undefined> => {
 		try {
@@ -122,6 +103,11 @@
 		const places = await fetchJson<PlaceFile>('places.json');
 		const water = places?.features.find((feature) => feature.properties.kind === 'water');
 		if (water) target.getSource<GeoJSONSource>('water')?.setData(water);
+		const city = places?.features.find((feature) => feature.properties.kind === 'city');
+		if (city) {
+			target.getSource<GeoJSONSource>('city')?.setData(city);
+			target.setPaintProperty('land', 'fill-color', tokens.outside);
+		}
 		const open = places?.features.find((feature) => feature.properties.kind === 'sea');
 		if (open?.geometry.type === 'Polygon') {
 			const shore = land(coastline(open.geometry.coordinates[0] ?? []));
@@ -140,10 +126,13 @@
 
 	let pen = 0;
 
-	const paintPen = (target: Map, tokens: MapTokens, drawn: number, wetness: number) => {
-		const widths = penWidths(tokens, wetness);
+	const drawPen = (target: Map, tokens: MapTokens, drawn: number) => {
 		target.setPaintProperty('pen', 'line-gradient', drawnUpTo(tokens.named, drawn));
 		target.setPaintProperty('pen-casing', 'line-gradient', drawnUpTo(tokens.casing, drawn));
+	};
+
+	const wetPen = (target: Map, tokens: MapTokens, wetness: number) => {
+		const widths = penWidths(tokens, wetness);
 		target.setPaintProperty('pen', 'line-width', widths.ink);
 		target.setPaintProperty('pen-casing', 'line-width', widths.casing);
 	};
@@ -160,14 +149,23 @@
 		const drawing = drawOn ? tokens.draw : 0;
 		showInk(target, ['!', ['in', ['id'], ['literal', streets.map((street) => street.code)]]]);
 		target.getSource<GeoJSONSource>('pen')?.setData(lines(streets));
-		paintPen(target, tokens, drawOn ? 0 : 1, wetInk);
+		drawPen(target, tokens, drawOn ? 0 : 1);
+		wetPen(target, tokens, wetInk);
 		const start = performance.now();
+		let inkStillWet = drawOn;
 		const step = (now: number) => {
 			if (own !== pen) return;
 			const elapsed = now - start;
-			const drawn = drawOn ? ease(Math.min(1, elapsed / drawing)) : 1;
-			const settled = ease(Math.min(1, Math.max(0, elapsed - drawing) / tokens.settle));
-			paintPen(target, tokens, drawn, wetInk - (wetInk - 1) * settled);
+			if (elapsed < drawing) drawPen(target, tokens, ease(elapsed / drawing));
+			else if (inkStillWet) {
+				inkStillWet = false;
+				drawPen(target, tokens, 1);
+			} else
+				wetPen(
+					target,
+					tokens,
+					wetInk - (wetInk - 1) * ease(Math.min(1, (elapsed - drawing) / tokens.settle))
+				);
 			if (elapsed < drawing + tokens.settle) {
 				requestAnimationFrame(step);
 				return;

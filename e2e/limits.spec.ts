@@ -1,35 +1,40 @@
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
 import { camera, dragBy, expectInside, settled, zoomAllTheWay } from './map';
 
 const city = [34.742_79, 32.029_33, 34.848_47, 32.144_52];
 const holtzberg = [34.743_97, 32.029_33, 34.749_91, 32.032_77];
 
+const phone = devices['Pixel 7'].deviceScaleFactor;
+
 const screens = [
-	['phone portrait', 412, 915],
-	['phone landscape', 915, 412],
-	['wide window', 1600, 900]
+	['phone portrait', 412, 915, phone],
+	['phone landscape', 915, 412, phone],
+	['wide window', 1600, 900, 1]
 ] as const;
 
-for (const [name, width, height] of screens) {
-	test(`in a ${name} the player cannot zoom out past the whole city, and panning keeps the whole city on screen at the minimum zoom and the view inside the opening view when zoomed in`, async ({
-		page
-	}) => {
-		test.slow();
-		await page.goto('/');
-		await settled(page);
-		await page.setViewportSize({ width, height });
-		const out = await zoomAllTheWay(page, 'out');
-		expectInside(city, out.view);
-		const panned = await dragBy(page, 0.4);
-		expectInside(city, panned.view);
-		const back = await dragBy(page, -0.45);
-		expectInside(city, back.view);
-		await page.mouse.wheel(0, -500);
-		await settled(page);
-		const zoomedIn = await dragBy(page, 0.45);
-		expect(zoomedIn.zoom).toBeGreaterThan(out.zoom);
-		expectInside(zoomedIn.view, zoomedIn.limit);
-		expectInside(zoomedIn.limit, out.view);
+for (const [name, width, height, deviceScaleFactor] of screens) {
+	test.describe(() => {
+		test.use({ deviceScaleFactor });
+		test(`in a ${name} the player cannot zoom out past the whole city, and panning keeps the whole city on screen at the minimum zoom and the view inside the opening view when zoomed in`, async ({
+			page
+		}) => {
+			test.slow();
+			await page.goto('/');
+			await settled(page);
+			await page.setViewportSize({ width, height });
+			const out = await zoomAllTheWay(page, 'out');
+			expectInside(city, out.view);
+			const panned = await dragBy(page, 0.4);
+			expectInside(city, panned.view);
+			const back = await dragBy(page, -0.45);
+			expectInside(city, back.view);
+			await page.mouse.wheel(0, -500);
+			await settled(page);
+			const zoomedIn = await dragBy(page, 0.45);
+			expect(zoomedIn.zoom).toBeGreaterThan(out.zoom);
+			expectInside(zoomedIn.view, zoomedIn.limit);
+			expectInside(zoomedIn.limit, out.view);
+		});
 	});
 }
 

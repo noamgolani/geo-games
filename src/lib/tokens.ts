@@ -23,6 +23,8 @@ export const mapTokens = (style: Declarations) => ({
 	inkMuted: read(style, 'ink-muted'),
 	water: read(style, 'water'),
 	coast: read(style, 'coast'),
+	outside: read(style, 'outside'),
+	cityEdge: read(style, 'city-edge'),
 	unnamedWidth: stops(style, 'street-unnamed-width'),
 	namedWidth: stops(style, 'street-named-width'),
 	revealedWidth: stops(style, 'street-revealed-width'),
