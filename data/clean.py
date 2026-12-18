@@ -26,9 +26,9 @@ GENERATED_DECIMALS = 6
 SHARP_DEGREES = 75
 DOG_LEG_DEGREES = 30
 DOG_LEG_METRES = 30
-FILLET_RADIUS_METRES = 25
-FILLET_SHARE = 0.4
-FILLET_METRES = 4
+CHAIKIN_PASSES = 4
+CHAIKIN_METRES = 3
+THIN_METRES = 0.2
 SQUARE = "כיכר"
 TOUCH_METRES = 0.5
 UNUSABLE_NAMES = {"", "*", "0"}
@@ -163,45 +163,38 @@ def sharp(line: list[Coords], fixed: set[Coords]) -> tuple[list[bool], list[floa
     return keep, turns
 
 
-def arc(before: Coords, corner: Coords, radius: float, angle: float) -> list[Coords]:
-    ux, uy = ((corner[i] - before[i]) / math.dist(before, corner) for i in (0, 1))
-    reach = radius * math.tan(abs(angle) / 2)
-    side = math.copysign(radius, angle)
-    start = (corner[0] - ux * reach, corner[1] - uy * reach)
-    centre = (start[0] - uy * side, start[1] + ux * side)
-    first = math.atan2(start[1] - centre[1], start[0] - centre[0])
-    steps = math.ceil(abs(angle) / (2 * math.acos(1 - CHORD_METRES / radius)))
-    return [
-        (
-            centre[0] + radius * math.cos(first + angle * step / steps),
-            centre[1] + radius * math.sin(first + angle * step / steps),
-        )
-        for step in range(steps + 1)
-    ]
+def towards(start: Coords, end: Coords, share: float) -> Coords:
+    return start[0] + share * (end[0] - start[0]), start[1] + share * (end[1] - start[1])
 
 
-def fillet(line: list[Coords], keep: list[bool], turns: list[float]) -> list[Coords]:
+def chaikin(line: list[Coords], keep: list[bool], turns: list[float]) -> list[Coords]:
     closed = line[0] == line[-1]
     points = line[:-1] if closed else line
-    out = []
+    marked = []
     for at, corner in enumerate(points):
-        angle = abs(turns[at])
-        if keep[at] or not angle:
-            out.append(corner)
-            continue
         before, after = points[at - 1], points[(at + 1) % len(points)]
-        shortest = min(math.dist(before, corner), math.dist(corner, after))
-        bulge = 1 / math.cos(angle / 2) - 1
-        radius = min(
-            FILLET_RADIUS_METRES,
-            FILLET_SHARE * shortest / math.tan(angle / 2),
-            FILLET_METRES / bulge,
-        )
-        if radius * bulge < CHORD_METRES:
-            out.append(corner)
-            continue
-        out.extend(arc(before, corner, radius, turns[at]))
-    return [*out, out[0]] if closed else out
+        bulge = math.hypot(*(2 * corner[i] - before[i] - after[i] for i in (0, 1))) / 8
+        if keep[at] or not turns[at] or bulge < CHORD_METRES:
+            marked.append((corner, False))
+        elif bulge <= CHAIKIN_METRES:
+            marked.append((corner, True))
+        else:
+            share = min(CHAIKIN_METRES / bulge, 0.5)
+            marked.append((towards(corner, before, share), False))
+            marked.append((corner, True))
+            marked.append((towards(corner, after, share), False))
+    for _ in range(CHAIKIN_PASSES):
+        cut = []
+        for at, (point, free) in enumerate(marked):
+            if not free:
+                cut.append((point, False))
+                continue
+            before, after = marked[at - 1][0], marked[(at + 1) % len(marked)][0]
+            cut.extend([(towards(point, before, 0.25), True), (towards(point, after, 0.25), True)])
+        marked = cut
+    cut = [point for point, _ in marked]
+    cut = [*cut, cut[0]] if closed else cut
+    return simplified(cut, set(points), THIN_METRES)
 
 
 def pins(lines: list[LineString]) -> list[set[Coords]]:
@@ -222,11 +215,13 @@ def pinned(line: LineString, points: set[Coords]) -> list[Coords]:
     return [point for _, point in sorted([*zip(along, coords, strict=True), *added])]
 
 
-def simplified(line: list[Coords], kept: set[Coords]) -> list[Coords]:
+def simplified(
+    line: list[Coords], kept: set[Coords], tolerance: float = TOLERANCE_METRES
+) -> list[Coords]:
     cuts = [0, *(at for at in range(1, len(line) - 1) if line[at] in kept), len(line) - 1]
     out = [line[0]]
     for start, end in itertools.pairwise(cuts):
-        out.extend(LineString(line[start : end + 1]).simplify(TOLERANCE_METRES).coords[1:])
+        out.extend(LineString(line[start : end + 1]).simplify(tolerance).coords[1:])
     return out
 
 
@@ -257,7 +252,7 @@ def draw(
         if square[index] and points[0] == points[-1]:
             fixed |= set(points)
         keep, turns = sharp(points, fixed)
-        result.append([moved.get(point, point) for point in fillet(points, keep, turns)])
+        result.append([moved.get(point, point) for point in chaikin(points, keep, turns)])
     exact = {point for line in result for point in line} - set(owners)
     shaped = iter(result)
     return [[next(shaped) for _ in lines] for lines in streets], exact
