@@ -1,6 +1,7 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { dragBy, zoomAllTheWay } from './map';
+import { dragBy, settled as settledCamera, zoomAllTheWay } from './map';
 import { guessStreet, many, matchesPicture, nameAll, openKeyboard, settled } from './play';
+import { places } from './views';
 
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
@@ -279,5 +280,18 @@ test.describe('the real city', () => {
 			await reveal(page);
 			await mapMatches(page, 'kikar-hamedina-revealed.png');
 		});
+
+		for (const place of places) {
+			test(place.title, async ({ page }) => {
+				await guessStreet(page, place.street);
+				await expect(page.getByRole('status')).toContainText(place.status);
+				if (place.pan) {
+					await page.locator('.map canvas').press('ArrowLeft');
+					await page.locator('.map canvas').press('ArrowLeft');
+				}
+				await settledCamera(page);
+				await mapMatches(page, place.picture);
+			});
+		}
 	});
 });
