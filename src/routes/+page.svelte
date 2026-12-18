@@ -91,7 +91,7 @@
 		if (result.added.length > 0) save();
 		found = file.streets.filter((street) => result.matched.includes(street.code));
 		said = progress.ended ? 'over' : result.added.length === 0 ? 'again' : 'found';
-		focus = result.matched;
+		if (!progress.ended) focus = result.matched;
 	};
 
 	const revealAll = async () => {
