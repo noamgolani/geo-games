@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { dragBy, zoomAllTheWay } from './map';
+import { dragBy, settled as settledCamera, zoomAllTheWay } from './map';
 
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
@@ -278,6 +278,15 @@ test.describe('the real city', () => {
 			await guessStreet(page, 'חיל השריון');
 			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
 			await mapMatches(page, 'chel-hashiryon.png');
+		});
+
+		test('the marina without its hairline piers', async ({ page }) => {
+			await guessStreet(page, 'נמיר- אתרים');
+			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+			await page.locator('.map canvas').press('ArrowLeft');
+			await page.locator('.map canvas').press('ArrowLeft');
+			await settledCamera(page);
+			await mapMatches(page, 'marina.png');
 		});
 	});
 });
