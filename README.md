@@ -32,7 +32,21 @@ npm run test:e2e
 - `npm run check` runs the Svelte and TypeScript type check.
 - `npm run lint` runs oxlint, the prettier format check, stylelint and the comment check.
 - `npm test` runs the unit tests with vitest.
-- `npm run test:e2e` builds the site and runs the Playwright end-to-end test against it, in Chromium at phone size.
+- `npm run test:e2e` builds the site and runs the Playwright end-to-end tests against it, in Chromium at phone size, including the snapshot tests below.
+
+## Snapshot tests
+
+`e2e/snapshots.spec.ts` takes a screenshot of the game screen in each state (first visit, after a correct guess, after a wrong guess) and compares it pixel for pixel with the approved pictures in `e2e/snapshots.spec.ts-snapshots/`. They load the small sample street file `src/lib/sample-streets.json` instead of the whole city.
+
+- The approved pictures come from the GitHub runner, and only Linux compares them. On a Mac, `npm run test:e2e` still walks through every state but skips the picture comparison, because a Mac draws fonts and map lines differently, and so does the official Playwright Docker image.
+- A failed End-to-end job uploads the expected, actual and difference pictures as the `snapshot-differences` artifact of the run.
+- A pull request that changes how the screen looks updates the approved pictures in the same pull request. Push the branch and open the pull request, then run:
+
+  ```sh
+  gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"
+  ```
+
+  The Update snapshots workflow takes new pictures on the runner, commits them to the branch, and approves the Checks run that GitHub holds for a commit made by a workflow, so the pull request shows its checks as usual. Run `git pull` afterwards. The workflow refuses `main` and any branch without an open pull request. Its first job installs and runs the code with read-only access; only its second job, which runs no repository code, can push.
 
 ## Data step
 
@@ -52,7 +66,7 @@ uv run python no_comments.py
 
 ## How changes are checked
 
-- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`). A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
+- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`, snapshot tests included). A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
 - **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint, stylelint and the comment checks on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
 - **Custom lint rules**: our own oxlint rules live in `tools/oxlint/local/`, each with a test next to it. The first one, `no-dollar-lib`, rejects imports from `$lib` in favour of `#lib/…`.
 - **Anti-slop lint rules**: twelve third-party oxlint rules that reject low-evidence TypeScript, such as `unknown` parameters, chained type assertions and module mocking. Their source is copied byte-identical from [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) into `tools/oxlint/anti-slop/` and is not edited; lint, prettier, the comment check and the type check skip that folder. The rules are switched on in `oxlint.config.ts`.
@@ -65,6 +79,7 @@ uv run python no_comments.py
 - **`main`**: a push to `main` updates the live site, https://geo-games.pages.dev.
 - **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job is skipped, the other checks still pass, and the run shows a "Not deployed" notice.
 - The address of each deploy is in the Deploy job's summary.
+- **Security policy**: the content security policy is the `csp` setting in `vite.config.ts`, which SvelteKit writes into the page as a `<meta>` tag; the frame policy is in `static/_headers`. Any new external host the page loads from must be added to `csp`, or the browser blocks it.
 
 ## How it is built
 
