@@ -2,13 +2,13 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import type {
-		ExpressionSpecification,
 		GeoJSONSource,
 		GeoJSONSourceSpecification,
 		Map,
 		StyleSpecification
 	} from 'maplibre-gl';
 	import type { Street, StreetFile } from './streets';
+	import { mapTokens, type MapTokens } from './tokens';
 
 	let { file, named, focus }: { file: StreetFile; named: number[]; focus: number[] } = $props();
 
@@ -41,22 +41,20 @@
 	const flash = (target: Map, streets: Street[]) =>
 		target.getSource<GeoJSONSource>('flash')?.setData(lines(streets));
 
-	const lineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5];
-
-	const style = (): StyleSpecification => ({
+	const style = (tokens: MapTokens): StyleSpecification => ({
 		version: 8,
 		sources: {
 			streets: { type: 'geojson', data: lines(file.streets) },
 			flash: { type: 'geojson', data: lines([]) }
 		},
 		layers: [
-			{ id: 'background', type: 'background', paint: { 'background-color': '#f4f4f2' } },
+			{ id: 'background', type: 'background', paint: { 'background-color': tokens.paper } },
 			{
 				id: 'streets',
 				type: 'line',
 				source: 'streets',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: { 'line-width': lineWidth, 'line-color': '#a3a3a0' }
+				paint: { 'line-width': tokens.unnamedWidth, 'line-color': tokens.unnamed }
 			},
 			{
 				id: 'named-streets',
@@ -64,8 +62,8 @@
 				source: 'streets',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
 				paint: {
-					'line-width': lineWidth,
-					'line-color': '#e8590c',
+					'line-width': tokens.namedWidth,
+					'line-color': tokens.named,
 					'line-opacity': ['case', ['boolean', ['feature-state', 'named'], false], 1, 0]
 				}
 			},
@@ -75,8 +73,8 @@
 				source: 'flash',
 				layout: { 'line-cap': 'round', 'line-join': 'round' },
 				paint: {
-					'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 12],
-					'line-color': '#e8590c'
+					'line-width': tokens.flashWidth,
+					'line-color': tokens.named
 				}
 			}
 		]
@@ -96,7 +94,7 @@
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
-				style: style()
+				style: style(mapTokens(getComputedStyle(container)))
 			});
 			created.touchZoomRotate.disableRotation();
 			created.once('load', () => (map = created));
