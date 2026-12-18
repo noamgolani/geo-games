@@ -21,7 +21,8 @@ export const he = {
 		[`${heDecimal.format(percent)}%`, 'מהעיר'],
 		[heCount.format(named), `מתוך ${heCount.format(total)} רחובות`]
 	],
-	found: (more: number, km: number) => `${more > 0 ? ` ועוד ${more}` : ''} · ${km.toFixed(1)} ק״מ`,
+	found: (more: number, km: number) =>
+		`${more > 0 ? ` ועוד ${more}` : ''} · ${heDecimal.format(km)} ק״מ`,
 	again: 'כבר מצאתם את ',
 	missed: 'אין רחוב בשם הזה',
 	map_label: 'מפת תל אביב-יפו',
@@ -43,11 +44,13 @@ export const he = {
 	over: 'המשחק נגמר. אפשר להתחיל מחדש',
 	share: 'שיתוף',
 	share_text: (km: number, percent: number, named: number, url: string) =>
-		`מצאתי ${heCount.format(named)} רחובות בתל אביב-יפו, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
-	share_picture: (km: number, percent: number, named: number) => [
-		`${heCount.format(named)} רחובות`,
-		`${heDecimal.format(km)} ק״מ · ${heDecimal.format(percent)}% מהעיר`
-	],
+		`מצאתי ${named === 1 ? 'רחוב אחד' : `${heCount.format(named)} רחובות`} בתל אביב-יפו, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+	share_picture: (km: number, percent: number, named: number) => ({
+		count: heCount.format(named),
+		unit: named === 1 ? 'רחוב' : 'רחובות',
+		km: `${heDecimal.format(km)} ק״מ`,
+		percent: `${heDecimal.format(percent)}% מהעיר`
+	}),
 	save_picture: 'שמירת התמונה',
 	copy_text: 'העתקת הטקסט',
 	copied: 'הטקסט הועתק',
@@ -66,7 +69,7 @@ export const en: typeof he = {
 		[enCount.format(named), `of ${enCount.format(total)} streets`]
 	],
 	found: (more: number, km: number) =>
-		`${more > 0 ? ` and ${more} more` : ''} · ${km.toFixed(1)} km`,
+		`${more > 0 ? ` and ${more} more` : ''} · ${enDecimal.format(km)} km`,
 	again: 'Already named: ',
 	missed: 'No street by that name',
 	map_label: 'Map of Tel Aviv-Yafo',
@@ -89,11 +92,13 @@ export const en: typeof he = {
 	over: 'The game is over. You can start over',
 	share: 'Share',
 	share_text: (km: number, percent: number, named: number, url: string) =>
-		`I named ${enCount.format(named)} streets in Tel Aviv-Yafo, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
-	share_picture: (km: number, percent: number, named: number) => [
-		`${enCount.format(named)} streets`,
-		`${enDecimal.format(km)} km · ${enDecimal.format(percent)}% of the city`
-	],
+		`I named ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'} in Tel Aviv-Yafo, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
+	share_picture: (km: number, percent: number, named: number) => ({
+		count: enCount.format(named),
+		unit: named === 1 ? 'street' : 'streets',
+		km: `${enDecimal.format(km)} km`,
+		percent: `${enDecimal.format(percent)}% of the city`
+	}),
 	save_picture: 'Save picture',
 	copy_text: 'Copy text',
 	copied: 'Text copied',

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 export const settled = async (page: Page) => {
@@ -43,4 +44,32 @@ export const matchesPicture = async (page: Page, name: string) => {
 	expect(fonts.length).toBeGreaterThan(0);
 	expect(fonts.filter((face) => !face.endsWith('loaded'))).toEqual([]);
 	await expect(page).toHaveScreenshot(name);
+};
+
+export const mapMatches = async (page: Page, name: string) => {
+	await settled(page);
+	await expect(page.locator('.map')).toHaveScreenshot(name);
+};
+
+export const reveal = async (page: Page) => {
+	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+	await page.getByRole('button', { name: 'להציג ולסיים' }).click();
+	await expect(page.locator('p.ended')).toBeFocused();
+};
+
+export const shareMatchesPicture = async (page: Page, name: string, picture: string) => {
+	await page.getByRole('button', { name }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('img')).toHaveJSProperty('complete', true);
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+	});
+	await expect(dialog).toHaveScreenshot(picture);
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		dialog.locator('a[download]').click()
+	]);
+	expect(readFileSync(await download.path())).toMatchSnapshot(
+		picture.replace('share-fallback', 'share-picture')
+	);
 };

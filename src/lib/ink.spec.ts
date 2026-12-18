@@ -28,6 +28,8 @@ test('wet ink is 1.7 times the ink width with a casing 4 px wider', () => {
 test('bridges and access roads are drawn in thinner pencil', () => {
 	expect(paint('pencil')?.['line-width' as never]).toContainEqual([
 		'case',
+		['to-boolean', ['get', 'faint']],
+		0.4,
 		['to-boolean', ['get', 'unscored']],
 		0.4 * 0.6,
 		0.4
@@ -50,6 +52,38 @@ test('only named streets carry labels; the other symbols are the landmark marks'
 	]);
 });
 
+test('after the reveal the missed streets recede at whole-city zoom so the named ink stays darkest', () => {
+	expect(paint('revealed')?.['line-opacity' as never]).toEqual(
+		byZoom([
+			[11, 0.45],
+			[13.5, 1]
+		])
+	);
+});
+
+test('the river is filled with paper above the city edge, so a border along the river is not drawn inside it', () => {
+	const ids = inkLayers(tokens).map((layer) => layer.id);
+	expect(ids.indexOf('river')).toBeGreaterThan(ids.indexOf('city-edge'));
+	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('water'));
+});
+
+test('a faint lane is drawn in pencil at full width but at the faint opacity, and inks like any street once named', () => {
+	expect(paint('pencil')?.['line-opacity' as never]).toEqual([
+		'case',
+		['to-boolean', ['get', 'faint']],
+		0.45,
+		1
+	]);
+	expect(paint('ink')?.['line-opacity' as never]).toBeUndefined();
+});
+
+test('the paper casing lies under the pencil, so a pencil street that meets named ink touches it', () => {
+	const ids = inkLayers(tokens).map((layer) => layer.id);
+	expect(ids.indexOf('casing')).toBeLessThan(ids.indexOf('pencil'));
+	expect(ids.indexOf('pen-casing')).toBeLessThan(ids.indexOf('pencil'));
+	expect(ids.indexOf('casing')).toBeGreaterThan(ids.indexOf('water'));
+});
+
 const piece = (east: number, north: number): [number, number][] => [
 	[34.78, 32.08],
 	[34.78 + east, 32.08 + north]
@@ -68,13 +102,13 @@ test('a short street in pieces carries its name once, on its longest piece on th
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false, he: 'המדינה' },
+				properties: { unscored: false, faint: false, he: 'המדינה' },
 				geometry: { type: 'MultiLineString', coordinates: [along] }
 			},
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false },
+				properties: { unscored: false, faint: false },
 				geometry: { type: 'MultiLineString', coordinates: [across, stub] }
 			}
 		]
@@ -91,13 +125,13 @@ test('every piece of a street at least half a kilometre long carries its name', 
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false, he: 'המדינה' },
+				properties: { unscored: false, faint: false, he: 'המדינה' },
 				geometry: { type: 'MultiLineString', coordinates: [long, half] }
 			},
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false },
+				properties: { unscored: false, faint: false },
 				geometry: { type: 'MultiLineString', coordinates: [short] }
 			}
 		]
@@ -112,7 +146,7 @@ test('a street that is not named carries no name, and all its pieces are one fea
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false },
+				properties: { unscored: false, faint: false },
 				geometry: { type: 'MultiLineString', coordinates: pieces }
 			}
 		]

@@ -15,6 +15,7 @@ const wetCasingMargin = 4;
 const unscoredPencil = 0.6;
 
 const unscored: ExpressionSpecification = ['to-boolean', ['get', 'unscored']];
+const faint: ExpressionSpecification = ['to-boolean', ['get', 'faint']];
 
 export const byZoom = (stops: number[][], scale = 1, margin = 0): ExpressionSpecification => [
 	'interpolate',
@@ -29,7 +30,7 @@ const pencilWidth = (stops: number[][]): ExpressionSpecification => [
 	['zoom'],
 	...stops.flatMap(([zoom = 0, width = 0]): (number | ExpressionSpecification)[] => [
 		zoom,
-		['case', unscored, width * unscoredPencil, width]
+		['case', faint, width, unscored, width * unscoredPencil, width]
 	])
 ];
 
@@ -74,6 +75,7 @@ const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 		layout: round,
 		paint: { 'line-color': tokens.cityEdge, 'line-width': 1 }
 	},
+	{ id: 'river', type: 'fill', source: 'water', paint: { 'fill-color': tokens.paper } },
 	{
 		id: 'water',
 		type: 'line',
@@ -95,14 +97,19 @@ const markLayers = (tokens: MapTokens): LayerSpecification[] => [
 		type: 'symbol',
 		source: 'marks',
 		layout: {
-			'icon-image': ['case', ['get', 'known'], 'mark-ink', 'mark-pencil'],
-			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 3.5 / 6, 14, 1],
+			'icon-image': [
+				'concat',
+				'mark-',
+				['get', 'drawing'],
+				['case', ['get', 'known'], '-ink', '-pencil']
+			],
+			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 0.9, 16, 1.1],
 			'symbol-sort-key': ['case', ['get', 'first'], 0, 1],
 			'text-field': ['step', ['zoom'], '', 12.5, ['get', 'label']],
 			'text-font': [labelFont],
 			'text-size': 13,
 			'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
-			'text-radial-offset': 0.8,
+			'text-radial-offset': 1.1,
 			'text-optional': true
 		},
 		paint: {
@@ -115,11 +122,32 @@ const markLayers = (tokens: MapTokens): LayerSpecification[] => [
 
 const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{
+		id: 'casing',
+		type: 'line',
+		source: 'named',
+		layout: round,
+		paint: { 'line-color': tokens.casing, 'line-width': byZoom(tokens.namedWidth, 1, casingMargin) }
+	},
+	{
+		id: 'pen-casing',
+		type: 'line',
+		source: 'pen',
+		layout: round,
+		paint: {
+			'line-width': penWidths(tokens, wetInk).casing,
+			'line-gradient': drawnUpTo(tokens.casing, 0)
+		}
+	},
+	{
 		id: 'pencil',
 		type: 'line',
 		source: 'streets',
 		layout: round,
-		paint: { 'line-color': tokens.unnamed, 'line-width': pencilWidth(tokens.unnamedWidth) }
+		paint: {
+			'line-color': tokens.unnamed,
+			'line-width': pencilWidth(tokens.unnamedWidth),
+			'line-opacity': ['case', faint, tokens.faintOpacity, 1]
+		}
 	},
 	{
 		id: 'revealed',
@@ -130,15 +158,9 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 		paint: {
 			'line-color': tokens.revealed,
 			'line-width': byZoom(tokens.revealedWidth),
+			'line-opacity': byZoom(tokens.revealedOpacity),
 			'line-dasharray': [3, 2]
 		}
-	},
-	{
-		id: 'casing',
-		type: 'line',
-		source: 'named',
-		layout: round,
-		paint: { 'line-color': tokens.casing, 'line-width': byZoom(tokens.namedWidth, 1, casingMargin) }
 	},
 	{
 		id: 'ink',
@@ -150,16 +172,6 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 ];
 
 const penLayers = (tokens: MapTokens): LayerSpecification[] => [
-	{
-		id: 'pen-casing',
-		type: 'line',
-		source: 'pen',
-		layout: round,
-		paint: {
-			'line-width': penWidths(tokens, wetInk).casing,
-			'line-gradient': drawnUpTo(tokens.casing, 0)
-		}
-	},
 	{
 		id: 'pen',
 		type: 'line',
@@ -213,23 +225,6 @@ export const cubicBezier = (curve: string) => {
 	};
 };
 
-export const markIcon = (ring: string, paper: string) => {
-	const context = new OffscreenCanvas(32, 32).getContext('2d');
-	if (!context) return;
-	context.fillStyle = paper;
-	context.strokeStyle = ring;
-	context.lineWidth = 2.8;
-	context.beginPath();
-	context.arc(16, 16, 12, 0, 2 * Math.PI);
-	context.fill();
-	context.stroke();
-	context.fillStyle = ring;
-	context.beginPath();
-	context.arc(16, 16, 4, 0, 2 * Math.PI);
-	context.fill();
-	return context.getImageData(0, 0, 32, 32);
-};
-
 const kmPerDegree = 111.32;
 const ownLabelKm = 0.5;
 
@@ -250,7 +245,7 @@ const carriesName = (pieces: [number, number][][]) => {
 
 const feature = (
 	code: number,
-	properties: { unscored: boolean; he?: string },
+	properties: { unscored: boolean; faint: boolean; he?: string },
 	coordinates: [number, number][][]
 ) =>
 	coordinates.length > 0
@@ -268,12 +263,17 @@ export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecifi
 	type: 'FeatureCollection',
 	features: streets.flatMap((street) => {
 		const pencil = street.unscored ?? false;
+		const lane = street.faint ?? false;
 		const named = labelled ? carriesName(street.lines) : () => false;
 		return [
-			...feature(street.code, { unscored: pencil, he: street.he }, street.lines.filter(named)),
 			...feature(
 				street.code,
-				{ unscored: pencil },
+				{ unscored: pencil, faint: lane, he: street.he },
+				street.lines.filter(named)
+			),
+			...feature(
+				street.code,
+				{ unscored: pencil, faint: lane },
 				street.lines.filter((piece) => !named(piece))
 			)
 		];
