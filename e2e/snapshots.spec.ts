@@ -46,15 +46,19 @@ test('after the how to play note is dismissed', async ({ page }) => {
 	await matchesPicture(page, 'note-dismissed.png');
 });
 
-const openShare = async (page: Page, name: string) => {
+const shareMatchesPicture = async (page: Page, name: string, picture: string) => {
 	await page.getByRole('button', { name }).click();
-	await expect(page.getByRole('dialog').getByRole('img')).toHaveJSProperty('complete', true);
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('img')).toHaveJSProperty('complete', true);
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+	});
+	await expect(dialog).toHaveScreenshot(picture);
 };
 
 test('the share fallback', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
-	await openShare(page, 'שיתוף');
-	await matchesPicture(page, 'share-fallback.png');
+	await shareMatchesPicture(page, 'שיתוף', 'share-fallback.png');
 });
 
 test.describe('an English browser', () => {
@@ -63,8 +67,7 @@ test.describe('an English browser', () => {
 	test('the share fallback in English', async ({ page }) => {
 		await page.getByLabel('Street name').fill('דיזנגוף');
 		await page.getByLabel('Street name').press('Enter');
-		await openShare(page, 'Share');
-		await matchesPicture(page, 'share-fallback-english.png');
+		await shareMatchesPicture(page, 'Share', 'share-fallback-english.png');
 	});
 
 	test('first visit in English', async ({ page }) => {
