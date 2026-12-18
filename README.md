@@ -65,6 +65,7 @@ uv run python no_comments.py
 - **`main`**: a push to `main` updates the live site, https://geo-games.pages.dev.
 - **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job is skipped, the other checks still pass, and the run shows a "Not deployed" notice.
 - The address of each deploy is in the Deploy job's summary.
+- **Security policy**: the content security policy is the `csp` setting in `vite.config.ts`, which SvelteKit writes into the page as a `<meta>` tag; the frame policy is in `static/_headers`. Any new external host the page loads from must be added to `csp`, or the browser blocks it.
 
 ## How it is built
 
