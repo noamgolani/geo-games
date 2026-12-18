@@ -1,12 +1,15 @@
-import type { StreetFile } from './streets';
+import { consonantNames, guessKeys, hasLatin, secondCheck } from './english';
+import type { Street, StreetFile } from './streets';
 
 export type Progress = { named: number[]; ended: boolean };
 
-export type Matcher = {
+export type Names = {
 	full: Map<string, number[]>;
 	partial: Map<string, { codes: number[]; names: Set<string> }>;
 	elsewhere: Map<string, Set<string>>;
 };
+
+export type Matcher = { hebrew: Names; english: () => Names; streets: Street[] };
 
 export type GuessResult = { progress: Progress; matched: number[]; added: number[] };
 
@@ -123,19 +126,23 @@ const hebrew = (text: string) => {
 const withCode = (codes: number[], code: number): number[] =>
 	codes.includes(code) ? codes : [...codes, code];
 
+const leadOf = (must: string[]): string => {
+	const [first = '', second = first] = must;
+	return generic.has(first) ? second : first;
+};
+
 export const addName = (
-	lookup: Matcher,
+	lookup: Names,
 	code: number,
 	scored: boolean,
 	words: string[],
-	optional: string[]
+	optional: string[],
+	name = key(words)
 ) => {
 	const required = words.filter((word) => !optional.includes(word));
 	const must = required.length > 0 ? required : words;
 	const may = required.length > 0 ? optional : [];
-	const [first = '', second = first] = must;
-	const lead = generic.has(first) ? second : first;
-	const name = key(words);
+	const lead = leadOf(must);
 	for (const fullKey of [...subsets(may).map((some) => key([...must, ...some])), words.join('')])
 		lookup.full.set(fullKey, withCode(lookup.full.get(fullKey) ?? [], code));
 	if (!scored) return;
@@ -154,32 +161,72 @@ export const addName = (
 			lookup.elsewhere.set(word, (lookup.elsewhere.get(word) ?? new Set()).add(name));
 };
 
-export const namedBy = (lookup: Matcher, words: string[]): number[] => {
-	const guessKey = key(words);
+const partNamedBy = (lookup: Names, guessKey: string, guarded: boolean): number[] => {
 	const partial = lookup.partial.get(guessKey);
+	const known = partial !== undefined && guessKey.replaceAll(' ', '').length >= shortest;
 	const allowed =
-		partial !== undefined &&
-		partial.names.size <= crowd &&
-		guessKey.replaceAll(' ', '').length >= shortest &&
-		(guessKey.includes(' ') || (lookup.elsewhere.get(guessKey)?.size ?? 0) < givenName);
-	return lookup.full.get(guessKey) ?? (allowed ? partial.codes : []);
+		known &&
+		(!guarded ||
+			(partial.names.size <= crowd &&
+				(guessKey.includes(' ') || (lookup.elsewhere.get(guessKey)?.size ?? 0) < givenName)));
+	return allowed ? partial.codes : [];
 };
+
+export const namedBy = (lookup: Names, words: string[]): number[] =>
+	lookup.full.get(key(words)) ?? partNamedBy(lookup, key(words), true);
 
 const longestSaved = 100_000;
 
 export const newProgress = (): Progress => ({ named: [], ended: false });
 
-export const matcher = (file: StreetFile): Matcher => {
-	const lookup: Matcher = { full: new Map(), partial: new Map(), elsewhere: new Map() };
+const noNames = (): Names => ({ full: new Map(), partial: new Map(), elsewhere: new Map() });
+
+const leadOfName = (words: string[], optional: string[]): string =>
+	leadOf(words.filter((word) => !optional.includes(word)));
+
+const englishNamesOf = (file: StreetFile): Names => {
+	const lookup = noNames();
 	for (const street of file.streets) {
 		const { words, optional } = hebrew(street.he);
-		addName(lookup, street.code, !street.unscored, words, optional);
+		const names = consonantNames(street, leadOfName(words, optional), optional);
+		for (const name of names.hebrew)
+			addName(lookup, street.code, !street.unscored, name.words, name.optional, street.he);
+		for (const name of names.other) addName(lookup, street.code, false, name, [], street.he);
 	}
 	return lookup;
 };
 
+export const matcher = (file: StreetFile): Matcher => {
+	const lookup = noNames();
+	let built: Names | undefined;
+	for (const street of file.streets) {
+		const { words, optional } = hebrew(street.he);
+		addName(lookup, street.code, !street.unscored, words, [...optional, String(street.code)]);
+	}
+	return { hebrew: lookup, english: () => (built ??= englishNamesOf(file)), streets: file.streets };
+};
+
+const namedByLead = (lookup: Matcher, street: Street): boolean => {
+	const { words, optional } = hebrew(street.he);
+	return partNamedBy(lookup.hebrew, leadOfName(words, optional), true).includes(street.code);
+};
+
+const english = (lookup: Matcher, text: string): number[] => {
+	const guessKey = key(guessKeys(text));
+	const streets = (codes: number[]) =>
+		lookup.streets.filter((street) => codes.includes(street.code));
+	const part = streets(partNamedBy(lookup.english(), guessKey, false));
+	return secondCheck(
+		text,
+		streets(lookup.english().full.get(guessKey) ?? []),
+		guessKey.includes(' ') ? part : part.filter((street) => namedByLead(lookup, street))
+	).map((street) => street.code);
+};
+
 export const guess = (lookup: Matcher, progress: Progress, text: string): GuessResult => {
-	const matched = [...namedBy(lookup, withoutTypes(clean(text)))];
+	const matched = hasLatin(text)
+		? english(lookup, text)
+		: [...namedBy(lookup.hebrew, withoutTypes(clean(text)))];
 	if (progress.ended) return { progress, matched, added: [] };
 	const added = matched.filter((code) => !progress.named.includes(code));
 	return { progress: { named: [...progress.named, ...added], ended: false }, matched, added };

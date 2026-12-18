@@ -67,7 +67,8 @@ export const en: typeof he = {
 	data_credit: 'Data: Tel Aviv-Yafo Municipality',
 	reveal: 'Show all streets',
 	reveal_question: 'Show all streets?',
-	reveal_body: (named: number) => `This ends your game at ${enCount.format(named)} streets.`,
+	reveal_body: (named: number) =>
+		`This ends your game at ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'}.`,
 	reveal_yes: 'Show and end',
 	start_over: 'Start over',
 	start_over_question: 'Start over?',
