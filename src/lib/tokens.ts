@@ -8,13 +8,16 @@ const read = (style: Declarations, name: string) => {
 	return value;
 };
 
-const byZoom = (style: Declarations, name: string): ExpressionSpecification => [
+const byZoom = (style: Declarations, name: string, scale = 1): ExpressionSpecification => [
 	'interpolate',
 	['exponential', 1.5],
 	['zoom'],
 	...read(style, name)
 		.split(',')
-		.flatMap((stop) => stop.trim().split(/\s+/u).map(Number))
+		.flatMap((stop) => {
+			const [zoom = 0, width = 0] = stop.trim().split(/\s+/u).map(Number);
+			return [zoom, width * scale];
+		})
 ];
 
 export const mapTokens = (style: Declarations) => ({
@@ -22,5 +25,8 @@ export const mapTokens = (style: Declarations) => ({
 	unnamed: read(style, 'street-unnamed'),
 	named: read(style, 'street-named'),
 	unnamedWidth: byZoom(style, 'street-unnamed-width'),
-	namedWidth: byZoom(style, 'street-named-width')
+	namedWidth: byZoom(style, 'street-named-width'),
+	flashWidth: byZoom(style, 'street-named-width', 1.7)
 });
+
+export type MapTokens = ReturnType<typeof mapTokens>;
