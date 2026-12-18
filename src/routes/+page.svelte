@@ -1,8 +1,16 @@
 <script lang="ts">
 	import '#lib/tokens.css';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { asset } from '$app/paths';
-	import { guess, loadProgress, matcher, newProgress, saveProgress, score } from '#lib/engine.ts';
+	import {
+		guess,
+		loadProgress,
+		matcher,
+		newProgress,
+		reveal,
+		saveProgress,
+		score
+	} from '#lib/engine.ts';
 	import { remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import { en, he } from '#lib/strings.ts';
@@ -13,11 +21,14 @@
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
 	let text = $state('');
-	let said: '' | 'found' | 'again' | 'missed' = $state('');
+	let said: '' | 'found' | 'again' | 'missed' | 'over' = $state('');
 	let found: Street[] = $state.raw([]);
 	let focus: number[] = $state.raw([]);
 	let box: HTMLInputElement | undefined = $state();
 	const lookup = $derived(file && matcher(file));
+	let revealQuestion: HTMLDialogElement | undefined = $state.raw();
+	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
+	let endedLine: HTMLElement | undefined = $state.raw();
 
 	const tally = $derived(file && score(file, progress));
 
@@ -74,8 +85,23 @@
 		progress = result.progress;
 		if (result.added.length > 0) save();
 		found = file.streets.filter((street) => result.matched.includes(street.code));
-		said = result.added.length === 0 ? 'again' : 'found';
-		focus = result.matched;
+		said = progress.ended ? 'over' : result.added.length === 0 ? 'again' : 'found';
+		if (!progress.ended) focus = result.matched;
+	};
+
+	const revealAll = async () => {
+		revealQuestion?.close();
+		progress = reveal(progress);
+		save();
+		await tick();
+		endedLine?.focus();
+	};
+
+	const startOver = () => {
+		startOverQuestion?.close();
+		progress = newProgress();
+		said = '';
+		save();
 	};
 
 	const dismiss = () => {
@@ -119,6 +145,8 @@
 		<p aria-live="polite">
 			{#if said === 'missed'}
 				<Text of={(s) => s.missed} />
+			{:else if said === 'over'}
+				<Text of={(s) => s.over} />
 			{:else if said === 'again'}
 				<Text of={(s) => s.again} /><bdi>{found[0].he}</bdi>
 			{:else if said === 'found'}
@@ -143,11 +171,54 @@
 			<Text of={(s) => s.how_to_play_dismiss} />
 		</button>
 	</aside>
-	{#if file}
-		<StreetMap {file} named={progress.named} {focus} />
+	{#if progress.ended}
+		<p class="ended" tabindex="-1" bind:this={endedLine}><Text of={(s) => s.ended} /></p>
 	{/if}
+	{#if file}
+		<StreetMap {file} named={progress.named} {focus} ended={progress.ended} />
+	{/if}
+	<div class="actions">
+		{#if !progress.ended}
+			<button type="button" disabled={!file} onclick={() => revealQuestion?.showModal()}>
+				<Text of={(s) => s.reveal} />
+			</button>
+		{/if}
+		<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
+			<Text of={(s) => s.start_over} />
+		</button>
+	</div>
 	<small><Text of={(s) => s.data_credit} /></small>
 </main>
+
+<dialog bind:this={revealQuestion} aria-labelledby="reveal-title" aria-describedby="reveal-body">
+	<h2 id="reveal-title"><Text of={(s) => s.reveal_question} /></h2>
+	<p id="reveal-body"><Text of={(s) => s.reveal_body(tally?.named ?? 0)} /></p>
+	<div class="actions">
+		<button type="button" onclick={() => revealQuestion?.close()}>
+			<Text of={(s) => s.cancel} />
+		</button>
+		<button type="button" class="confirm" onclick={revealAll}>
+			<Text of={(s) => s.reveal_yes} />
+		</button>
+	</div>
+</dialog>
+
+<dialog
+	bind:this={startOverQuestion}
+	aria-labelledby="start-over-title"
+	aria-describedby="start-over-body"
+>
+	<h2 id="start-over-title"><Text of={(s) => s.start_over_question} /></h2>
+	<p id="start-over-body"><Text of={(s) => s.start_over_body} /></p>
+	<div class="actions">
+		<button type="button" onclick={() => startOverQuestion?.close()}>
+			<Text of={(s) => s.cancel} />
+		</button>
+		<button type="button" class="confirm" onclick={startOver}>
+			<Text of={(s) => s.start_over_yes} />
+		</button>
+	</div>
+</dialog>
 
 <style>
 	:global(body) {
@@ -277,6 +348,67 @@
 
 	.note p {
 		margin: 0;
+	}
+
+	.ended {
+		margin: 0;
+		padding: var(--space-3) var(--space-4) 0;
+		font: var(--type-ended);
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4) 0;
+	}
+
+	.confirm {
+		background: var(--danger);
+		color: var(--sheet);
+		border-color: var(--danger);
+	}
+
+	dialog {
+		max-inline-size: min(24rem, 100vw - 2rem);
+		padding: var(--space-5) var(--space-4);
+		background: var(--sheet);
+		color: var(--ink);
+		border: var(--border-rule);
+		border-radius: var(--radius);
+	}
+
+	dialog::backdrop {
+		background: var(--scrim);
+	}
+
+	dialog p {
+		font: var(--type-body);
+	}
+
+	dialog[open] {
+		animation: appear var(--duration-dialog) var(--ease);
+	}
+
+	dialog .actions {
+		padding: 0;
+	}
+
+	h2 {
+		margin-block-start: 0;
+		font: var(--type-dialog-title);
+	}
+
+	@keyframes appear {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		dialog[open] {
+			animation: none;
+		}
 	}
 
 	small {

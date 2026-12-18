@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const guessStreet = async (page: Page, name: string) => {
-	await page.getByLabel('שם רחוב').fill(name);
-	await page.getByLabel('שם רחוב').press('Enter');
+	await page.getByRole('textbox').fill(name);
+	await page.getByRole('textbox').press('Enter');
 };
 
 const matchesPicture = async (page: Page, name: string) => {
@@ -52,6 +52,28 @@ test('named streets with their names on the map', async ({ page }) => {
 	await matchesPicture(page, 'street-names.png');
 });
 
+test('asking before showing all streets', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await matchesPicture(page, 'reveal-question.png');
+});
+
+test('asking before starting over', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await matchesPicture(page, 'start-over-question.png');
+});
+
+test('after showing all streets', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+	await page.getByRole('button', { name: 'להציג ולסיים' }).click();
+	await expect(page.locator('p.ended')).toBeFocused();
+	await matchesPicture(page, 'ended.png');
+});
+
 test('after the how to play note is dismissed', async ({ page }) => {
 	await page.getByRole('button', { name: 'הבנתי' }).click();
 	await expect(page.getByRole('button', { name: 'הבנתי' })).toBeHidden();
@@ -64,5 +86,27 @@ test.describe('an English browser', () => {
 	test('first visit in English', async ({ page }) => {
 		await expect(page.getByRole('heading')).toHaveText('Tel Aviv by heart');
 		await matchesPicture(page, 'first-visit-english.png');
+	});
+
+	test('asking before showing all streets in English', async ({ page }) => {
+		await guessStreet(page, 'דיזנגוף');
+		await page.getByRole('button', { name: 'Show all streets' }).click();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await matchesPicture(page, 'reveal-question-english.png');
+	});
+
+	test('asking before starting over in English', async ({ page }) => {
+		await guessStreet(page, 'דיזנגוף');
+		await page.getByRole('button', { name: 'Start over' }).click();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await matchesPicture(page, 'start-over-question-english.png');
+	});
+
+	test('after showing all streets in English', async ({ page }) => {
+		await guessStreet(page, 'דיזנגוף');
+		await page.getByRole('button', { name: 'Show all streets' }).click();
+		await page.getByRole('button', { name: 'Show and end' }).click();
+		await expect(page.locator('p.ended')).toBeFocused();
+		await matchesPicture(page, 'ended-english.png');
 	});
 });
