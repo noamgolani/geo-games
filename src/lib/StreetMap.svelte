@@ -55,7 +55,7 @@
 
 	const limit = (target: Map, city: Box, tokens: MapTokens) => {
 		const { clientWidth, clientHeight } = target.getContainer();
-		const view = limits(city, tokens.panMarginKm, padding, clientWidth, clientHeight);
+		const view = limits(city, padding, clientWidth, clientHeight);
 		if (view) target.setMinZoom(view.minZoom).setMaxBounds(view.maxBounds);
 	};
 
@@ -66,16 +66,17 @@
 	const style = (tokens: MapTokens): StyleSpecification => ({
 		version: 8,
 		sources: {
-			streets: { type: 'geojson', data: lines(file.streets) },
-			named: { type: 'geojson', data: lines([]) },
-			pen: { type: 'geojson', data: lines([]), lineMetrics: true },
+			streets: { type: 'geojson', data: lines(file.streets), maxzoom: tokens.maxZoom },
+			named: { type: 'geojson', data: lines([]), maxzoom: tokens.maxZoom },
+			pen: { type: 'geojson', data: lines([]), lineMetrics: true, maxzoom: tokens.maxZoom },
 			land: {
 				type: 'geojson',
-				data: { type: 'Feature', properties: {}, geometry: land([]).land }
+				data: { type: 'Feature', properties: {}, geometry: land([]).land },
+				maxzoom: tokens.maxZoom
 			},
-			water: { type: 'geojson', data: nothing },
-			city: { type: 'geojson', data: nothing },
-			coast: { type: 'geojson', data: nothing },
+			water: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+			city: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+			coast: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
 			marks: { type: 'geojson', data: nothing }
 		},
 		'font-faces': labelFonts,
@@ -237,6 +238,7 @@
 	$effect(() => {
 		if (!map || !inked || focus.length === 0) return;
 		const target = map;
+		target.resize();
 		const tokens = inked;
 		const codes = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));

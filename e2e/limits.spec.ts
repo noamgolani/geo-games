@@ -1,9 +1,24 @@
+import { readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
+import type { StreetFile } from '../src/lib/streets.ts';
 import { camera, dragBy, expectInside, settled, zoomAllTheWay } from './map';
 
-const city = [34.742_79, 32.029_33, 34.848_47, 32.144_52];
-const cityCentre = [(city[0] + city[2]) / 2, (city[1] + city[3]) / 2];
-const holtzberg = [34.743_97, 32.029_33, 34.749_91, 32.032_77];
+const file: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+
+const extent = (lines: [number, number][][]) => {
+	const box = [Infinity, Infinity, -Infinity, -Infinity];
+	for (const line of lines)
+		for (const [lng, lat] of line) {
+			box[0] = Math.min(box[0], lng);
+			box[1] = Math.min(box[1], lat);
+			box[2] = Math.max(box[2], lng);
+			box[3] = Math.max(box[3], lat);
+		}
+	return box;
+};
+
+const city = extent(file.streets.flatMap((street) => street.lines));
+const holtzberg = extent(file.streets.find((street) => street.code === 3823)?.lines ?? []);
 
 const phone = devices['Pixel 7'].deviceScaleFactor;
 
@@ -16,7 +31,7 @@ const screens = [
 for (const [name, width, height, deviceScaleFactor] of screens) {
 	test.describe(() => {
 		test.use({ deviceScaleFactor });
-		test(`in a ${name} the player cannot zoom out past the whole city or pan it off the screen`, async ({
+		test(`in a ${name} the player cannot zoom out past the whole city, and panning keeps the whole city on screen at the minimum zoom and the view inside the opening view when zoomed in`, async ({
 			page
 		}) => {
 			test.slow();
@@ -26,11 +41,15 @@ for (const [name, width, height, deviceScaleFactor] of screens) {
 			const out = await zoomAllTheWay(page, 'out');
 			expectInside(city, out.view);
 			const panned = await dragBy(page, 0.4);
-			expectInside(panned.view, panned.limit);
-			expectInside([...cityCentre, ...cityCentre], panned.view);
+			expectInside(city, panned.view);
 			const back = await dragBy(page, -0.45);
-			expectInside(back.view, back.limit);
-			expectInside([...cityCentre, ...cityCentre], back.view);
+			expectInside(city, back.view);
+			await page.mouse.wheel(0, -500);
+			await settled(page);
+			const zoomedIn = await dragBy(page, 0.45);
+			expect(zoomedIn.zoom).toBeGreaterThan(out.zoom);
+			expectInside(zoomedIn.view, zoomedIn.limit);
+			expectInside(zoomedIn.limit, out.view);
 		});
 	});
 }

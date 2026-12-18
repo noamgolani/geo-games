@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { byZoom, cubicBezier, inkLayers, penWidths } from './ink';
+import { byZoom, cubicBezier, inkLayers, lines, penWidths } from './ink';
+import type { Street } from './streets';
 import { mapTokens } from './tokens';
 
 const declared = new Map(
@@ -47,4 +48,73 @@ test('only named streets carry labels; the other symbols are the landmark marks'
 		['labels', 'named'],
 		['marks', 'marks']
 	]);
+});
+
+const piece = (east: number, north: number): [number, number][] => [
+	[34.78, 32.08],
+	[34.78 + east, 32.08 + north]
+];
+
+const street = (pieces: [number, number][][]) =>
+	({ code: 1, he: 'המדינה', en: [], type: 'street', km: 1, lines: pieces }) satisfies Street;
+
+test('a short street in pieces carries its name once, on its longest piece on the ground', () => {
+	const across = piece(0.001, 0);
+	const along = piece(0, 0.0009);
+	const stub = piece(0.0001, 0);
+	expect(lines([street([across, along, stub])], true)).toEqual({
+		type: 'FeatureCollection',
+		features: [
+			{
+				type: 'Feature',
+				id: 1,
+				properties: { unscored: false, he: 'המדינה' },
+				geometry: { type: 'MultiLineString', coordinates: [along] }
+			},
+			{
+				type: 'Feature',
+				id: 1,
+				properties: { unscored: false },
+				geometry: { type: 'MultiLineString', coordinates: [across, stub] }
+			}
+		]
+	});
+});
+
+test('every piece of a street at least half a kilometre long carries its name', () => {
+	const long = piece(0, 0.02);
+	const half = piece(0, 0.0046);
+	const short = piece(0, 0.0044);
+	expect(lines([street([short, long, half])], true)).toEqual({
+		type: 'FeatureCollection',
+		features: [
+			{
+				type: 'Feature',
+				id: 1,
+				properties: { unscored: false, he: 'המדינה' },
+				geometry: { type: 'MultiLineString', coordinates: [long, half] }
+			},
+			{
+				type: 'Feature',
+				id: 1,
+				properties: { unscored: false },
+				geometry: { type: 'MultiLineString', coordinates: [short] }
+			}
+		]
+	});
+});
+
+test('a street that is not named carries no name, and all its pieces are one feature', () => {
+	const pieces = [piece(0, 0.02), piece(0, 0.0001)];
+	expect(lines([street(pieces)])).toEqual({
+		type: 'FeatureCollection',
+		features: [
+			{
+				type: 'Feature',
+				id: 1,
+				properties: { unscored: false },
+				geometry: { type: 'MultiLineString', coordinates: pieces }
+			}
+		]
+	});
 });
