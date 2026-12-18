@@ -17,6 +17,8 @@
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
 		if (!file) return;
+		const until = performance.now() + 150;
+		while (performance.now() < until) Math.random();
 		const result = guess(file, progress, text);
 		if (result.matched.length === 0) return;
 		progress = result.progress;
