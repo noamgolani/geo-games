@@ -117,6 +117,21 @@ test('the data credit shows and the visit is not counted off the live site', asy
 	expect(await context.cookies()).toEqual([]);
 });
 
+test('the map works and names streets when the place files are missing', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.route('**/places.json', (route) => route.fulfill({ status: 404 }));
+	await page.route('**/landmarks.json', (route) => route.fulfill({ status: 404 }));
+	await page.goto('/');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).not.toHaveClass(/sea/u);
+	const box = page.getByLabel('שם רחוב');
+	await box.fill('דיזנגוף');
+	await box.press('Enter');
+	await expect(page.getByRole('status').first()).toContainText('1 מתוך');
+	expect(errors).toEqual([]);
+});
+
 const ended = 'המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם';
 const oneStreet = '3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות';
 const twoStreets = '4.8 ק״מ, 0.6% מהעיר, 2 מתוך 2,474 רחובות';
