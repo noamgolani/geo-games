@@ -16,11 +16,13 @@ export const camera = (page: Page) =>
 	});
 
 export const settled = async (page: Page) => {
-	await expect(async () => {
-		const before = await camera(page);
-		await page.waitForTimeout(300);
-		expect(await camera(page)).toEqual(before);
-	}).toPass();
+	await page.evaluate(async () => {
+		await Promise.all([...document.fonts].map((face) => face.load()));
+		await new Promise<void>((resolve) => {
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+		});
+	});
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 	return camera(page);
 };
 
