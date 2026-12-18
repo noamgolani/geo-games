@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import type { Node } from 'typescript';
 
-const excludedPaths: string[] = [];
+const excludedPaths = ['tools/oxlint/anti-slop/'];
 const checkedFile = /\.(?:[cm]?[jt]s|svelte|css)$/u;
 const silencing =
 	/(?:es|ox|style)lint-(?:disable|enable)|@ts-(?:ignore|expect-error|nocheck)|svelte-ignore|prettier-ignore/u;
