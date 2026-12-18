@@ -3,7 +3,7 @@ import unicodedata
 from pathlib import Path
 
 from pyproj import Transformer
-from shapely import LineString
+from shapely import LineString, MultiLineString, get_parts, line_merge
 
 RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
@@ -40,6 +40,7 @@ def to_wgs84(line: LineString) -> list[list[float]]:
 
 def clean(raw: dict) -> dict:
     streets = {}
+    segments = {}
     seen = set()
     for feature in raw["features"]:
         attributes = feature["attributes"]
@@ -66,10 +67,12 @@ def clean(raw: dict) -> dict:
             seen.add(key)
             line = LineString(path)
             street["km"] += line.length / 1000
-            street["lines"].append(to_wgs84(line))
+            segments.setdefault(code, []).append(line)
     ordered = [streets[code] for code in sorted(streets)]
     for street in ordered:
         street["km"] = round(street["km"], 3)
+        joined = line_merge(MultiLineString(segments[street["code"]]))
+        street["lines"] = [to_wgs84(line) for line in get_parts(joined)]
     return {
         "totalKm": round(sum(street["km"] for street in ordered), 3),
         "streetCount": len(ordered),
