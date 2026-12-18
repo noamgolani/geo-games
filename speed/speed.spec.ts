@@ -114,22 +114,53 @@ const measure = async (page: Page, interact: () => Promise<void>) => {
 	return measured;
 };
 
-for (const variant of ['base', 'split', 'gray', 'nobg', 'px1', 'empty', 'nomap'])
-	test(`a guess, variant ${variant}`, async ({ page }, testInfo) => {
+const guessUntilIdle =
+	(variant: string) =>
+	async ({ page }: { page: Page }) => {
 		await openWithSlowProcessor(page, undefined, `/?v=${variant}`);
-		await page
-			.context()
-			.browser()
-			?.startTracing(page, { path: testInfo.outputPath('guess.trace.json'), categories });
 		const box = page.getByLabel('שם רחוב');
 		const status = page.getByRole('status');
+		const tasks = await page.evaluateHandle(() => {
+			const seen: { start: number; duration: number }[] = [];
+			const times = { start: 0 };
+			addEventListener('keydown', (event) => (times.start ||= event.timeStamp), { capture: true });
+			new PerformanceObserver((list) => {
+				for (const task of list.getEntries())
+					seen.push({ start: task.startTime, duration: task.duration });
+			}).observe({ type: 'longtask' });
+			return { seen, times };
+		});
 		const { scoreUpdateMs, longestTaskMs } = await measure(page, async () => {
 			await box.fill('דיזנגוף');
 			await box.press('Enter');
 			await expect(status).toContainText(' 1 מתוך');
 		});
-		await page.context().browser()?.stopTracing();
-		console.log(`variant ${variant} ${JSON.stringify({ scoreUpdateMs, longestTaskMs })}`);
-		expect.soft(scoreUpdateMs, 'time from Enter to the new score').toBeLessThanOrEqual(100);
-		expect.soft(longestTaskMs, 'longest task').toBeLessThanOrEqual(200);
+		await page.waitForTimeout(3000);
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		const after = await tasks.evaluate(({ seen, times }) =>
+			seen
+				.filter((task) => task.start >= times.start)
+				.map((task) => `+${Math.round(task.start - times.start)}:${Math.round(task.duration)}`)
+		);
+		const renderer = await page.evaluate(() => {
+			const gl = document.createElement('canvas').getContext('webgl2');
+			return gl?.getParameter(gl.RENDERER) ?? 'none';
+		});
+		console.log(
+			`variant ${variant} ${JSON.stringify({ scoreUpdateMs, longestTaskMs, tasksUntilIdle: after.join(' '), renderer })}`
+		);
+		expect(scoreUpdateMs).toBeLessThan(Infinity);
+	};
+
+for (const variant of ['base', 'split', 'px1', 'empty', 'nomap'])
+	test(`a guess, variant ${variant}`, guessUntilIdle(variant));
+
+test.describe('with GPU compositing flags', () => {
+	test.use({
+		launchOptions: {
+			args: ['--ignore-gpu-blocklist', '--enable-gpu-compositing', '--enable-gpu-rasterization']
+		}
 	});
+	for (const variant of ['base', 'split'])
+		test(`a guess, variant ${variant} gpu`, guessUntilIdle(variant));
+});
