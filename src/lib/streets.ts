@@ -5,6 +5,7 @@ export type Street = {
 	type: string;
 	km: number;
 	lines: [number, number][][];
+	unscored?: true;
 };
 
 export type StreetFile = {

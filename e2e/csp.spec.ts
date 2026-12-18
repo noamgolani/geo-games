@@ -1,0 +1,20 @@
+import { expect, test } from '@playwright/test';
+
+test('the page loads, draws the map and takes a guess with no console errors', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('console', (message) => {
+		if (message.type() === 'error') errors.push(message.text());
+	});
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto('/');
+	await expect(page.locator('meta[http-equiv="content-security-policy"]')).toHaveAttribute(
+		'content',
+		/default-src 'self'/u
+	);
+	await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible();
+	const box = page.getByLabel('שם רחוב');
+	await box.fill('דיזנגוף');
+	await box.press('Enter');
+	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	expect(errors).toEqual([]);
+});

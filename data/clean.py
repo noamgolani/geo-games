@@ -1,5 +1,7 @@
+import csv
 import json
 import math
+import re
 import unicodedata
 from pathlib import Path
 
@@ -8,12 +10,20 @@ from shapely import LineString, MultiLineString, get_parts, line_merge
 
 RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
+OVERRIDES = Path(__file__).parent / "english_overrides.csv"
 TOLERANCE_METRES = 2
 PAIR_METRES = 20
 PAIR_DEGREES = 10
 STEP_METRES = 5
 DECIMALS = 5
 UNUSABLE_NAMES = {"", "*", "0"}
+LATIN = re.compile("[A-Za-z]")
+SCORING = {
+    "one_road": {"נתיבי איילון": [2226, 2227]},
+    "unscored_types": ["גשר", "כביש ש"],
+    "unscored_codes": [],
+    "scored_codes": [],
+}
 MARKS = str.maketrans(
     {
         "\u05f3": "'",
@@ -35,6 +45,11 @@ TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
 
 def clean_name(name: str | None) -> str:
     return " ".join(unicodedata.normalize("NFKC", name or "").translate(MARKS).split())
+
+
+def read_overrides(path: Path) -> dict[int, str]:
+    with path.open(encoding="utf-8", newline="") as file:
+        return {int(row["code"]): row["en"] for row in csv.DictReader(file)}
 
 
 def to_wgs84(line: LineString) -> list[list[float]]:
@@ -68,7 +83,21 @@ def counted_metres(line: LineString, street_lines: list[LineString]) -> float:
     return line.length * (1 - paired / steps / 2)
 
 
-def clean(raw: dict) -> dict:
+def add_english(streets: dict, overrides: dict[int, str]) -> None:
+    for code, en in overrides.items():
+        if code in streets:
+            streets[code]["en"].append(clean_name(en))
+        else:
+            print(f"Override for a street code that does not exist: {code} {en}")
+    for code in sorted(streets):
+        street = streets[code]
+        if not street["he"].isdigit() and not any(LATIN.search(en) for en in street["en"]):
+            print(f"No English name: {code} {street['he']}")
+
+
+def clean(raw: dict, overrides: dict[int, str], scoring: dict) -> dict:
+    kept = {code: codes[0] for codes in scoring["one_road"].values() for code in codes}
+    road_names = {codes[0]: he for he, codes in scoring["one_road"].items()}
     streets = {}
     segments = {}
     seen = set()
@@ -77,40 +106,52 @@ def clean(raw: dict) -> dict:
         he = clean_name(attributes["t_rechov"])
         if he in UNUSABLE_NAMES:
             continue
-        code = attributes["k_rechov"]
+        source = attributes["k_rechov"]
+        code = kept.get(source, source)
         en = clean_name(attributes["shem_angli"])
         street = streets.setdefault(
             code,
             {
                 "code": code,
-                "he": he,
-                "en": [en] if en else [],
+                "he": road_names.get(code, he),
+                "en": [],
                 "type": clean_name(attributes["t_sug"]),
                 "km": 0,
                 "lines": [],
             },
         )
+        if en and en not in street["en"]:
+            street["en"].append(en)
         for path in feature["geometry"]["paths"]:
-            key = (code, json.dumps(path))
+            key = (source, json.dumps(path))
             if key in seen:
                 continue
             seen.add(key)
-            segments.setdefault(code, []).append(LineString(path))
+            segments.setdefault(code, {}).setdefault(source, []).append(LineString(path))
+    add_english(streets, overrides)
     ordered = [streets[code] for code in sorted(streets)]
     for street in ordered:
-        lines = segments[street["code"]]
-        street["km"] = round(sum(counted_metres(line, lines) for line in lines) / 1000, 3)
-        joined = line_merge(MultiLineString(lines))
+        groups = segments[street["code"]].values()
+        metres = sum(counted_metres(line, lines) for lines in groups for line in lines)
+        street["km"] = round(metres / len(groups) / 1000, 3)
+        joined = line_merge(MultiLineString([line for lines in groups for line in lines]))
         street["lines"] = [to_wgs84(line) for line in get_parts(joined)]
+        unscored = street["type"] in scoring["unscored_types"]
+        unscored = unscored or street["code"] in scoring["unscored_codes"]
+        if unscored and street["code"] not in scoring["scored_codes"]:
+            street["unscored"] = True
+    scored = [street for street in ordered if "unscored" not in street]
     return {
-        "totalKm": round(sum(street["km"] for street in ordered), 3),
-        "streetCount": len(ordered),
+        "totalKm": round(sum(street["km"] for street in scored), 3),
+        "streetCount": len(scored),
         "streets": ordered,
     }
 
 
 if __name__ == "__main__":
-    street_file = clean(json.loads(RAW.read_text(encoding="utf-8")))
+    street_file = clean(
+        json.loads(RAW.read_text(encoding="utf-8")), read_overrides(OVERRIDES), SCORING
+    )
     OUT.write_text(
         json.dumps(street_file, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
