@@ -30,8 +30,8 @@ A pull request that changes pictures costs one retake and one full run when done
 `npm run test:speed` fails when:
 
 - Lighthouse, at phone settings, scores accessibility or best practices below 95, or largest contentful paint is above 2.5 s;
-- with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or over 360 ms of script time;
-- a reveal takes over 350 ms of script time, or a language switch over 150 ms.
+- with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or over 330 ms of script time;
+- a reveal takes over 250 ms of script time, or a language switch over 190 ms.
 
 The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`.
 
