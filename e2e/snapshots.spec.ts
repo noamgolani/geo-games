@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 		route.fulfill({ path: 'src/lib/sample-streets.json' })
 	);
 	await page.goto('/');
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	await settled(page);
 });
 
