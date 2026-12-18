@@ -53,6 +53,14 @@ uv run ruff check
 - **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint and stylelint on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
 - **Custom lint rules**: our own oxlint rules live in `tools/oxlint/local/`, each with a test next to it. The first one, `no-dollar-lib`, rejects imports from `$lib` in favour of `#lib/…`.
 
+## How changes are deployed
+
+- **Deploy job**: the Deploy job in `.github/workflows/checks.yml` publishes the site to the Cloudflare Pages project `geo-games`, and runs only after Lint, Unit tests and End-to-end have all passed. It uploads the `build/` folder that End-to-end built and tested, with wrangler, and creates the Pages project on its first run.
+- **Pull request**: each pull request gets its own preview address. The job posts it in one comment on the pull request and updates that comment on each push.
+- **`main`**: a push to `main` updates the live site.
+- **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job is skipped, the other checks still pass, and the run shows a "Not deployed" notice.
+- The address of each deploy is in the Deploy job's summary.
+
 ## How it is built
 
 A static SvelteKit site in TypeScript, with no backend.
