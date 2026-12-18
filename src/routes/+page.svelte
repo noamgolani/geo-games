@@ -13,6 +13,7 @@
 		score
 	} from '#lib/engine.ts';
 	import { remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
+	import { hasLatin } from '#lib/english.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import { en, he } from '#lib/strings.ts';
 	import type { Street, StreetFile } from '#lib/streets.ts';
@@ -62,7 +63,6 @@
 		progress = loadProgress(loaded, readSaved());
 		lookup = matcher(loaded);
 		file = loaded;
-		(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
 	});
 
 	const shake = () => {
@@ -133,8 +133,10 @@
 				id="guess"
 				bind:this={box}
 				bind:value={text}
-				oninput={() => {
+				oninput={(event) => {
 					if (said === 'missed') said = '';
+					if (hasLatin(event.currentTarget.value))
+						(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
 				}}
 				placeholder=" "
 				dir="auto"
