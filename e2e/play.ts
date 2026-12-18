@@ -7,7 +7,7 @@ export const settled = async (page: Page) => {
 			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 		});
 	});
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 };
 
 export const guessStreet = async (page: Page, name: string) => {

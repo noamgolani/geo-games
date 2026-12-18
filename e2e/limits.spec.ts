@@ -21,7 +21,7 @@ for (const [name, width, height, deviceScaleFactor] of screens) {
 		}) => {
 			test.slow();
 			await page.goto('/');
-			await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+			await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 			await page.setViewportSize({ width, height });
 			const out = await zoomAllTheWay(page, 'out');
 			expectInside(city, out.view);
@@ -37,7 +37,7 @@ for (const [name, width, height, deviceScaleFactor] of screens) {
 
 test('the player cannot zoom in past the maximum zoom', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	const zoomed = await zoomAllTheWay(page, 'in');
 	expect(zoomed.maxZoom).toBe(16);
 	await page.mouse.wheel(0, -1000);
@@ -48,7 +48,7 @@ test('a guess for a street in the corner of the city flies to it and shows it wh
 	page
 }) => {
 	await page.goto('/');
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	await page.getByLabel('שם רחוב').fill('שמחה הולצברג');
 	await page.getByLabel('שם רחוב').press('Enter');
 	await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(14);

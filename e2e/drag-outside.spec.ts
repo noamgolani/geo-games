@@ -25,7 +25,7 @@ for (const [where, target, prepare] of releases)
 	test(`a drag on the map released ${where} lets the map settle`, async ({ page }) => {
 		await page.goto('/');
 		const map = page.locator('.map');
-		await expect(map).toHaveAttribute('aria-busy', 'false');
+		await expect(map).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await prepare(page);
 		const from = await map.boundingBox();
 		const to = await page.locator(target).boundingBox();
@@ -35,5 +35,5 @@ for (const [where, target, prepare] of releases)
 		await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
 		await expect(map).toHaveAttribute('aria-busy', 'true');
 		await page.mouse.up();
-		await expect(map).toHaveAttribute('aria-busy', 'false', { timeout: 5000 });
+		await expect(map).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	});

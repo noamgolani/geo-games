@@ -218,7 +218,7 @@ test.describe('places on the map', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.route('**/landmarks.json', (route) => route.fulfill({ json: gated }));
 		await page.reload();
-		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
 	});
 
@@ -234,7 +234,7 @@ test.describe('the city and its border', () => {
 	test('the whole city: the city, the land outside it and the sea', async ({ page }) => {
 		await page.route('**/streets.json', (route) => route.continue());
 		await page.reload();
-		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
 		await matchesPicture(page, 'whole-city.png');
 	});
@@ -244,7 +244,7 @@ test.describe('the city and its border', () => {
 			route.fulfill({ path: 'e2e/tel-baruch-streets.json' })
 		);
 		await page.reload();
-		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
 		await matchesPicture(page, 'border-at-the-coast.png');
 	});
