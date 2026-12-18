@@ -247,5 +247,5 @@ test('switching language with a 4x slower processor', async ({ page }, testInfo)
 		await page.getByRole('button', { name: 'English' }).click();
 		await expect(page.getByLabel('Street name')).toBeVisible();
 	});
-	await verdict('Language switch, 4x slower processor', interaction(400, measured));
+	await verdict('Language switch, 4x slower processor', interaction(150, measured));
 });
