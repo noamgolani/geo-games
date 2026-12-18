@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: checks-${{ github.ref }}
@@ -118,6 +119,7 @@ jobs:
           filters: |
             data:
               - 'data/**'
+              - 'static/*.json'
 
   python:
     name: Data step
