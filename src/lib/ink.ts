@@ -47,8 +47,48 @@ export const drawnUpTo = (color: string, progress: number): ExpressionSpecificat
 
 const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
+const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
+	{ id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': tokens.paper } },
+	{
+		id: 'water',
+		type: 'line',
+		source: 'water',
+		paint: { 'line-color': tokens.water, 'line-width': 0.8 }
+	},
+	{
+		id: 'coast',
+		type: 'line',
+		source: 'coast',
+		layout: round,
+		paint: { 'line-color': tokens.coast, 'line-width': 1.1 }
+	}
+];
+
+const markLayers = (tokens: MapTokens): LayerSpecification[] => [
+	{
+		id: 'marks',
+		type: 'symbol',
+		source: 'marks',
+		layout: {
+			'icon-image': ['case', ['get', 'known'], 'mark-ink', 'mark-pencil'],
+			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 3.5 / 6, 14, 1],
+			'symbol-sort-key': ['case', ['get', 'first'], 0, 1],
+			'text-field': ['step', ['zoom'], '', 12.5, ['get', 'label']],
+			'text-font': ['Frank Ruhl Libre 500'],
+			'text-size': 13,
+			'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
+			'text-radial-offset': 0.8,
+			'text-optional': true
+		},
+		paint: {
+			'text-color': ['case', ['get', 'known'], tokens.named, tokens.inkMuted],
+			'text-halo-color': tokens.paper,
+			'text-halo-width': 2
+		}
+	}
+];
+
 const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
-	{ id: 'paper', type: 'background', paint: { 'background-color': tokens.paper } },
 	{
 		id: 'pencil',
 		type: 'line',
@@ -110,7 +150,12 @@ const penLayers = (tokens: MapTokens): LayerSpecification[] => [
 const along = (first: number, second: number, t: number) =>
 	3 * first * t * (1 - t) ** 2 + 3 * second * t ** 2 * (1 - t) + t ** 3;
 
-export const inkLayers = (tokens: MapTokens) => [...streetLayers(tokens), ...penLayers(tokens)];
+export const inkLayers = (tokens: MapTokens) => [
+	...placeLayers(tokens),
+	...streetLayers(tokens),
+	...penLayers(tokens),
+	...markLayers(tokens)
+];
 
 export const cubicBezier = (curve: string) => {
 	const [x1 = 0, y1 = 0, x2 = 1, y2 = 1] = curve.match(/-?[\d.]+/gu)?.map(Number) ?? [];

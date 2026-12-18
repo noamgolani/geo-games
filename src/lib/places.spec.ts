@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { coastline, land, type Landmark, marks } from './places';
+import type { StreetFile } from './streets';
+
+const landmarks: Landmark[] = JSON.parse(
+	readFileSync(new URL('../../static/landmarks.json', import.meta.url), 'utf8')
+);
+const streets: StreetFile = JSON.parse(
+	readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8')
+);
+
+test('the coastline is the sea outline without the straight edges of the clip box', () => {
+	const sea: [number, number][] = [
+		[0, 0],
+		[3, 0],
+		[4, 1],
+		[3.5, 2],
+		[4, 3],
+		[0, 3],
+		[0, 0]
+	];
+	expect(coastline(sea)).toEqual([
+		[4, 1],
+		[3.5, 2]
+	]);
+});
+
+test('the coast runs on past the clip box along its own direction, with the sea as a hole in the land', () => {
+	const shore = land([
+		[1, 0],
+		[1, 1],
+		[1, 2]
+	]);
+	expect(shore.coast).toEqual([
+		[1, -0.2],
+		[1, 0],
+		[1, 1],
+		[1, 2],
+		[1, 2.2]
+	]);
+	expect(shore.land.coordinates).toHaveLength(2);
+});
+
+test('with no coast the land is plain paper everywhere', () => {
+	expect(land([]).land.coordinates).toHaveLength(1);
+});
+
+test('a mark turns to ink once a street within 300 m is named', () => {
+	const bloomfield = landmarks.filter((landmark) => landmark.id === 'bloomfield');
+	expect(marks(bloomfield, new Set()).map((mark) => mark.properties.known)).toEqual([false]);
+	const near = new Set(bloomfield.flatMap((landmark) => landmark.near.slice(0, 1)));
+	expect(marks(bloomfield, near).map((mark) => mark.properties.known)).toEqual([true]);
+});
+
+test('Hostages Square is always a plain ink mark with its name', () => {
+	const square = marks(
+		landmarks.filter((landmark) => landmark.respectful),
+		new Set()
+	);
+	expect(square).toHaveLength(1);
+	expect(square[0]?.properties).toEqual({ known: true, label: 'כיכר החטופים', first: true });
+});
+
+test('a gated label waits until its square is named', () => {
+	const medina = landmarks.filter((landmark) => landmark.id === 'kikar-hamedina');
+	expect(marks(medina, new Set()).map((mark) => mark.properties.label)).toEqual(['']);
+	const gate = new Set(medina.flatMap((landmark) => landmark.labelGate));
+	expect(marks(medina, gate).map((mark) => mark.properties.label)).toEqual(['כיכר המדינה']);
+});
+
+test('no label shown before any guess contains a street name, except the word מגדל', () => {
+	const names = [...new Set(streets.streets.map((street) => street.he))];
+	const shown = marks(landmarks, new Set()).map((mark) => mark.properties.label);
+	const shared = shown.flatMap((label) =>
+		names.filter((name) => ` ${label} `.includes(` ${name} `)).map((name) => `${label}: ${name}`)
+	);
+	expect(shared).toEqual(['מגדל השעון: מגדל', 'מגדל שלום: מגדל']);
+});

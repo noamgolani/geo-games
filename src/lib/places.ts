@@ -19,3 +19,78 @@ export type PlaceFile = {
 			| { type: 'MultiPolygon'; coordinates: [number, number][][][] };
 	}[];
 };
+
+type Point = [number, number];
+
+const edge = 1e-6;
+
+export const coastline = (sea: Point[]) => {
+	const longitudes = sea.map(([longitude]) => longitude);
+	const latitudes = sea.map(([, latitude]) => latitude);
+	const west = Math.min(...longitudes);
+	const south = Math.min(...latitudes);
+	const north = Math.max(...latitudes);
+	const onClipBox = ([longitude, latitude]: Point) =>
+		longitude <= west + edge || latitude <= south + edge || latitude >= north - edge;
+	const open = sea.slice(0, -1);
+	const start = Math.max(
+		0,
+		open.findIndex((point) => onClipBox(point))
+	);
+	return [...open.slice(start), ...open.slice(0, start)].filter((point) => !onClipBox(point));
+};
+
+const world: Point[] = [
+	[-180, -85],
+	[180, -85],
+	[180, 85],
+	[-180, 85],
+	[-180, -85]
+];
+
+const reach = 0.2;
+
+const beyond = ([fromLongitude, fromLatitude]: Point, [longitude, latitude]: Point): Point => {
+	const length = Math.hypot(longitude - fromLongitude, latitude - fromLatitude) || 1;
+	return [
+		longitude + ((longitude - fromLongitude) / length) * reach,
+		latitude + ((latitude - fromLatitude) / length) * reach
+	];
+};
+
+const area = (ring: Point[]) =>
+	ring
+		.slice(1)
+		.reduce(
+			(sum, [longitude, latitude], index) =>
+				sum + ((ring[index]?.[0] ?? 0) - longitude) * ((ring[index]?.[1] ?? 0) + latitude),
+			0
+		);
+
+export const land = (coast: Point[]) => {
+	const first = coast.at(0);
+	const last = coast.at(-1);
+	if (!first || !last || coast.length < 2)
+		return { coast, land: { type: 'Polygon' as const, coordinates: [world] } };
+	const step = Math.max(1, Math.floor(coast.length / 20));
+	const head = beyond(coast[step] ?? last, first);
+	const tail = beyond(coast.at(-1 - step) ?? first, last);
+	const shore = [head, ...coast, tail];
+	const sea: Point[] = [...shore, [-180, tail[1]], [-180, head[1]], head];
+	const hole = Math.sign(area(sea)) === Math.sign(area(world)) ? sea.toReversed() : sea;
+	return { coast: shore, land: { type: 'Polygon' as const, coordinates: [world, hole] } };
+};
+
+export const marks = (landmarks: Landmark[], named: Set<number>) =>
+	landmarks.map((landmark) => ({
+		type: 'Feature' as const,
+		properties: {
+			known: landmark.respectful || landmark.near.some((code) => named.has(code)),
+			label:
+				landmark.labelGate.length === 0 || landmark.labelGate.some((code) => named.has(code))
+					? landmark.he
+					: '',
+			first: landmark.respectful
+		},
+		geometry: { type: 'Point' as const, coordinates: [landmark.lon, landmark.lat] }
+	}));
