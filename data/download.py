@@ -41,4 +41,6 @@ def download() -> dict:
 
 
 if __name__ == "__main__":
-    RAW.write_text(json.dumps(download(), ensure_ascii=False, separators=(",", ":")))
+    RAW.write_text(
+        json.dumps(download(), ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )

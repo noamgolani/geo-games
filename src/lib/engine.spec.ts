@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import sample from '../../static/streets.json';
+import sample from './sample-streets.json';
 import { guess, newProgress } from './engine';
 import type { StreetFile } from './streets';
 
