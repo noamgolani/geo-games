@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { dragBy, zoomAllTheWay } from './map';
 
 const guessStreet = async (page: Page, name: string) => {
 	await page.getByRole('textbox').fill(name);
@@ -70,6 +71,24 @@ test('after the how to play note is dismissed', async ({ page }) => {
 	await page.getByRole('button', { name: 'הבנתי' }).click();
 	await expect(page.getByRole('button', { name: 'הבנתי' })).toBeHidden();
 	await matchesPicture(page, 'note-dismissed.png');
+});
+
+const atMinimumZoom = async (page: Page, name: string) => {
+	await zoomAllTheWay(page, 'out');
+	await dragBy(page, 150, 150);
+	await matchesPicture(page, name);
+};
+
+test('the map at its minimum zoom, after trying to pan away', async ({ page }) => {
+	await atMinimumZoom(page, 'minimum-zoom.png');
+});
+
+test.describe('a phone in landscape', () => {
+	test.use({ viewport: { width: 915, height: 412 } });
+
+	test('the map at its minimum zoom, after trying to pan away', async ({ page }) => {
+		await atMinimumZoom(page, 'minimum-zoom-landscape.png');
+	});
 });
 
 test.describe('an English browser', () => {

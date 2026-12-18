@@ -1,0 +1,55 @@
+import { expect, type Page } from '@playwright/test';
+import type { Map } from 'maplibre-gl';
+
+export type Box = number[];
+
+export const camera = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return {
+			zoom: map.getZoom(),
+			minZoom: map.getMinZoom(),
+			maxZoom: map.getMaxZoom(),
+			moving: map.isMoving(),
+			view: map.getBounds().toArray().flat(),
+			limit: map.getMaxBounds()?.toArray().flat() ?? []
+		};
+	});
+
+export const settled = async (page: Page) => {
+	await expect.poll(async () => (await camera(page)).moving).toBe(false);
+	return camera(page);
+};
+
+const centre = async (page: Page) => {
+	const box = await page.locator('.map').boundingBox();
+	if (!box) throw new Error('the map is not on the page');
+	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+export const zoomAllTheWay = async (page: Page, direction: 'in' | 'out') => {
+	const { x, y } = await centre(page);
+	await page.mouse.move(x, y);
+	await expect(async () => {
+		await page.mouse.wheel(0, direction === 'out' ? 1000 : -1000);
+		const now = await camera(page);
+		expect(now.zoom).toBeCloseTo(direction === 'out' ? now.minZoom : now.maxZoom, 3);
+	}).toPass();
+	return settled(page);
+};
+
+export const dragBy = async (page: Page, dx: number, dy: number) => {
+	const { x, y } = await centre(page);
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + dx, y + dy, { steps: 12 });
+	await page.mouse.up();
+	return settled(page);
+};
+
+export const expectInside = (inner: Box, outer: Box) => {
+	expect(inner[0]).toBeGreaterThanOrEqual(outer[0] - 1e-9);
+	expect(inner[1]).toBeGreaterThanOrEqual(outer[1] - 1e-9);
+	expect(inner[2]).toBeLessThanOrEqual(outer[2] + 1e-9);
+	expect(inner[3]).toBeLessThanOrEqual(outer[3] + 1e-9);
+};

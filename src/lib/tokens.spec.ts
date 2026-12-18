@@ -22,6 +22,8 @@ test('the map reads its colours, widths and timing from tokens.css', () => {
 		[17, 6]
 	]);
 	expect(tokens.draw).toBe(650);
+	expect(tokens.maxZoom).toBe(16);
+	expect(tokens.panMarginKm).toBe(3);
 });
 
 test('a token missing from tokens.css stops the map instead of drawing it wrong', () => {

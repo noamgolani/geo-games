@@ -10,6 +10,7 @@
 	} from 'maplibre-gl';
 	import { cubicBezier, drawnUpTo, inkLayers, penWidths, wetInk } from './ink';
 	import { t } from './language.svelte.ts';
+	import { limits, type Box } from './limits';
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
@@ -23,7 +24,9 @@
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
 
-	const bounds = (streets: Street[]): [number, number, number, number] => {
+	const padding = 24;
+
+	const bounds = (streets: Street[]): Box => {
 		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
 		for (const street of streets)
 			for (const line of street.lines)
@@ -105,10 +108,22 @@
 			if (removed) return;
 			setWorkerUrl(workerUrl);
 			const tokens = mapTokens(getComputedStyle(container));
+			const city = bounds(file.streets);
+			const limit = (target: Map) => {
+				const view = limits(
+					city,
+					tokens.panMarginKm,
+					padding,
+					container.clientWidth,
+					container.clientHeight
+				);
+				if (view) target.setMinZoom(view.minZoom).setMaxBounds(view.maxBounds);
+			};
 			created = new Map({
 				container,
-				bounds: bounds(file.streets),
-				fitBoundsOptions: { padding: 24 },
+				bounds: city,
+				fitBoundsOptions: { padding },
+				maxZoom: tokens.maxZoom,
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
@@ -116,6 +131,9 @@
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
+			limit(created);
+			created.on('resize', ({ target }) => limit(target));
+			Object.assign(container, { map: created });
 			created.once('load', () => {
 				inked = tokens;
 				map = created;
@@ -145,7 +163,7 @@
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds(streets);
-		const camera = target.cameraForBounds([west, south, east, north], { padding: 48, maxZoom: 16 });
+		const camera = target.cameraForBounds([west, south, east, north], { padding: 48 });
 		const view = target.getBounds();
 		const comfortable =
 			view.contains([west, south]) &&
