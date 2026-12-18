@@ -1,15 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { dragBy, zoomAllTheWay } from './map';
-
-const settled = async (page: Page) => {
-	await page.evaluate(async () => {
-		await Promise.all([...document.fonts].map((face) => face.load()));
-		await new Promise<void>((resolve) => {
-			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-		});
-	});
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
-};
+import { dragBy, settled, zoomAllTheWay } from './map';
 
 const guessStreet = async (page: Page, name: string) => {
 	await page.getByRole('textbox').fill(name);
