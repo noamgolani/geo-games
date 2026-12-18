@@ -1,7 +1,7 @@
 import { consonantNames, guessKeys, hasLatin, secondCheck } from './english';
 import type { Street, StreetFile } from './streets';
 
-export type Progress = { named: number[] };
+export type Progress = { named: number[]; ended: boolean };
 
 export type Names = {
 	full: Map<string, number[]>;
@@ -177,7 +177,7 @@ export const namedBy = (lookup: Names, words: string[]): number[] =>
 
 const longestSaved = 100_000;
 
-export const newProgress = (): Progress => ({ named: [] });
+export const newProgress = (): Progress => ({ named: [], ended: false });
 
 const noNames = (): Names => ({ full: new Map(), partial: new Map(), elsewhere: new Map() });
 
@@ -227,9 +227,12 @@ export const guess = (lookup: Matcher, progress: Progress, text: string): GuessR
 	const matched = hasLatin(text)
 		? english(lookup, text)
 		: [...namedBy(lookup.hebrew, withoutTypes(clean(text)))];
+	if (progress.ended) return { progress, matched, added: [] };
 	const added = matched.filter((code) => !progress.named.includes(code));
-	return { progress: { named: [...progress.named, ...added] }, matched, added };
+	return { progress: { named: [...progress.named, ...added], ended: false }, matched, added };
 };
+
+export const reveal = (progress: Progress): Progress => ({ named: progress.named, ended: true });
 
 export type Score = { km: number; percent: number; named: number; total: number };
 
@@ -246,7 +249,7 @@ export const saveProgress = (progress: Progress): string => JSON.stringify(progr
 
 export const loadProgress = (file: StreetFile, saved: string | null): Progress => {
 	if (saved === null || saved.length > longestSaved) return newProgress();
-	let parsed: { named?: unknown } | null;
+	let parsed: { named?: unknown; ended?: unknown } | null;
 	try {
 		parsed = JSON.parse(saved);
 	} catch {
@@ -255,5 +258,8 @@ export const loadProgress = (file: StreetFile, saved: string | null): Progress =
 	const named = parsed?.named;
 	if (!Array.isArray(named)) return newProgress();
 	const codes = new Set(file.streets.map((street) => street.code));
-	return { named: [...new Set(named.filter((code) => codes.has(code)))] };
+	return {
+		named: [...new Set(named.filter((code) => codes.has(code)))],
+		ended: parsed?.ended === true
+	};
 };
