@@ -1,5 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 import { dragBy, zoomAllTheWay } from './map';
+
+const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
 const settled = async (page: Page) => {
 	await page.evaluate(async () => {
@@ -29,11 +31,23 @@ const matchesPicture = async (page: Page, name: string) => {
 	await expect(page).toHaveScreenshot(name);
 };
 
-test.beforeEach(async ({ page }) => {
+const mapMatches = async (page: Page, name: string) => {
+	await settled(page);
+	await expect(page.locator('.map')).toHaveScreenshot(name);
+};
+
+const reveal = async (page: Page) => {
+	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+	await page.getByRole('button', { name: 'להציג ולסיים' }).click();
+	await expect(page.locator('p.ended')).toBeFocused();
+};
+
+test.beforeEach(async ({ page, sampleStreets }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.route('**/streets.json', (route) =>
-		route.fulfill({ path: 'src/lib/sample-streets.json' })
-	);
+	if (sampleStreets)
+		await page.route('**/streets.json', (route) =>
+			route.fulfill({ path: 'src/lib/sample-streets.json' })
+		);
 	await page.goto('/');
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 	await settled(page);
@@ -221,5 +235,37 @@ test.describe('the city and its border', () => {
 		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 		await page.getByRole('button', { name: 'הבנתי' }).click();
 		await matchesPicture(page, 'border-at-the-coast.png');
+	});
+});
+
+const noteDismissed = {
+	cookies: [],
+	origins: [
+		{ origin: 'http://localhost:4173', localStorage: [{ name: 'note', value: 'dismissed' }] }
+	]
+};
+
+test.describe('the real city', () => {
+	test.use({ sampleStreets: false, storageState: noteDismissed });
+
+	test('the whole city', async ({ page }) => {
+		await mapMatches(page, 'city.png');
+		await reveal(page);
+		await mapMatches(page, 'city-revealed.png');
+	});
+
+	test.describe('close up at a phone pixel density', () => {
+		test.use({ deviceScaleFactor: 3 });
+
+		test('the coast and Kikar HaMedina', async ({ page }) => {
+			await guessStreet(page, 'הרברט סמואל');
+			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+			await mapMatches(page, 'coast.png');
+			await guessStreet(page, 'המדינה');
+			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
+			await mapMatches(page, 'kikar-hamedina.png');
+			await reveal(page);
+			await mapMatches(page, 'kikar-hamedina-revealed.png');
+		});
 	});
 });
