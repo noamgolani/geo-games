@@ -208,6 +208,7 @@ test.describe('places on the map', () => {
 		await page.reload();
 		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 		await page.getByRole('button', { name: 'הבנתי' }).click();
+		await settled(page);
 	});
 
 	test('a gated label waits for its street', async ({ page }) => {
@@ -215,6 +216,12 @@ test.describe('places on the map', () => {
 		await guessStreet(page, 'דיזנגוף');
 		await page.waitForTimeout(2500);
 		await matchesPicture(page, 'gated-label-after.png');
+	});
+
+	test('after showing all streets every label shows', async ({ page }) => {
+		await guessStreet(page, 'אלנבי');
+		await reveal(page);
+		await matchesPicture(page, 'ended-all-labels.png');
 	});
 });
 
