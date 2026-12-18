@@ -167,7 +167,7 @@ test.describe('places on the map', () => {
 
 test.describe('the city and its border', () => {
 	test('the whole city: the city, the land outside it and the sea', async ({ page }) => {
-		await page.route('**/streets.json', (route) => route.fallback());
+		await page.route('**/streets.json', (route) => route.continue());
 		await page.reload();
 		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 		await page.getByRole('button', { name: 'הבנתי' }).click();
