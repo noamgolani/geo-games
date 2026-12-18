@@ -17,6 +17,8 @@ from shapely import (
     buffer,
     get_parts,
     line_merge,
+    minimum_bounding_circle,
+    minimum_bounding_radius,
     polygonize,
     shortest_line,
     union_all,
@@ -38,6 +40,14 @@ CIRCLE_CHORD_METRES = 0.1
 CIRCLE_DECIMALS = 6
 TOUCH_METRES = 0.5
 GAP_METRES = 15
+RING_ENDS_METRES = 2
+RING_METRES = 25
+RING_SHARE = 0.25
+RING_ROUND_SHARE = 0.1
+RING_SPREAD_DEGREES = 75
+RING_SEGMENTS = 64
+RING_POINTS = 5
+ROUND_CODES = [435, 2162]
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
 SCORING = {
@@ -359,6 +369,83 @@ def links(streets: list[list[LineString]], dropped: list[LineString]) -> list[li
     ]
 
 
+Circle = tuple[float, float, float, float]
+
+
+def ring_circle(line: LineString) -> Circle | None:
+    points = np.unique(np.asarray(line.coords), axis=0)
+    on = np.ones(len(points), dtype=bool)
+    for _ in points:
+        middle = points[on].mean(axis=0)
+        xs, ys = (points[on] - middle).T
+        a, b, c = np.linalg.lstsq(np.c_[xs, ys, np.ones_like(xs)], xs**2 + ys**2, rcond=None)[0]
+        x, y, radius = middle[0] + a / 2, middle[1] + b / 2, math.sqrt(c + a**2 / 4 + b**2 / 4)
+        off = np.abs(np.hypot(points[:, 0] - x, points[:, 1] - y) - radius)
+        near = off <= RING_SHARE * radius
+        if near.sum() < RING_POINTS or (near == on).all():
+            break
+        on = near
+    angles = np.sort(np.arctan2(points[on, 1] - y, points[on, 0] - x))
+    spread = np.diff(angles, append=angles[0] + math.tau).max()
+    rms = math.sqrt(np.mean(off[on] ** 2))
+    if (
+        radius <= RING_METRES
+        and rms <= RING_ROUND_SHARE * radius
+        and spread <= math.radians(RING_SPREAD_DEGREES)
+    ):
+        return x, y, radius, rms
+    return None
+
+
+def cut_at_ring(line: LineString, circle: Circle) -> list[LineString]:
+    x, y, radius, _ = circle
+    band = RING_SHARE * radius
+    out = []
+    for part in get_parts(line.difference(Point(x, y).buffer(radius, quad_segs=RING_SEGMENTS))):
+        coords = list(part.coords)
+        off = [abs(math.dist(point, (x, y)) - radius) for point in coords]
+        if max(off, default=0) > band:
+            for end in (0, -1):
+                if off[end] <= band:
+                    coords[end] = onto_circle(coords[end], circle)
+            out.append(LineString(coords))
+    return out
+
+
+def small_ring(code: int, line: LineString) -> Circle | None:
+    if math.dist(line.coords[0], line.coords[-1]) > RING_ENDS_METRES:
+        return None
+    if code in ROUND_CODES:
+        x, y = minimum_bounding_circle(line).centroid.coords[0]
+        return x, y, minimum_bounding_radius(line), 0.0
+    return ring_circle(line)
+
+
+def roundabouts(streets: list[list[LineString]], codes: list[int]) -> list[list[LineString]]:
+    found = {
+        line: circle
+        for code, lines in zip(codes, streets, strict=True)
+        for line in lines
+        if (circle := small_ring(code, line))
+    }
+    rings = list(found.values())
+    tree = STRtree([Point(x, y).buffer(radius * (1 + RING_SHARE)) for x, y, radius, _ in rings])
+    out = []
+    for code, lines in zip(codes, streets, strict=True):
+        kept = []
+        for line in lines:
+            pieces = [] if code in ROUND_CODES and line in found else [line]
+            for at in tree.query(line, predicate="intersects"):
+                pieces = [cut for piece in pieces for cut in cut_at_ring(piece, rings[at])]
+            kept += pieces
+            if line in found:
+                x, y, radius, _ = found[line]
+                disk = Point(x, y).buffer(radius, quad_segs=RING_SEGMENTS)
+                kept.append(LineString(disk.exterior.coords))
+        out.append(kept)
+    return out
+
+
 def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
     for code, names in overrides.items():
         for en in map(clean_name, names):
@@ -422,7 +509,8 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
         unscored = unscored or street["code"] in scoring["unscored_codes"]
         if unscored and street["code"] not in scoring["scored_codes"]:
             street["unscored"] = True
-    drawn, exact = draw(links([street["lines"] for street in ordered], dropped))
+    lines = links([street["lines"] for street in ordered], dropped)
+    drawn, exact = draw(roundabouts(lines, [street["code"] for street in ordered]))
     for street, lines in zip(ordered, drawn, strict=True):
         street["lines"] = [to_wgs84(line, exact) for line in lines]
     scored = [street for street in ordered if "unscored" not in street]

@@ -421,3 +421,52 @@ def test_a_street_ending_in_the_middle_of_a_segment_still_touches_it_after_simpl
     assert result["streets"][0]["km"] == round(
         LineString([(0, 0), (100, 1.5), (200, 0)]).length / 1000, 3
     )
+
+
+def polygon(radius: float, sides: int) -> list[tuple[float, float]]:
+    ring = [
+        (radius * math.cos(math.tau * i / sides), radius * math.sin(math.tau * i / sides))
+        for i in range(sides)
+    ]
+    return [*ring, ring[0]]
+
+
+def test_a_small_ring_drawn_as_a_polygon_is_drawn_round_and_keeps_its_surveyed_length() -> None:
+    ring = polygon(10, 8)
+    street = run(segment(1, "כיכר", ring, kind="כיכר"))["streets"][0]
+    assert street["km"] == round(LineString(ring).length / 1000, 3)
+    [line] = street["lines"]
+    assert any(round(lon, 5) != lon for lon, _ in line)
+    assert max(abs(math.dist(point, (0, 0)) - 10) for point in grid(line)) < 0.15
+
+
+def test_a_street_through_a_small_ring_is_cut_where_it_enters_the_ring() -> None:
+    pie = [(0, 0), *polygon(10, 12), (0, 0)]
+    result = run(
+        segment(1, "כיכר", pie, kind="כיכר"),
+        segment(2, "אלנבי", [(0, -60), (0, 60)]),
+    )
+    ring, through = result["streets"]
+    [circle] = ring["lines"]
+    assert min(math.dist(point, (0, 0)) for point in grid(circle)) > 9.85
+    assert len(through["lines"]) == 2
+    for line in map(grid, through["lines"]):
+        assert min(math.dist(point, (0, 0)) for point in line) > 9.85
+        assert min(abs(math.dist(end, (0, 0)) - 10) for end in (line[0], line[-1])) < 0.15
+    assert through["km"] == 0.12
+
+
+def test_a_square_block_the_size_of_a_small_ring_is_not_drawn_round() -> None:
+    square = [(x, 0) for x in range(0, 20, 5)] + [(20, y) for y in range(0, 20, 5)]
+    square += [(x, 20) for x in range(20, 0, -5)] + [(0, y) for y in range(20, -1, -5)]
+    [line] = run(segment(1, "אלנבי", square))["streets"][0]["lines"]
+    expected = [(0, 0), (20, 0), (20, 20), (0, 20), (0, 0)]
+    assert len(line) == len(expected)
+    for point, corner in zip(grid(line), expected, strict=True):
+        assert math.dist(point, corner) < 1
+
+
+def test_a_square_on_the_round_list_is_drawn_as_the_smallest_circle_around_it() -> None:
+    kite = [(0, 0), (20, 6), (28, 0), (20, -6), (0, 0)]
+    [line] = run(segment(435, "הכנסת", kite, kind="כיכר"))["streets"][0]["lines"]
+    assert max(abs(math.dist(point, (14, 0)) - 14) for point in grid(line)) < 0.15

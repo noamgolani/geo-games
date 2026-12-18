@@ -267,5 +267,11 @@ test.describe('the real city', () => {
 			await reveal(page);
 			await mapMatches(page, 'kikar-hamedina-revealed.png');
 		});
+
+		test('Kikar Michaels, a small roundabout', async ({ page }) => {
+			await guessStreet(page, 'מיכאלס');
+			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+			await mapMatches(page, 'kikar-michaels.png');
+		});
 	});
 });
