@@ -198,15 +198,30 @@ test.describe('the real city', () => {
 	test.describe('close up at a phone pixel density', () => {
 		test.use({ deviceScaleFactor: 3 });
 
-		test('the coast and Kikar HaMedina', async ({ page }) => {
+		test('3x', async ({ page }) => {
 			await guessStreet(page, 'הרברט סמואל');
 			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'coast.png');
+			await mapMatches(page, 't-coast-3x.png');
 			await guessStreet(page, 'המדינה');
 			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
-			await mapMatches(page, 'kikar-hamedina.png');
+			await mapMatches(page, 't-kikar-3x.png');
 			await reveal(page);
-			await mapMatches(page, 'kikar-hamedina-revealed.png');
+			await mapMatches(page, 't-kikar-revealed-3x.png');
+		});
+	});
+
+	test.describe('close up at a phone pixel density', () => {
+		test.use({});
+
+		test('default', async ({ page }) => {
+			await guessStreet(page, 'הרברט סמואל');
+			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+			await mapMatches(page, 't-coast-default.png');
+			await guessStreet(page, 'המדינה');
+			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
+			await mapMatches(page, 't-kikar-default.png');
+			await reveal(page);
+			await mapMatches(page, 't-kikar-revealed-default.png');
 		});
 	});
 });
