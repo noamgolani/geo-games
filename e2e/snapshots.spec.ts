@@ -36,3 +36,10 @@ test('after a wrong guess', async ({ page }) => {
 	await expect(page.getByLabel('שם רחוב')).toHaveValue('אין רחוב כזה');
 	await matchesPicture(page, 'wrong-guess.png');
 });
+
+test('named streets with their names on the map', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await guessStreet(page, 'אבן גבירול');
+	await expect(page.getByRole('status')).toContainText('2 מתוך 5 רחובות');
+	await matchesPicture(page, 'street-names.png');
+});

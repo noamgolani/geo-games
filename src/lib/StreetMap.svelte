@@ -8,7 +8,7 @@
 		Map,
 		StyleSpecification
 	} from 'maplibre-gl';
-	import { cubicBezier, drawnUpTo, inkLayers, penWidths, wetInk } from './ink';
+	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, penWidths, wetInk } from './ink';
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
@@ -22,7 +22,7 @@
 		features: streets.map((street) => ({
 			type: 'Feature',
 			id: street.code,
-			properties: { unscored: street.unscored ?? false },
+			properties: { he: street.he, unscored: street.unscored ?? false },
 			geometry: { type: 'MultiLineString', coordinates: street.lines }
 		}))
 	});
@@ -34,6 +34,7 @@
 			named: { type: 'geojson', data: lines([]) },
 			pen: { type: 'geojson', data: lines([]), lineMetrics: true }
 		},
+		'font-faces': labelFonts,
 		layers: inkLayers(tokens)
 	});
 

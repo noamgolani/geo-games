@@ -16,5 +16,6 @@ test('the page loads, draws the map and takes a guess with no console errors', a
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
 	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 	expect(errors).toEqual([]);
 });
