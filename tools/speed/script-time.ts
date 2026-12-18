@@ -23,7 +23,7 @@ const scripts = new Set([
 	'MajorGC'
 ]);
 
-const gpuWait = /^(?:GLES2|CommandBufferProxyImpl|GpuChannelHost)/u;
+const gpuWait = /^(?:GLES2|ImplementationBase|CommandBuffer|GpuChannelHost)/u;
 
 export const scriptTimeMs = (events: TraceEvent[], from: string, to: string) => {
 	const start = events.find((event) => event.name === from)?.ts ?? Infinity;

@@ -66,7 +66,7 @@ it('leaves out frame commits, waits for the GPU inside scripts, workers and othe
 		...window,
 		task('Commit', 1000, 5000),
 		task('FunctionCall', 6000, 2000),
-		task('CommandBufferProxyImpl::WaitForGetOffsetInRange', 6500, 1000),
+		task('ImplementationBase::GetBucketContents', 6500, 1000),
 		task('GLES2::ReadPixels', 6600, 500),
 		task('FunctionCall', 1000, 5000, worker),
 		task('FunctionCall', 1000, 500, main, other)
