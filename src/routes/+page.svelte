@@ -60,6 +60,7 @@
 		const loaded: StreetFile = await response.json();
 		progress = loadProgress(loaded, readSaved());
 		file = loaded;
+		(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
 	});
 
 	const shake = () => {
