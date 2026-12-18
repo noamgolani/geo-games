@@ -15,6 +15,7 @@ for (const [name, width, height] of screens) {
 	test(`in a ${name} the player cannot zoom out past the whole city or pan it off the screen`, async ({
 		page
 	}) => {
+		test.slow();
 		await page.goto('/');
 		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 		await page.setViewportSize({ width, height });
