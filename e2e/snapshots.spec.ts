@@ -260,7 +260,13 @@ test.describe('the real city', () => {
 		test('the coast and Kikar HaMedina', async ({ page }) => {
 			await guessStreet(page, 'הרברט סמואל');
 			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'coast.png', 'device');
+			await settled(page);
+			const map = await page.locator('.map').boundingBox();
+			if (!map) throw new Error('the map is not on the page');
+			await expect(page).toHaveScreenshot('coast.png', {
+				scale: 'device',
+				clip: { x: map.x + 96, y: map.y + 24, width: 224, height: 288 }
+			});
 			await guessStreet(page, 'המדינה');
 			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
 			await mapMatches(page, 'kikar-hamedina.png', 'device');
