@@ -47,14 +47,25 @@ test('the map style passes MapLibre validation, which the map skips at start-up'
 	expect(
 		validateStyleMin({
 			version: 8,
-			sources: { streets: lines, named: lines, pen: { ...lines, lineMetrics: true } },
+			sources: {
+				streets: lines,
+				named: lines,
+				pen: { ...lines, lineMetrics: true },
+				land: lines,
+				water: lines,
+				coast: lines,
+				marks: lines
+			},
 			'font-faces': labelFonts,
 			layers: inkLayers(tokens)
 		})
 	).toEqual([]);
 });
 
-test('only named streets carry labels', () => {
-	const labels = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
-	expect(labels.map((layer) => layer.source)).toEqual(['named']);
+test('only named streets carry labels; the other symbols are the landmark marks', () => {
+	const symbols = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
+	expect(symbols.map((layer) => [layer.id, layer.source])).toEqual([
+		['labels', 'named'],
+		['marks', 'marks']
+	]);
 });
