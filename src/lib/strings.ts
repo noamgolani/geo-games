@@ -1,8 +1,21 @@
+const rounding = {
+	maximumFractionDigits: 1,
+	maximumSignificantDigits: 1,
+	roundingPriority: 'morePrecision',
+	roundingMode: 'trunc'
+} as const;
+
+const heDecimal = new Intl.NumberFormat('he', rounding);
+const enDecimal = new Intl.NumberFormat('en', rounding);
+const heCount = new Intl.NumberFormat('he');
+const enCount = new Intl.NumberFormat('en');
+
 export const he = {
 	title: 'תל אביב בעל פה',
 	street_name: 'שם רחוב',
 	street_placeholder: 'הקלידו שם של רחוב',
-	found: (count: number) => `רחובות שנמצאו: ${count}`,
+	score: (km: number, percent: number, named: number, total: number) =>
+		`${heDecimal.format(km)} ק״מ, ${heDecimal.format(percent)}% מהעיר, ${heCount.format(named)} מתוך ${heCount.format(total)} רחובות`,
 	map_label: 'מפת תל אביב-יפו',
 	other_language: 'English',
 	how_to_play:
@@ -15,7 +28,8 @@ export const en: typeof he = {
 	title: 'Tel Aviv by heart',
 	street_name: 'Street name',
 	street_placeholder: 'Type a street name',
-	found: (count: number) => `Streets found: ${count}`,
+	score: (km: number, percent: number, named: number, total: number) =>
+		`${enDecimal.format(km)} km, ${enDecimal.format(percent)}% of the city, ${enCount.format(named)} of ${enCount.format(total)} streets`,
 	map_label: 'Map of Tel Aviv-Yafo',
 	other_language: 'עברית',
 	how_to_play:

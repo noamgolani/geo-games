@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
-	import { guess, loadProgress, newProgress, saveProgress } from '#lib/engine.ts';
+	import { guess, loadProgress, newProgress, saveProgress, score } from '#lib/engine.ts';
 	import { remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import { en, he } from '#lib/strings.ts';
@@ -13,6 +13,8 @@
 	let progress = $state.raw(newProgress());
 	let text = $state('');
 	let box: HTMLInputElement | undefined;
+
+	const tally = $derived(file && score(file, progress));
 
 	const storageKey = 'geo-games:progress';
 
@@ -90,7 +92,9 @@
 			<span class="hint" aria-hidden="true"><Text of={(s) => s.street_placeholder} /></span>
 		</div>
 		<output for="guess" aria-live="polite">
-			<Text of={(s) => s.found(progress.named.length)} />
+			{#if tally}
+				<Text of={(s) => s.score(tally.km, tally.percent, tally.named, tally.total)} />
+			{/if}
 		</output>
 	</form>
 	<aside class="note">
