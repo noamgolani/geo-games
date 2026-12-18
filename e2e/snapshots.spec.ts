@@ -1,20 +1,19 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { dragBy, settled as settledCamera, zoomAllTheWay } from './map';
-import { guessStreet, many, matchesPicture, nameAll, openKeyboard, settled } from './play';
+import {
+	guessStreet,
+	many,
+	mapMatches,
+	matchesPicture,
+	nameAll,
+	openKeyboard,
+	reveal,
+	settled,
+	shareMatchesPicture
+} from './play';
 import { places } from './views';
 
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
-
-const mapMatches = async (page: Page, name: string) => {
-	await settled(page);
-	await expect(page.locator('.map')).toHaveScreenshot(name);
-};
-
-const reveal = async (page: Page) => {
-	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
-	await page.getByRole('button', { name: 'להציג ולסיים' }).click();
-	await expect(page.locator('p.ended')).toBeFocused();
-};
 
 test.beforeEach(async ({ page, sampleStreets }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -86,16 +85,6 @@ test('after the how to play note is dismissed', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'הבנתי' })).toBeHidden();
 	await matchesPicture(page, 'note-dismissed.png');
 });
-
-const shareMatchesPicture = async (page: Page, name: string, picture: string) => {
-	await page.getByRole('button', { name }).click();
-	const dialog = page.getByRole('dialog');
-	await expect(dialog.getByRole('img')).toHaveJSProperty('complete', true);
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-	});
-	await expect(dialog).toHaveScreenshot(picture);
-};
 
 test('the share fallback', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');

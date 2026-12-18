@@ -9,17 +9,8 @@
 		Map,
 		StyleSpecification
 	} from 'maplibre-gl';
-	import {
-		cubicBezier,
-		drawnUpTo,
-		inkLayers,
-		labelFonts,
-		lines,
-		markIcon,
-		penWidths,
-		wetInk
-	} from './ink';
-	import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
+	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, lines, penWidths, wetInk } from './ink';
+	import { addMarkImages, coastline, land, type Landmark, marks, type PlaceFile } from './places';
 	import { t } from './language.svelte.ts';
 	import { limits, type Box } from './limits';
 	import { en } from './strings.ts';
@@ -93,13 +84,7 @@
 	};
 
 	const drawPlaces = async (target: Map, tokens: MapTokens) => {
-		for (const [name, ring] of [
-			['mark-ink', tokens.named],
-			['mark-pencil', tokens.unnamed]
-		]) {
-			const icon = markIcon(ring, tokens.paper);
-			if (icon) target.addImage(name, icon, { pixelRatio: 2 });
-		}
+		addMarkImages(target, tokens);
 		const places = await fetchJson<PlaceFile>('places.json');
 		const water = places?.features.find((feature) => feature.properties.kind === 'water');
 		if (water) target.getSource<GeoJSONSource>('water')?.setData(water);

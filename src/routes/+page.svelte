@@ -43,6 +43,9 @@
 	let dialog: HTMLDialogElement | undefined = $state();
 	let shareText: HTMLElement | undefined = $state();
 
+	const pictureAlt = (parts: { count: string; unit: string; km: string; percent: string }) =>
+		[`${parts.count} ${parts.unit}`, parts.km, parts.percent].join(' · ');
+
 	const storageKey = 'geo-games:progress';
 
 	const readSaved = () => {
@@ -167,8 +170,14 @@
 			const { km, percent, named } = tally;
 			const message = t().share_text(km, percent, named, location.origin);
 			const rtl = document.documentElement.lang === 'he';
-			const lines = t().share_picture(km, percent, named);
-			const { svg, png } = await picture(file, progress.named, lines, rtl);
+			const plate = {
+				title: t().title,
+				...t().share_picture(km, percent, named),
+				address: location.host,
+				dir: rtl ? ('rtl' as const) : ('ltr' as const),
+				english: !rtl
+			};
+			const { svg, png } = await picture(file, progress.named, plate);
 			const native = 'canShare' in navigator && navigator.canShare({ files: [png] });
 			if (native && (await sent(png, message))) return;
 			sharing = { preview: svg, download: URL.createObjectURL(png), text: message, png, native };
@@ -331,7 +340,7 @@
 	{#if sharing}
 		<img
 			src={sharing.preview}
-			alt={tally ? t().share_picture(tally.km, tally.percent, tally.named).join(' · ') : ''}
+			alt={tally ? pictureAlt(t().share_picture(tally.km, tally.percent, tally.named)) : ''}
 		/>
 		<p bind:this={shareText} class="text">{sharing.text}</p>
 		<p class="copied" aria-live="polite">{copied ? t().copied : ''}</p>
