@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -65,7 +65,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - if: steps.browser.outputs.cache-hit != 'true'
         run: npx playwright install --only-shell chromium
-      - run: npm run test:e2e -- --shard ${{ matrix.part }}/3
+      - run: npm run test:e2e -- --shard ${{ matrix.part }}/2
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -96,6 +96,8 @@ jobs:
 
   speed:
     name: Speed
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.speed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -131,6 +133,7 @@ jobs:
       pull-requests: read
     outputs:
       data: ${{ steps.filter.outputs.data }}
+      speed: ${{ steps.filter.outputs.speed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - id: filter
@@ -140,6 +143,15 @@ jobs:
             data:
               - 'data/**'
               - 'static/*.json'
+            speed:
+              - 'src/**'
+              - 'static/**'
+              - 'speed/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'vite.config.ts'
+              - 'playwright.config.ts'
+              - '.github/workflows/checks.yml'
 
   python:
     name: Data step
