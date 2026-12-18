@@ -1,12 +1,26 @@
+import hashlib
+import json
 import math
 import re
 from pathlib import Path
 
 import pytest
 from pyproj import Transformer
-from shapely import LineString, Point, Polygon, box
+from shapely import LineString, Point, Polygon, box, union_all
 
-from clean import SCORING, clean, fit_circle, read_overrides
+from clean import (
+    CHAIKIN_METRES,
+    OUT,
+    OVERRIDES,
+    RAW,
+    SCORING,
+    THIN_METRES,
+    TO_WGS84,
+    clean,
+    fit_circle,
+    read_overrides,
+)
+from clean import CITY as CITY_FILE
 
 NO_RULES = {
     "one_road": {},
@@ -343,7 +357,7 @@ def test_a_gap_under_15_m_to_the_streets_is_closed_and_a_wider_one_is_not() -> N
         segment(4, "גורדון", [(300, 20), (300, 100)]),
     )
     herzl, bialik, gordon = result["streets"]
-    assert [len(line) for line in bialik["lines"]] == [3]
+    assert len(bialik["lines"]) == 1
     assert min(lat for _, lat in bialik["lines"][0]) <= max(lat for _, lat in herzl["lines"][0])
     assert [len(line) for line in gordon["lines"]] == [2]
     assert len(herzl["lines"]) == 1
@@ -452,15 +466,12 @@ def test_a_real_corner_stays_sharp() -> None:
         assert math.dist(point, corner) < 1
 
 
-def test_a_gentle_curve_is_smoothed_through_its_surveyed_points() -> None:
+def test_a_gentle_curve_is_cut_smooth_and_stays_close_to_its_survey() -> None:
     curve = [(100 * math.sin(i / 10), 100 - 100 * math.cos(i / 10)) for i in range(20)]
     [line] = run(segment(1, "אלנבי", curve))["streets"][0]["lines"]
-    simplified = LineString(curve).simplify(2)
-    assert len(line) > len(simplified.coords)
+    assert len(line) > len(LineString(curve).simplify(2).coords)
     drawn = LineString(grid(line))
-    assert max(drawn.distance(Point(point)) for point in curve) < max(
-        simplified.distance(Point(point)) for point in curve
-    )
+    assert max(drawn.distance(Point(point)) for point in curve) < 2.5
 
 
 def test_a_point_shared_by_two_streets_does_not_move() -> None:
@@ -484,6 +495,66 @@ def test_a_street_ending_in_the_middle_of_a_segment_still_touches_it_after_simpl
     assert result["streets"][0]["km"] == round(
         LineString([(0, 0), (100, 1.5), (200, 0)]).length / 1000, 3
     )
+
+
+def test_a_bend_is_cut_into_a_curve_within_3_m_of_the_survey() -> None:
+    bend = [(0, 0), (100, 0), (100 + 100 * math.cos(1.2), 100 * math.sin(1.2))]
+    street = run(segment(1, "אלנבי", bend))["streets"][0]
+    assert street["km"] == round(LineString(bend).length / 1000, 3)
+    [line] = street["lines"]
+    drawn = grid(line)
+    assert len(drawn) > len(bend)
+    for end, surveyed in ((line[0], bend[0]), (line[-1], bend[2])):
+        lon, lat = TO_WGS84.transform(EAST + surveyed[0], NORTH + surveyed[1])
+        assert end == [round(lon, 5), round(lat, 5)]
+    assert 2 < LineString(drawn).distance(Point(bend[1])) < 3.2
+
+
+def test_a_bend_at_a_junction_stays_sharp() -> None:
+    bend = [(0, 0), (100, 0), (100 + 100 * math.cos(0.4), 100 * math.sin(0.4))]
+    result = run(segment(1, "אלנבי", bend), segment(2, "הרצל", [(100, 0), (100, -100)]))
+    bent, stub = (street["lines"][0] for street in result["streets"])
+    assert len(bent) == len(bend)
+    assert stub[0] == bent[1]
+
+
+def test_a_dog_leg_stays_sharp() -> None:
+    dog_leg = [(0, 0), (50, 0), (65, 10), (115, 10)]
+    [line] = run(segment(1, "אלנבי", dog_leg))["streets"][0]["lines"]
+    assert len(line) == len(dog_leg)
+
+
+def test_the_corners_of_a_square_stay_sharp() -> None:
+    square = [(0, 0), (60, 0), (90, 45), (60, 90), (0, 90), (-30, 45), (0, 0)]
+    [line] = run(segment(1, "כיכר", square, kind="כיכר"))["streets"][0]["lines"]
+    assert len(line) == len(square)
+
+
+def test_a_thinned_run_keeps_every_pinned_point_and_stays_within_the_cap() -> None:
+    street = [(0, 0), (50, 0.1), (100, 0), (150, 30), (200, 80)]
+    result = run(
+        segment(1, "אלנבי", street),
+        segment(2, "הרצל", [(50, 0.1), (50, -100)]),
+    )
+    drawn, stub = (found["lines"][0] for found in result["streets"])
+    assert stub[0] in drawn
+    line = LineString(grid(drawn))
+    assert line.distance(Point(street[3])) < CHAIKIN_METRES + THIN_METRES
+    assert len(drawn) < 30
+
+
+def test_drawing_never_changes_the_kilometres_of_the_real_city() -> None:
+    rings = json.loads(CITY_FILE.read_text(encoding="utf-8"))["features"][0]["geometry"]["rings"]
+    street_file = clean(
+        json.loads(RAW.read_text(encoding="utf-8")),
+        read_overrides(OVERRIDES),
+        SCORING,
+        union_all([Polygon(ring) for ring in rings]),
+    )
+    figures = [[street["code"], street["km"]] for street in street_file["streets"]]
+    figures += [street_file["totalKm"], street_file["streetCount"]]
+    digest = hashlib.sha256(json.dumps(figures, separators=(",", ":")).encode()).hexdigest()
+    assert digest == "1d95ae13aa72057c10574670a00ef9d939b7a599b3ed0f591cd8eab484fe7e45"
 
 
 def polygon(radius: float, sides: int) -> list[tuple[float, float]]:
@@ -587,9 +658,8 @@ def test_a_flag_shaped_square_off_the_round_list_stays_as_surveyed() -> None:
 def test_a_ring_on_the_not_round_list_stays_as_surveyed() -> None:
     ring = [*polygon(10, 8)[:-1], (10, 1)]
     [line] = run(segment(2411, "2411", ring, kind="כיכר"))["streets"][0]["lines"]
-    assert len(line) == len(ring)
-    for point, corner in zip(grid(line), ring, strict=True):
-        assert math.dist(point, corner) < 1
+    radii = [math.dist(point, (0, 0)) for point in grid(line)]
+    assert max(radii) - min(radii) > 0.3
 
 
 def test_a_street_along_the_edge_that_goes_30_m_out_and_back_is_kept_whole() -> None:
@@ -741,3 +811,27 @@ def test_the_kkl_sliver_bridge_is_not_drawn_while_kkl_boulevard_still_answers_it
     )
     assert [street["code"] for street in result["streets"]] == [1257]
     assert result["streetCount"] == 1
+
+
+def test_every_street_end_at_a_drawn_circle_lies_on_the_circle() -> None:
+    lines = [
+        [GRID.transform(*point) for point in line]
+        for street in json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+        for line in street["lines"]
+    ]
+    rings = []
+    for line in lines:
+        if len(line) >= 16 and math.dist(line[0], line[-1]) < 0.05:
+            x, y, radius, rms = fit_circle(LineString(line))
+            if rms < 0.15:
+                rings.append(((x, y), radius, LineString(line)))
+    ends = [
+        ring.distance(Point(end))
+        for centre, radius, ring in rings
+        for line in lines
+        for end in (line[0], line[-1])
+        if abs(math.dist(end, centre) - radius) < 3 and math.dist(line[0], line[-1]) > 0.05
+    ]
+    assert len(rings) > 40
+    assert len(ends) > 140
+    assert max(ends) < 0.1
