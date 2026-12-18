@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 import pytest
 from shapely import Polygon
 
-from clean import EDGE_METRES, TOLERANCE_METRES, clean_name
+from clean import RETURN_METRES, TOLERANCE_METRES, clean_name
 from places import (
     DATA,
     SIMPLIFY_METRES,
@@ -24,7 +24,7 @@ from places import (
 EAST = 180000
 NORTH = 665000
 COMMON_NOUNS = [["מגדל"], ["שוק"], ["שלום"]]
-OUTSIDE_METRES = EDGE_METRES + SIMPLIFY_METRES + TOLERANCE_METRES
+OUTSIDE_METRES = RETURN_METRES + SIMPLIFY_METRES + TOLERANCE_METRES
 
 
 def shell(x0: float, y0: float, x1: float, y1: float) -> list:
