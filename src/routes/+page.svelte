@@ -166,7 +166,7 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.missed input {
-			border: 2px solid #c92a2a;
+			outline: 2px solid #c92a2a;
 		}
 	}
 </style>
