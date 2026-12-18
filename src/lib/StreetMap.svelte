@@ -12,10 +12,25 @@
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
-	let { file, named }: { file: StreetFile; named: number[] } = $props();
+	let { file, named, focus }: { file: StreetFile; named: number[]; focus: number[] } = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
+
+	const bounds = (streets: Street[]): [number, number, number, number] => {
+		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
+		for (const street of streets)
+			for (const line of street.lines)
+				for (const [lng, lat] of line) {
+					west = Math.min(west, lng);
+					south = Math.min(south, lat);
+					east = Math.max(east, lng);
+					north = Math.max(north, lat);
+				}
+		return [west, south, east, north];
+	};
+
+	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	const lines = (streets: Street[]): GeoJSONSourceSpecification['data'] => ({
 		type: 'FeatureCollection',
@@ -53,21 +68,21 @@
 		target.setFilter('casing', filter);
 	};
 
-	const draw = (target: Map, tokens: MapTokens, streets: Street[]) => {
-		pen += 1;
+	const draw = (target: Map, tokens: MapTokens, streets: Street[], drawOn: boolean) => {
 		const own = pen;
 		const ease = cubicBezier(tokens.ease);
+		const drawing = drawOn ? tokens.draw : 0;
 		showInk(target, ['!', ['in', ['id'], ['literal', streets.map((street) => street.code)]]]);
 		target.getSource<GeoJSONSource>('pen')?.setData(lines(streets));
-		paintPen(target, tokens, 0, wetInk);
+		paintPen(target, tokens, drawOn ? 0 : 1, wetInk);
 		const start = performance.now();
 		const step = (now: number) => {
 			if (own !== pen) return;
 			const elapsed = now - start;
-			const drawn = ease(Math.min(1, elapsed / tokens.draw));
-			const settled = ease(Math.min(1, Math.max(0, elapsed - tokens.draw) / tokens.settle));
+			const drawn = drawOn ? ease(Math.min(1, elapsed / drawing)) : 1;
+			const settled = ease(Math.min(1, Math.max(0, elapsed - drawing) / tokens.settle));
 			paintPen(target, tokens, drawn, wetInk - (wetInk - 1) * settled);
-			if (elapsed < tokens.draw + tokens.settle) {
+			if (elapsed < drawing + tokens.settle) {
 				requestAnimationFrame(step);
 				return;
 			}
@@ -81,16 +96,13 @@
 		let created: Map | undefined;
 		let removed = false;
 		const load = async () => {
-			const { Map, LngLatBounds, setWorkerUrl } = await import('maplibre-gl');
+			const { Map, setWorkerUrl } = await import('maplibre-gl');
 			if (removed) return;
 			setWorkerUrl(workerUrl);
-			const bounds = new LngLatBounds();
-			for (const street of file.streets)
-				for (const line of street.lines) for (const point of line) bounds.extend(point);
 			const tokens = mapTokens(getComputedStyle(container));
 			created = new Map({
 				container,
-				bounds,
+				bounds: bounds(file.streets),
 				fitBoundsOptions: { padding: 24 },
 				dragRotate: false,
 				touchPitch: false,
@@ -113,18 +125,48 @@
 	};
 
 	let inked: MapTokens | undefined;
-	let shown: Set<number> | undefined;
+	let shown = new Set<number>();
+
+	$effect(() => {
+		if (!map || !inked || focus.length === 0) return;
+		const target = map;
+		const tokens = inked;
+		const codes = focus;
+		const streets = file.streets.filter((street) => codes.includes(street.code));
+		const drawOn = streets.some((street) => !shown.has(street.code));
+		const [west, south, east, north] = bounds(streets);
+		const camera = target.cameraForBounds([west, south, east, north], { padding: 48, maxZoom: 16 });
+		const view = target.getBounds();
+		const comfortable =
+			view.contains([west, south]) &&
+			view.contains([east, north]) &&
+			target.getZoom() > (camera?.zoom ?? 0) - 1;
+		pen += 1;
+		showInk(target, null);
+		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
+		if (still()) {
+			if (camera && !comfortable) target.jumpTo(camera);
+			return;
+		}
+		const own = pen;
+		const begin = () => {
+			if (own === pen) draw(target, tokens, streets, drawOn);
+		};
+		if (!camera || comfortable) {
+			begin();
+			return;
+		}
+		target.flyTo({ ...camera, duration: tokens.fly });
+		target.once('moveend', begin);
+	});
 
 	$effect(() => {
 		if (!map || !inked) return;
 		const now = new Set(named);
-		const streets = file.streets.filter((street) => now.has(street.code));
-		map.getSource<GeoJSONSource>('named')?.setData(lines(streets));
-		const before = shown;
+		map
+			.getSource<GeoJSONSource>('named')
+			?.setData(lines(file.streets.filter((street) => now.has(street.code))));
 		shown = now;
-		if (!before || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		const fresh = streets.filter((street) => !before.has(street.code));
-		if (fresh.length > 0) draw(map, inked, fresh);
 	});
 </script>
 

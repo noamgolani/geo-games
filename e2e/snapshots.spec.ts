@@ -14,6 +14,7 @@ const matchesPicture = async (page: Page, name: string) => {
 };
 
 test.beforeEach(async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.route('**/streets.json', (route) =>
 		route.fulfill({ path: 'src/lib/sample-streets.json' })
 	);
@@ -27,13 +28,15 @@ test('first visit', async ({ page }) => {
 
 test('after a correct guess', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
-	await expect(page.getByRole('status')).toHaveText('2.3 ק״מ, 22.1% מהעיר, 1 מתוך 5 רחובות');
+	await expect(page.getByRole('status')).toHaveText('2.3 ק״מ, 18.6% מהעיר, 1 מתוך 8 רחובות');
+	await page.waitForTimeout(2500);
 	await matchesPicture(page, 'correct-guess.png');
 });
 
 test('after a wrong guess', async ({ page }) => {
 	await guessStreet(page, 'אין רחוב כזה');
-	await expect(page.getByLabel('שם רחוב')).toHaveValue('אין רחוב כזה');
+	await expect(page.getByText('אין רחוב בשם הזה')).toBeVisible();
+	await expect(page.getByLabel('שם רחוב')).toHaveValue('');
 	await matchesPicture(page, 'wrong-guess.png');
 });
 

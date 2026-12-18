@@ -11,8 +11,8 @@ const stops = (style: Declarations, name: string) =>
 		.split(',')
 		.map((stop) => stop.trim().split(/\s+/u).map(Number));
 
-const milliseconds = (style: Declarations, name: string) =>
-	Number(read(style, name).replace(/ms$/u, ''));
+export const milliseconds = (time: string) =>
+	time.endsWith('ms') ? Number(time.slice(0, -2)) : Number(time.slice(0, -1)) * 1000;
 
 export const mapTokens = (style: Declarations) => ({
 	paper: read(style, 'paper'),
@@ -24,8 +24,9 @@ export const mapTokens = (style: Declarations) => ({
 	namedWidth: stops(style, 'street-named-width'),
 	revealedWidth: stops(style, 'street-revealed-width'),
 	ease: read(style, 'ease'),
-	draw: milliseconds(style, 'duration-draw'),
-	settle: milliseconds(style, 'duration-settle')
+	fly: milliseconds(read(style, 'duration-fly')),
+	draw: milliseconds(read(style, 'duration-draw')),
+	settle: milliseconds(read(style, 'duration-settle'))
 });
 
 export type MapTokens = ReturnType<typeof mapTokens>;
