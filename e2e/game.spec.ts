@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-test('naming a street raises the score', async ({ page }) => {
+test('naming streets raises the score and a wrong guess clears the box', async ({ page }) => {
 	await page.goto('/');
 	const box = page.getByLabel('שם רחוב');
 	const score = page.getByRole('status');
@@ -8,9 +8,20 @@ test('naming a street raises the score', async ({ page }) => {
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
 	await expect(score).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	await expect(page.getByText('דיזנגוף · ')).toBeVisible();
+	await box.fill('שדרות רוטשילד');
+	await box.press('Enter');
+	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,474 רחובות');
+	await box.fill('רחוב דיזנגוף');
+	await box.press('Enter');
+	await expect(page.getByText('כבר מצאתם את דיזנגוף')).toBeVisible();
+	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,474 רחובות');
 	await box.fill('אין רחוב כזה');
 	await box.press('Enter');
-	await expect(score).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	await expect(page.getByText('אין רחוב בשם הזה')).toBeVisible();
+	await expect(box).toHaveValue('');
+	await expect(box).toBeFocused();
+	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,474 רחובות');
 });
 
 test('named streets are still named after a reload', async ({ page }) => {

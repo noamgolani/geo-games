@@ -1,9 +1,18 @@
 <script lang="ts">
+	import '#lib/tokens.css';
 	import { onMount, tick } from 'svelte';
 	import { asset } from '$app/paths';
-	import { guess, loadProgress, newProgress, reveal, saveProgress, score } from '#lib/engine.ts';
+	import {
+		guess,
+		loadProgress,
+		matcher,
+		newProgress,
+		reveal,
+		saveProgress,
+		score
+	} from '#lib/engine.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
-	import type { StreetFile } from '#lib/streets.ts';
+	import type { Street, StreetFile } from '#lib/streets.ts';
 	import { beaconToken, countsVisit } from '#lib/visits.ts';
 
 	let file: StreetFile | undefined = $state.raw();
@@ -12,6 +21,11 @@
 	let revealQuestion: HTMLDialogElement | undefined = $state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let endedLine: HTMLElement | undefined = $state.raw();
+	let said: '' | 'found' | 'again' | 'missed' | 'over' = $state('');
+	let found: Street[] = $state.raw([]);
+	let focus: number[] = $state.raw([]);
+	let box: HTMLInputElement | undefined = $state();
+	const lookup = $derived(file && matcher(file));
 
 	const rounding = {
 		maximumFractionDigits: 1,
@@ -53,14 +67,31 @@
 		file = loaded;
 	});
 
+	const shake = () => {
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const motion = box?.animate(still ? [] : { translate: ['0', '6px', '-6px', '6px', '0'] }, 320);
+		if (motion)
+			motion.onfinish = () => {
+				if (said === 'missed') text = '';
+			};
+	};
+
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
-		if (!file) return;
-		const result = guess(file, progress, text);
-		if (result.matched.length === 0) return;
-		progress = result.progress;
-		save();
+		if (!file || !lookup || text.trim() === '') return;
+		const result = guess(lookup, progress, text);
+		box?.focus();
+		if (result.matched.length === 0) {
+			said = 'missed';
+			shake();
+			return;
+		}
 		text = '';
+		progress = result.progress;
+		if (result.added.length > 0) save();
+		found = file.streets.filter((street) => result.matched.includes(street.code));
+		said = progress.ended ? 'over' : result.added.length === 0 ? 'again' : 'found';
+		focus = result.matched;
 	};
 
 	const revealAll = async () => {
@@ -74,21 +105,38 @@
 	const startOver = () => {
 		startOverQuestion?.close();
 		progress = newProgress();
+		said = '';
 		save();
 	};
 </script>
 
 <main>
-	<form onsubmit={submit}>
+	<form onsubmit={submit} class:missed={said === 'missed'}>
 		<label for="guess">שם רחוב</label>
 		<input
 			id="guess"
+			bind:this={box}
 			bind:value={text}
+			oninput={() => {
+				if (said === 'missed') said = '';
+			}}
 			autocomplete="off"
 			autocapitalize="off"
 			spellcheck="false"
 			enterkeyhint="go"
 		/>
+		<p aria-live="polite">
+			{#if said === 'missed'}
+				אין רחוב בשם הזה
+			{:else if said === 'over'}
+				המשחק נגמר. אפשר להתחיל מחדש
+			{:else if said === 'again'}
+				כבר מצאתם את <bdi>{found[0].he}</bdi>
+			{:else if said === 'found'}
+				<bdi>{found[0].he}</bdi>{found.length > 1 ? ` ועוד ${found.length - 1}` : ''} ·
+				{found.reduce((sum, street) => sum + street.km, 0).toFixed(1)} ק״מ
+			{/if}
+		</p>
 		<output for="guess" aria-live="polite">
 			{#if tally}
 				{km.format(tally.km)}, {percent.format(tally.percent)} מהעיר, {count.format(tally.named)} מתוך
@@ -102,7 +150,7 @@
 		</p>
 	{/if}
 	{#if file}
-		<StreetMap {file} named={progress.named} ended={progress.ended} />
+		<StreetMap {file} named={progress.named} {focus} ended={progress.ended} />
 	{/if}
 	<div class="actions">
 		{#if !progress.ended}
@@ -142,7 +190,9 @@
 <style>
 	:global(body) {
 		margin: 0;
-		font-family: system-ui, sans-serif;
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--type-body);
 	}
 
 	main {
@@ -155,16 +205,32 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
-		padding: 0.75rem;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		border-block-end: var(--border-control);
+		font: var(--type-status);
 	}
 
 	input {
 		flex: 1;
 		min-inline-size: 0;
-		padding: 0.5rem;
-		font: inherit;
-		font-size: 1rem;
+		block-size: var(--field-height);
+		padding-inline: var(--space-4);
+		background: var(--sheet);
+		color: var(--ink);
+		border: var(--border-control);
+		border-radius: var(--radius);
+		font: var(--type-field);
+	}
+
+	input:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
+	}
+
+	p {
+		flex-basis: 100%;
+		margin: 0;
 	}
 
 	output {
@@ -173,47 +239,58 @@
 
 	.ended {
 		margin: 0;
-		padding: 0 0.75rem 0.75rem;
-		font-weight: 600;
+		padding: 0 var(--space-4) var(--space-3);
+		font: var(--type-ended);
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem;
-		padding: 0.75rem 0.75rem 0;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4) 0;
 	}
 
 	button {
-		min-block-size: 3rem;
-		min-inline-size: 3rem;
-		padding: 0.5rem 1rem;
-		font: inherit;
+		min-block-size: var(--target);
+		min-inline-size: var(--target);
+		padding: var(--space-2) var(--space-4);
+		background: var(--sheet);
+		color: var(--ink);
+		border: var(--border-control);
+		border-radius: var(--radius);
+		font: var(--type-button);
+	}
+
+	button:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
 	}
 
 	.confirm {
-		color: #fff;
-		background: #c8141c;
-		border-color: #c8141c;
+		background: var(--danger);
+		color: var(--sheet);
+		border-color: var(--danger);
 	}
 
 	dialog {
 		max-inline-size: min(24rem, 100vw - 2rem);
-		padding: 1.5rem 1rem;
-		border: 1px solid;
-		border-radius: 2px;
+		padding: var(--space-5) var(--space-4);
+		background: var(--sheet);
+		color: var(--ink);
+		border: var(--border-rule);
+		border-radius: var(--radius);
 	}
 
 	dialog::backdrop {
-		background: rgb(235 228 211 / 78%);
+		background: var(--scrim);
 	}
 
 	dialog p {
-		line-height: 1.6;
+		font: var(--type-body);
 	}
 
 	dialog[open] {
-		animation: appear 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+		animation: appear var(--duration-dialog) var(--ease);
 	}
 
 	dialog .actions {
@@ -222,9 +299,7 @@
 
 	h2 {
 		margin-block-start: 0;
-		font-size: 1.5rem;
-		font-weight: 500;
-		line-height: 1.2;
+		font: var(--type-dialog-title);
 	}
 
 	@keyframes appear {
@@ -240,7 +315,19 @@
 	}
 
 	small {
-		padding: 0.25rem 0.75rem;
-		font-size: 0.75rem;
+		margin-block-start: auto;
+		padding: var(--space-2) var(--space-4);
+		color: var(--ink-muted);
+		font: var(--type-credit);
+		text-align: center;
+	}
+
+	.missed input {
+		border: 2px solid var(--danger);
+	}
+
+	.missed p {
+		color: var(--danger);
+		font-weight: 600;
 	}
 </style>
