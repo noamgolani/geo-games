@@ -12,3 +12,17 @@ test('naming a street raises the count', async ({ page }) => {
 	await box.press('Enter');
 	await expect(count).toHaveText('רחובות שנמצאו: 1');
 });
+
+test('the data credit shows and the visit is not counted off the live site', async ({
+	context,
+	page
+}) => {
+	const requests: string[] = [];
+	page.on('request', (request) => requests.push(request.url()));
+	await page.goto('/');
+	await expect(page.getByText(/^נתוני הרחובות: /u)).toBeVisible();
+	await expect(page.locator('.maplibregl-canvas')).toBeAttached();
+	expect(requests.filter((url) => !url.startsWith('http://localhost:4173/'))).toEqual([]);
+	expect(await page.evaluate(() => document.cookie)).toBe('');
+	expect(await context.cookies()).toEqual([]);
+});
