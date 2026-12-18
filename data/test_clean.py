@@ -483,3 +483,14 @@ def test_an_end_beside_a_street_but_not_pointing_at_it_is_not_snapped() -> None:
         segment(8, "אלנבי", [(3, 200), (100, 200)]),
     )
     assert min(y for _, y in grid(result["streets"][1]["lines"][0])) > 99
+
+
+def test_two_ends_within_half_a_metre_meet_at_their_midpoint_and_km_do_not_change() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(2, "הרצל", [(0.4, 100), (100, 150)]),
+    )
+    allenby, herzl = result["streets"]
+    assert allenby["lines"][0][-1] == herzl["lines"][0][0]
+    assert math.dist(grid([herzl["lines"][0][0]])[0], (0.2, 100)) < 1
+    assert [allenby["km"], herzl["km"]] == [0.1, 0.111]

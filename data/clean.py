@@ -433,12 +433,24 @@ def reach(index: int, side: int, lines: list[LineString], tree: STRtree) -> Coor
     return ray.interpolate(min(hits)).coords[0] if hits else None
 
 
+def meeting(lines: list[LineString]) -> dict[Coords, Coords]:
+    ends = list({line.coords[side] for line in lines for side in (0, -1)})
+    tree = STRtree([Point(end) for end in ends])
+    near = {end: tree.query(Point(end), "dwithin", TOUCH_METRES) for end in ends}
+    return {
+        end: tuple(np.mean([ends[other] for other in others], axis=0).tolist())
+        for end, others in near.items()
+        if len(others) > 1
+    }
+
+
 def snapped(streets: list[list[LineString]]) -> list[list[LineString]]:
     lines = [line for street in streets for line in street]
     tree = STRtree(lines)
+    moved = meeting([line for line in lines if line.coords[0] != line.coords[-1]])
     out = []
     for index, line in enumerate(lines):
-        coords = list(line.coords)
+        coords = [moved.get(point, point) for point in line.coords]
         if coords[0] != coords[-1]:
             start, end = reach(index, 0, lines, tree), reach(index, -1, lines, tree)
             coords = [start] * bool(start) + coords + [end] * bool(end)
