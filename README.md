@@ -2,8 +2,6 @@
 
 A mobile-first website for people who know Tel Aviv: a gray map of streets with no names, and a text box. Type a street's name and the street lights up.
 
-Play it at https://geo-games.pages.dev
-
 This is an early version. The map shows every street of Tel Aviv-Yafo, and a guess must be the exact Hebrew name, for example `דיזנגוף`.
 
 ## Requirements
@@ -62,9 +60,10 @@ uv run python no_comments.py
 
 - **Deploy job**: the Deploy job in `.github/workflows/checks.yml` publishes the site to the Cloudflare Pages project `geo-games`, and runs only after Lint, Unit tests and End-to-end have all passed. It uploads the `build/` folder that End-to-end built and tested, with wrangler, and creates the Pages project on its first run.
 - **Pull request**: each pull request gets its own preview address. The job posts it in one comment on the pull request and updates that comment on each push.
-- **`main`**: a push to `main` updates the live site, https://geo-games.pages.dev.
+- **`main`**: a push to `main` updates the live site.
 - **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job is skipped, the other checks still pass, and the run shows a "Not deployed" notice.
 - The address of each deploy is in the Deploy job's summary.
+- **Security policy**: the content security policy is the `csp` setting in `vite.config.ts`, which SvelteKit writes into the page as a `<meta>` tag; the frame policy is in `static/_headers`. Any new external host the page loads from must be added to `csp`, or the browser blocks it.
 
 ## How it is built
 
