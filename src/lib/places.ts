@@ -4,7 +4,6 @@ export type Landmark = {
 	en: string;
 	lon: number;
 	lat: number;
-	source: string;
 	respectful: boolean;
 	labelGate: number[];
 	near: number[];

@@ -1,11 +1,13 @@
+import csv
 import json
 import re
+from urllib.parse import urlparse
 
 import pytest
 from shapely import Polygon
 
 from clean import clean_name
-from places import STATIC, TO_GRID, TO_WGS84, area, build, encode, landmarks, places
+from places import DATA, STATIC, TO_GRID, TO_WGS84, area, build, encode, landmarks, places
 
 EAST = 180000
 NORTH = 665000
@@ -208,6 +210,14 @@ def test_gated_labels_wait_for_the_streets_they_name() -> None:
         "kikar-hamedina": ["המדינה"],
         "atarim-square": ["כיכר אתרים (רגלי)", "נמיר- אתרים"],
     }
+
+
+def test_every_landmark_source_is_an_https_address_kept_out_of_the_page() -> None:
+    with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
+        sources = [row["source"] for row in csv.DictReader(file)]
+    assert len(sources) == 13
+    assert all(urlparse(source).scheme == "https" and urlparse(source).netloc for source in sources)
+    assert all("source" not in landmark for landmark in committed("landmarks.json"))
 
 
 def test_only_hostages_square_is_respectful() -> None:

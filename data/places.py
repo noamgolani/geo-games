@@ -96,7 +96,6 @@ def landmarks(rows: list[dict], streets: list[dict], city: Polygon, sea: Polygon
                 "en": row["en"],
                 "lon": lon,
                 "lat": lat,
-                "source": row["source"],
                 "respectful": row["respectful"] == "true",
                 "labelGate": sorted(code for name in gate_names for code in codes_by_name[name]),
                 "near": sorted(
