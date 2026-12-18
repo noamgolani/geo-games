@@ -49,7 +49,7 @@ npm run test:speed
   gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"
   ```
 
-  The Update snapshots workflow takes new pictures on the runner, commits them to the branch, and approves the Checks run that GitHub holds for a commit made by a workflow, or starts one when GitHub holds none, so the pull request shows its checks as usual. Run `git pull` afterwards. The workflow refuses `main` and any branch without an open pull request. Its first job installs and runs the code with read-only access; only its second job, which runs no repository code, can push.
+  The Update snapshots workflow first brings the branch up to date with `main`: it merges `main` into the branch and pushes the merge. Where both changed the same picture, it takes `main`'s, since the pictures are retaken next anyway. If any other file conflicts, it stops, pushes nothing and lists the files under "merge main by hand"; merge `main` into the branch yourself, push, and run the command again. Then it takes new pictures on the runner, commits them to the branch, and approves the Checks run that GitHub holds for a commit made by a workflow, or starts one when GitHub holds none, so the pull request shows its checks as usual, also when the merge was its only commit. Run `git pull` afterwards. The workflow refuses `main` and any branch without an open pull request. Only its pictures job installs and runs the code, with read-only access; the merge job and the commit job can push but run only git and `gh`, never repository code, and push only to the branch.
 
 ## Data step
 
