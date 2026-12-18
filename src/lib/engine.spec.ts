@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import sample from './sample-streets.json';
-import { guess, newProgress, score } from './engine';
+import { guess, loadProgress, newProgress, saveProgress, score } from './engine';
 import type { StreetFile } from './streets';
 
 const file = sample as StreetFile;
@@ -84,4 +84,51 @@ test('the real city with its shortest street missing stays under 100 percent', (
 	const result = score(city, { named });
 	expect(result.named).toBe(city.streetCount - 1);
 	expect(result.percent).toBeLessThan(100);
+});
+
+test('saved progress restores the same named streets', () => {
+	let progress = newProgress();
+	for (const name of ['רוטשילד', 'דיזנגוף']) progress = guess(file, progress, name).progress;
+	const restored = loadProgress(file, saveProgress(progress));
+	expect(restored).toEqual(progress);
+	expect(guess(file, restored, 'אלנבי').progress.named).toEqual([105, 101, 104]);
+});
+
+test('saved progress names streets by code', () => {
+	const progress = guess(file, newProgress(), 'דיזנגוף').progress;
+	expect(JSON.parse(saveProgress(progress))).toEqual({ named: [101] });
+});
+
+test('a saved code that is not in the street file is ignored', () => {
+	expect(loadProgress(file, '{"named":[101,2226,104]}').named).toEqual([101, 104]);
+});
+
+test('saved codes that are not whole street codes, or repeat, are ignored', () => {
+	const saved = '{"named":[101,"104",101.5,null,[103],{"code":102},101,103]}';
+	expect(loadProgress(file, saved).named).toEqual([101, 103]);
+});
+
+test('fields the loader does not know are ignored', () => {
+	expect(loadProgress(file, '{"named":[102],"ended":true}').named).toEqual([102]);
+});
+
+test('missing, broken or foreign saved progress starts a new game', () => {
+	for (const saved of [
+		null,
+		'',
+		'not json',
+		'{"named":',
+		'null',
+		'5',
+		'"101"',
+		'[101]',
+		'{}',
+		'{"named":101}'
+	])
+		expect(loadProgress(file, saved)).toEqual(newProgress());
+});
+
+test('saved progress too long to be real starts a new game', () => {
+	const saved = JSON.stringify({ named: Array.from({ length: 1_000_000 }, () => 101) });
+	expect(loadProgress(file, saved)).toEqual(newProgress());
 });
