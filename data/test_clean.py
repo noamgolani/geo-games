@@ -523,3 +523,11 @@ def test_a_flag_shaped_square_off_the_round_list_stays_as_surveyed() -> None:
     assert len(line) == len(kite)
     for point, corner in zip(grid(line), kite, strict=True):
         assert math.dist(point, corner) < 1
+
+
+def test_a_ring_on_the_not_round_list_stays_as_surveyed() -> None:
+    ring = [*polygon(10, 8)[:-1], (10, 0.3)]
+    [line] = run(segment(2411, "2411", ring, kind="כיכר"))["streets"][0]["lines"]
+    assert len(line) == len(ring)
+    for point, corner in zip(grid(line), ring, strict=True):
+        assert math.dist(point, corner) < 1

@@ -50,6 +50,7 @@ RING_SPREAD_DEGREES = 75
 RING_SEGMENTS = 64
 RING_POINTS = 5
 ROUND_CODES = [435]
+NOT_ROUND_CODES = [2411]
 EDGE_METRES = 10
 ALONG_METRES = 30
 UNUSABLE_NAMES = {"", "*", "0"}
@@ -417,7 +418,7 @@ def cut_at_ring(line: LineString, circle: Circle) -> list[LineString]:
 
 
 def small_ring(code: int, line: LineString) -> Circle | None:
-    if math.dist(line.coords[0], line.coords[-1]) > RING_ENDS_METRES:
+    if code in NOT_ROUND_CODES or math.dist(line.coords[0], line.coords[-1]) > RING_ENDS_METRES:
         return None
     if code in ROUND_CODES:
         x, y = minimum_bounding_circle(line).centroid.coords[0]
