@@ -23,6 +23,7 @@ npm run check
 npm run lint
 npm test
 npm run test:e2e
+npm run test:speed
 ```
 
 - `npm ci` installs the dependencies.
@@ -33,6 +34,8 @@ npm run test:e2e
 - `npm run lint` runs oxlint, the prettier format check, stylelint and the comment check.
 - `npm test` runs the unit tests with vitest.
 - `npm run test:e2e` builds the site and runs the Playwright end-to-end tests against it, in Chromium at phone size, including the snapshot tests below.
+- `npm run test:speed` builds the site and runs the speed checks in `speed/speed.spec.ts` against it. Lighthouse loads the page at phone settings with its default mobile throttling and fails below a score of 95 for accessibility or best practices, or above 2.5 s largest contentful paint. Then, with the processor slowed 4x, a guess on the full street file fails if the score takes over 100 ms to update after Enter. A guess, a reveal and a language switch each fail if the page's own script time, from the key or tap until the map is idle again, is over its limit: 360 ms, 350 ms and 150 ms. An interaction that does not redraw the map ends two frames after its visible result. Start-up script time, from the start of the page's document until the map is first idle, is reported. The performance score, total blocking time and the longest task are reported against 90, 200 ms and 200 ms but never fail the build: GitHub's runner has no GPU, so Chrome draws the map in software and the main thread waits 160 to 470 ms for each map frame, which a phone does not. Each test writes its figures, limits and results to the job summary, and its Lighthouse report or Chrome trace to `test-results/`. Numbers on your machine differ from those on GitHub's runner, which decide.
+- Script time comes from a Chrome trace of the page's main thread. It adds the outermost script events (`EvaluateScript`, `v8.evaluateModule`, `v8.compile`, `v8.compileModule`, `FunctionCall`, `EventDispatch`, `TimerFire`, `FireAnimationFrame`, `FireIdleCallback`, `RunMicrotasks`, `MinorGC`, `MajorGC`), cut to the measured window, less any call into the GPU command buffer made from script (events starting `GLES2`, `ImplementationBase`, `CommandBuffer` or `GpuChannelHost`). Frame commits, the wait for the map's frames, workers and the GPU process do not count. The parse inside `response.json()` has no script event and is not counted. The counting lives in `tools/speed/script-time.ts`, with its tests.
 
 ## Snapshot tests
 
@@ -70,7 +73,7 @@ uv run python no_comments.py
 
 ## How changes are checked
 
-- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`, snapshot tests included). A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
+- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`), End-to-end (`npm run test:e2e`, snapshot tests included) and Speed (`npm run test:speed`). Speed writes its figures to the run's job summary and saves its `test-results/` folder, with the Lighthouse report and the Chrome traces, as the `speed-report` artifact of the run, kept for 7 days. A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
 - **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint, stylelint and the comment checks on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
 - **Custom lint rules**: our own oxlint rules live in `tools/oxlint/local/`, each with a test next to it. The first one, `no-dollar-lib`, rejects imports from `$lib` in favour of `#lib/…`.
 - **Anti-slop lint rules**: twelve third-party oxlint rules that reject low-evidence TypeScript, such as `unknown` parameters, chained type assertions and module mocking. Their source is copied byte-identical from [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) into `tools/oxlint/anti-slop/` and is not edited; lint, prettier, the comment check and the type check skip that folder. The rules are switched on in `oxlint.config.ts`.
