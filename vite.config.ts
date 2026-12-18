@@ -22,7 +22,7 @@ export default defineConfig({
 					'worker-src': ['self'],
 					'object-src': ['none'],
 					'base-uri': ['none'],
-					'form-action': ['none']
+					'form-action': ['self']
 				}
 			}
 		})
