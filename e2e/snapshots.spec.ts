@@ -1,12 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
+import { dragBy, zoomAllTheWay } from './map';
+
+const settled = async (page: Page) => {
+	await page.evaluate(async () => {
+		await Promise.all([...document.fonts].map((face) => face.load()));
+		await new Promise<void>((resolve) => {
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+		});
+	});
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+};
 
 const guessStreet = async (page: Page, name: string) => {
 	await page.getByRole('textbox').fill(name);
 	await page.getByRole('textbox').press('Enter');
+	await settled(page);
 };
 
 const matchesPicture = async (page: Page, name: string) => {
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await settled(page);
 	const fonts = await page.evaluate(async () => {
 		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
 		await document.fonts.ready;
@@ -24,6 +36,7 @@ test.beforeEach(async ({ page }) => {
 	);
 	await page.goto('/');
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
+	await settled(page);
 });
 
 test('first visit', async ({ page }) => {
@@ -86,8 +99,46 @@ test('after the how to play note is dismissed', async ({ page }) => {
 	await matchesPicture(page, 'note-dismissed.png');
 });
 
+const shareMatchesPicture = async (page: Page, name: string, picture: string) => {
+	await page.getByRole('button', { name }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('img')).toHaveJSProperty('complete', true);
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+	});
+	await expect(dialog).toHaveScreenshot(picture);
+};
+
+test('the share fallback', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await shareMatchesPicture(page, 'שיתוף', 'share-fallback.png');
+});
+
+const atMinimumZoom = async (page: Page, name: string) => {
+	await zoomAllTheWay(page, 'out');
+	await dragBy(page, 0.4);
+	await matchesPicture(page, name);
+};
+
+test('the map at its minimum zoom, after trying to pan away', async ({ page }) => {
+	await atMinimumZoom(page, 'minimum-zoom.png');
+});
+
+test.describe('a phone in landscape', () => {
+	test.use({ viewport: { width: 915, height: 412 } });
+
+	test('the map at its minimum zoom, after trying to pan away', async ({ page }) => {
+		await atMinimumZoom(page, 'minimum-zoom-landscape.png');
+	});
+});
+
 test.describe('an English browser', () => {
 	test.use({ locale: 'en-US' });
+
+	test('the share fallback in English', async ({ page }) => {
+		await guessStreet(page, 'דיזנגוף');
+		await shareMatchesPicture(page, 'Share', 'share-fallback-english.png');
+	});
 
 	test('first visit in English', async ({ page }) => {
 		await expect(page.getByRole('heading')).toHaveText('Tel Aviv by heart');
@@ -155,7 +206,7 @@ test.describe('places on the map', () => {
 
 test.describe('the city and its border', () => {
 	test('the whole city: the city, the land outside it and the sea', async ({ page }) => {
-		await page.route('**/streets.json', (route) => route.fallback());
+		await page.route('**/streets.json', (route) => route.continue());
 		await page.reload();
 		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false');
 		await page.getByRole('button', { name: 'הבנתי' }).click();

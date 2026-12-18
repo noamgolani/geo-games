@@ -3,8 +3,12 @@ import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-lati
 import type {
 	ExpressionSpecification,
 	FontFacesSpecification,
-	LayerSpecification
+	GeoJSONSourceSpecification,
+	LayerSpecification,
+	Map
 } from 'maplibre-gl';
+import { drawings, point } from './marks';
+import type { Street } from './streets';
 import type { MapTokens } from './tokens';
 
 export const wetInk = 1.7;
@@ -214,4 +218,43 @@ export const cubicBezier = (curve: string) => {
 		}
 		return along(y1, y2, (low + high) / 2);
 	};
+};
+
+const markIcon = (drawing: string, ink: string, paper: string) => {
+	const context = new OffscreenCanvas(48, 48).getContext('2d');
+	if (!context) return;
+	context.scale(2, 2);
+	context.fillStyle = paper;
+	context.beginPath();
+	context.arc(12, 12, 11.5, 0, 2 * Math.PI);
+	context.fill();
+	context.strokeStyle = ink;
+	context.lineWidth = 1.6;
+	context.lineCap = 'round';
+	context.lineJoin = 'round';
+	context.stroke(new Path2D(drawing));
+	return context.getImageData(0, 0, 48, 48);
+};
+
+export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
+	type: 'FeatureCollection',
+	features: streets.map((street) => ({
+		type: 'Feature',
+		id: street.code,
+		properties: labelled
+			? { he: street.he, unscored: street.unscored ?? false }
+			: { unscored: street.unscored ?? false },
+		geometry: { type: 'MultiLineString', coordinates: street.lines }
+	}))
+});
+
+export const addMarkImages = (target: Map, tokens: MapTokens) => {
+	for (const [name, drawing] of [['point', point], ...Object.entries(drawings)])
+		for (const [tone, ink] of [
+			['ink', tokens.named],
+			['pencil', tokens.unnamed]
+		]) {
+			const icon = markIcon(drawing, ink, tokens.paper);
+			if (icon) target.addImage(`mark-${name}-${tone}`, icon, { pixelRatio: 2 });
+		}
 };

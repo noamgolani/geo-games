@@ -9,10 +9,19 @@
 		Map,
 		StyleSpecification
 	} from 'maplibre-gl';
-	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, penWidths, wetInk } from './ink';
-	import { drawings, point } from './marks';
+	import {
+		cubicBezier,
+		drawnUpTo,
+		inkLayers,
+		labelFonts,
+		lines,
+		addMarkImages,
+		penWidths,
+		wetInk
+	} from './ink';
 	import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
 	import { t } from './language.svelte.ts';
+	import { limits, type Box } from './limits';
 	import { en } from './strings.ts';
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
@@ -29,7 +38,9 @@
 	let sea = $state(false);
 	let landmarks: Landmark[] = $state.raw([]);
 
-	const bounds = (streets: Street[]): [number, number, number, number] => {
+	const padding = 24;
+
+	const bounds = (streets: Street[]): Box => {
 		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
 		for (const street of streets)
 			for (const line of street.lines)
@@ -42,19 +53,15 @@
 		return [west, south, east, north];
 	};
 
+	const limit = (target: Map, city: Box, tokens: MapTokens) => {
+		const { clientWidth, clientHeight } = target.getContainer();
+		const view = limits(city, tokens.panMarginKm, padding, clientWidth, clientHeight);
+		if (view) target.setMinZoom(view.minZoom).setMaxBounds(view.maxBounds);
+	};
+
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	const nothing: GeoJSONSourceSpecification['data'] = { type: 'FeatureCollection', features: [] };
-
-	const lines = (streets: Street[]): GeoJSONSourceSpecification['data'] => ({
-		type: 'FeatureCollection',
-		features: streets.map((street) => ({
-			type: 'Feature',
-			id: street.code,
-			properties: { he: street.he, unscored: street.unscored ?? false },
-			geometry: { type: 'MultiLineString', coordinates: street.lines }
-		}))
-	});
 
 	const style = (tokens: MapTokens): StyleSpecification => ({
 		version: 8,
@@ -75,22 +82,6 @@
 		layers: inkLayers(tokens)
 	});
 
-	const markIcon = (drawing: string, ink: string, paper: string) => {
-		const context = new OffscreenCanvas(48, 48).getContext('2d');
-		if (!context) return;
-		context.scale(2, 2);
-		context.fillStyle = paper;
-		context.beginPath();
-		context.arc(12, 12, 11.5, 0, 2 * Math.PI);
-		context.fill();
-		context.strokeStyle = ink;
-		context.lineWidth = 1.6;
-		context.lineCap = 'round';
-		context.lineJoin = 'round';
-		context.stroke(new Path2D(drawing));
-		return context.getImageData(0, 0, 48, 48);
-	};
-
 	const fetchJson = async <T,>(name: 'places.json' | 'landmarks.json'): Promise<T | undefined> => {
 		try {
 			const response = await fetch(asset(name));
@@ -101,14 +92,7 @@
 	};
 
 	const drawPlaces = async (target: Map, tokens: MapTokens) => {
-		for (const [name, drawing] of [['point', point], ...Object.entries(drawings)])
-			for (const [tone, ink] of [
-				['ink', tokens.named],
-				['pencil', tokens.unnamed]
-			]) {
-				const icon = markIcon(drawing, ink, tokens.paper);
-				if (icon) target.addImage(`mark-${name}-${tone}`, icon, { pixelRatio: 2 });
-			}
+		addMarkImages(target, tokens);
 		const places = await fetchJson<PlaceFile>('places.json');
 		const water = places?.features.find((feature) => feature.properties.kind === 'water');
 		if (water) target.getSource<GeoJSONSource>('water')?.setData(water);
@@ -193,10 +177,12 @@
 			if (removed) return;
 			setWorkerUrl(workerUrl);
 			const tokens = mapTokens(getComputedStyle(container));
+			const city = bounds(file.streets);
 			created = new Map({
 				container,
-				bounds: bounds(file.streets),
-				fitBoundsOptions: { padding: 24 },
+				bounds: city,
+				fitBoundsOptions: { padding },
+				maxZoom: tokens.maxZoom,
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
@@ -205,6 +191,9 @@
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
+			limit(created, city, tokens);
+			created.on('resize', ({ target }) => limit(target, city, tokens));
+			Object.assign(container, { map: created });
 			const shiftHatch = () => {
 				if (created)
 					container.style.backgroundPositionY = `${created.project(hatchAnchor).y % 5}px`;
@@ -243,7 +232,7 @@
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds(streets);
-		const camera = target.cameraForBounds([west, south, east, north], { padding: 48, maxZoom: 16 });
+		const camera = target.cameraForBounds([west, south, east, north], { padding: 48 });
 		const view = target.getBounds();
 		const comfortable =
 			view.contains([west, south]) &&
@@ -271,9 +260,12 @@
 	$effect(() => {
 		if (!map || !inked) return;
 		const now = new Set(named);
-		map
-			.getSource<GeoJSONSource>('named')
-			?.setData(lines(file.streets.filter((street) => now.has(street.code))));
+		map.getSource<GeoJSONSource>('named')?.setData(
+			lines(
+				file.streets.filter((street) => now.has(street.code)),
+				true
+			)
+		);
 		shown = now;
 	});
 
