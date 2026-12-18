@@ -117,7 +117,9 @@
 
 	small {
 		margin-block-start: auto;
-		padding: 0.25rem 0.75rem;
-		font-size: 0.75rem;
+		padding: var(--space-2) var(--space-4);
+		color: var(--ink-muted);
+		font: var(--type-credit);
+		text-align: center;
 	}
 </style>
