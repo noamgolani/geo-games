@@ -1,21 +1,24 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { asset } from '$app/paths';
-	import { guess, loadProgress, newProgress, saveProgress, score } from '#lib/engine.ts';
-	import { figures } from '#lib/figures.ts';
+	import { guess, loadProgress, matcher, newProgress, saveProgress, score } from '#lib/engine.ts';
 	import { remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import { en, he } from '#lib/strings.ts';
-	import type { StreetFile } from '#lib/streets.ts';
+	import type { Street, StreetFile } from '#lib/streets.ts';
 	import Text from '#lib/Text.svelte';
 	import { beaconToken, countsVisit } from '#lib/visits.ts';
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
 	let text = $state('');
-	let box: HTMLInputElement | undefined;
+	let said: '' | 'found' | 'again' | 'missed' = $state('');
+	let found: Street[] = $state.raw([]);
+	let focus: number[] = $state.raw([]);
+	let box: HTMLInputElement | undefined = $state();
+	const lookup = $derived(file && matcher(file));
 
-	const tally = $derived(file && figures(score(file, progress)));
+	const tally = $derived(file && score(file, progress));
 	let sharing: { preview: string; download: string; text: string } | undefined = $state();
 	let copied = $state(false);
 	let dialog: HTMLDialogElement | undefined = $state();
@@ -51,14 +54,31 @@
 		file = loaded;
 	});
 
+	const shake = () => {
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const motion = box?.animate(still ? [] : { translate: ['0', '6px', '-6px', '6px', '0'] }, 320);
+		if (motion)
+			motion.onfinish = () => {
+				if (said === 'missed') text = '';
+			};
+	};
+
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
-		if (!file) return;
-		const result = guess(file, progress, text);
-		if (result.matched.length === 0) return;
-		progress = result.progress;
-		save();
+		if (!file || !lookup || text.trim() === '') return;
+		const result = guess(lookup, progress, text);
+		box?.focus();
+		if (result.matched.length === 0) {
+			said = 'missed';
+			shake();
+			return;
+		}
 		text = '';
+		progress = result.progress;
+		if (result.added.length > 0) save();
+		found = file.streets.filter((street) => result.matched.includes(street.code));
+		said = result.added.length === 0 ? 'again' : 'found';
+		focus = result.matched;
 	};
 
 	const dismiss = () => {
@@ -70,9 +90,11 @@
 	const share = async () => {
 		if (!file || !tally || sharing) return;
 		const { picture } = await import('#lib/share.ts');
-		const message = t().share_text(tally, location.origin);
+		const { km, percent, named } = tally;
+		const message = t().share_text(km, percent, named, location.origin);
 		const rtl = document.documentElement.dir === 'rtl';
-		const { svg, png } = await picture(file, progress.named, t().share_picture(tally), rtl);
+		const lines = t().share_picture(km, percent, named);
+		const { svg, png } = await picture(file, progress.named, lines, rtl);
 		if ('canShare' in navigator && navigator.canShare({ files: [png] }))
 			try {
 				await navigator.share({ files: [png], text: message });
@@ -113,13 +135,16 @@
 			{#if showing('en')}<span data-ui="en" lang="he">{en.other_language}</span>{/if}
 		</button>
 	</header>
-	<form onsubmit={submit}>
+	<form onsubmit={submit} class:missed={said === 'missed'}>
 		<label for="guess" class="hidden"><Text of={(s) => s.street_name} /></label>
 		<div class="field">
 			<input
 				id="guess"
 				bind:this={box}
 				bind:value={text}
+				oninput={() => {
+					if (said === 'missed') said = '';
+				}}
 				placeholder=" "
 				dir="auto"
 				autocomplete="off"
@@ -129,9 +154,24 @@
 			/>
 			<span class="hint" aria-hidden="true"><Text of={(s) => s.street_placeholder} /></span>
 		</div>
+		<p aria-live="polite">
+			{#if said === 'missed'}
+				<Text of={(s) => s.missed} />
+			{:else if said === 'again'}
+				<Text of={(s) => s.again} /><bdi>{found[0].he}</bdi>
+			{:else if said === 'found'}
+				<bdi>{found[0].he}</bdi><Text
+					of={(s) =>
+						s.found(
+							found.length - 1,
+							found.reduce((sum, street) => sum + street.km, 0)
+						)}
+				/>
+			{/if}
+		</p>
 		<output for="guess" aria-live="polite">
 			{#if tally}
-				<Text of={(s) => s.score(tally)} />
+				<Text of={(s) => s.score(tally.km, tally.percent, tally.named, tally.total)} />
 			{/if}
 		</output>
 	</form>
@@ -140,7 +180,7 @@
 		<button type="button" onclick={dismiss}><Text of={(s) => s.how_to_play_dismiss} /></button>
 	</aside>
 	{#if file}
-		<StreetMap {file} named={progress.named} />
+		<StreetMap {file} named={progress.named} {focus} />
 	{/if}
 	<footer>
 		<button type="button" onclick={share} disabled={!tally}><Text of={(s) => s.share} /></button>
@@ -150,7 +190,10 @@
 
 <dialog bind:this={dialog} onclose={closed} aria-label={t().share}>
 	{#if sharing}
-		<img src={sharing.preview} alt={tally ? t().share_picture(tally).join(' · ') : ''} />
+		<img
+			src={sharing.preview}
+			alt={tally ? t().share_picture(tally.km, tally.percent, tally.named).join(' · ') : ''}
+		/>
 		<p bind:this={shareText} class="text">{sharing.text}</p>
 		<p class="copied" aria-live="polite">{copied ? t().copied : ''}</p>
 		<div class="actions">
@@ -257,6 +300,10 @@
 		margin: 0;
 	}
 
+	form p {
+		margin: 0;
+	}
+
 	footer {
 		display: flex;
 		align-items: center;
@@ -305,5 +352,11 @@
 		padding-inline: 0.75rem;
 		border: 1px solid;
 		color: inherit;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.missed input {
+			outline: 2px solid #c92a2a;
+		}
 	}
 </style>
