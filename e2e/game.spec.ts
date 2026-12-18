@@ -50,6 +50,7 @@ test('switching language keeps the count, flips the direction and is remembered'
 	await expect(count).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
 	await page.getByRole('button', { name: 'English' }).click();
 	await expect(count).toHaveText('3 km, 0.4% of the city, 1 of 2,474 streets');
+	await expect(page.getByText('Meir Dizengoff · ')).toBeVisible();
 	await expect(html).toHaveAttribute('lang', 'en');
 	await expect(page.locator('body')).toHaveAttribute('dir', 'ltr');
 	await page.getByRole('button', { name: 'Got it' }).click();

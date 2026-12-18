@@ -1,3 +1,6 @@
+import { englishName } from './english.ts';
+import type { Street } from './streets.ts';
+
 const rounding = {
 	maximumFractionDigits: 1,
 	maximumSignificantDigits: 1,
@@ -9,6 +12,9 @@ const heDecimal = new Intl.NumberFormat('he', rounding);
 const enDecimal = new Intl.NumberFormat('en', rounding);
 const heCount = new Intl.NumberFormat('he');
 const enCount = new Intl.NumberFormat('en');
+const heStreets = (named: number) => `${heCount.format(named)} ${named === 1 ? 'רחוב' : 'רחובות'}`;
+const enStreets = (named: number) =>
+	`${enCount.format(named)} ${named === 1 ? 'street' : 'streets'}`;
 
 export const he = {
 	title: 'תל אביב בעל פה',
@@ -17,6 +23,7 @@ export const he = {
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${heDecimal.format(km)} ק״מ, ${heDecimal.format(percent)}% מהעיר, ${heCount.format(named)} מתוך ${heCount.format(total)} רחובות`,
 	found: (more: number, km: number) => `${more > 0 ? ` ועוד ${more}` : ''} · ${km.toFixed(1)} ק״מ`,
+	name: (street: Street) => street.he,
 	again: 'כבר מצאתם את ',
 	missed: 'אין רחוב בשם הזה',
 	map_label: 'מפת תל אביב-יפו',
@@ -27,7 +34,7 @@ export const he = {
 	data_credit: 'נתונים: עיריית תל אביב-יפו',
 	reveal: 'הצגת כל הרחובות',
 	reveal_question: 'להציג את כל הרחובות?',
-	reveal_body: (named: number) => `המשחק ייגמר, והתוצאה תישאר ${heCount.format(named)} רחובות.`,
+	reveal_body: (named: number) => `המשחק ייגמר, והתוצאה תישאר ${heStreets(named)}.`,
 	reveal_yes: 'להציג ולסיים',
 	start_over: 'התחלה מחדש',
 	start_over_question: 'להתחיל מחדש?',
@@ -38,9 +45,9 @@ export const he = {
 	over: 'המשחק נגמר. אפשר להתחיל מחדש',
 	share: 'שיתוף',
 	share_text: (km: number, percent: number, named: number, url: string) =>
-		`מצאתי ${heCount.format(named)} רחובות בתל אביב-יפו, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+		`מצאתי ${heStreets(named)} בתל אביב-יפו, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
 	share_picture: (km: number, percent: number, named: number) => [
-		`${heCount.format(named)} רחובות`,
+		heStreets(named),
 		`${heDecimal.format(km)} ק״מ · ${heDecimal.format(percent)}% מהעיר`
 	],
 	save_picture: 'שמירת התמונה',
@@ -57,6 +64,7 @@ export const en: typeof he = {
 		`${enDecimal.format(km)} km, ${enDecimal.format(percent)}% of the city, ${enCount.format(named)} of ${enCount.format(total)} streets`,
 	found: (more: number, km: number) =>
 		`${more > 0 ? ` and ${more} more` : ''} · ${km.toFixed(1)} km`,
+	name: englishName,
 	again: 'Already named: ',
 	missed: 'No street by that name',
 	map_label: 'Map of Tel Aviv-Yafo',
@@ -67,8 +75,7 @@ export const en: typeof he = {
 	data_credit: 'Data: Tel Aviv-Yafo Municipality',
 	reveal: 'Show all streets',
 	reveal_question: 'Show all streets?',
-	reveal_body: (named: number) =>
-		`This ends your game at ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'}.`,
+	reveal_body: (named: number) => `This ends your game at ${enStreets(named)}.`,
 	reveal_yes: 'Show and end',
 	start_over: 'Start over',
 	start_over_question: 'Start over?',
@@ -79,9 +86,9 @@ export const en: typeof he = {
 	over: 'The game is over. You can start over',
 	share: 'Share',
 	share_text: (km: number, percent: number, named: number, url: string) =>
-		`I named ${enCount.format(named)} streets in Tel Aviv-Yafo, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
+		`I named ${enStreets(named)} in Tel Aviv-Yafo, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
 	share_picture: (km: number, percent: number, named: number) => [
-		`${enCount.format(named)} streets`,
+		enStreets(named),
 		`${enDecimal.format(km)} km · ${enDecimal.format(percent)}% of the city`
 	],
 	save_picture: 'Save picture',

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { guess, matcher, newProgress } from './engine';
-import { guessKeys } from './english';
+import { englishName, guessKeys } from './english';
 import fixture from './english-spellings.json';
 import type { Street, StreetFile } from './streets';
 
@@ -223,4 +223,19 @@ test('every English name in the real city names its own street', () => {
 			.filter((name) => !guess(cityLookup, newProgress(), name).matched.includes(one.code))
 	);
 	expect(lost).toEqual([]);
+});
+
+test('the English name is the last one in mixed case, else the first in title case, else the Hebrew', () => {
+	expect(englishName(street(1, 'דיזנגוף', ['MEIR DIZENGOFF']))).toBe('Meir Dizengoff');
+	expect(englishName(street(2, 'ארלוזורוב', ['ARLOZOROV', 'Arlosoroff']))).toBe('Arlosoroff');
+	expect(englishName(street(3, 'עדה (מימון)', ['|Ada', 'Ada Maimon']))).toBe('Ada Maimon');
+	expect(englishName(street(4, 'שינקין מנחם', ['Sheinkin Menahem']))).toBe('Sheinkin Menahem');
+	expect(englishName(street(5, 'לוי יוסף גונדר', ['levi yosef']))).toBe('Levi Yosef');
+	expect(englishName(street(6, 'אלון יגאל', ["YIG'AL ALLON"]))).toBe("Yig'al Allon");
+	expect(englishName(street(7, 'פלד (רופין) רות ד"ר', ['PELED (RUPPIN) RUTH']))).toBe(
+		'Peled (Ruppin) Ruth'
+	);
+	expect(englishName(street(8, "ב' בנובמבר", ['2 NOVEMBER']))).toBe('2 November');
+	expect(englishName(street(9, '1247', ['1247']))).toBe('1247');
+	expect(englishName(street(10, 'הזית', []))).toBe('הזית');
 });

@@ -216,9 +216,9 @@
 			{:else if said === 'over'}
 				<Text of={(s) => s.over} />
 			{:else if said === 'again'}
-				<Text of={(s) => s.again} /><bdi>{found[0].he}</bdi>
+				<Text of={(s) => s.again} /><bdi><Text of={(s) => s.name(found[0])} /></bdi>
 			{:else if said === 'found'}
-				<bdi>{found[0].he}</bdi><Text
+				<bdi><Text of={(s) => s.name(found[0])} /></bdi><Text
 					of={(s) =>
 						s.found(
 							found.length - 1,

@@ -55,6 +55,16 @@ const spell = (word: string, fine: boolean): string =>
 
 export const hasLatin = (text: string): boolean => /[a-z]/iu.test(text);
 
+const mixedCase = (name: string): boolean => /\p{Lu}/u.test(name) && /\p{Ll}/u.test(name);
+
+export const englishName = (street: Street): string =>
+	street.en.findLast(mixedCase) ??
+	street.en
+		.at(0)
+		?.toLowerCase()
+		.replaceAll(/(^|[\s(-])\p{Ll}/gu, (start) => start.toUpperCase()) ??
+	street.he;
+
 const englishWords = (text: string): string[] =>
 	text
 		.normalize('NFKD')
