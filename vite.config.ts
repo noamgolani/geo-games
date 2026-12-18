@@ -3,6 +3,19 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+	build: { minify: false, sourcemap: true },
+	resolve: {
+		alias: [
+			{
+				find: /^maplibre-gl$/u,
+				replacement: `${import.meta.dirname}/node_modules/maplibre-gl/dist/maplibre-gl-dev.mjs`
+			},
+			{
+				find: /^maplibre-gl\/dist\/maplibre-gl-worker\.mjs/u,
+				replacement: `${import.meta.dirname}/node_modules/maplibre-gl/dist/maplibre-gl-worker-dev.mjs`
+			}
+		]
+	},
 	plugins: [
 		sveltekit({
 			compilerOptions: {

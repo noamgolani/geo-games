@@ -17,7 +17,8 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 		'--output=html',
 		'--output=json',
 		`--output-path=${report}`,
-		'--quiet'
+		'--quiet',
+		'--save-assets'
 	]).finally(() => browser.close());
 	const lhr: Result = JSON.parse(await readFile(`${report}.report.json`, 'utf8'));
 	const score = (id: string) => (lhr.categories[id]?.score ?? 0) * 100;
@@ -39,12 +40,35 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 		.toBeLessThanOrEqual(2500);
 });
 
-const openWithSlowProcessor = async (page: Page) => {
+const categories = [
+	'devtools.timeline',
+	'disabled-by-default-devtools.timeline',
+	'disabled-by-default-devtools.timeline.frame',
+	'disabled-by-default-devtools.timeline.stack',
+	'disabled-by-default-v8.cpu_profiler',
+	'v8.execute',
+	'v8',
+	'blink.user_timing',
+	'loading',
+	'latencyInfo',
+	'toplevel',
+	'gpu'
+];
+
+const openWithSlowProcessor = async (page: Page, tracePath?: string) => {
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+	if (tracePath)
+		await page.context().browser()?.startTracing(page, { path: tracePath, categories });
 	await page.goto('/');
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
+	if (tracePath) await page.context().browser()?.stopTracing();
 };
+
+test('trace of page load with a 4x slower processor', async ({ page }, testInfo) => {
+	await openWithSlowProcessor(page, testInfo.outputPath('load.trace.json'));
+	expect(true).toBe(true);
+});
 
 const measure = async (page: Page, interact: () => Promise<void>) => {
 	const score = await page.getByRole('status').elementHandle();
@@ -90,8 +114,12 @@ const measure = async (page: Page, interact: () => Promise<void>) => {
 	return measured;
 };
 
-test('a guess on the full city with a 4x slower processor', async ({ page }) => {
+test('a guess on the full city with a 4x slower processor', async ({ page }, testInfo) => {
 	await openWithSlowProcessor(page);
+	await page
+		.context()
+		.browser()
+		?.startTracing(page, { path: testInfo.outputPath('guess.trace.json'), categories });
 	const box = page.getByLabel('שם רחוב');
 	const status = page.getByRole('status');
 	const { scoreUpdateMs, longestTaskMs } = await measure(page, async () => {
@@ -99,6 +127,7 @@ test('a guess on the full city with a 4x slower processor', async ({ page }) => 
 		await box.press('Enter');
 		await expect(status).toHaveText('רחובות שנמצאו: 1');
 	});
+	await page.context().browser()?.stopTracing();
 	expect.soft(scoreUpdateMs, 'time from Enter to the new score').toBeLessThanOrEqual(100);
 	expect.soft(longestTaskMs, 'longest task').toBeLessThanOrEqual(200);
 });

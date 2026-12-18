@@ -93,7 +93,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - if: steps.browser.outputs.cache-hit != 'true'
         run: npx playwright install --only-shell chromium
-      - run: npm run test:speed
+      - run: npm run test:speed -- --repeat-each=3
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
