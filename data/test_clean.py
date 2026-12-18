@@ -340,15 +340,12 @@ def test_a_real_corner_stays_sharp() -> None:
         assert math.dist(point, corner) < 1
 
 
-def test_a_gentle_curve_is_smoothed_through_its_surveyed_points() -> None:
+def test_a_gentle_curve_is_cut_smooth_and_stays_close_to_its_survey() -> None:
     curve = [(100 * math.sin(i / 10), 100 - 100 * math.cos(i / 10)) for i in range(20)]
     [line] = run(segment(1, "אלנבי", curve))["streets"][0]["lines"]
-    simplified = LineString(curve).simplify(2)
-    assert len(line) > len(simplified.coords)
+    assert len(line) > len(LineString(curve).simplify(2).coords)
     drawn = LineString(grid(line))
-    assert max(drawn.distance(Point(point)) for point in curve) < max(
-        simplified.distance(Point(point)) for point in curve
-    )
+    assert max(drawn.distance(Point(point)) for point in curve) < 2.5
 
 
 def test_a_point_shared_by_two_streets_does_not_move() -> None:
@@ -372,3 +369,35 @@ def test_a_street_ending_in_the_middle_of_a_segment_still_touches_it_after_simpl
     assert result["streets"][0]["km"] == round(
         LineString([(0, 0), (100, 1.5), (200, 0)]).length / 1000, 3
     )
+
+
+def test_a_bend_is_cut_into_a_curve_within_3_m_of_the_survey() -> None:
+    bend = [(0, 0), (100, 0), (100 + 100 * math.cos(1.2), 100 * math.sin(1.2))]
+    street = run(segment(1, "אלנבי", bend))["streets"][0]
+    assert street["km"] == round(LineString(bend).length / 1000, 3)
+    [line] = street["lines"]
+    drawn = grid(line)
+    assert len(drawn) > len(bend)
+    assert math.dist(drawn[0], bend[0]) < 1
+    assert math.dist(drawn[-1], bend[2]) < 1
+    assert 2 < LineString(drawn).distance(Point(bend[1])) < 3.2
+
+
+def test_a_bend_at_a_junction_stays_sharp() -> None:
+    bend = [(0, 0), (100, 0), (100 + 100 * math.cos(0.4), 100 * math.sin(0.4))]
+    result = run(segment(1, "אלנבי", bend), segment(2, "הרצל", [(100, 0), (100, -100)]))
+    bent, stub = (street["lines"][0] for street in result["streets"])
+    assert len(bent) == len(bend)
+    assert stub[0] == bent[1]
+
+
+def test_a_dog_leg_stays_sharp() -> None:
+    dog_leg = [(0, 0), (50, 0), (65, 10), (115, 10)]
+    [line] = run(segment(1, "אלנבי", dog_leg))["streets"][0]["lines"]
+    assert len(line) == len(dog_leg)
+
+
+def test_the_corners_of_a_square_stay_sharp() -> None:
+    square = [(0, 0), (20, 0), (30, 15), (20, 30), (0, 30), (-10, 15), (0, 0)]
+    [line] = run(segment(1, "כיכר", square, kind="כיכר"))["streets"][0]["lines"]
+    assert len(line) == len(square)

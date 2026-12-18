@@ -4,6 +4,7 @@ import json
 import math
 import re
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -20,10 +21,14 @@ STEP_METRES = 5
 DECIMALS = 5
 CIRCLE_SHARE = 0.03
 CIRCLE_METRES = 2
-CURVE_DEGREES = (3, 35)
-CURVE_CHORD_METRES = 0.5
-CIRCLE_CHORD_METRES = 0.1
-CIRCLE_DECIMALS = 6
+CHORD_METRES = 0.1
+GENERATED_DECIMALS = 6
+SHARP_DEGREES = 75
+DOG_LEG_DEGREES = 30
+DOG_LEG_METRES = 30
+CHAIKIN_PASSES = 3
+CHAIKIN_METRES = 3
+SQUARE = "כיכר"
 TOUCH_METRES = 0.5
 UNUSABLE_NAMES = {"", "*", "0"}
 LATIN = re.compile("[A-Za-z]")
@@ -71,7 +76,7 @@ def to_wgs84(line: list[Coords], exact: set[Coords]) -> list[list[float]]:
     xs, ys = TO_WGS84.transform(*zip(*line, strict=True))
     out = []
     for x, y, point in zip(xs, ys, line, strict=True):
-        decimals = CIRCLE_DECIMALS if point in exact else DECIMALS
+        decimals = GENERATED_DECIMALS if point in exact else DECIMALS
         out.append([round(x, decimals), round(y, decimals)])
     return out
 
@@ -96,7 +101,7 @@ def on_circle(line: LineString, circle: tuple[float, float, float, float]) -> li
     xs, ys = np.asarray(line.coords).T
     angles = np.unwrap(np.arctan2(ys - y, xs - x))
     sweep = angles[-1] - angles[0]
-    step = 2 * math.acos(1 - CIRCLE_CHORD_METRES / radius)
+    step = 2 * math.acos(1 - CHORD_METRES / radius)
     steps = max(1, math.ceil(abs(sweep) / step))
     return [
         (x + radius * math.cos(angle), y + radius * math.sin(angle))
@@ -127,84 +132,67 @@ def turn(before: Coords, corner: Coords, after: Coords) -> float:
     return math.remainder(heading_out - heading_in, math.tau)
 
 
-def continuations(lines: list[list[Coords]]) -> dict[tuple[int, int], Coords]:
-    ends = {}
-    for index, line in enumerate(lines):
-        if line[0] != line[-1]:
-            ends.setdefault(line[0], []).append((index, 0))
-            ends.setdefault(line[-1], []).append((index, -1))
-
-    def away(end: tuple[int, int]) -> Coords:
-        index, side = end
-        return lines[index][1 if side == 0 else -2]
-
-    beyond = {}
-    for point, here in ends.items():
-        pairs = sorted(
-            (abs(turn(away(a), point, away(b))), a, b) for a, b in itertools.combinations(here, 2)
-        )
-        for angle, a, b in pairs:
-            if angle <= math.radians(CURVE_DEGREES[1]) and a not in beyond and b not in beyond:
-                beyond[a] = away(b)
-                beyond[b] = away(a)
-    return beyond
-
-
-def bends(points: list[Coords | None]) -> list[float]:
-    low, high = (math.radians(limit) for limit in CURVE_DEGREES)
-    turns = [0.0] * len(points)
-    for at in range(1, len(points) - 1):
-        if points[at - 1] is not None and points[at + 1] is not None:
-            angle = turn(points[at - 1], points[at], points[at + 1])
-            turns[at] = angle if low <= abs(angle) <= high else 0.0
-    return [
-        angle
-        if any(angle * turns[near] > 0 for near in (at - 1, at + 1) if 0 <= near < len(turns))
-        else 0.0
-        for at, angle in enumerate(turns)
+def sharp(line: list[Coords], fixed: set[Coords]) -> tuple[list[bool], list[float]]:
+    closed = line[0] == line[-1]
+    points = line[:-1] if closed else line
+    count = len(points)
+    inside = [closed or 0 < at < count - 1 for at in range(count)]
+    turns = [
+        turn(points[at - 1], points[at], points[(at + 1) % count]) if inside[at] else 0.0
+        for at in range(count)
     ]
+    leg = math.radians(DOG_LEG_DEGREES)
 
-
-def tangent(points: list[Coords | None], at: int, angle: float, chord: np.ndarray) -> np.ndarray:
-    if not angle:
-        return chord
-    before, here, after = (np.asarray(points[at + step]) for step in (-1, 0, 1))
-    t0 = math.dist(before, here) ** 0.5
-    t1 = math.dist(here, after) ** 0.5
-    velocity = (here - before) / t0 - (after - before) / (t0 + t1) + (after - here) / t1
-    return velocity * float(np.linalg.norm(chord)) ** 0.5
-
-
-def smooth(line: list[Coords], before: Coords | None, after: Coords | None) -> list[Coords]:
-    points = [before, *line, after]
-    turns = bends(points)
-    out = [line[0]]
-    for at in range(1, len(points) - 2):
-        start, end = np.asarray(points[at]), np.asarray(points[at + 1])
-        chord = end - start
-        if not turns[at] and not turns[at + 1]:
-            out.append(points[at + 1])
-            continue
-        m0 = tangent(points, at, turns[at], chord)
-        m1 = tangent(points, at + 1, turns[at + 1], chord)
-        bent = math.acos(
-            max(-1, min(1, float(m0 @ m1) / float(np.linalg.norm(m0) * np.linalg.norm(m1))))
+    def dog_leg(at: int) -> bool:
+        return any(
+            abs(turns[at]) >= leg
+            and abs(turns[near]) >= leg
+            and turns[at] * turns[near] < 0
+            and math.dist(points[at], points[near]) <= DOG_LEG_METRES
+            for near in ((at - 1) % count, (at + 1) % count)
         )
-        bow = float(np.linalg.norm(chord)) * bent / 8
-        if bow > TOLERANCE_METRES:
-            out.append(points[at + 1])
-            continue
-        steps = max(1, math.ceil(math.sqrt(bow / CURVE_CHORD_METRES)))
-        for step in range(1, steps + 1):
-            u = step / steps
-            point = (
-                (2 * u**3 - 3 * u**2 + 1) * start
-                + (u**3 - 2 * u**2 + u) * m0
-                + (-2 * u**3 + 3 * u**2) * end
-                + (u**3 - u**2) * m1
-            )
-            out.append(points[at + 1] if step == steps else (float(point[0]), float(point[1])))
-    return out
+
+    keep = [
+        not inside[at]
+        or points[at] in fixed
+        or abs(turns[at]) >= math.radians(SHARP_DEGREES)
+        or dog_leg(at)
+        for at in range(count)
+    ]
+    return keep, turns
+
+
+def towards(start: Coords, end: Coords, share: float) -> Coords:
+    return start[0] + share * (end[0] - start[0]), start[1] + share * (end[1] - start[1])
+
+
+def chaikin(line: list[Coords], keep: list[bool], turns: list[float]) -> list[Coords]:
+    closed = line[0] == line[-1]
+    points = line[:-1] if closed else line
+    marked = []
+    for at, corner in enumerate(points):
+        before, after = points[at - 1], points[(at + 1) % len(points)]
+        bulge = math.hypot(*(2 * corner[i] - before[i] - after[i] for i in (0, 1))) / 8
+        if keep[at] or not turns[at] or bulge < CHORD_METRES:
+            marked.append((corner, False))
+        elif bulge <= CHAIKIN_METRES:
+            marked.append((corner, True))
+        else:
+            share = min(CHAIKIN_METRES / bulge, 0.5)
+            marked.append((towards(corner, before, share), False))
+            marked.append((corner, True))
+            marked.append((towards(corner, after, share), False))
+    for _ in range(CHAIKIN_PASSES):
+        cut = []
+        for at, (point, free) in enumerate(marked):
+            if not free:
+                cut.append((point, False))
+                continue
+            before, after = marked[at - 1][0], marked[(at + 1) % len(marked)][0]
+            cut.extend([(towards(point, before, 0.25), True), (towards(point, after, 0.25), True)])
+        marked = cut
+    out = [point for point, _ in marked]
+    return [*out, out[0]] if closed else out
 
 
 def pins(lines: list[LineString]) -> list[set[Coords]]:
@@ -233,8 +221,11 @@ def simplified(line: list[Coords], kept: set[Coords]) -> list[Coords]:
     return out
 
 
-def draw(streets: list[list[LineString]]) -> tuple[list[list[list[Coords]]], set[Coords]]:
+def draw(
+    streets: list[list[LineString]], squares: list[bool]
+) -> tuple[list[list[list[Coords]]], set[Coords]]:
     flat = [line for lines in streets for line in lines]
+    square = [is_square for lines, is_square in zip(streets, squares, strict=True) for _ in lines]
     rings = {}
     offset = 0
     for lines in streets:
@@ -246,26 +237,19 @@ def draw(streets: list[list[LineString]]) -> tuple[list[list[list[Coords]]], set
         for index, circle in rings.items()
         for point in {flat[index].coords[0], flat[index].coords[-1], *touching[index]}
     }
-    drawn = [
-        on_circle(line, rings[index])
-        if index in rings
-        else simplified(pinned(line, touching[index]), touching[index])
-        for index, line in enumerate(flat)
-    ]
-    beyond = continuations(drawn)
+    owners = Counter(point for line in flat for point in set(line.coords))
     result = []
-    for index, line in enumerate(drawn):
+    for index, line in enumerate(flat):
         if index in rings:
-            result.append(line)
+            result.append(on_circle(line, rings[index]))
             continue
-        closed = line[0] == line[-1]
-        smoothed = smooth(
-            line,
-            line[-2] if closed else beyond.get((index, 0)),
-            line[1] if closed else beyond.get((index, -1)),
-        )
-        result.append([moved.get(point, point) for point in smoothed])
-    exact = {point for index in rings for point in result[index]} | set(moved.values())
+        points = simplified(pinned(line, touching[index]), touching[index])
+        fixed = touching[index] | {point for point in points if owners[point] > 1}
+        if square[index] and points[0] == points[-1]:
+            fixed |= set(points)
+        keep, turns = sharp(points, fixed)
+        result.append([moved.get(point, point) for point in chaikin(points, keep, turns)])
+    exact = {point for line in result for point in line} - set(owners)
     shaped = iter(result)
     return [[next(shaped) for _ in lines] for lines in streets], exact
 
@@ -356,7 +340,9 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict) -> dict:
         unscored = unscored or street["code"] in scoring["unscored_codes"]
         if unscored and street["code"] not in scoring["scored_codes"]:
             street["unscored"] = True
-    drawn, exact = draw([street["lines"] for street in ordered])
+    drawn, exact = draw(
+        [street["lines"] for street in ordered], [street["type"] == SQUARE for street in ordered]
+    )
     for street, lines in zip(ordered, drawn, strict=True):
         street["lines"] = [to_wgs84(line, exact) for line in lines]
     scored = [street for street in ordered if "unscored" not in street]
