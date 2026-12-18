@@ -12,6 +12,7 @@
 	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, penWidths, wetInk } from './ink';
 	import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
 	import { t } from './language.svelte.ts';
+	import { limits, type Box } from './limits';
 	import { en } from './strings.ts';
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
@@ -28,7 +29,9 @@
 	let sea = $state(false);
 	let landmarks: Landmark[] = $state.raw([]);
 
-	const bounds = (streets: Street[]): [number, number, number, number] => {
+	const padding = 24;
+
+	const bounds = (streets: Street[]): Box => {
 		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
 		for (const street of streets)
 			for (const line of street.lines)
@@ -39,6 +42,12 @@
 					north = Math.max(north, lat);
 				}
 		return [west, south, east, north];
+	};
+
+	const limit = (target: Map, city: Box, tokens: MapTokens) => {
+		const { clientWidth, clientHeight } = target.getContainer();
+		const view = limits(city, tokens.panMarginKm, padding, clientWidth, clientHeight);
+		if (view) target.setMinZoom(view.minZoom).setMaxBounds(view.maxBounds);
 	};
 
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -176,10 +185,12 @@
 			if (removed) return;
 			setWorkerUrl(workerUrl);
 			const tokens = mapTokens(getComputedStyle(container));
+			const city = bounds(file.streets);
 			created = new Map({
 				container,
-				bounds: bounds(file.streets),
-				fitBoundsOptions: { padding: 24 },
+				bounds: city,
+				fitBoundsOptions: { padding },
+				maxZoom: tokens.maxZoom,
 				dragRotate: false,
 				touchPitch: false,
 				attributionControl: false,
@@ -188,6 +199,9 @@
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
+			limit(created, city, tokens);
+			created.on('resize', ({ target }) => limit(target, city, tokens));
+			Object.assign(container, { map: created });
 			const shiftHatch = () => {
 				if (created)
 					container.style.backgroundPositionY = `${created.project(hatchAnchor).y % 5}px`;
@@ -226,7 +240,7 @@
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds(streets);
-		const camera = target.cameraForBounds([west, south, east, north], { padding: 48, maxZoom: 16 });
+		const camera = target.cameraForBounds([west, south, east, north], { padding: 48 });
 		const view = target.getBounds();
 		const comfortable =
 			view.contains([west, south]) &&
