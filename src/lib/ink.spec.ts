@@ -48,3 +48,9 @@ test('only named streets carry labels; the other symbols are the landmark marks'
 		['marks', 'marks']
 	]);
 });
+
+test('the river is filled with paper above the city edge, so a border along the river is not drawn inside it', () => {
+	const ids = inkLayers(tokens).map((layer) => layer.id);
+	expect(ids.indexOf('river')).toBeGreaterThan(ids.indexOf('city-edge'));
+	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('water'));
+});
