@@ -24,7 +24,7 @@ test('first visit', async ({ page }) => {
 
 test('after a correct guess', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
-	await expect(page.getByRole('status')).toHaveText('רחובות שנמצאו: 1');
+	await expect(page.getByRole('status')).toHaveText('2.3 ק״מ, 22.1% מהעיר, 1 מתוך 5 רחובות');
 	await matchesPicture(page, 'correct-guess.png');
 });
 
@@ -40,8 +40,26 @@ test('after the how to play note is dismissed', async ({ page }) => {
 	await matchesPicture(page, 'note-dismissed.png');
 });
 
+const openShare = async (page: Page, name: string) => {
+	await page.getByRole('button', { name }).click();
+	await expect(page.getByRole('dialog').getByRole('img')).toHaveJSProperty('complete', true);
+};
+
+test('the share fallback', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await openShare(page, 'שיתוף');
+	await matchesPicture(page, 'share-fallback.png');
+});
+
 test.describe('an English browser', () => {
 	test.use({ locale: 'en-US' });
+
+	test('the share fallback in English', async ({ page }) => {
+		await page.getByLabel('Street name').fill('דיזנגוף');
+		await page.getByLabel('Street name').press('Enter');
+		await openShare(page, 'Share');
+		await matchesPicture(page, 'share-fallback-english.png');
+	});
 
 	test('first visit in English', async ({ page }) => {
 		await expect(page.getByRole('heading')).toHaveText('Tel Aviv by heart');
