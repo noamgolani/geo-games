@@ -1,4 +1,5 @@
 import type { StreetFile } from './streets';
+import type { PictureTokens } from './tokens';
 
 const look = {
 	width: 1080,
@@ -6,19 +7,16 @@ const look = {
 	margin: 72,
 	mapTop: 280,
 	mapBottom: 1200,
-	background: '#f4f4f2',
-	gray: '#a3a3a0',
 	grayWidth: 2,
-	lit: '#e8590c',
 	litWidth: 5,
-	ink: '#1f1f1d',
-	muted: '#6b6b68',
-	font: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Hebrew', Arial, sans-serif",
 	titleSize: 72,
+	titleWeight: 500,
 	titleTop: 140,
 	lineSize: 44,
+	lineWeight: 500,
 	lineGap: 64,
 	addressSize: 40,
+	addressWeight: 600,
 	addressTop: 1270
 };
 
@@ -73,17 +71,18 @@ const trace = (lines: [number, number][][], project: Project) => {
 const stroke = (d: string, color: string, width: number) =>
 	d === ''
 		? ''
-		: `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+		: `<path d="${d}" fill="none" stroke="${escape(color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-const label = (content: string, y: number, size: number, color: string, weight: number) =>
-	`<text x="${look.width / 2}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${color}" text-anchor="middle">${escape(content)}</text>`;
+const label = (content: string, y: number, size: number, weight: number, font: string) =>
+	`<text x="${look.width / 2}" y="${y}" font-size="${size}" font-weight="${weight}" font-family="${escape(font)}" text-anchor="middle">${escape(content)}</text>`;
 
 export const sharePicture = (
 	file: StreetFile,
 	named: number[],
 	lines: string[],
 	address: string,
-	dir: 'rtl' | 'ltr'
+	dir: 'rtl' | 'ltr',
+	tokens: PictureTokens
 ): string => {
 	const project = projection(file);
 	const lit = new Set(named);
@@ -94,17 +93,25 @@ export const sharePicture = (
 		else gray += trace(street.lines, project);
 	const [title = '', ...rest] = lines;
 	return [
-		`<svg xmlns="http://www.w3.org/2000/svg" width="${look.width}" height="${look.height}" viewBox="0 0 ${look.width} ${look.height}" font-family="${look.font}">`,
-		`<rect width="100%" height="100%" fill="${look.background}"/>`,
-		stroke(gray, look.gray, look.grayWidth),
-		stroke(bright, look.lit, look.litWidth),
-		`<g direction="${dir}" unicode-bidi="embed">`,
-		label(title, look.titleTop, look.titleSize, look.ink, 700),
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${look.width}" height="${look.height}" viewBox="0 0 ${look.width} ${look.height}">`,
+		`<rect width="100%" height="100%" fill="${escape(tokens.paper)}"/>`,
+		stroke(gray, tokens.unnamed, look.grayWidth),
+		stroke(bright, tokens.named, look.litWidth),
+		`<g direction="${dir}" unicode-bidi="embed" fill="${escape(tokens.ink)}">`,
+		label(title, look.titleTop, look.titleSize, look.titleWeight, tokens.display),
+		`<g fill="${escape(tokens.muted)}">`,
 		...rest.map((line, index) =>
-			label(line, look.titleTop + look.lineGap * (index + 1.2), look.lineSize, look.muted, 400)
+			label(
+				line,
+				look.titleTop + look.lineGap * (index + 1.2),
+				look.lineSize,
+				look.lineWeight,
+				tokens.display
+			)
 		),
-		'</g><g direction="ltr" unicode-bidi="embed">',
-		label(address, look.addressTop, look.addressSize, look.ink, 600),
+		'</g></g>',
+		`<g direction="ltr" unicode-bidi="embed" fill="${escape(tokens.ink)}">`,
+		label(address, look.addressTop, look.addressSize, look.addressWeight, tokens.text),
 		'</g></svg>'
 	].join('');
 };
