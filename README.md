@@ -28,7 +28,7 @@ npm run test:e2e
 - `npm run dev` starts the dev server.
 - `npm run build` builds the static site into `build/`, and `npm run preview` serves that build.
 - `npm run check` runs the Svelte and TypeScript type check.
-- `npm run lint` runs oxlint, the prettier format check and stylelint.
+- `npm run lint` runs oxlint, the prettier format check, stylelint and the comment check.
 - `npm test` runs the unit tests with vitest.
 - `npm run test:e2e` builds the site and runs the Playwright end-to-end tests against it, in Chromium at phone size, including the snapshot tests below.
 
@@ -55,23 +55,34 @@ cd data
 uv run python clean.py
 uv run pytest
 uv run ruff check
+uv run python no_comments.py
 ```
 
 - `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`.
 - `uv run pytest` runs the data step's tests.
-- `uv run ruff check` lints the data step.
+- `uv run ruff check` lints the data step, and `uv run python no_comments.py` rejects comments in it.
 
 ## How changes are checked
 
-- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`, snapshot tests included). A Data step job runs ruff and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
-- **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint and stylelint on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
+- **Checks workflow**: `.github/workflows/checks.yml` runs on every pull request and every push to `main`. Its jobs run in parallel: Lint (`npm run lint` and `npm run check`), Unit tests (`npm test`) and End-to-end (`npm run test:e2e`, snapshot tests included). A Data step job runs ruff, the comment check and pytest on the Python in `data/`, only when files in `data/` change. Each job fails after 5 minutes, and a newer commit on a pull request cancels the older run.
+- **Pre-commit hook**: `.githooks/pre-commit` runs prettier, oxlint, stylelint and the comment checks on the staged files only, and blocks the commit if they fail. `npm ci` installs it by pointing git's `core.hooksPath` at `.githooks`.
 - **Custom lint rules**: our own oxlint rules live in `tools/oxlint/local/`, each with a test next to it. The first one, `no-dollar-lib`, rejects imports from `$lib` in favour of `#lib/…`.
+- **Anti-slop lint rules**: twelve third-party oxlint rules that reject low-evidence TypeScript, such as `unknown` parameters, chained type assertions and module mocking. Their source is copied byte-identical from [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) into `tools/oxlint/anti-slop/` and is not edited; lint, prettier, the comment check and the type check skip that folder. The rules are switched on in `oxlint.config.ts`.
+- **No comments**: lint rejects every comment in hand-written code, lint-silencing ones such as `eslint-disable`, `@ts-ignore` and `noqa` included, and says what to do instead. `tools/no-comments.ts` checks TypeScript, JavaScript, Svelte (script, markup and style) and CSS with the TypeScript and Svelte parsers, in `npm run lint` and the pre-commit hook. `data/no_comments.py` checks Python with Python's tokenizer, in the Data step job and the pre-commit hook. A shebang is allowed on the first line of a Python file, and ruff rejects it unless the file is executable. Paths the check skips are listed in `excludedPaths` at the top of `tools/no-comments.ts`: only the vendored `tools/oxlint/anti-slop/`. Git-ignored files such as `build/` are never checked.
+
+## How changes are deployed
+
+- **Deploy job**: the Deploy job in `.github/workflows/checks.yml` publishes the site to the Cloudflare Pages project `geo-games`, and runs only after Lint, Unit tests and End-to-end have all passed. It uploads the `build/` folder that End-to-end built and tested, with wrangler, and creates the Pages project on its first run.
+- **Pull request**: each pull request gets its own preview address. The job posts it in one comment on the pull request and updates that comment on each push.
+- **`main`**: a push to `main` updates the live site.
+- **Secrets**: the job needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with the permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. While they are not set, the Deploy job is skipped, the other checks still pass, and the run shows a "Not deployed" notice.
+- The address of each deploy is in the Deploy job's summary.
 
 ## How it is built
 
 A static SvelteKit site in TypeScript, with no backend.
 
-- **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, measures lengths in metres in the Israeli grid (EPSG:2039), and writes simplified lines in WGS84. The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
+- **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, measures lengths in metres in the Israeli grid (EPSG:2039), counts the stretches where two lines of the same street run side by side within 20 m once instead of twice, joins each street's segments that meet end to end into one line, and writes simplified lines in WGS84. The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
 - **Street file**: `static/streets.json`. Per street it holds a code, the Hebrew name, English names, the type, the kilometres and the lines; it also holds the city total kilometres and the street count. Its types are in `src/lib/streets.ts`. It is the only contract between the street data and the game.
 - **Game engine**: `src/lib/engine.ts`. Pure logic with no map and no browser APIs. It takes the street file and the player's guesses and returns the named streets.
 - **Game screen**: `src/routes/+page.svelte` and `src/lib/StreetMap.svelte`. The text box, the count of named streets, and a MapLibre map that draws only the lines from the street file.

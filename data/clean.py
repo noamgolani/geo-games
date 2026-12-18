@@ -1,13 +1,17 @@
 import json
+import math
 import unicodedata
 from pathlib import Path
 
 from pyproj import Transformer
-from shapely import LineString
+from shapely import LineString, MultiLineString, get_parts, line_merge
 
 RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
 TOLERANCE_METRES = 2
+PAIR_METRES = 20
+PAIR_DEGREES = 10
+STEP_METRES = 5
 DECIMALS = 5
 UNUSABLE_NAMES = {"", "*", "0"}
 MARKS = str.maketrans(
@@ -38,8 +42,35 @@ def to_wgs84(line: LineString) -> list[list[float]]:
     return [[round(x, DECIMALS), round(y, DECIMALS)] for x, y in zip(xs, ys, strict=True)]
 
 
+def heading(line: LineString, at: float) -> float:
+    start = line.interpolate(max(at - 1, 0))
+    end = line.interpolate(min(at + 1, line.length))
+    return math.degrees(math.atan2(end.y - start.y, end.x - start.x)) % 180
+
+
+def has_partner(line: LineString, at: float, others: list[LineString]) -> bool:
+    point = line.interpolate(at)
+    for other in others:
+        along = other.project(point)
+        if other.distance(point) <= PAIR_METRES and 0 < along < other.length:
+            turn = abs(heading(line, at) - heading(other, along))
+            if min(turn, 180 - turn) <= PAIR_DEGREES:
+                return True
+    return False
+
+
+def counted_metres(line: LineString, street_lines: list[LineString]) -> float:
+    others = [
+        other for other in street_lines if other is not line and other.distance(line) <= PAIR_METRES
+    ]
+    steps = max(1, round(line.length / STEP_METRES))
+    paired = sum(has_partner(line, (i + 0.5) * line.length / steps, others) for i in range(steps))
+    return line.length * (1 - paired / steps / 2)
+
+
 def clean(raw: dict) -> dict:
     streets = {}
+    segments = {}
     seen = set()
     for feature in raw["features"]:
         attributes = feature["attributes"]
@@ -64,12 +95,13 @@ def clean(raw: dict) -> dict:
             if key in seen:
                 continue
             seen.add(key)
-            line = LineString(path)
-            street["km"] += line.length / 1000
-            street["lines"].append(to_wgs84(line))
+            segments.setdefault(code, []).append(LineString(path))
     ordered = [streets[code] for code in sorted(streets)]
     for street in ordered:
-        street["km"] = round(street["km"], 3)
+        lines = segments[street["code"]]
+        street["km"] = round(sum(counted_metres(line, lines) for line in lines) / 1000, 3)
+        joined = line_merge(MultiLineString(lines))
+        street["lines"] = [to_wgs84(line) for line in get_parts(joined)]
     return {
         "totalKm": round(sum(street["km"] for street in ordered), 3),
         "streetCount": len(ordered),

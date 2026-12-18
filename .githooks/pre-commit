@@ -1,6 +1,8 @@
 #!/bin/sh
 set -e
 staged() { git diff --cached --name-only --diff-filter=ACMR -z -- "$@"; }
+staged | xargs -0 -r node tools/no-comments.ts
+staged '*.py' | xargs -0 -r uv run --project data python data/no_comments.py
 staged | xargs -0 -r npx prettier --check --ignore-unknown
-staged '*.js' '*.ts' '*.svelte' | xargs -0 -r npx oxlint
+staged '*.js' '*.ts' '*.svelte' | xargs -0 -r npx oxlint --no-error-on-unmatched-pattern
 staged '*.css' '*.svelte' | xargs -0 -r npx stylelint

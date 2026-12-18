@@ -29,7 +29,7 @@ def test_segments_are_grouped_into_streets_by_code() -> None:
     result = run(
         segment(2, "הרצל", [(0, 0), (300, 400)], "HERZL"),
         segment(1, "אלנבי", [(0, 0), (0, 100)], "ALLENBY"),
-        segment(2, "הרצל", [(300, 400), (300, 650)], "HERZL"),
+        segment(2, "הרצל", [(300, 500), (300, 650)], "HERZL"),
     )
     assert [
         (street["code"], street["he"], len(street["lines"])) for street in result["streets"]
@@ -79,7 +79,7 @@ def test_exact_duplicate_segments_are_dropped() -> None:
     result = run(
         segment(1, "אלנבי", [(0, 0), (0, 100)]),
         segment(1, "אלנבי", [(0, 0), (0, 100)]),
-        segment(1, "אלנבי", [(0, 100), (0, 200)]),
+        segment(1, "אלנבי", [(0, 150), (0, 250)]),
     )
     assert len(result["streets"][0]["lines"]) == 2
     assert result["streets"][0]["km"] == 0.2
@@ -114,3 +114,55 @@ def test_lines_are_simplified_and_written_in_wgs84_after_measuring() -> None:
         assert 32.0 < lat < 32.2
         assert round(lon, 5) == lon
         assert round(lat, 5) == lat
+
+
+def test_touching_segments_of_a_street_are_joined_into_one_line() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(1, "אלנבי", [(300, 100), (0, 100)]),
+        segment(2, "הרצל", [(300, 100), (300, 300)]),
+    )
+    allenby, herzl = result["streets"]
+    assert len(allenby["lines"]) == 1
+    assert len(allenby["lines"][0]) == 3
+    assert allenby["km"] == 0.4
+    assert len(herzl["lines"]) == 1
+    assert result["totalKm"] == 0.6
+
+
+def test_segments_of_a_street_that_do_not_touch_stay_separate_lines() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(1, "אלנבי", [(0, 101), (0, 200)]),
+    )
+    assert len(result["streets"][0]["lines"]) == 2
+    assert result["streets"][0]["km"] == 0.199
+
+
+def test_a_parallel_pair_of_a_street_counts_the_length_of_one_line() -> None:
+    result = run(
+        segment(1, "רוטשילד", [(0, 0), (0, 500)]),
+        segment(1, "רוטשילד", [(15, 500), (15, 0)]),
+    )
+    street = result["streets"][0]
+    assert street["km"] == 0.5
+    assert len(street["lines"]) == 2
+
+
+def test_a_street_drawn_as_a_single_line_keeps_its_full_length() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 100)]),
+        segment(1, "אלנבי", [(0, 100), (0, 300)]),
+        segment(1, "אלנבי", [(0, 300), (50, 300)]),
+        segment(1, "אלנבי", [(50, 300), (50, 0)]),
+    )
+    assert result["streets"][0]["km"] == 0.65
+
+
+def test_two_different_streets_running_close_together_are_not_halved() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (0, 500)]),
+        segment(2, "הרצל", [(10, 0), (10, 500)]),
+    )
+    assert [street["km"] for street in result["streets"]] == [0.5, 0.5]
+    assert result["totalKm"] == 1
