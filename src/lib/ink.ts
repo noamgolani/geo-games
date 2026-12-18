@@ -162,6 +162,22 @@ const penLayers = (tokens: MapTokens): LayerSpecification[] => [
 	}
 ];
 
+const labelLayer = (tokens: MapTokens): LayerSpecification => ({
+	id: 'labels',
+	type: 'symbol',
+	source: 'named',
+	minzoom: 11,
+	layout: {
+		'symbol-placement': 'line',
+		'symbol-spacing': 300,
+		'text-field': ['get', 'he'],
+		'text-font': [labelFont],
+		'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 15, 14],
+		'text-offset': [0, 1]
+	},
+	paint: { 'text-color': tokens.named, 'text-halo-color': tokens.paper, 'text-halo-width': 2 }
+});
+
 const along = (first: number, second: number, t: number) =>
 	3 * first * t * (1 - t) ** 2 + 3 * second * t ** 2 * (1 - t) + t ** 3;
 
@@ -169,6 +185,7 @@ export const inkLayers = (tokens: MapTokens) => [
 	...placeLayers(tokens),
 	...streetLayers(tokens),
 	...penLayers(tokens),
+	labelLayer(tokens),
 	...markLayers(tokens)
 ];
 

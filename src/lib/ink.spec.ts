@@ -40,3 +40,11 @@ test('the easing curve starts at 0, ends at 1 and front-loads the motion', () =>
 	expect(ease(0.25)).toBeGreaterThan(0.5);
 	expect(ease(0.5)).toBeGreaterThan(ease(0.25));
 });
+
+test('only named streets carry labels; the other symbols are the landmark marks', () => {
+	const symbols = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
+	expect(symbols.map((layer) => [layer.id, layer.source])).toEqual([
+		['labels', 'named'],
+		['marks', 'marks']
+	]);
+});
