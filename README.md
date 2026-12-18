@@ -36,7 +36,7 @@ npm run test:e2e
 
 ## Snapshot tests
 
-`e2e/snapshots.spec.ts` takes a screenshot of the game screen in each state (first visit, after a correct guess, after a wrong guess, named streets with their names on the map, after the how-to-play note is dismissed, each confirmation, an ended run, a first visit in an English browser, and each confirmation and the ended run in English) and compares it pixel for pixel with the approved pictures in `e2e/snapshots.spec.ts-snapshots/`. They load the small sample street file `src/lib/sample-streets.json` instead of the whole city.
+`e2e/snapshots.spec.ts` takes a screenshot of the game screen in each state (first visit, after a correct guess, after a wrong guess, named streets with their names on the map, a street name with brackets, after the how-to-play note is dismissed, each confirmation, an ended run, a first visit in an English browser, and each confirmation and the ended run in English) and compares it pixel for pixel with the approved pictures in `e2e/snapshots.spec.ts-snapshots/`. They load the small sample street file `src/lib/sample-streets.json` instead of the whole city.
 
 - The approved pictures come from the GitHub runner, and only Linux compares them. On a Mac, `npm run test:e2e` still walks through every state but skips the picture comparison, because a Mac draws fonts and map lines differently, and so does the official Playwright Docker image.
 - A failed End-to-end job uploads the expected, actual and difference pictures as the `snapshot-differences` artifact of the run.

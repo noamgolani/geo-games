@@ -74,6 +74,12 @@ test('after showing all streets', async ({ page }) => {
 	await matchesPicture(page, 'ended.png');
 });
 
+test('a street name with brackets reads the right way round', async ({ page }) => {
+	await guessStreet(page, 'שטרן אברהם (יאיר)');
+	await expect(page.getByText('שטרן אברהם (יאיר)').first()).toBeVisible();
+	await matchesPicture(page, 'bracketed-name.png');
+});
+
 test('after the how to play note is dismissed', async ({ page }) => {
 	await page.getByRole('button', { name: 'הבנתי' }).click();
 	await expect(page.getByRole('button', { name: 'הבנתי' })).toBeHidden();
