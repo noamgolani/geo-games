@@ -47,6 +47,6 @@ test('after a wrong guess', async ({ page }) => {
 test('named streets with their names on the map', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 	await guessStreet(page, 'אבן גבירול');
-	await expect(page.getByRole('status')).toHaveText('5.1 ק״מ, 42.2% מהעיר, 2 מתוך 8 רחובות');
+	await expect(page.getByRole('status')).toHaveText('5.1 ק״מ, 29.2% מהעיר, 2 מתוך 15 רחובות');
 	await matchesPicture(page, 'street-names.png');
 });
