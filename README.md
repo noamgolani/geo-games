@@ -60,7 +60,8 @@ uv run ruff check
 uv run python no_comments.py
 ```
 
-- `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`.
+- `uv run python clean.py` rebuilds `static/streets.json` from the saved download in `data/raw/`. It prints any real (non-numbered) street that still has no English name in Latin letters, and any override whose street code does not exist.
+- To correct an English name, edit its line in `data/english_overrides.csv` (street code, Hebrew name for the reader, English name), then rerun `uv run python clean.py` and commit the regenerated street file with it.
 - `uv run pytest` runs the data step's tests.
 - `uv run ruff check` lints the data step, and `uv run python no_comments.py` rejects comments in it.
 
@@ -85,7 +86,7 @@ uv run python no_comments.py
 
 A static SvelteKit site in TypeScript, with no backend.
 
-- **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, measures lengths in metres in the Israeli grid (EPSG:2039), counts the stretches where two lines of the same street run side by side within 20 m once instead of twice, joins each street's segments that meet end to end into one line, and writes simplified lines in WGS84. The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
+- **Data step**: `data/`, a Python project run by hand, in two separate steps. `data/download.py` downloads the municipal street-axis layer and saves it as `data/raw/street_axes.json`; only this step uses the network. `data/clean.py` reads that saved download and writes the street file: it groups segments into streets by street code, drops segments with no usable name and exact duplicate segments, cleans the names, adds the English names from `data/english_overrides.csv` (hand-reviewed, keyed by street code) after any municipal English name, measures lengths in metres in the Israeli grid (EPSG:2039), counts the stretches where two lines of the same street run side by side within 20 m once instead of twice, joins each street's segments that meet end to end into one line, and writes simplified lines in WGS84. The raw download and the street file are both committed snapshots, so the game never contacts the municipal server and the street file can be rebuilt offline. The data step's tests run the cleaning step on a small hand-made sample, without the network.
 - **Street file**: `static/streets.json`. Per street it holds a code, the Hebrew name, English names, the type, the kilometres and the lines; it also holds the city total kilometres and the street count. Its types are in `src/lib/streets.ts`. It is the only contract between the street data and the game.
 - **Game engine**: `src/lib/engine.ts`. Pure logic with no map and no browser APIs. It takes the street file and the player's guesses and returns the named streets.
 - **Game screen**: `src/routes/+page.svelte` and `src/lib/StreetMap.svelte`. The text box, the count of named streets, and a MapLibre map that draws only the lines from the street file.

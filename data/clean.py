@@ -1,5 +1,7 @@
+import csv
 import json
 import math
+import re
 import unicodedata
 from pathlib import Path
 
@@ -8,12 +10,14 @@ from shapely import LineString, MultiLineString, get_parts, line_merge
 
 RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
+OVERRIDES = Path(__file__).parent / "english_overrides.csv"
 TOLERANCE_METRES = 2
 PAIR_METRES = 20
 PAIR_DEGREES = 10
 STEP_METRES = 5
 DECIMALS = 5
 UNUSABLE_NAMES = {"", "*", "0"}
+LATIN = re.compile("[A-Za-z]")
 MARKS = str.maketrans(
     {
         "\u05f3": "'",
@@ -35,6 +39,11 @@ TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
 
 def clean_name(name: str | None) -> str:
     return " ".join(unicodedata.normalize("NFKC", name or "").translate(MARKS).split())
+
+
+def read_overrides(path: Path) -> dict[int, str]:
+    with path.open(encoding="utf-8", newline="") as file:
+        return {int(row["code"]): row["en"] for row in csv.DictReader(file)}
 
 
 def to_wgs84(line: LineString) -> list[list[float]]:
@@ -68,7 +77,7 @@ def counted_metres(line: LineString, street_lines: list[LineString]) -> float:
     return line.length * (1 - paired / steps / 2)
 
 
-def clean(raw: dict) -> dict:
+def clean(raw: dict, overrides: dict[int, str]) -> dict:
     streets = {}
     segments = {}
     seen = set()
@@ -96,7 +105,15 @@ def clean(raw: dict) -> dict:
                 continue
             seen.add(key)
             segments.setdefault(code, []).append(LineString(path))
+    for code, en in overrides.items():
+        if code in streets:
+            streets[code]["en"].append(clean_name(en))
+        else:
+            print(f"Override for a street code that does not exist: {code} {en}")
     ordered = [streets[code] for code in sorted(streets)]
+    for street in ordered:
+        if not street["he"].isdigit() and not any(LATIN.search(en) for en in street["en"]):
+            print(f"No English name: {street['code']} {street['he']}")
     for street in ordered:
         lines = segments[street["code"]]
         street["km"] = round(sum(counted_metres(line, lines) for line in lines) / 1000, 3)
@@ -110,7 +127,7 @@ def clean(raw: dict) -> dict:
 
 
 if __name__ == "__main__":
-    street_file = clean(json.loads(RAW.read_text(encoding="utf-8")))
+    street_file = clean(json.loads(RAW.read_text(encoding="utf-8")), read_overrides(OVERRIDES))
     OUT.write_text(
         json.dumps(street_file, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
