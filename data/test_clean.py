@@ -5,7 +5,7 @@ import pytest
 from pyproj import Transformer
 from shapely import LineString, Point
 
-from clean import SCORING, clean, fit_circle, read_overrides
+from clean import SCORING, arc, clean, fit_circle, read_overrides
 
 NO_RULES = {"one_road": {}, "unscored_types": [], "unscored_codes": [], "scored_codes": []}
 
@@ -340,7 +340,7 @@ def test_a_real_corner_stays_sharp() -> None:
         assert math.dist(point, corner) < 1
 
 
-def test_a_gentle_curve_is_smoothed_through_its_surveyed_points() -> None:
+def test_a_gentle_curve_is_drawn_closer_to_its_survey_than_the_simplified_line() -> None:
     curve = [(100 * math.sin(i / 10), 100 - 100 * math.cos(i / 10)) for i in range(20)]
     [line] = run(segment(1, "אלנבי", curve))["streets"][0]["lines"]
     simplified = LineString(curve).simplify(2)
@@ -372,3 +372,50 @@ def test_a_street_ending_in_the_middle_of_a_segment_still_touches_it_after_simpl
     assert result["streets"][0]["km"] == round(
         LineString([(0, 0), (100, 1.5), (200, 0)]).length / 1000, 3
     )
+
+
+def test_a_fillet_arc_leaves_and_joins_its_segments_tangentially() -> None:
+    angle = math.radians(40)
+    points = arc((0, 0), (10, 0), 11, angle)
+    start, after_start = points[0], points[1]
+    end, before_end = points[-1], points[-2]
+    assert start[1] == pytest.approx(0, abs=1e-9)
+    assert math.atan2(after_start[1] - start[1], after_start[0] - start[0]) < angle / len(points)
+    heading_out = math.atan2(end[1] - before_end[1], end[0] - before_end[0])
+    assert heading_out == pytest.approx(angle, abs=angle / len(points))
+    corner_to_end = math.atan2(end[1], end[0] - 10)
+    assert corner_to_end == pytest.approx(angle, abs=1e-9)
+    assert math.dist(start, (10, 0)) == pytest.approx(math.dist(end, (10, 0)))
+
+
+def test_a_bend_becomes_an_arc_that_uses_at_most_40_percent_of_each_segment() -> None:
+    bend = [(0, 0), (10, 0), (10 + 10 * math.cos(0.7), 10 * math.sin(0.7))]
+    street = run(segment(1, "אלנבי", bend))["streets"][0]
+    assert street["km"] == round(LineString(bend).length / 1000, 3)
+    [line] = street["lines"]
+    drawn = grid(line)
+    assert len(drawn) > len(bend)
+    assert math.dist(drawn[0], bend[0]) < 1
+    assert math.dist(drawn[-1], bend[2]) < 1
+    assert all(math.dist(point, bend[1]) < 4.2 for point in drawn[1:-1])
+    assert min(math.dist(point, bend[1]) for point in drawn) > 0.5
+
+
+def test_a_bend_at_a_junction_stays_sharp() -> None:
+    bend = [(0, 0), (100, 0), (100 + 100 * math.cos(0.4), 100 * math.sin(0.4))]
+    result = run(segment(1, "אלנבי", bend), segment(2, "הרצל", [(100, 0), (100, -100)]))
+    bent, stub = (street["lines"][0] for street in result["streets"])
+    assert len(bent) == len(bend)
+    assert stub[0] == bent[1]
+
+
+def test_a_dog_leg_stays_sharp() -> None:
+    dog_leg = [(0, 0), (50, 0), (65, 10), (115, 10)]
+    [line] = run(segment(1, "אלנבי", dog_leg))["streets"][0]["lines"]
+    assert len(line) == len(dog_leg)
+
+
+def test_the_corners_of_a_square_stay_sharp() -> None:
+    square = [(0, 0), (20, 0), (30, 15), (20, 30), (0, 30), (-10, 15), (0, 0)]
+    [line] = run(segment(1, "כיכר", square, kind="כיכר"))["streets"][0]["lines"]
+    assert len(line) == len(square)
