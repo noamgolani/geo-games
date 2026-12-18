@@ -83,13 +83,19 @@
 		};
 	};
 
+	const lit = new Set<number>();
+
 	$effect(() => {
 		map?.getCanvas().setAttribute('aria-label', t().map_label);
 	});
 
 	$effect(() => {
 		if (!map) return;
-		for (const code of named) map.setFeatureState({ source: 'streets', id: code }, { named: true });
+		for (const code of named) {
+			if (lit.has(code)) continue;
+			lit.add(code);
+			map.setFeatureState({ source: 'streets', id: code }, { named: true });
+		}
 	});
 </script>
 
