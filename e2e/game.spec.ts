@@ -187,3 +187,13 @@ test('starting over asks first, then clears the ended run', async ({ page }) => 
 	await expect(score).toHaveText('1.7 ק״מ, 0.2% מהעיר, 1 מתוך 2,474 רחובות');
 	await expect(page.getByText(ended)).toBeHidden();
 });
+
+test('a zero in Hebrew text is a full-height digit, not the font’s small Hebrew zero', async ({
+	page
+}) => {
+	await page.goto('/');
+	const features = await page
+		.locator('output')
+		.evaluate((element) => getComputedStyle(element).fontFeatureSettings);
+	expect(features).toContain('"locl" 0');
+});
