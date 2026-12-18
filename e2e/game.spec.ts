@@ -111,6 +111,7 @@ test('without a share sheet, the player can save the picture and copy the text',
 	await page.goto('/');
 	await page.getByLabel('שם רחוב').fill('דיזנגוף');
 	await page.getByLabel('שם רחוב').press('Enter');
+	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
 	const shareButton = page.getByRole('button', { name: 'שיתוף' });
 	await shareButton.click();
 	const dialog = page.getByRole('dialog', { name: 'שיתוף' });
