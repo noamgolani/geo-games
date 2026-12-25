@@ -499,6 +499,33 @@ def test_a_street_ending_in_the_middle_of_a_segment_still_touches_it_after_simpl
     )
 
 
+def test_streets_crossing_at_a_surveyed_point_share_it_and_a_road_passing_over_does_not() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (100, 1.5), (200, 0)]),
+        segment(2, "הרצל", [(100, -80), (100, 1.5), (100, 80)]),
+        segment(3, "איילון", [(50, -80), (50, 80)]),
+    )
+    allenby, herzl, ayalon = (
+        {tuple(point) for line in street["lines"] for point in line} for street in result["streets"]
+    )
+    assert len(allenby & herzl) == 1
+    assert not allenby & ayalon
+
+
+def test_a_free_end_just_past_a_street_is_joined_to_it_and_a_road_carrying_on_is_not() -> None:
+    result = run(
+        segment(1, "אלנבי", [(0, 0), (300, 0)]),
+        segment(2, "הרצל", [(100, -80), (100, 0.8)]),
+        segment(3, "מוזס", [(200, -80), (200, 0.8)]),
+        segment(4, "גשר", [(200, 0.8), (200, 80)]),
+    )
+    allenby, herzl, moses, _ = (
+        {tuple(point) for line in street["lines"] for point in line} for street in result["streets"]
+    )
+    assert len(allenby & herzl) == 1
+    assert not allenby & moses
+
+
 def test_a_bend_is_cut_into_a_curve_within_the_cap_of_the_survey() -> None:
     bend = [(0, 0), (100, 0), (100 + 100 * math.cos(1.2), 100 * math.sin(1.2))]
     street = run(segment(1, "אלנבי", bend))["streets"][0]
@@ -845,3 +872,24 @@ def test_a_capped_arc_is_thinned_more_finely_than_the_rest_of_the_line() -> None
     ends = {line[0], line[-1]}
     assert simplified(line, ends, THIN_METRES, frozenset(ends)) == line
     assert simplified(line, ends, THIN_METRES) == [line[0], line[-1]]
+
+
+def test_the_city_streets_that_meet_share_a_point_and_all_but_four_scored_ones_connect() -> None:
+    streets = json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+    at = {}
+    for street in streets:
+        for point in {tuple(point) for line in street["lines"] for point in line}:
+            at.setdefault(point, set()).add(street["code"])
+    touching = {street["code"]: set() for street in streets}
+    for codes in at.values():
+        for code in codes:
+            touching[code] |= codes - {code}
+    assert sum(map(len, touching.values())) == 2 * 5639
+    assert 2237 not in touching[2226]
+    reached = {187}
+    queue = [187]
+    for code in queue:
+        queue += touching[code] - reached
+        reached |= touching[code]
+    scored = {street["code"] for street in streets if "unscored" not in street}
+    assert scored - reached == {2054, 2169, 2405, 3863}

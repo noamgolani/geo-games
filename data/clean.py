@@ -48,6 +48,7 @@ THIN_METRES = 0.2
 ARC_THIN_METRES = 0.15
 SQUARE = "כיכר"
 TOUCH_METRES = 0.5
+FREE_END_METRES = 1
 GAP_METRES = 15
 RING_ENDS_METRES = 2
 RING_METRES = 25
@@ -266,10 +267,12 @@ def chaikin(line: list[Coords], keep: list[bool], turns: list[float]) -> list[Co
 
 def pins(lines: list[LineString]) -> list[set[Coords]]:
     tree = STRtree(lines)
-    found = [set() for _ in lines]
+    owners = Counter(point for line in lines for point in set(line.coords))
+    found = [{point for point in line.coords if owners[point] > 1} for line in lines]
     for index, line in enumerate(lines):
         for end in (line.coords[0], line.coords[-1]):
-            for other in tree.query(Point(end), predicate="dwithin", distance=TOUCH_METRES):
+            near = FREE_END_METRES if owners[end] == 1 else TOUCH_METRES
+            for other in tree.query(Point(end), predicate="dwithin", distance=near):
                 if other != index and 0 < lines[other].project(Point(end)) < lines[other].length:
                     found[other].add(end)
     return found
