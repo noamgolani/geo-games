@@ -9,6 +9,7 @@
 		matcher,
 		type Matcher,
 		newProgress,
+		progressKey,
 		reveal,
 		saveProgress,
 		score
@@ -23,8 +24,9 @@
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
+	let otherMode = newProgress(true);
 	let text = $state('');
-	let said: '' | 'found' | 'again' | 'missed' | 'over' = $state('');
+	let said: '' | 'found' | 'again' | 'apart' | 'missed' | 'over' = $state('');
 	let found: Street[] = $state.raw([]);
 	let focus: number[] = $state.raw([]);
 	let box: HTMLInputElement | undefined = $state();
@@ -33,6 +35,9 @@
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let endedLine: HTMLElement | undefined = $state.raw();
 	let typing = $state(false);
+
+	const unstarted = $derived(progress.named.length === 0 && !progress.ended);
+	const growing = $derived(progress.hard && progress.named.length > 0 && !progress.ended);
 
 	const tally = $derived(file && score(file, progress));
 	let sharing:
@@ -46,20 +51,22 @@
 	const pictureAlt = (parts: { count: string; unit: string; km: string; percent: string }) =>
 		[`${parts.count} ${parts.unit}`, parts.km, parts.percent].join(' · ');
 
-	const storageKey = 'geo-games:progress';
-
-	const readSaved = () => {
+	const readSaved = (key: string) => {
 		try {
-			return localStorage.getItem(storageKey);
+			return localStorage.getItem(key);
 		} catch {
 			return null;
 		}
 	};
 
 	const save = () => {
-		try {
-			localStorage.setItem(storageKey, saveProgress(progress));
-		} catch {}
+		remember(progressKey(progress.hard), saveProgress(progress));
+	};
+
+	const whenIdle = (work: () => void) => (globalThis.requestIdleCallback ?? setTimeout)(work);
+
+	const prepareHardMode = () => {
+		if (progress.hard) whenIdle(() => lookup?.touch());
 	};
 
 	onMount(() => {
@@ -88,10 +95,14 @@
 		}
 		const response = await fetch(asset('streets.json'));
 		const loaded: StreetFile = await response.json();
-		progress = loadProgress(loaded, readSaved());
+		const saved = (hard: boolean) => loadProgress(loaded, readSaved(progressKey(hard)), hard);
+		const hard = readSaved('mode') === 'hard';
+		progress = saved(hard);
+		otherMode = saved(!hard);
 		lookup = matcher(loaded);
 		file = loaded;
 		if (early) apply();
+		prepareHardMode();
 	});
 
 	const shake = () => {
@@ -119,6 +130,11 @@
 		if (!file || !lookup || text.trim() === '') return;
 		const result = guess(lookup, progress, text);
 		box?.focus();
+		if (result.matched.length === 0 && result.apart.length > 0) {
+			said = 'apart';
+			text = '';
+			return;
+		}
 		if (result.matched.length === 0) {
 			said = 'missed';
 			shake();
@@ -142,9 +158,17 @@
 
 	const startOver = () => {
 		startOverQuestion?.close();
-		progress = newProgress();
+		progress = newProgress(progress.hard);
 		said = '';
 		save();
+	};
+
+	const switchMode = () => {
+		[progress, otherMode] = [otherMode, progress];
+		said = '';
+		focus = [];
+		remember('mode', progress.hard ? 'hard' : 'normal');
+		prepareHardMode();
 	};
 
 	const dismiss = () => {
@@ -168,11 +192,11 @@
 		try {
 			const { picture } = await import('#lib/share.ts');
 			const { km, percent, named } = tally;
-			const message = t().share_text(km, percent, named, location.origin);
+			const message = t().share_text(km, percent, named, location.origin, progress.hard);
 			const rtl = document.documentElement.lang === 'he';
 			const plate = {
 				title: t().title,
-				...t().share_picture(km, percent, named),
+				...t().share_picture(km, percent, named, progress.hard),
 				address: location.host,
 				dir: rtl ? ('rtl' as const) : ('ltr' as const),
 				english: !rtl
@@ -216,6 +240,10 @@
 	<header>
 		<div class="title">
 			<h1><Text of={(s) => s.title} /></h1>
+			<label class="mode">
+				<input type="checkbox" disabled={!file} checked={progress.hard} onchange={switchMode} />
+				<Text of={(s) => s.hard_mode} />
+			</label>
 			<button type="button" class="link" onclick={switchLanguage}>
 				{#if showing('he')}<span data-ui="he" lang="en">{he.other_language}</span>{/if}
 				{#if showing('en')}<span data-ui="en" lang="he">{en.other_language}</span>{/if}
@@ -230,21 +258,25 @@
 					bind:value={text}
 					oninput={(event) => {
 						if (said === 'missed') said = '';
-						if (hasLatin(event.currentTarget.value))
-							(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
+						if (hasLatin(event.currentTarget.value)) whenIdle(() => lookup?.english());
 					}}
 					placeholder=" "
+					aria-describedby={growing ? 'hint' : undefined}
 					dir="auto"
 					autocomplete="off"
 					autocapitalize="off"
 					spellcheck="false"
 					enterkeyhint="go"
 				/>
-				<span class="hint" aria-hidden="true"><Text of={(s) => s.street_placeholder} /></span>
+				<span id="hint" class="hint" aria-hidden="true">
+					<Text of={(s) => (growing ? s.hard_placeholder : s.street_placeholder)} />
+				</span>
 			</div>
 			<p aria-live="polite">
 				{#if said === 'missed'}
 					<Text of={(s) => s.missed} />
+				{:else if said === 'apart'}
+					<Text of={(s) => s.apart} />
 				{:else if said === 'over'}
 					<Text of={(s) => s.over} />
 				{:else if said === 'again'}
@@ -257,6 +289,8 @@
 								found.reduce((sum, street) => sum + street.km, 0)
 							)}
 					/>
+				{:else if progress.hard && unstarted}
+					<Text of={(s) => s.hard_start} />
 				{/if}
 			</p>
 		</form>
@@ -340,7 +374,9 @@
 	{#if sharing}
 		<img
 			src={sharing.preview}
-			alt={tally ? pictureAlt(t().share_picture(tally.km, tally.percent, tally.named)) : ''}
+			alt={tally
+				? pictureAlt(t().share_picture(tally.km, tally.percent, tally.named, progress.hard))
+				: ''}
 		/>
 		<p bind:this={shareText} class="text">{sharing.text}</p>
 		<p class="copied" aria-live="polite">{copied ? t().copied : ''}</p>
@@ -452,7 +488,7 @@
 		display: flex;
 	}
 
-	input {
+	:where(.field) input {
 		flex: 1;
 		box-sizing: border-box;
 		min-inline-size: 0;
@@ -466,7 +502,7 @@
 		font: var(--type-field);
 	}
 
-	input:focus-visible {
+	:where(.field) input:focus-visible {
 		outline: 1px solid var(--ink);
 		outline-offset: 0;
 	}
@@ -580,6 +616,44 @@
 
 	.actions button {
 		flex: 1 1 auto;
+	}
+
+	footer .actions button {
+		padding-inline: var(--space-2);
+	}
+
+	.mode {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-block-size: var(--target);
+		margin-inline-start: auto;
+		font: var(--type-button);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.mode input {
+		flex: none;
+		inline-size: var(--space-4);
+		block-size: var(--space-4);
+		margin: 0;
+		accent-color: var(--ink);
+		cursor: inherit;
+	}
+
+	.mode input:focus-visible {
+		outline: none;
+	}
+
+	.mode:has(:focus-visible) {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
+	}
+
+	.mode:has(:disabled) {
+		color: var(--ink-muted);
+		cursor: default;
 	}
 
 	.primary {

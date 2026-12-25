@@ -30,3 +30,14 @@ test('one street is singular in the picture and the share text', () => {
 	expect(en.share_picture(0.4, 0.1, 1).unit).toBe('street');
 	expect(en.share_text(0.4, 0.1, 1, 'u')).toContain('I named 1 street in');
 });
+
+test('the picture and the share text say a hard-mode run was hard mode', () => {
+	expect(he.share_picture(96.39, 13.07, 30, true).unit).toBe('רחובות במצב קשה');
+	expect(he.share_text(96.39, 13.07, 30, 'u', true)).toContain(
+		'מצאתי 30 רחובות בתל אביב-יפו במצב קשה, 96.3 ק״מ'
+	);
+	expect(en.share_picture(96.39, 13.07, 1, true).unit).toBe('street in hard mode');
+	expect(en.share_text(96.39, 13.07, 30, 'u', true)).toContain(
+		'I named 30 streets in Tel Aviv-Yafo in hard mode, 96.3 km'
+	);
+});
