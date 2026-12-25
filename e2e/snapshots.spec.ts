@@ -125,6 +125,7 @@ test.describe('an English browser', () => {
 	test('after a correct English guess', async ({ page }) => {
 		await guessStreet(page, 'Dizengoff');
 		await expect(page.getByRole('status')).toHaveText('2.3 km, 12.9% of the city, 1 of 15 streets');
+		await expect(page.getByText('Dizengoff · 2.3 km')).toBeVisible();
 		await page.waitForTimeout(2500);
 		await matchesPicture(page, 'english-guess.png');
 	});
@@ -262,24 +263,24 @@ test.describe('the real city', () => {
 		test('the coast and Kikar HaMedina', async ({ page }) => {
 			await guessStreet(page, 'הרברט סמואל');
 			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'coast.png');
+			await mapMatches(page, 'coast.png', 'device');
 			await guessStreet(page, 'המדינה');
 			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
-			await mapMatches(page, 'kikar-hamedina.png');
+			await mapMatches(page, 'kikar-hamedina.png', 'device');
 			await reveal(page);
-			await mapMatches(page, 'kikar-hamedina-revealed.png');
+			await mapMatches(page, 'kikar-hamedina-revealed.png', 'device');
 		});
 
 		for (const place of places) {
 			test(place.title, async ({ page }) => {
-				await guessStreet(page, place.street);
+				await nameAll(page, place.street);
 				await expect(page.getByRole('status')).toContainText(place.status);
 				if (place.pan) {
 					await page.locator('.map canvas').press('ArrowLeft');
 					await page.locator('.map canvas').press('ArrowLeft');
 				}
 				await settledCamera(page);
-				await mapMatches(page, place.picture);
+				await mapMatches(page, place.picture, 'device');
 			});
 		}
 	});

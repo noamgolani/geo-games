@@ -1,24 +1,25 @@
-import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
-import type { StreetFile } from './streets';
+import { coastline, land, type PlaceFile } from './places';
+import type { Street, StreetFile } from './streets';
 import type { PictureTokens } from './tokens';
 
 const look = {
 	width: 1080,
 	height: 1350,
 	frame: 28,
-	map: { left: 36, right: 908, top: 52, bottom: 1298 },
-	column: { start: 708, end: 1020 },
-	pencil: 0.45,
-	ink: 2.2,
-	coast: 2,
-	water: 1.6,
+	map: { bottom: 1082, padding: 36, closest: 3, fill: 0.8 },
+	pencil: 0.6,
+	ink: { one: 9, tenfold: 2 },
+	coast: 1.5,
+	water: 1.2,
 	hatch: { gap: 10, line: 1.5 },
-	mark: { ring: 7, stroke: 2, dot: 2.6 },
-	title: { size: 52, first: 108, second: 164 },
-	count: { size: 152, baseline: 700 },
-	unit: { size: 40, baseline: 752 },
-	rows: { size: 40, rules: [782, 856], baselines: [828, 902] },
-	address: { size: 26, baseline: 1282 }
+	score: { inset: 60, count: { size: 144, y: 1214 }, unit: { size: 38, y: 1278 } },
+	caption: {
+		inset: 468,
+		title: { size: 48, y: 1152 },
+		row: { size: 36, y: 1221 },
+		address: { size: 26, y: 1278 },
+		rules: [1176, 1242]
+	}
 };
 
 export type PlateText = {
@@ -32,38 +33,52 @@ export type PlateText = {
 	english: boolean;
 };
 
-export type Places = { waters?: PlaceFile; landmarks?: Landmark[] };
-
 type Point = [number, number];
 type Project = (point: Point) => Point;
 
 const escape = (content: string) =>
 	content.replaceAll(/[&<>"']/gu, (character) => `&#${character.codePointAt(0)};`);
 
-const projection = (file: StreetFile): Project => {
-	let west = Infinity;
-	let east = -Infinity;
-	let south = Infinity;
-	let north = -Infinity;
-	for (const street of file.streets)
-		for (const line of street.lines)
-			for (const [lon, lat] of line) {
-				west = Math.min(west, lon);
-				east = Math.max(east, lon);
-				south = Math.min(south, lat);
-				north = Math.max(north, lat);
-			}
-	const { left, right, top, bottom } = look.map;
-	const stretch = Math.cos((((south + north) / 2) * Math.PI) / 180);
-	const scale = Math.min(
-		(right - left) / ((east - west) * stretch),
-		(bottom - top) / (north - south)
+const range = (values: number[]) =>
+	values.reduce<[number, number]>(
+		([low, high], value) => [Math.min(low, value), Math.max(high, value)],
+		[Infinity, -Infinity]
 	);
-	const start = right - (east - west) * stretch * scale;
-	const high = top + (bottom - top - (north - south) * scale) / 2;
+
+const middle = (low: number, high: number) => (low + high) / 2;
+
+const extent = (streets: Street[], stretch: number) => {
+	const points = streets.flatMap((street) => street.lines.flat());
+	const [west, east] = range(points.map(([lon]) => lon * stretch));
+	const [south, north] = range(points.map(([, lat]) => lat));
+	return {
+		x: middle(west, east),
+		y: middle(south, north),
+		width: east - west,
+		height: north - south
+	};
+};
+
+const projection = (city: Street[], named: Street[]): Project => {
+	const [south, north] = range(city.flatMap((street) => street.lines.flat().map(([, lat]) => lat)));
+	const stretch = Math.cos((middle(south, north) * Math.PI) / 180);
+	const width = look.width - 2 * (look.frame + look.map.padding);
+	const height = look.map.bottom - look.frame - 2 * look.map.padding;
+	const fit = (box: { width: number; height: number }) =>
+		Math.min(width / box.width, height / box.height);
+	const whole = extent(city, stretch);
+	const aim = named.length > 0 ? extent(named, stretch) : whole;
+	const furthest = fit(whole);
+	const scale = Math.max(furthest, Math.min(look.map.closest * furthest, look.map.fill * fit(aim)));
+	const towards = (from: number, to: number, side: number) => {
+		const reach = (side / furthest - side / scale) / 2;
+		return from + Math.min(reach, Math.max(-reach, to - from));
+	};
+	const x = towards(whole.x, aim.x, width);
+	const y = towards(whole.y, aim.y, height);
 	return ([lon, lat]) => [
-		Math.round((start + (lon - west) * stretch * scale) * 10) / 10,
-		Math.round((high + (north - lat) * scale) * 10) / 10
+		Math.round((look.width / 2 + (lon * stretch - x) * scale) * 10) / 10,
+		Math.round((middle(look.frame, look.map.bottom) + (y - lat) * scale) * 10) / 10
 	];
 };
 
@@ -78,8 +93,14 @@ const stroke = (d: string, color: string, width: number) =>
 		? ''
 		: `<path d="${d}" fill="none" stroke="${escape(color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-const text = (content: string, y: number, size: number, plate: PlateText, font: string) =>
-	`<text x="${plate.dir === 'rtl' ? look.column.end : look.column.start}" y="${y}" font-size="${size}" font-family="${escape(font)}">${escape(content)}</text>`;
+const text = (
+	content: string,
+	inset: number,
+	{ size, y }: { size: number; y: number },
+	plate: PlateText,
+	font: string
+) =>
+	`<text x="${plate.dir === 'rtl' ? look.width - inset : inset}" y="${y}" font-size="${size}" font-family="${escape(font)}">${escape(content)}</text>`;
 
 const sea = (waters: PlaceFile | undefined, project: Project, tokens: PictureTokens) => {
 	const open = waters?.features.find((feature) => feature.properties.kind === 'sea');
@@ -99,58 +120,52 @@ const sea = (waters: PlaceFile | undefined, project: Project, tokens: PictureTok
 	].join('');
 };
 
-const points = (landmarks: Landmark[], named: number[], project: Project, tokens: PictureTokens) =>
-	marks(landmarks, new Set(named), false)
-		.map((mark) => {
-			const [lon = 0, lat = 0] = mark.geometry.coordinates;
-			const [x, y] = project([lon, lat]);
-			const color = escape(mark.properties.known ? tokens.ink : tokens.unnamed);
-			return `<circle cx="${x}" cy="${y}" r="${look.mark.ring}" fill="${escape(tokens.paper)}" stroke="${color}" stroke-width="${look.mark.stroke}"/><circle cx="${x}" cy="${y}" r="${look.mark.dot}" fill="${color}"/>`;
-		})
-		.join('');
-
-const column = (plate: PlateText, tokens: PictureTokens) => {
-	const [first = '', ...rest] = plate.title.split(' ');
-	const firstLine = [first, rest.shift() ?? ''].join(' ').trim();
-	const rule = (y: number) =>
-		`<path d="M${look.column.start} ${y + 0.5}H${look.column.end}" stroke="${escape(tokens.ink)}" stroke-width="1"/>`;
+const caption = (plate: PlateText, tokens: PictureTokens) => {
+	const { score, caption: column } = look;
+	const [from, to] =
+		plate.dir === 'rtl'
+			? [score.inset, look.width - column.inset]
+			: [column.inset, look.width - score.inset];
 	return [
 		`<g direction="${plate.dir}" text-anchor="start" fill="${escape(tokens.ink)}" font-weight="500">`,
-		text(firstLine, look.title.first, look.title.size, plate, tokens.display),
-		text(rest.join(' '), look.title.second, look.title.size, plate, tokens.display),
-		text(plate.count, look.count.baseline, look.count.size, plate, tokens.display),
-		text(plate.unit, look.unit.baseline, look.unit.size, plate, tokens.display),
-		text(plate.km, look.rows.baselines[0] ?? 0, look.rows.size, plate, tokens.display),
-		text(plate.percent, look.rows.baselines[1] ?? 0, look.rows.size, plate, tokens.display),
+		text(plate.count, score.inset, score.count, plate, tokens.display),
+		text(plate.unit, score.inset, score.unit, plate, tokens.display),
+		text(plate.title, column.inset, column.title, plate, tokens.display),
+		text(`${plate.km} · ${plate.percent}`, column.inset, column.row, plate, tokens.display),
 		'</g>',
-		...look.rows.rules.map((y) => rule(y)),
+		...column.rules.map(
+			(y) => `<path d="M${from} ${y + 0.5}H${to}" stroke="${escape(tokens.ink)}" stroke-width="1"/>`
+		),
 		`<g direction="ltr" text-anchor="${plate.dir === 'rtl' ? 'end' : 'start'}" fill="${escape(tokens.ink)}" font-weight="600">`,
-		text(plate.address, look.address.baseline, look.address.size, plate, tokens.text),
+		text(plate.address, column.inset, column.address, plate, tokens.text),
 		'</g>'
 	].join('');
 };
+
+const inkWidth = (streets: number) =>
+	Math.round((look.ink.one - look.ink.tenfold * Math.log10(Math.max(1, streets))) * 10) / 10;
 
 export const sharePicture = (
 	file: StreetFile,
 	named: number[],
 	plate: PlateText,
 	tokens: PictureTokens,
-	places: Places,
+	waters: PlaceFile | undefined,
 	fonts: string
 ): string => {
-	const project = projection(file);
 	const lit = new Set(named);
 	const pencil = file.streets.filter((street) => !lit.has(street.code));
 	const ink = file.streets.filter((street) => lit.has(street.code));
-	const { frame, width, height, hatch } = look;
+	const project = projection(file.streets, ink);
+	const { frame, width, height, hatch, map } = look;
 	return [
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
 		`<defs><style>${fonts}</style>`,
 		`<pattern id="hatch" width="${width}" height="${hatch.gap}" patternUnits="userSpaceOnUse"><rect width="${width}" height="${hatch.line}" fill="${escape(tokens.water)}" fill-opacity="0.45"/></pattern>`,
-		`<clipPath id="plate"><rect x="${frame}" y="${frame}" width="${width - 2 * frame}" height="${height - 2 * frame}"/></clipPath></defs>`,
+		`<clipPath id="plate"><rect x="${frame}" y="${frame}" width="${width - 2 * frame}" height="${map.bottom - frame}"/></clipPath></defs>`,
 		`<rect width="100%" height="100%" fill="${escape(tokens.paper)}"/>`,
 		`<g clip-path="url(#plate)">`,
-		sea(places.waters, project, tokens),
+		sea(waters, project, tokens),
 		stroke(
 			trace(
 				pencil.flatMap((street) => street.lines),
@@ -165,12 +180,12 @@ export const sharePicture = (
 				project
 			),
 			tokens.named,
-			look.ink
+			inkWidth(ink.length)
 		),
-		points(places.landmarks ?? [], named, project, tokens),
 		'</g>',
 		`<rect x="${frame + 0.5}" y="${frame + 0.5}" width="${width - 2 * frame - 1}" height="${height - 2 * frame - 1}" fill="none" stroke="${escape(tokens.ink)}" stroke-width="1"/>`,
-		column(plate, tokens),
+		`<path d="M${frame} ${map.bottom + 0.5}H${width - frame}" stroke="${escape(tokens.ink)}" stroke-width="1"/>`,
+		caption(plate, tokens),
 		'</svg>'
 	].join('');
 };

@@ -2,7 +2,7 @@ import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-heb
 import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
 import plexLatin from '@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-600-normal.woff2?url';
 import { asset } from '$app/paths';
-import type { Landmark, PlaceFile } from './places.ts';
+import type { PlaceFile } from './places.ts';
 import { type PlateText, sharePicture } from './share-picture.ts';
 import type { StreetFile } from './streets.ts';
 import { pictureTokens } from './tokens.ts';
@@ -25,9 +25,9 @@ const inline = async (url: string) => {
 const face = async (family: string, weight: number, url: string, range: string) =>
 	`@font-face{font-family:'${family}';font-weight:${weight};src:url(${await inline(url)}) format('woff2');unicode-range:${range}}`;
 
-const optional = async <T>(name: 'places.json' | 'landmarks.json'): Promise<T | undefined> => {
+const places = async (): Promise<PlaceFile | undefined> => {
 	try {
-		const response = await fetch(asset(name));
+		const response = await fetch(asset('places.json'));
 		return response.ok ? await response.json() : undefined;
 	} catch {
 		return undefined;
@@ -35,14 +35,13 @@ const optional = async <T>(name: 'places.json' | 'landmarks.json'): Promise<T | 
 };
 
 export const picture = async (file: StreetFile, named: number[], plate: PlateText) => {
-	const [fonts, waters, landmarks] = await Promise.all([
+	const [fonts, waters] = await Promise.all([
 		Promise.all([
 			face('Frank Ruhl Libre', 500, frankHebrew, hebrew),
 			face('Frank Ruhl Libre', 500, frankLatin, latin),
 			face('IBM Plex Sans Hebrew', 600, plexLatin, latin)
 		]),
-		optional<PlaceFile>('places.json'),
-		optional<Landmark[]>('landmarks.json')
+		places()
 	]);
 	const svg = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
 		sharePicture(
@@ -50,7 +49,7 @@ export const picture = async (file: StreetFile, named: number[], plate: PlateTex
 			named,
 			plate,
 			pictureTokens(getComputedStyle(document.documentElement)),
-			{ waters, landmarks },
+			waters,
 			fonts.join('')
 		)
 	)}`;

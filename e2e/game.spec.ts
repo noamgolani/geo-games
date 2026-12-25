@@ -50,6 +50,7 @@ test('switching language keeps the count, flips the direction and is remembered'
 	await expect(count).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,445 רחובות');
 	await page.getByRole('button', { name: 'English' }).click();
 	await expect(count).toHaveText('3 km, 0.4% of the city, 1 of 2,445 streets');
+	await expect(page.getByText('Meir Dizengoff · ')).toBeVisible();
 	await expect(html).toHaveAttribute('lang', 'en');
 	await expect(page.locator('body')).toHaveAttribute('dir', 'ltr');
 	await page.getByRole('button', { name: 'Got it' }).click();
@@ -223,7 +224,7 @@ test('showing all streets asks first, then ends the run for good', async ({ page
 	await expect(score).toHaveText(oneStreet);
 
 	await revealButton.click();
-	await expect(question).toHaveAccessibleDescription('המשחק ייגמר, והתוצאה תישאר 1 רחובות.');
+	await expect(question).toHaveAccessibleDescription('המשחק ייגמר, והתוצאה תישאר רחוב אחד.');
 	await expect(question.getByRole('button', { name: 'ביטול' })).toBeFocused();
 	await question.getByRole('button', { name: 'ביטול' }).click();
 	await expect(question).toBeHidden();

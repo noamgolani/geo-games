@@ -37,7 +37,7 @@ A static SvelteKit site in TypeScript, with no backend.
 - Street data: Tel Aviv-Yafo Municipality GIS, street-axis layer (צירי רחוב). The game screen credits it below the map; the wording is in `src/lib/strings.ts`.
 - Sea and Yarkon: Tel Aviv-Yafo Municipality GIS, water layer (נחלים).
 - City border: Tel Aviv-Yafo Municipality GIS, city boundary layer (גבול העיר).
-- Landmark positions: thirteen places, each checked by hand against its OpenStreetMap element (linked in `data/landmarks.csv`) and Wikipedia. Thirteen hand-picked places taken once are an insubstantial extract under the OpenStreetMap Foundation's [guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Substantial_-_Guideline) (under 100 features), so the ODbL's attribution terms do not apply. Taking more places from OpenStreetMap later counts together with these.
+- Landmark positions: fourteen places, each checked by hand against its OpenStreetMap element (linked in `data/landmarks.csv`) and Wikipedia. Fourteen hand-picked places taken once are an insubstantial extract under the OpenStreetMap Foundation's [guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Substantial_-_Guideline) (under 100 features), so the ODbL's attribution terms do not apply. Taking more places from OpenStreetMap later counts together with these.
 
 ## Contributing
 

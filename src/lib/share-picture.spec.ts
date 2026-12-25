@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import type { Landmark, PlaceFile } from './places';
+import type { PlaceFile } from './places';
 import sample from './sample-streets.json';
 import { type PlateText, sharePicture } from './share-picture';
 import type { StreetFile } from './streets';
@@ -32,10 +32,6 @@ const english: PlateText = { ...hebrew, dir: 'ltr', english: true, unit: 'street
 const waters: PlaceFile = JSON.parse(
 	readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
 );
-const landmarks: Landmark[] = JSON.parse(
-	readFileSync(new URL('../../static/landmarks.json', import.meta.url), 'utf8')
-);
-
 const strokes = (svg: string) =>
 	[...svg.matchAll(/<path d="([^"]*)" fill="none" stroke="([^"]*)" stroke-width="([^"]*)"/gu)].map(
 		(match) => ({ width: Number(match[3]), moves: (match[1] ?? '').split('M').length - 1 })
@@ -46,17 +42,78 @@ const lineCount = (named: number[]) =>
 		.filter((street) => named.includes(street.code))
 		.reduce((sum, street) => sum + street.lines.length, 0);
 
-test('named streets are inked at 2.2 px above the 0.45 px pencil', () => {
-	const svg = sharePicture(file, [101], hebrew, tokens, {}, '');
+const inked = (svg: string) => {
+	const [, d = ''] =
+		/<path d="([^"]*)" fill="none" stroke="#1d1c19" stroke-width="9"/u.exec(svg) ?? [];
+	const points = d
+		.split(/[ML]/u)
+		.slice(1)
+		.map((point) => point.split(' ').map(Number));
+	const xs = points.map(([x = 0]) => x);
+	const ys = points.map(([, y = 0]) => y);
+	return {
+		left: Math.min(...xs),
+		right: Math.max(...xs),
+		top: Math.min(...ys),
+		bottom: Math.max(...ys)
+	};
+};
+
+const city: StreetFile = JSON.parse(
+	readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8')
+);
+
+const all = city.streets.flatMap((street) => street.lines.flat());
+const ends = (values: number[]) => {
+	const sorted = values.toSorted((a, b) => a - b);
+	return [sorted.at(0), sorted.at(-1)];
+};
+const edges = { lon: ends(all.map(([lon]) => lon)), lat: ends(all.map(([, lat]) => lat)) };
+const corners = city.streets.filter((street) =>
+	street.lines.flat().some(([lon, lat]) => edges.lon.includes(lon) || edges.lat.includes(lat))
+);
+
+test('one named street is inked at 9 px above the 0.6 px pencil', () => {
+	const svg = sharePicture(file, [101], hebrew, tokens, undefined, '');
 	expect(strokes(svg)).toEqual([
-		{ width: 0.45, moves: lineCount(codes) - lineCount([101]) },
-		{ width: 2.2, moves: lineCount([101]) }
+		{ width: 0.6, moves: lineCount(codes) - lineCount([101]) },
+		{ width: 9, moves: lineCount([101]) }
 	]);
 });
 
+test('the ink thins as more streets are named, and stays heavier than the coast at the whole city', () => {
+	const width = (count: number) => {
+		const named = city.streets.slice(0, count).map((street) => street.code);
+		return strokes(sharePicture(city, named, hebrew, tokens, undefined, '')).at(-1)?.width;
+	};
+	expect([3, 30, 300, city.streets.length].map((count) => width(count))).toEqual([8, 6, 4, 2.2]);
+});
+
+test('the map closes in on the named streets, three times at most, and keeps them inside its frame', () => {
+	const named = (he: string) =>
+		city.streets.filter((street) => street.he === he).map((street) => street.code);
+	const dizengoff = inked(sharePicture(city, named('דיזנגוף'), hebrew, tokens, undefined, ''));
+	expect(dizengoff.bottom - dizengoff.top).toBeGreaterThan(400);
+	for (const street of city.streets) {
+		const { left, right, top, bottom } = inked(
+			sharePicture(
+				{ ...city, streets: [...corners, street] },
+				[street.code],
+				hebrew,
+				tokens,
+				undefined,
+				''
+			)
+		);
+		expect(Math.min(left, top)).toBeGreaterThanOrEqual(64);
+		expect(right).toBeLessThanOrEqual(1016);
+		expect(bottom).toBeLessThanOrEqual(1046);
+	}
+});
+
 test('an empty progress draws only pencil', () => {
-	expect(strokes(sharePicture(file, [], hebrew, tokens, {}, ''))).toEqual([
-		{ width: 0.45, moves: lineCount(codes) }
+	expect(strokes(sharePicture(file, [], hebrew, tokens, undefined, ''))).toEqual([
+		{ width: 0.6, moves: lineCount(codes) }
 	]);
 });
 
@@ -66,7 +123,7 @@ test('the text and the embedded fonts are escaped or passed through as given', (
 		[],
 		{ ...hebrew, title: '<b>"A" & B</b>', address: 'a.dev/?x=<y>' },
 		tokens,
-		{},
+		undefined,
 		'@font-face{font-family:X}'
 	);
 	expect(svg).toContain('&#60;b&#62;&#34;A&#34;');
@@ -75,28 +132,21 @@ test('the text and the embedded fonts are escaped or passed through as given', (
 	expect(svg).toContain('<style>@font-face{font-family:X}</style>');
 });
 
-test('the score column sits at the inline end in Hebrew and the inline start in English', () => {
-	expect(sharePicture(file, [], hebrew, tokens, {}, '')).toContain(
-		'<text x="1020" y="700" font-size="152"'
+test('the count sits at the inline start of the caption in both directions', () => {
+	expect(sharePicture(file, [], hebrew, tokens, undefined, '')).toContain(
+		'<text x="1020" y="1214" font-size="144"'
 	);
-	expect(sharePicture(file, [], english, tokens, {}, '')).toContain(
-		'<text x="708" y="700" font-size="152"'
+	expect(sharePicture(file, [], english, tokens, undefined, '')).toContain(
+		'<text x="60" y="1214" font-size="144"'
 	);
 });
 
-test('with the place files the plate has a hatched sea, a coastline and fourteen marks', () => {
-	const svg = sharePicture(file, [], hebrew, tokens, { waters, landmarks }, '');
-	expect(svg).toContain('fill="url(#hatch)"');
-	expect(svg.match(/<circle [^>]*r="7"/gu)).toHaveLength(14);
+test('the sea is hatched when the place file is there and left out when it is not', () => {
+	expect(sharePicture(file, [], hebrew, tokens, waters, '')).toContain('fill="url(#hatch)"');
+	expect(sharePicture(file, [], hebrew, tokens, undefined, '')).not.toContain('fill="url(#hatch)"');
 });
 
-test('without the place files the plate is streets on paper', () => {
-	const svg = sharePicture(file, [], hebrew, tokens, {}, '');
-	expect(svg).not.toContain('fill="url(#hatch)"');
-	expect(svg).not.toContain('<circle');
-});
-
-const draw = () => sharePicture(file, [102, 104], english, tokens, { waters, landmarks }, '');
+const draw = () => sharePicture(file, [102, 104], english, tokens, waters, '');
 
 test('the same input draws the same picture', () => {
 	expect(draw()).toBe(draw());

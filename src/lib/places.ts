@@ -85,10 +85,12 @@ export const land = (coast: Point[]) => {
 	return { coast: shore, land: { type: 'Polygon' as const, coordinates: [world, hole] } };
 };
 
+const crowding = 0.002;
+
 const labelIn = (landmark: Landmark, english: boolean) => (english ? landmark.en : landmark.he);
 
 export const marks = (landmarks: Landmark[], named: Set<number>, english: boolean, ended = false) =>
-	landmarks.map((landmark) => ({
+	landmarks.map((landmark, index) => ({
 		type: 'Feature' as const,
 		properties: {
 			known: landmark.respectful || landmark.near.some((code) => named.has(code)),
@@ -99,6 +101,12 @@ export const marks = (landmarks: Landmark[], named: Set<number>, english: boolea
 					? labelIn(landmark, english)
 					: '',
 			first: landmark.respectful,
+			crowded: landmarks
+				.slice(0, index)
+				.some(
+					({ lon, lat }) =>
+						Math.abs(lon - landmark.lon) < crowding && Math.abs(lat - landmark.lat) < crowding
+				),
 			drawing: !landmark.respectful && Object.hasOwn(drawings, landmark.id) ? landmark.id : 'point'
 		},
 		geometry: { type: 'Point' as const, coordinates: [landmark.lon, landmark.lat] }

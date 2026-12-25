@@ -46,9 +46,9 @@ export const matchesPicture = async (page: Page, name: string) => {
 	await expect(page).toHaveScreenshot(name);
 };
 
-export const mapMatches = async (page: Page, name: string) => {
+export const mapMatches = async (page: Page, name: string, scale: 'css' | 'device' = 'css') => {
 	await settled(page);
-	await expect(page.locator('.map')).toHaveScreenshot(name);
+	await expect(page.locator('.map')).toHaveScreenshot(name, { scale });
 };
 
 export const reveal = async (page: Page) => {

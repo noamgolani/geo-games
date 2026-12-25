@@ -44,12 +44,16 @@ test('the easing curve starts at 0, ends at 1 and front-loads the motion', () =>
 	expect(ease(0.5)).toBeGreaterThan(ease(0.25));
 });
 
-test('only named streets carry labels; the other symbols are the landmark marks', () => {
+test('a landmark label is drawn under the ink and placed after the streets have claimed their room', () => {
 	const symbols = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
 	expect(symbols.map((layer) => [layer.id, layer.source])).toEqual([
+		['mark-labels', 'marks'],
+		['keep-clear', 'named'],
 		['labels', 'named'],
 		['marks', 'marks']
 	]);
+	const ids = inkLayers(tokens).map((layer) => layer.id);
+	expect(ids.indexOf('mark-labels')).toBeLessThan(ids.indexOf('ink'));
 });
 
 test('after the reveal the missed streets recede at whole-city zoom so the named ink stays darkest', () => {
