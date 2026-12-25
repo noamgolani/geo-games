@@ -17,7 +17,7 @@ export type PlaceFile = {
 	type: 'FeatureCollection';
 	features: {
 		type: 'Feature';
-		properties: { kind: 'sea' | 'water' | 'city' };
+		properties: { kind: 'sea' | 'water' | 'city' | 'park' };
 		geometry:
 			| { type: 'Polygon'; coordinates: [number, number][][] }
 			| { type: 'MultiPolygon'; coordinates: [number, number][][][] };
@@ -109,15 +109,19 @@ const mouth = (coast: Point[], rivers: Point[][][]) => {
 };
 
 export const shores = (places: PlaceFile | undefined) => {
-	const outline = (kind: 'sea' | 'water') =>
+	const outline = (kind: 'sea' | 'water' | 'park') =>
 		places?.features.find((feature) => feature.properties.kind === kind)?.geometry;
-	const water = outline('water');
+	const polygons = (kind: 'water' | 'park') => {
+		const found = outline(kind);
+		const single = found?.type === 'Polygon' ? [found.coordinates] : [];
+		return found?.type === 'MultiPolygon' ? found.coordinates : single;
+	};
+	const rivers = polygons('water');
+	const parks = polygons('park');
 	const sea = outline('sea');
-	const single = water?.type === 'Polygon' ? [water.coordinates] : [];
-	const rivers = water?.type === 'MultiPolygon' ? water.coordinates : single;
-	if (sea?.type !== 'Polygon') return { rivers, coast: [], land: undefined };
+	if (sea?.type !== 'Polygon') return { parks, rivers, coast: [], land: undefined };
 	const shore = land(coastline(sea.coordinates[0] ?? []));
-	return { ...mouth(shore.coast, rivers), land: shore.land };
+	return { parks, ...mouth(shore.coast, rivers), land: shore.land };
 };
 
 const crowding = 0.002;

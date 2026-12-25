@@ -71,6 +71,7 @@
 				data: { type: 'Feature', properties: {}, geometry: land([]).land },
 				maxzoom: tokens.maxZoom
 			},
+			park: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
 			water: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
 			city: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
 			coast: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
@@ -93,6 +94,11 @@
 		addMarkImages(target, tokens);
 		const places = await fetchJson<PlaceFile>('places.json');
 		const shore = shores(places);
+		target.getSource<GeoJSONSource>('park')?.setData({
+			type: 'Feature',
+			properties: {},
+			geometry: { type: 'MultiPolygon', coordinates: shore.parks }
+		});
 		target.getSource<GeoJSONSource>('water')?.setData({
 			type: 'Feature',
 			properties: {},
@@ -299,6 +305,6 @@
 	}
 
 	.sea {
-		background: repeating-linear-gradient(var(--sea-hatch) 0 1px, var(--paper) 1px 5px);
+		background: repeating-linear-gradient(var(--sea-hatch) 0 1px, var(--sea-wash) 1px 5px);
 	}
 </style>

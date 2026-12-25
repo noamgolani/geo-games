@@ -104,8 +104,10 @@ const text = (
 const sea = (waters: PlaceFile | undefined, project: Project, tokens: PictureTokens) => {
 	const shore = shores(waters);
 	const [, hole = []] = shore.land?.coordinates ?? [];
+	const open = `<path d="${trace([hole], project)}Z"`;
 	return [
-		hole.length > 0 ? `<path d="${trace([hole], project)}Z" fill="url(#hatch)"/>` : '',
+		hole.length > 0 ? `${open} fill="${escape(tokens.wash)}"/>${open} fill="url(#hatch)"/>` : '',
+		`<path d="${trace(shore.parks.flat(), project)}" fill="${escape(tokens.park)}" fill-rule="evenodd"/>`,
 		`<path d="${trace(shore.rivers.flat(), project)}" fill="${escape(tokens.water)}"/>`,
 		stroke(trace(shore.coast, project), tokens.ink, look.coast)
 	].join('');

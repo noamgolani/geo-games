@@ -60,6 +60,7 @@ export const labelFonts: FontFacesSpecification = {
 const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{ id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': tokens.paper } },
 	{ id: 'city', type: 'fill', source: 'city', paint: { 'fill-color': tokens.paper } },
+	{ id: 'park', type: 'fill', source: 'park', paint: { 'fill-color': tokens.park } },
 	{
 		id: 'city-edge',
 		type: 'line',
