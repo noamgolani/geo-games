@@ -30,6 +30,10 @@ export const he = {
 	name: (street: Street) => street.he,
 	again: 'כבר מצאתם את ',
 	missed: 'אין רחוב בשם הזה',
+	hard_mode: 'מצב קשה',
+	hard_start: 'הרחוב הראשון חופשי, ואחריו רק רחובות נוגעים',
+	hard_placeholder: 'הקלידו רחוב שנוגע ברחובות שלכם',
+	apart: 'השם נכון, אבל הרחוב עוד לא נוגע ברחובות שלכם',
 	map_label: 'מפת תל אביב-יפו',
 	other_language: 'English',
 	how_to_play:
@@ -48,11 +52,11 @@ export const he = {
 	ended: 'המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם',
 	over: 'המשחק נגמר. אפשר להתחיל מחדש',
 	share: 'שיתוף',
-	share_text: (km: number, percent: number, named: number, url: string) =>
-		`מצאתי ${heStreets(named)} בתל אביב-יפו, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
-	share_picture: (km: number, percent: number, named: number) => ({
+	share_text: (km: number, percent: number, named: number, url: string, hard = false) =>
+		`מצאתי ${heStreets(named)} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: heCount.format(named),
-		unit: named === 1 ? 'רחוב' : 'רחובות',
+		unit: `${named === 1 ? 'רחוב' : 'רחובות'}${hard ? ' במצב קשה' : ''}`,
 		km: `${heDecimal.format(km)} ק״מ`,
 		percent: `${heDecimal.format(percent)}% מהעיר`
 	}),
@@ -78,6 +82,10 @@ export const en: typeof he = {
 	name: englishName,
 	again: 'Already named: ',
 	missed: 'No street by that name',
+	hard_mode: 'Hard mode',
+	hard_start: 'Start anywhere, then only touching streets',
+	hard_placeholder: 'Type a street that touches yours',
+	apart: 'Right name, but it does not touch your streets yet',
 	map_label: 'Map of Tel Aviv-Yafo',
 	other_language: 'עברית',
 	how_to_play:
@@ -97,11 +105,11 @@ export const en: typeof he = {
 	ended: 'Game over · Dashed lines are the streets you missed',
 	over: 'The game is over. You can start over',
 	share: 'Share',
-	share_text: (km: number, percent: number, named: number, url: string) =>
-		`I named ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'} in Tel Aviv-Yafo, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
-	share_picture: (km: number, percent: number, named: number) => ({
+	share_text: (km: number, percent: number, named: number, url: string, hard = false) =>
+		`I named ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'} in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
+	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: enCount.format(named),
-		unit: named === 1 ? 'street' : 'streets',
+		unit: `${named === 1 ? 'street' : 'streets'}${hard ? ' in hard mode' : ''}`,
 		km: `${enDecimal.format(km)} km`,
 		percent: `${enDecimal.format(percent)}% of the city`
 	}),

@@ -2,8 +2,9 @@ import { consonantNames, guessKeys, hasLatin, secondCheck } from './english';
 
 export { hasLatin } from './english';
 import type { Street, StreetFile } from './streets';
+import { reachable, type Touch, touchOf } from './touch';
 
-export type Progress = { named: number[]; ended: boolean };
+export type Progress = { named: number[]; ended: boolean; hard: boolean };
 
 export type Names = {
 	full: Map<string, number[]>;
@@ -11,9 +12,19 @@ export type Names = {
 	elsewhere: Map<string, Set<string>>;
 };
 
-export type Matcher = { hebrew: Names; english: () => Names; streets: Street[] };
+export type Matcher = {
+	hebrew: Names;
+	english: () => Names;
+	touch: () => Touch;
+	streets: Street[];
+};
 
-export type GuessResult = { progress: Progress; matched: number[]; added: number[] };
+export type GuessResult = {
+	progress: Progress;
+	matched: number[];
+	added: number[];
+	apart: number[];
+};
 
 const typeWords = new Set(['רחוב', 'רח', 'שדרות', 'שד', 'דרך', 'סמטת', 'סמ', 'כיכר']);
 
@@ -179,7 +190,7 @@ export const namedBy = (lookup: Names, words: string[]): number[] =>
 
 const longestSaved = 100_000;
 
-export const newProgress = (): Progress => ({ named: [], ended: false });
+export const newProgress = (hard = false): Progress => ({ named: [], ended: false, hard });
 
 const noNames = (): Names => ({ full: new Map(), partial: new Map(), elsewhere: new Map() });
 
@@ -201,11 +212,17 @@ const englishNamesOf = (file: StreetFile): Names => {
 export const matcher = (file: StreetFile): Matcher => {
 	const lookup = noNames();
 	let built: Names | undefined;
+	let touch: Touch | undefined;
 	for (const street of file.streets) {
 		const { words, optional } = hebrew(street.he);
 		addName(lookup, street.code, true, words, [...optional, String(street.code)]);
 	}
-	return { hebrew: lookup, english: () => (built ??= englishNamesOf(file)), streets: file.streets };
+	return {
+		hebrew: lookup,
+		english: () => (built ??= englishNamesOf(file)),
+		touch: () => (touch ??= touchOf(file)),
+		streets: file.streets
+	};
 };
 
 const namedByLead = (lookup: Matcher, street: Street): boolean => {
@@ -229,12 +246,19 @@ export const guess = (lookup: Matcher, progress: Progress, text: string): GuessR
 	const matched = hasLatin(text)
 		? english(lookup, text)
 		: [...namedBy(lookup.hebrew, withoutTypes(clean(text)))];
-	if (progress.ended) return { progress, matched, added: [] };
-	const added = matched.filter((code) => !progress.named.includes(code));
-	return { progress: { named: [...progress.named, ...added], ended: false }, matched, added };
+	if (progress.ended) return { progress, matched, added: [], apart: [] };
+	const wanted = matched.filter((code) => !progress.named.includes(code));
+	const added = progress.hard ? reachable(lookup.touch(), progress.named, wanted) : wanted;
+	const apart = wanted.filter((code) => !added.includes(code));
+	return {
+		progress: { ...progress, named: [...progress.named, ...added] },
+		matched: matched.filter((code) => !apart.includes(code)),
+		added,
+		apart
+	};
 };
 
-export const reveal = (progress: Progress): Progress => ({ named: progress.named, ended: true });
+export const reveal = (progress: Progress): Progress => ({ ...progress, ended: true });
 
 export type Score = { km: number; percent: number; named: number; total: number };
 
@@ -251,7 +275,7 @@ export const saveProgress = (progress: Progress): string => JSON.stringify(progr
 
 export const loadProgress = (file: StreetFile, saved: string | null): Progress => {
 	if (saved === null || saved.length > longestSaved) return newProgress();
-	let parsed: { named?: unknown; ended?: unknown } | null;
+	let parsed: { named?: unknown; ended?: unknown; hard?: unknown } | null;
 	try {
 		parsed = JSON.parse(saved);
 	} catch {
@@ -262,6 +286,7 @@ export const loadProgress = (file: StreetFile, saved: string | null): Progress =
 	const codes = new Set(file.streets.map((street) => street.code));
 	return {
 		named: [...new Set(named.filter((code) => codes.has(code)))],
-		ended: parsed?.ended === true
+		ended: parsed?.ended === true,
+		hard: parsed?.hard === true
 	};
 };

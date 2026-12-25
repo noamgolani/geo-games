@@ -19,7 +19,7 @@ test('saved progress restores the same named streets', () => {
 
 test('saved progress names streets by code', () => {
 	const progress = guess(lookup, newProgress(), 'דיזנגוף').progress;
-	expect(JSON.parse(saveProgress(progress))).toEqual({ named: [101], ended: false });
+	expect(JSON.parse(saveProgress(progress))).toEqual({ named: [101], ended: false, hard: false });
 });
 
 test('a saved code that is not in the street file is ignored', () => {
@@ -34,7 +34,8 @@ test('saved codes that are not whole street codes, or repeat, are ignored', () =
 test('fields the loader does not know are ignored', () => {
 	expect(loadProgress(file, '{"named":[102],"ended":false,"hints":3}')).toEqual({
 		named: [102],
-		ended: false
+		ended: false,
+		hard: false
 	});
 });
 
@@ -61,7 +62,7 @@ test('saved progress too long to be real starts a new game', () => {
 
 test('a reveal ends the run and keeps the named streets', () => {
 	const ended = reveal(play('דיזנגוף', 'אלנבי'));
-	expect(ended).toEqual({ named: [101, 104], ended: true });
+	expect(ended).toEqual({ named: [101, 104], ended: true, hard: false });
 });
 
 test('a guess after the reveal matches but changes neither progress nor score', () => {
@@ -80,7 +81,11 @@ test('an ended run is still ended after saving and loading, with the same score'
 });
 
 test('progress saved before runs could end loads as not ended', () => {
-	expect(loadProgress(file, '{"named":[101,104]}')).toEqual({ named: [101, 104], ended: false });
+	expect(loadProgress(file, '{"named":[101,104]}')).toEqual({
+		named: [101, 104],
+		ended: false,
+		hard: false
+	});
 });
 
 test('only a saved ended of exactly true ends the run', () => {
@@ -92,7 +97,35 @@ test('starting over after a reveal clears named streets, score and the end', () 
 	const ended = reveal(play('דיזנגוף', 'אלנבי'));
 	expect(loadProgress(file, saveProgress(ended)).ended).toBe(true);
 	const fresh = newProgress();
-	expect(fresh).toEqual({ named: [], ended: false });
+	expect(fresh).toEqual({ named: [], ended: false, hard: false });
 	expect(score(file, fresh)).toEqual({ km: 0, percent: 0, named: 0, total: 15 });
-	expect(guess(lookup, fresh, 'אלנבי').progress).toEqual({ named: [104], ended: false });
+	expect(guess(lookup, fresh, 'אלנבי').progress).toEqual({
+		named: [104],
+		ended: false,
+		hard: false
+	});
+});
+
+test('a hard-mode run is still in hard mode after saving, loading and a reveal', () => {
+	const hard = guess(lookup, newProgress(true), 'דיזנגוף').progress;
+	expect(loadProgress(file, saveProgress(hard))).toEqual({
+		named: [101],
+		ended: false,
+		hard: true
+	});
+	expect(loadProgress(file, saveProgress(reveal(hard))).hard).toBe(true);
+});
+
+test('only a saved hard of exactly true is hard mode', () => {
+	for (const hard of ['"true"', '1', 'null', '{}', '[true]'])
+		expect(loadProgress(file, `{"named":[101],"ended":false,"hard":${hard}}`)).toEqual({
+			named: [101],
+			ended: false,
+			hard: false
+		});
+});
+
+test('a hard-mode run keeps every street the file still has, touching or not', () => {
+	const saved = '{"named":[101,2226,107],"ended":false,"hard":true}';
+	expect(loadProgress(file, saved)).toEqual({ named: [101, 107], ended: false, hard: true });
 });

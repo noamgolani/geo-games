@@ -24,7 +24,7 @@
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
 	let text = $state('');
-	let said: '' | 'found' | 'again' | 'missed' | 'over' = $state('');
+	let said: '' | 'found' | 'again' | 'apart' | 'missed' | 'over' = $state('');
 	let found: Street[] = $state.raw([]);
 	let focus: number[] = $state.raw([]);
 	let box: HTMLInputElement | undefined = $state();
@@ -33,6 +33,10 @@
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let endedLine: HTMLElement | undefined = $state.raw();
 	let typing = $state(false);
+	let modeBox: HTMLInputElement | undefined = $state();
+
+	const unstarted = $derived(progress.named.length === 0 && !progress.ended);
+	const growing = $derived(progress.hard && progress.named.length > 0 && !progress.ended);
 
 	const tally = $derived(file && score(file, progress));
 	let sharing:
@@ -60,6 +64,12 @@
 		try {
 			localStorage.setItem(storageKey, saveProgress(progress));
 		} catch {}
+	};
+
+	const whenIdle = (work: () => void) => (globalThis.requestIdleCallback ?? setTimeout)(work);
+
+	const prepareHardMode = () => {
+		if (progress.hard) whenIdle(() => lookup?.touch());
 	};
 
 	onMount(() => {
@@ -92,6 +102,7 @@
 		lookup = matcher(loaded);
 		file = loaded;
 		if (early) apply();
+		prepareHardMode();
 	});
 
 	const shake = () => {
@@ -119,6 +130,11 @@
 		if (!file || !lookup || text.trim() === '') return;
 		const result = guess(lookup, progress, text);
 		box?.focus();
+		if (result.matched.length === 0 && result.apart.length > 0) {
+			said = 'apart';
+			text = '';
+			return;
+		}
 		if (result.matched.length === 0) {
 			said = 'missed';
 			shake();
@@ -140,11 +156,18 @@
 		endedLine?.focus();
 	};
 
-	const startOver = () => {
-		startOverQuestion?.close();
-		progress = newProgress();
+	const begin = (hard: boolean) => {
+		progress = newProgress(hard);
 		said = '';
 		save();
+		prepareHardMode();
+	};
+
+	const startOver = async () => {
+		startOverQuestion?.close();
+		begin(progress.hard);
+		await tick();
+		modeBox?.focus();
 	};
 
 	const dismiss = () => {
@@ -168,11 +191,11 @@
 		try {
 			const { picture } = await import('#lib/share.ts');
 			const { km, percent, named } = tally;
-			const message = t().share_text(km, percent, named, location.origin);
+			const message = t().share_text(km, percent, named, location.origin, progress.hard);
 			const rtl = document.documentElement.lang === 'he';
 			const plate = {
 				title: t().title,
-				...t().share_picture(km, percent, named),
+				...t().share_picture(km, percent, named, progress.hard),
 				address: location.host,
 				dir: rtl ? ('rtl' as const) : ('ltr' as const),
 				english: !rtl
@@ -230,21 +253,25 @@
 					bind:value={text}
 					oninput={(event) => {
 						if (said === 'missed') said = '';
-						if (hasLatin(event.currentTarget.value))
-							(globalThis.requestIdleCallback ?? setTimeout)(() => lookup?.english());
+						if (hasLatin(event.currentTarget.value)) whenIdle(() => lookup?.english());
 					}}
 					placeholder=" "
+					aria-describedby={growing ? 'hint' : undefined}
 					dir="auto"
 					autocomplete="off"
 					autocapitalize="off"
 					spellcheck="false"
 					enterkeyhint="go"
 				/>
-				<span class="hint" aria-hidden="true"><Text of={(s) => s.street_placeholder} /></span>
+				<span id="hint" class="hint" aria-hidden="true">
+					<Text of={(s) => (growing ? s.hard_placeholder : s.street_placeholder)} />
+				</span>
 			</div>
 			<p aria-live="polite">
 				{#if said === 'missed'}
 					<Text of={(s) => s.missed} />
+				{:else if said === 'apart'}
+					<Text of={(s) => s.apart} />
 				{:else if said === 'over'}
 					<Text of={(s) => s.over} />
 				{:else if said === 'again'}
@@ -257,6 +284,8 @@
 								found.reduce((sum, street) => sum + street.km, 0)
 							)}
 					/>
+				{:else if progress.hard && unstarted}
+					<Text of={(s) => s.hard_start} />
 				{/if}
 			</p>
 		</form>
@@ -292,9 +321,22 @@
 					<Text of={(s) => s.reveal} />
 				</button>
 			{/if}
-			<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
-				<Text of={(s) => s.start_over} />
-			</button>
+			{#if unstarted}
+				<label class="mode">
+					<input
+						type="checkbox"
+						bind:this={modeBox}
+						disabled={!file}
+						checked={progress.hard}
+						onchange={(event) => begin(event.currentTarget.checked)}
+					/>
+					<Text of={(s) => s.hard_mode} />
+				</label>
+			{:else}
+				<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
+					<Text of={(s) => s.start_over} />
+				</button>
+			{/if}
 			<button
 				type="button"
 				class="primary"
@@ -340,7 +382,9 @@
 	{#if sharing}
 		<img
 			src={sharing.preview}
-			alt={tally ? pictureAlt(t().share_picture(tally.km, tally.percent, tally.named)) : ''}
+			alt={tally
+				? pictureAlt(t().share_picture(tally.km, tally.percent, tally.named, progress.hard))
+				: ''}
 		/>
 		<p bind:this={shareText} class="text">{sharing.text}</p>
 		<p class="copied" aria-live="polite">{copied ? t().copied : ''}</p>
@@ -452,7 +496,7 @@
 		display: flex;
 	}
 
-	input {
+	:where(.field) input {
 		flex: 1;
 		box-sizing: border-box;
 		min-inline-size: 0;
@@ -466,7 +510,7 @@
 		font: var(--type-field);
 	}
 
-	input:focus-visible {
+	:where(.field) input:focus-visible {
 		outline: 1px solid var(--ink);
 		outline-offset: 0;
 	}
@@ -582,6 +626,46 @@
 		flex: 1 1 auto;
 	}
 
+	.mode {
+		flex: 1 1 auto;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-2);
+		min-block-size: var(--target);
+		padding-inline: var(--space-2);
+		box-sizing: border-box;
+		background: var(--sheet);
+		border: var(--border-control);
+		border-radius: var(--radius);
+		font: var(--type-button);
+		cursor: pointer;
+	}
+
+	.mode input {
+		flex: none;
+		inline-size: var(--space-4);
+		block-size: var(--space-4);
+		margin: 0;
+		accent-color: var(--ink);
+		cursor: inherit;
+	}
+
+	.mode input:focus-visible {
+		outline: none;
+	}
+
+	.mode:has(:focus-visible) {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
+	}
+
+	.mode:has(:disabled) {
+		color: var(--ink-muted);
+		border-color: var(--ink-muted);
+		cursor: default;
+	}
+
 	.primary {
 		background: var(--ink);
 		color: var(--sheet);
@@ -655,7 +739,8 @@
 	}
 
 	@media (hover: hover) {
-		button:not(.confirm, .link, :disabled):hover {
+		button:not(.confirm, .link, :disabled):hover,
+		.mode:not(:has(:disabled)):hover {
 			background: var(--paper);
 		}
 
