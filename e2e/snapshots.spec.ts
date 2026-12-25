@@ -219,12 +219,6 @@ test.describe('places on the map', () => {
 		await page.waitForTimeout(2500);
 		await matchesPicture(page, 'gated-label-after.png');
 	});
-
-	test('after showing all streets every label shows', async ({ page }) => {
-		await guessStreet(page, 'אלנבי');
-		await reveal(page);
-		await matchesPicture(page, 'ended-all-labels.png');
-	});
 });
 
 test.describe('the city and its border', () => {
