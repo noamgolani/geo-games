@@ -61,6 +61,31 @@ test('the coast line breaks at the mouth of the Yarkon, and one more piece of wa
 	expect(rivers[4]?.[0]?.[3]).toEqual([34.77743, 32.10245]);
 });
 
+test('the parks come out as polygons, and as none while the file has no park', () => {
+	const lawn: [number, number][][][] = [
+		[
+			[
+				[34.79, 32.1],
+				[34.8, 32.1],
+				[34.8, 32.11],
+				[34.79, 32.1]
+			]
+		]
+	];
+	const file: PlaceFile = {
+		type: 'FeatureCollection',
+		features: [
+			{
+				type: 'Feature',
+				properties: { kind: 'park' },
+				geometry: { type: 'MultiPolygon', coordinates: lawn }
+			}
+		]
+	};
+	expect(shores(file).parks).toEqual(lawn);
+	expect(shores({ ...file, features: [] }).parks).toEqual([]);
+});
+
 test('a mark turns to ink once a street within 300 m is named', () => {
 	const bloomfield = landmarks.filter((landmark) => landmark.id === 'bloomfield');
 	expect(marks(bloomfield, new Set(), false).map((mark) => mark.properties.known)).toEqual([false]);

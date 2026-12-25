@@ -66,8 +66,14 @@ test('the river is filled water above the city edge and under the coast and ever
 	expect(ids.indexOf('river')).toBeGreaterThan(ids.indexOf('city-edge'));
 	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('coast'));
 	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('casing'));
-	expect(paint('river')).toEqual({ 'fill-color': '#b3b4ae' });
+	expect(paint('river')).toEqual({ 'fill-color': '#94bbd0' });
 	expect(ids).not.toContain('water');
+});
+
+test('a park is a green wash above the city fill and under the border, the water and every street, with no outline', () => {
+	const ids = inkLayers(tokens).map((layer) => layer.id);
+	expect(ids.slice(0, 5)).toEqual(['land', 'city', 'park', 'city-edge', 'river']);
+	expect(paint('park')).toEqual({ 'fill-color': '#c4d3aa' });
 });
 
 test('the paper casing lies under the pencil, so a pencil street that meets named ink touches it', () => {
