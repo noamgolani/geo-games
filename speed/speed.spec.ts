@@ -229,13 +229,11 @@ test('5 guesses in a row with a 4x slower processor', async ({ browser }, testIn
 			100,
 			true
 		),
-		atMost(
+		atMost('Script time, mean (ms)', mean(runs.map((run) => run.scriptMs)), 360, true),
+		shown(
 			'Script time, median (ms)',
-			of((run) => run.scriptMs),
-			360,
-			true
+			of((run) => run.scriptMs)
 		),
-		shown('Script time, mean (ms)', mean(runs.map((run) => run.scriptMs))),
 		atMost(
 			'Longest task, median (ms)',
 			of((run) => run.longestTaskMs),
