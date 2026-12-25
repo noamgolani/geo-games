@@ -125,6 +125,7 @@ test.describe('an English browser', () => {
 	test('after a correct English guess', async ({ page }) => {
 		await guessStreet(page, 'Dizengoff');
 		await expect(page.getByRole('status')).toHaveText('2.3 km, 12.9% of the city, 1 of 15 streets');
+		await expect(page.getByText('Dizengoff · 2.3 km')).toBeVisible();
 		await page.waitForTimeout(2500);
 		await matchesPicture(page, 'english-guess.png');
 	});
