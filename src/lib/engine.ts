@@ -26,7 +26,7 @@ export type GuessResult = {
 	apart: number[];
 };
 
-const typeWords = new Set(['רחוב', 'רח', 'שדרות', 'שד', 'דרך', 'סמטת', 'סמ', 'כיכר']);
+const typeWords = new Set('רחוב רח שדרות שדרת שד דרך סמטת סימטת סמ כיכר ככר'.split(' '));
 
 const titles = new Set([
 	'הרב',
