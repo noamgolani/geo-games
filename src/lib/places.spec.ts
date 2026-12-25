@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { coastline, land, type Landmark, marks } from './places';
+import { coastline, land, type Landmark, marks, type PlaceFile, shores } from './places';
 import type { StreetFile } from './streets';
 
 const landmarks: Landmark[] = JSON.parse(
@@ -44,6 +44,21 @@ test('the coast runs on past the clip box along its own direction, with the sea 
 
 test('with no coast the land is plain paper everywhere', () => {
 	expect(land([]).land.coordinates).toHaveLength(1);
+});
+
+test('the coast line breaks at the mouth of the Yarkon, and one more piece of water closes the gap to the sea', () => {
+	const places: PlaceFile = JSON.parse(
+		readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
+	);
+	const { coast, rivers } = shores(places);
+	expect(coast.map((line) => line.length > 1)).toEqual([true, true]);
+	const south: [number, number] = [34.77677, 32.10209];
+	const north: [number, number] = [34.77739, 32.10248];
+	expect([coast[0]?.at(-1), coast[1]?.[0]]).toEqual([south, north]);
+	expect(rivers).toHaveLength(5);
+	expect(rivers[4]?.[0]).toHaveLength(5);
+	expect(rivers[4]?.[0]?.[0]).toEqual([34.77682, 32.10206]);
+	expect(rivers[4]?.[0]?.[3]).toEqual([34.77743, 32.10245]);
 });
 
 test('a mark turns to ink once a street within 300 m is named', () => {

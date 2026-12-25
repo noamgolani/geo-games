@@ -10,7 +10,7 @@
 		StyleSpecification
 	} from 'maplibre-gl';
 	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, lines, penWidths, wetInk } from './ink';
-	import { addMarkImages, coastline, land, type Landmark, marks, type PlaceFile } from './places';
+	import { addMarkImages, land, type Landmark, marks, type PlaceFile, shores } from './places';
 	import { t } from './language.svelte.ts';
 	import { limits, type Box } from './limits';
 	import { en } from './strings.ts';
@@ -93,23 +93,25 @@
 	const drawPlaces = async (target: Map, tokens: MapTokens) => {
 		addMarkImages(target, tokens);
 		const places = await fetchJson<PlaceFile>('places.json');
-		const water = places?.features.find((feature) => feature.properties.kind === 'water');
-		if (water) target.getSource<GeoJSONSource>('water')?.setData(water);
+		const shore = shores(places);
+		target.getSource<GeoJSONSource>('water')?.setData({
+			type: 'Feature',
+			properties: {},
+			geometry: { type: 'MultiPolygon', coordinates: shore.rivers }
+		});
 		const city = places?.features.find((feature) => feature.properties.kind === 'city');
 		if (city) {
 			target.getSource<GeoJSONSource>('city')?.setData(city);
 			target.setPaintProperty('land', 'fill-color', tokens.outside);
 		}
-		const open = places?.features.find((feature) => feature.properties.kind === 'sea');
-		if (open?.geometry.type === 'Polygon') {
-			const shore = land(coastline(open.geometry.coordinates[0] ?? []));
+		if (shore.land) {
 			target
 				.getSource<GeoJSONSource>('land')
 				?.setData({ type: 'Feature', properties: {}, geometry: shore.land });
 			target.getSource<GeoJSONSource>('coast')?.setData({
 				type: 'Feature',
 				properties: {},
-				geometry: { type: 'LineString', coordinates: shore.coast }
+				geometry: { type: 'MultiLineString', coordinates: shore.coast }
 			});
 			sea = true;
 		}
