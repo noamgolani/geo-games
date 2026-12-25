@@ -64,6 +64,7 @@ test('Hostages Square is always a plain ink mark with its name', () => {
 		known: true,
 		label: 'כיכר החטופים',
 		first: true,
+		crowded: false,
 		drawing: 'point'
 	});
 });
@@ -107,6 +108,14 @@ test('after the reveal every label shows, gated ones included', () => {
 	expect(marks(medina, new Set(), false, true).map((mark) => mark.properties.label)).toEqual([
 		'כיכר המדינה'
 	]);
+});
+
+test('only the spoon, 114 m from the hanging orange tree, holds its label back', () => {
+	const crowded = marks(landmarks, new Set(), false)
+		.map((mark, index) => [landmarks[index]?.id, mark.properties.crowded])
+		.filter(([, close]) => close === true)
+		.map(([id]) => id);
+	expect(crowded).toEqual(['uri-geller-spoon']);
 });
 
 test('every landmark but Hostages Square, Kikar HaMedina and Atarim has its own drawn mark', () => {

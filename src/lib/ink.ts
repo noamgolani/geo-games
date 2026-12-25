@@ -6,6 +6,7 @@ import type {
 	GeoJSONSourceSpecification,
 	LayerSpecification
 } from 'maplibre-gl';
+import { keepClearLayer, labelFont, markLabelLayer, markLayers } from './marks';
 import type { Street } from './streets';
 import type { MapTokens } from './tokens';
 
@@ -56,8 +57,6 @@ export const drawnUpTo = (color: string, progress: number): ExpressionSpecificat
 
 const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
-const labelFont = 'Frank Ruhl Libre';
-
 export const labelFonts: FontFacesSpecification = {
 	[labelFont]: [
 		{ url: frankHebrew, 'unicode-range': ['U+0590-05FF', 'U+FB1D-FB4F'] },
@@ -88,35 +87,6 @@ const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 		source: 'coast',
 		layout: round,
 		paint: { 'line-color': tokens.coast, 'line-width': 1.1 }
-	}
-];
-
-const markLayers = (tokens: MapTokens): LayerSpecification[] => [
-	{
-		id: 'marks',
-		type: 'symbol',
-		source: 'marks',
-		layout: {
-			'icon-image': [
-				'concat',
-				'mark-',
-				['get', 'drawing'],
-				['case', ['get', 'known'], '-ink', '-pencil']
-			],
-			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 0.9, 16, 1.1],
-			'symbol-sort-key': ['case', ['get', 'first'], 0, 1],
-			'text-field': ['step', ['zoom'], '', 12.5, ['get', 'label']],
-			'text-font': [labelFont],
-			'text-size': 13,
-			'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
-			'text-radial-offset': 1.1,
-			'text-optional': true
-		},
-		paint: {
-			'text-color': ['case', ['get', 'known'], tokens.named, tokens.inkMuted],
-			'text-halo-color': tokens.paper,
-			'text-halo-width': 2
-		}
 	}
 ];
 
@@ -161,17 +131,17 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 			'line-opacity': byZoom(tokens.revealedOpacity),
 			'line-dasharray': [3, 2]
 		}
-	},
+	}
+];
+
+const penLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{
 		id: 'ink',
 		type: 'line',
 		source: 'named',
 		layout: round,
 		paint: { 'line-color': tokens.named, 'line-width': byZoom(tokens.namedWidth) }
-	}
-];
-
-const penLayers = (tokens: MapTokens): LayerSpecification[] => [
+	},
 	{
 		id: 'pen',
 		type: 'line',
@@ -206,9 +176,11 @@ const along = (first: number, second: number, t: number) =>
 export const inkLayers = (tokens: MapTokens) => [
 	...placeLayers(tokens),
 	...streetLayers(tokens),
+	markLabelLayer(tokens),
 	...penLayers(tokens),
+	keepClearLayer,
 	labelLayer(tokens),
-	...markLayers(tokens)
+	...markLayers()
 ];
 
 export const cubicBezier = (curve: string) => {

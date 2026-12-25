@@ -47,5 +47,19 @@ export const places = [
 		status: ' 1 מתוך ',
 		pan: false,
 		picture: 'ibn-gabirol.png'
+	},
+	{
+		title: 'the Shalom Tower label beside Herzl and Ahad HaAm, which stay unbroken',
+		street: 'הרצל,אחד העם',
+		status: ' 2 מתוך ',
+		pan: false,
+		picture: 'shalom-tower-label.png'
+	},
+	{
+		title: 'the clock tower label beside Raziel, which stays unbroken',
+		street: 'רזיאל דוד',
+		status: ' 1 מתוך ',
+		pan: false,
+		picture: 'clock-tower-label.png'
 	}
 ];
