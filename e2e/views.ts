@@ -61,5 +61,19 @@ export const places = [
 		status: ' 1 מתוך ',
 		pan: false,
 		picture: 'clock-tower-label.png'
+	},
+	{
+		title: 'the mouth of the Yarkon',
+		street: 'רוטלוי דוד',
+		status: ' 1 מתוך ',
+		pan: false,
+		picture: 'yarkon-mouth.png'
+	},
+	{
+		title: 'the Yarkon beside Bavli',
+		street: 'בבלי',
+		status: ' 1 מתוך ',
+		pan: false,
+		picture: 'yarkon-bavli.png'
 	}
 ];
