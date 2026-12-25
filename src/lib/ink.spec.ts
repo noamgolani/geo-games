@@ -33,6 +33,13 @@ test('the easing curve starts at 0, ends at 1 and front-loads the motion', () =>
 	expect(ease(0.5)).toBeGreaterThan(ease(0.25));
 });
 
+test('a street under the pen hides its ink, casing and label by feature state, which reloads no tiles', () => {
+	const underPen = ['case', ['boolean', ['feature-state', 'pen'], false], 0, 1];
+	expect(paint('ink')?.['line-opacity' as never]).toEqual(underPen);
+	expect(paint('casing')?.['line-opacity' as never]).toEqual(underPen);
+	expect(paint('labels')?.['text-opacity' as never]).toEqual(underPen);
+});
+
 test('a landmark label is drawn under the ink and placed after the streets have claimed their room', () => {
 	const symbols = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
 	expect(symbols.map((layer) => [layer.id, layer.source])).toEqual([

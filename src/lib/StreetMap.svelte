@@ -3,7 +3,6 @@
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { asset } from '$app/paths';
 	import type {
-		FilterSpecification,
 		GeoJSONSource,
 		GeoJSONSourceSpecification,
 		Map,
@@ -131,17 +130,17 @@
 		target.setPaintProperty('pen-casing', 'line-width', widths.casing);
 	};
 
-	const showInk = (target: Map, filter: FilterSpecification | null) => {
-		target.setFilter('ink', filter);
-		target.setFilter('casing', filter);
-		target.setFilter('labels', filter);
+	const hideInk = (target: Map, underPen: Street[]) => {
+		target.removeFeatureState({ source: 'named' });
+		for (const street of underPen)
+			target.setFeatureState({ source: 'named', id: street.code }, { pen: true });
 	};
 
 	const draw = (target: Map, tokens: MapTokens, streets: Street[], drawOn: boolean) => {
 		const own = pen;
 		const ease = cubicBezier(tokens.ease);
 		const drawing = drawOn ? tokens.draw : 0;
-		showInk(target, ['!', ['in', ['id'], ['literal', streets.map((street) => street.code)]]]);
+		hideInk(target, drawOn ? streets : []);
 		target.getSource<GeoJSONSource>('pen')?.setData(lines(streets));
 		drawPen(target, tokens, drawOn ? 0 : 1);
 		wetPen(target, tokens, wetInk);
@@ -164,7 +163,7 @@
 				requestAnimationFrame(step);
 				return;
 			}
-			showInk(target, null);
+			hideInk(target, []);
 			target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
 		};
 		requestAnimationFrame(step);
@@ -245,7 +244,7 @@
 			view.contains([east, north]) &&
 			target.getZoom() > (camera?.zoom ?? 0) - 1;
 		pen += 1;
-		showInk(target, null);
+		hideInk(target, []);
 		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
 		if (still()) {
 			if (camera && !comfortable) target.jumpTo(camera);
