@@ -229,8 +229,12 @@
 	});
 
 	$effect(() => {
-		if (!map || !inked || focus.length === 0) return;
+		if (!map || !inked) return;
 		const target = map;
+		pen += 1;
+		hideInk(target, []);
+		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
+		if (focus.length === 0) return;
 		target.resize();
 		const tokens = inked;
 		const codes = focus;
@@ -243,9 +247,6 @@
 			view.contains([west, south]) &&
 			view.contains([east, north]) &&
 			target.getZoom() > (camera?.zoom ?? 0) - 1;
-		pen += 1;
-		hideInk(target, []);
-		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
 		if (still()) {
 			if (camera && !comfortable) target.jumpTo(camera);
 			return;

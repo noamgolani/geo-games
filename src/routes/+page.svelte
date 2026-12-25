@@ -9,6 +9,7 @@
 		matcher,
 		type Matcher,
 		newProgress,
+		progressKey,
 		reveal,
 		saveProgress,
 		score
@@ -23,6 +24,7 @@
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
+	let otherMode = newProgress(true);
 	let text = $state('');
 	let said: '' | 'found' | 'again' | 'apart' | 'missed' | 'over' = $state('');
 	let found: Street[] = $state.raw([]);
@@ -33,7 +35,6 @@
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let endedLine: HTMLElement | undefined = $state.raw();
 	let typing = $state(false);
-	let modeBox: HTMLInputElement | undefined = $state();
 
 	const unstarted = $derived(progress.named.length === 0 && !progress.ended);
 	const growing = $derived(progress.hard && progress.named.length > 0 && !progress.ended);
@@ -50,20 +51,16 @@
 	const pictureAlt = (parts: { count: string; unit: string; km: string; percent: string }) =>
 		[`${parts.count} ${parts.unit}`, parts.km, parts.percent].join(' · ');
 
-	const storageKey = 'geo-games:progress';
-
-	const readSaved = () => {
+	const readSaved = (key: string) => {
 		try {
-			return localStorage.getItem(storageKey);
+			return localStorage.getItem(key);
 		} catch {
 			return null;
 		}
 	};
 
 	const save = () => {
-		try {
-			localStorage.setItem(storageKey, saveProgress(progress));
-		} catch {}
+		remember(progressKey(progress.hard), saveProgress(progress));
 	};
 
 	const whenIdle = (work: () => void) => (globalThis.requestIdleCallback ?? setTimeout)(work);
@@ -98,7 +95,10 @@
 		}
 		const response = await fetch(asset('streets.json'));
 		const loaded: StreetFile = await response.json();
-		progress = loadProgress(loaded, readSaved());
+		const saved = (hard: boolean) => loadProgress(loaded, readSaved(progressKey(hard)), hard);
+		const hard = readSaved('mode') === 'hard';
+		progress = saved(hard);
+		otherMode = saved(!hard);
 		lookup = matcher(loaded);
 		file = loaded;
 		if (early) apply();
@@ -156,18 +156,19 @@
 		endedLine?.focus();
 	};
 
-	const begin = (hard: boolean) => {
-		progress = newProgress(hard);
+	const startOver = () => {
+		startOverQuestion?.close();
+		progress = newProgress(progress.hard);
 		said = '';
 		save();
-		prepareHardMode();
 	};
 
-	const startOver = async () => {
-		startOverQuestion?.close();
-		begin(progress.hard);
-		await tick();
-		modeBox?.focus();
+	const switchMode = () => {
+		[progress, otherMode] = [otherMode, progress];
+		said = '';
+		focus = [];
+		remember('mode', progress.hard ? 'hard' : 'normal');
+		prepareHardMode();
 	};
 
 	const dismiss = () => {
@@ -239,6 +240,10 @@
 	<header>
 		<div class="title">
 			<h1><Text of={(s) => s.title} /></h1>
+			<label class="mode">
+				<input type="checkbox" disabled={!file} checked={progress.hard} onchange={switchMode} />
+				<Text of={(s) => s.hard_mode} />
+			</label>
 			<button type="button" class="link" onclick={switchLanguage}>
 				{#if showing('he')}<span data-ui="he" lang="en">{he.other_language}</span>{/if}
 				{#if showing('en')}<span data-ui="en" lang="he">{en.other_language}</span>{/if}
@@ -321,22 +326,9 @@
 					<Text of={(s) => s.reveal} />
 				</button>
 			{/if}
-			{#if unstarted}
-				<label class="mode">
-					<input
-						type="checkbox"
-						bind:this={modeBox}
-						disabled={!file}
-						checked={progress.hard}
-						onchange={(event) => begin(event.currentTarget.checked)}
-					/>
-					<Text of={(s) => s.hard_mode} />
-				</label>
-			{:else}
-				<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
-					<Text of={(s) => s.start_over} />
-				</button>
-			{/if}
+			<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
+				<Text of={(s) => s.start_over} />
+			</button>
 			<button
 				type="button"
 				class="primary"
@@ -626,19 +618,18 @@
 		flex: 1 1 auto;
 	}
 
+	footer .actions button {
+		padding-inline: var(--space-2);
+	}
+
 	.mode {
-		flex: 1 1 auto;
 		display: flex;
 		align-items: center;
-		justify-content: center;
 		gap: var(--space-2);
 		min-block-size: var(--target);
-		padding-inline: var(--space-2);
-		box-sizing: border-box;
-		background: var(--sheet);
-		border: var(--border-control);
-		border-radius: var(--radius);
+		margin-inline-start: auto;
 		font: var(--type-button);
+		white-space: nowrap;
 		cursor: pointer;
 	}
 
@@ -662,7 +653,6 @@
 
 	.mode:has(:disabled) {
 		color: var(--ink-muted);
-		border-color: var(--ink-muted);
 		cursor: default;
 	}
 
@@ -739,8 +729,7 @@
 	}
 
 	@media (hover: hover) {
-		button:not(.confirm, .link, :disabled):hover,
-		.mode:not(:has(:disabled)):hover {
+		button:not(.confirm, .link, :disabled):hover {
 			background: var(--paper);
 		}
 

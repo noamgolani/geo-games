@@ -271,22 +271,26 @@ export const score = (file: StreetFile, progress: Progress): Score => {
 	return { km, percent, named: scored.length, total };
 };
 
-export const saveProgress = (progress: Progress): string => JSON.stringify(progress);
+export const progressKey = (hard: boolean): string =>
+	hard ? 'geo-games:hard-progress' : 'geo-games:progress';
 
-export const loadProgress = (file: StreetFile, saved: string | null): Progress => {
-	if (saved === null || saved.length > longestSaved) return newProgress();
-	let parsed: { named?: unknown; ended?: unknown; hard?: unknown } | null;
+export const saveProgress = ({ named, ended }: Progress): string =>
+	JSON.stringify({ named, ended });
+
+export const loadProgress = (file: StreetFile, saved: string | null, hard = false): Progress => {
+	if (saved === null || saved.length > longestSaved) return newProgress(hard);
+	let parsed: { named?: unknown; ended?: unknown } | null;
 	try {
 		parsed = JSON.parse(saved);
 	} catch {
-		return newProgress();
+		return newProgress(hard);
 	}
 	const named = parsed?.named;
-	if (!Array.isArray(named)) return newProgress();
+	if (!Array.isArray(named)) return newProgress(hard);
 	const codes = new Set(file.streets.map((street) => street.code));
 	return {
 		named: [...new Set(named.filter((code) => codes.has(code)))],
 		ended: parsed?.ended === true,
-		hard: parsed?.hard === true
+		hard
 	};
 };

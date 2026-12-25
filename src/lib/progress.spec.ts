@@ -1,6 +1,16 @@
 import { expect, test } from 'vitest';
 import sample from './sample-streets.json';
-import { guess, loadProgress, matcher, newProgress, reveal, saveProgress, score } from './engine';
+import {
+	guess,
+	loadProgress,
+	matcher,
+	newProgress,
+	type Progress,
+	progressKey,
+	reveal,
+	saveProgress,
+	score
+} from './engine';
 import type { StreetFile } from './streets';
 
 const file = sample as StreetFile;
@@ -19,7 +29,7 @@ test('saved progress restores the same named streets', () => {
 
 test('saved progress names streets by code', () => {
 	const progress = guess(lookup, newProgress(), 'דיזנגוף').progress;
-	expect(JSON.parse(saveProgress(progress))).toEqual({ named: [101], ended: false, hard: false });
+	expect(JSON.parse(saveProgress(progress))).toEqual({ named: [101], ended: false });
 });
 
 test('a saved code that is not in the street file is ignored', () => {
@@ -106,26 +116,44 @@ test('starting over after a reveal clears named streets, score and the end', () 
 	});
 });
 
-test('a hard-mode run is still in hard mode after saving, loading and a reveal', () => {
-	const hard = guess(lookup, newProgress(true), 'דיזנגוף').progress;
-	expect(loadProgress(file, saveProgress(hard))).toEqual({
-		named: [101],
-		ended: false,
-		hard: true
-	});
-	expect(loadProgress(file, saveProgress(reveal(hard))).hard).toBe(true);
+const touching = matcher({
+	...file,
+	streets: file.streets.map((street) => ({ ...street, lines: [[[34.77, 32.08]]] }))
 });
 
-test('only a saved hard of exactly true is hard mode', () => {
-	for (const hard of ['"true"', '1', 'null', '{}', '[true]'])
-		expect(loadProgress(file, `{"named":[101],"ended":false,"hard":${hard}}`)).toEqual({
-			named: [101],
-			ended: false,
-			hard: false
-		});
+const loadFrom = (saved: Map<string, string>, hard: boolean) =>
+	loadProgress(file, saved.get(progressKey(hard)) ?? null, hard);
+
+test('each mode saves and loads its own run, and neither holds the other’s streets', () => {
+	const saved = new Map<string, string>();
+	const keep = (progress: Progress) =>
+		saved.set(progressKey(progress.hard), saveProgress(progress));
+	keep(play('דיזנגוף', 'רוטשילד'));
+	expect(loadFrom(saved, true)).toEqual(newProgress(true));
+	keep(guess(touching, loadFrom(saved, true), 'אלנבי').progress);
+	expect(loadFrom(saved, false)).toEqual({ named: [101, 105], ended: false, hard: false });
+	expect(loadFrom(saved, true)).toEqual({ named: [104], ended: false, hard: true });
+	keep(reveal(guess(touching, loadFrom(saved, true), 'דיזנגוף').progress));
+	expect(loadFrom(saved, false)).toEqual({ named: [101, 105], ended: false, hard: false });
+	expect(loadFrom(saved, true)).toEqual({ named: [104, 101], ended: true, hard: true });
+	keep(newProgress(true));
+	expect(loadFrom(saved, false)).toEqual({ named: [101, 105], ended: false, hard: false });
+	expect(loadFrom(saved, true)).toEqual(newProgress(true));
 });
 
-test('a hard-mode run keeps every street the file still has, touching or not', () => {
-	const saved = '{"named":[101,2226,107],"ended":false,"hard":true}';
-	expect(loadProgress(file, saved)).toEqual({ named: [101, 107], ended: false, hard: true });
+test('progress saved before hard mode is found as the normal run', () => {
+	const saved = new Map([['geo-games:progress', '{"named":[101,104],"ended":true}']]);
+	expect(loadFrom(saved, false)).toEqual({ named: [101, 104], ended: true, hard: false });
+	expect(loadFrom(saved, true)).toEqual(newProgress(true));
+});
+
+test('a data refresh keeps every street the file still has in both runs, touching or not', () => {
+	const saved = '{"named":[101,2226,107],"ended":false}';
+	for (const hard of [false, true])
+		expect(loadProgress(file, saved, hard)).toEqual({ named: [101, 107], ended: false, hard });
+});
+
+test('broken saved progress starts a new hard-mode run in hard mode', () => {
+	for (const saved of ['not json', '{}', '0'.repeat(100_001)])
+		expect(loadProgress(file, saved, true)).toEqual(newProgress(true));
 });
