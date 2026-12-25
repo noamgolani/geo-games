@@ -12,7 +12,6 @@ for (const { count, picture } of [
 		await page.evaluate(async (longest) => {
 			const { streets }: StreetFile = await (await fetch('/streets.json')).json();
 			const named = streets
-				.filter((street) => !street.unscored)
 				.toSorted((a, b) => b.km - a.km || a.code - b.code)
 				.slice(20, 20 + longest)
 				.map((street) => street.code);

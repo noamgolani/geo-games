@@ -25,17 +25,6 @@ test('wet ink is 1.7 times the ink width with a casing 4 px wider', () => {
 	expect(penWidths(tokens, 1.7).casing).toEqual(byZoom(tokens.namedWidth, 1.7, 4));
 });
 
-test('bridges and access roads are drawn in thinner pencil', () => {
-	expect(paint('pencil')?.['line-width' as never]).toContainEqual([
-		'case',
-		['to-boolean', ['get', 'faint']],
-		0.4,
-		['to-boolean', ['get', 'unscored']],
-		0.4 * 0.6,
-		0.4
-	]);
-});
-
 test('the easing curve starts at 0, ends at 1 and front-loads the motion', () => {
 	const ease = cubicBezier('cubic-bezier(0.2, 0.7, 0.2, 1)');
 	expect(ease(0)).toBeCloseTo(0, 5);
@@ -71,16 +60,6 @@ test('the river is filled with paper above the city edge, so a border along the 
 	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('water'));
 });
 
-test('a faint lane is drawn in pencil at full width but at the faint opacity, and inks like any street once named', () => {
-	expect(paint('pencil')?.['line-opacity' as never]).toEqual([
-		'case',
-		['to-boolean', ['get', 'faint']],
-		0.45,
-		1
-	]);
-	expect(paint('ink')?.['line-opacity' as never]).toBeUndefined();
-});
-
 test('the paper casing lies under the pencil, so a pencil street that meets named ink touches it', () => {
 	const ids = inkLayers(tokens).map((layer) => layer.id);
 	expect(ids.indexOf('casing')).toBeLessThan(ids.indexOf('pencil'));
@@ -106,13 +85,13 @@ test('a short street in pieces carries its name once, on its longest piece on th
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false, faint: false, he: 'המדינה' },
+				properties: { he: 'המדינה' },
 				geometry: { type: 'MultiLineString', coordinates: [along] }
 			},
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false, faint: false },
+				properties: {},
 				geometry: { type: 'MultiLineString', coordinates: [across, stub] }
 			}
 		]
@@ -129,13 +108,13 @@ test('every piece of a street at least half a kilometre long carries its name', 
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false, faint: false, he: 'המדינה' },
+				properties: { he: 'המדינה' },
 				geometry: { type: 'MultiLineString', coordinates: [long, half] }
 			},
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false, faint: false },
+				properties: {},
 				geometry: { type: 'MultiLineString', coordinates: [short] }
 			}
 		]
@@ -150,7 +129,7 @@ test('a street that is not named carries no name, and all its pieces are one fea
 			{
 				type: 'Feature',
 				id: 1,
-				properties: { unscored: false, faint: false },
+				properties: {},
 				geometry: { type: 'MultiLineString', coordinates: pieces }
 			}
 		]

@@ -13,26 +13,12 @@ import type { MapTokens } from './tokens';
 export const wetInk = 1.7;
 const casingMargin = 2.2;
 const wetCasingMargin = 4;
-const unscoredPencil = 0.6;
-
-const unscored: ExpressionSpecification = ['to-boolean', ['get', 'unscored']];
-const faint: ExpressionSpecification = ['to-boolean', ['get', 'faint']];
 
 export const byZoom = (stops: number[][], scale = 1, margin = 0): ExpressionSpecification => [
 	'interpolate',
 	['exponential', 1.5],
 	['zoom'],
 	...stops.flatMap(([zoom = 0, width = 0]) => [zoom, width * scale + margin])
-];
-
-const pencilWidth = (stops: number[][]): ExpressionSpecification => [
-	'interpolate',
-	['exponential', 1.5],
-	['zoom'],
-	...stops.flatMap(([zoom = 0, width = 0]): (number | ExpressionSpecification)[] => [
-		zoom,
-		['case', faint, width, unscored, width * unscoredPencil, width]
-	])
 ];
 
 export const penWidths = (tokens: MapTokens, wetness: number) => {
@@ -115,15 +101,13 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 		layout: round,
 		paint: {
 			'line-color': tokens.unnamed,
-			'line-width': pencilWidth(tokens.unnamedWidth),
-			'line-opacity': ['case', faint, tokens.faintOpacity, 1]
+			'line-width': byZoom(tokens.unnamedWidth)
 		}
 	},
 	{
 		id: 'revealed',
 		type: 'line',
 		source: 'streets',
-		filter: ['!', unscored],
 		layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },
 		paint: {
 			'line-color': tokens.revealed,
@@ -215,11 +199,7 @@ const carriesName = (pieces: [number, number][][]) => {
 	return (piece: [number, number][]) => piece === longest || km(piece) >= ownLabelKm;
 };
 
-const feature = (
-	code: number,
-	properties: { unscored: boolean; faint: boolean; he?: string },
-	coordinates: [number, number][][]
-) =>
+const feature = (code: number, properties: { he?: string }, coordinates: [number, number][][]) =>
 	coordinates.length > 0
 		? [
 				{
@@ -234,18 +214,12 @@ const feature = (
 export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
 	type: 'FeatureCollection',
 	features: streets.flatMap((street) => {
-		const pencil = street.unscored ?? false;
-		const lane = street.faint ?? false;
 		const named = labelled ? carriesName(street.lines) : () => false;
 		return [
+			...feature(street.code, { he: street.he }, street.lines.filter(named)),
 			...feature(
 				street.code,
-				{ unscored: pencil, faint: lane, he: street.he },
-				street.lines.filter(named)
-			),
-			...feature(
-				street.code,
-				{ unscored: pencil, faint: lane },
+				{},
 				street.lines.filter((piece) => !named(piece))
 			)
 		];

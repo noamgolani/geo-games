@@ -5,14 +5,13 @@ import { englishName, guessKeys } from './english';
 import fixture from './english-spellings.json';
 import type { Street, StreetFile } from './streets';
 
-const street = (code: number, he: string, en: string[], unscored?: true): Street => ({
+const street = (code: number, he: string, en: string[]): Street => ({
 	code,
 	he,
 	en,
 	type: 'רחוב',
 	km: 1,
-	lines: [],
-	...(unscored && { unscored })
+	lines: []
 });
 
 const streets = [
@@ -30,7 +29,6 @@ const streets = [
 	street(12, 'רזיאל דוד', ['RAZIEL']),
 	street(13, 'בגין מנחם', ['BEGIN MENAHEM']),
 	street(14, 'נתיבי איילון', ['AYALON NORTH', 'Ayalon']),
-	street(15, 'נ איילון-רכבת צ', ['Netivei Ayalon Railway North'], true),
 	street(16, 'רבין יצחק', ['YITZHAK RABIN']),
 	street(17, 'רובין שלמה', ['RUBIN']),
 	street(18, '355', ['355']),
@@ -120,7 +118,7 @@ test.each([
 	expect(named(text)).toEqual([code]);
 });
 
-test('Ayalon names the highway and not the bridge', () => {
+test('Ayalon names the highway', () => {
 	expect(named('Ayalon')).toEqual([14]);
 	expect(named('Netivei Ayalon')).toEqual([14]);
 });
@@ -178,11 +176,10 @@ test('all 74 spellings held out of the tuning name their street in the real city
 	expect(missed(fixture.heldOut)).toEqual([]);
 });
 
-test('of the 52 guesses that should name nothing in the real city, 4 still do', () => {
+test('of the 52 guesses that should name nothing in the real city, 3 still do', () => {
 	expect(fixture.never).toHaveLength(52);
 	expect(fixture.never.filter((text) => litInCity(text).length > 0)).toEqual([
 		'tel aviv',
-		'Kap',
 		'Yehud',
 		'Rothsfeld'
 	]);

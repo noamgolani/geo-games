@@ -71,13 +71,6 @@ test('the digits of a numbered street name it', () => {
 	expect(guess(lookup, newProgress(), 'רחוב 355').matched).toEqual([107]);
 });
 
-test('a name shared by several streets names and counts all of them', () => {
-	const result = guess(lookup, newProgress(), 'בן יהודה');
-	expect(result.matched).toEqual([102, 106]);
-	expect(result.added).toEqual([102, 106]);
-	expect(result.progress.named).toHaveLength(2);
-});
-
 test('a name that matches nothing changes nothing', () => {
 	const before = play('אלנבי');
 	const result = guess(lookup, before, 'אין רחוב כזה');
@@ -116,14 +109,6 @@ test('each guess adds its street to kilometres, percent and count', () => {
 	expect(second.percent).toBeCloseTo((3.8 / 17.8) * 100);
 	expect(second.named).toBe(2);
 	expect(second.total).toBe(15);
-});
-
-test('an unscored street lights up but scores nothing', () => {
-	const progress = play('בן יהודה');
-	expect(progress.named).toEqual([102, 106]);
-	const result = score(file, progress);
-	expect(result.km).toBeCloseTo(2.3);
-	expect(result.named).toBe(1);
 });
 
 test('naming every scored street is exactly 100 percent', () => {
@@ -178,11 +163,6 @@ test('a name whose first word is generic is named by its next word', () => {
 	expect(guess(lookup, newProgress(), 'ונציה').matched).toEqual([114]);
 });
 
-test('an unscored street is never named by part of its name', () => {
-	expect(guess(lookup, newProgress(), 'איילון רכבת').matched).toEqual([]);
-	expect(guess(lookup, newProgress(), 'איילון צפון').matched).toEqual([113]);
-});
-
 test.each(['בן', 'קהילת', 'דוד', 'מנחם', 'יאיר', 'אברהם', 'המלך'])(
 	'the common word %s alone names nothing',
 	(text) => {
@@ -204,9 +184,7 @@ test('the real street file adds up to its own totals', () => {
 });
 
 test('the real city with its shortest street missing stays under 100 percent', () => {
-	const shortest = city.streets
-		.filter((street) => !street.unscored)
-		.toSorted((a, b) => a.km - b.km)[0];
+	const shortest = city.streets.toSorted((a, b) => a.km - b.km)[0];
 	const named = city.streets.filter((street) => street !== shortest).map((street) => street.code);
 	const result = score(city, { named, ended: false });
 	expect(result.named).toBe(city.streetCount - 1);
@@ -220,21 +198,11 @@ const cityNames = (text: string) => {
 	return guess(cityLookup, newProgress(), text).matched.map((code) => names.get(code));
 };
 
-test('a faint letter lane in the real city is still named and adds nothing to the score', () => {
-	expect(city.streets.find((street) => street.code === 4087)).toMatchObject({
-		he: "ח'",
-		unscored: true,
-		faint: true
-	});
-	const named = guess(cityLookup, newProgress(), "ח'");
-	expect(named.matched).toEqual([4087]);
-	expect(score(city, named.progress)).toEqual(score(city, newProgress()));
-	expect(guess(cityLookup, newProgress(), 'HEITH').matched).toEqual([4087]);
-});
-
-test('a held footbridge in the real city is still named by its own name', () => {
-	expect(city.streets.some((street) => street.code === 9046)).toBe(false);
-	expect(guess(cityLookup, newProgress(), 'לב דיזנגוף').matched).toEqual([9047]);
+test('a name shared by several streets names and counts all of them', () => {
+	const result = guess(cityLookup, newProgress(), 'ענתבי');
+	expect(result.matched).toEqual([395, 3532]);
+	expect(result.added).toEqual([395, 3532]);
+	expect(score(city, result.progress).named).toBe(2);
 });
 
 test('every street in the real file is named by its stored name', () => {

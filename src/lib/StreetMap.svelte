@@ -276,7 +276,7 @@
 	$effect(() => {
 		if (!map) return;
 		map.setLayoutProperty('revealed', 'visibility', ended ? 'visible' : 'none');
-		map.setFilter('pencil', ended ? ['to-boolean', ['get', 'unscored']] : null);
+		map.setLayoutProperty('pencil', 'visibility', ended ? 'none' : 'visible');
 	});
 
 	$effect(() => {

@@ -226,13 +226,13 @@ def row(east: float, north: float, gate: str = "", respectful: str = "false") ->
 NEAR_STREETS = [
     street(10, "קרוב", [(250, -100), (250, 100)]),
     street(11, "רחוק", [(350, -100), (350, 100)]),
-    street(12, "גשר", [(-100, 100), (100, 100)], unscored=True),
+    street(12, "גשר", [(-100, 100), (100, 100)]),
     street(13, "המדינה", [(2000, 0), (2100, 0)]),
     street(14, "המדינה", [(2000, 50), (2100, 50)]),
 ]
 
 
-def test_near_lists_every_street_within_300_metres_scored_or_not() -> None:
+def test_near_lists_every_street_within_300_metres() -> None:
     [spot] = landmarks([row(0, 0)], NEAR_STREETS, CITY, SEA)
     assert spot["near"] == [10, 12]
 
@@ -302,7 +302,7 @@ def test_gated_labels_wait_for_the_streets_they_name() -> None:
     assert gates == {
         "hatikva-market": ["התקוה"],
         "kikar-hamedina": ["המדינה"],
-        "atarim-square": ["כיכר אתרים (רגלי)", "נמיר- אתרים"],
+        "atarim-square": ["נמיר- אתרים"],
     }
 
 
