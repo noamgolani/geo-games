@@ -55,6 +55,7 @@ The performance score, total blocking time and longest task are reported but nev
 
 - Landmarks: edit `data/landmarks.csv` (id, Hebrew and English label, latitude, longitude, the `https` source it was checked against, `true` for a place of grief that is never part of the game, and the gate: Hebrew street names, separated by `|`, whose naming shows the label). Then run `uv run python places.py`.
 - English names: edit `data/english_overrides.csv` (street code, Hebrew name, English name). Each line adds a name; one starting with `-` drops that municipal English name. Then run `uv run python clean.py`, and `places.py` after it.
+- Other Hebrew spellings: edit `data/hebrew_alternatives.csv` (street code, stored Hebrew name, other name, where it was checked). A guess must match the whole other name. Then run `uv run python clean.py`, and `places.py` after it.
 - Commit the rebuilt files in `static/` with the change.
 
 ## Deploy and the page

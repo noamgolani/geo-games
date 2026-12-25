@@ -29,6 +29,7 @@ from shapely import (
 RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
 OVERRIDES = Path(__file__).parent / "english_overrides.csv"
+ALTERNATIVES = Path(__file__).parent / "hebrew_alternatives.csv"
 CITY = Path(__file__).parent / "raw" / "city_boundary.json"
 TOLERANCE_METRES = 2
 PAIR_METRES = 20
@@ -101,11 +102,11 @@ def clean_name(name: str | None) -> str:
     return " ".join(unicodedata.normalize("NFKC", name or "").translate(MARKS).split())
 
 
-def read_overrides(path: Path) -> dict[int, list[str]]:
+def read_overrides(path: Path, column: str = "en") -> dict[int, list[str]]:
     overrides = {}
     with path.open(encoding="utf-8", newline="") as file:
         for row in csv.DictReader(file):
-            overrides.setdefault(int(row["code"]), []).append(row["en"])
+            overrides.setdefault(int(row["code"]), []).append(row[column])
     return overrides
 
 
@@ -629,6 +630,15 @@ def add_english(streets: dict, overrides: dict[int, list[str]]) -> None:
             print(f"No English name: {code} {street['he']}")
 
 
+def add_hebrew(streets: list[dict], alternatives: dict[int, list[str]]) -> None:
+    by_code = {street["code"]: street for street in streets}
+    for code, names in alternatives.items():
+        if code in by_code:
+            by_code[code]["heAlt"] = [clean_name(name) for name in names]
+        else:
+            print(f"Hebrew alternative for a street code that does not exist: {code}")
+
+
 def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict, city: Polygon) -> dict:
     raw = inside_city(raw, city)
     kept = {code: codes[0] for codes in scoring["one_road"].values() for code in codes}
@@ -702,6 +712,7 @@ if __name__ == "__main__":
         SCORING,
         union_all([Polygon(ring) for ring in rings]),
     )
+    add_hebrew(street_file["streets"], read_overrides(ALTERNATIVES, "alt"))
     OUT.write_text(
         json.dumps(street_file, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )

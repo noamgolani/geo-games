@@ -1,6 +1,7 @@
 export type Street = {
 	code: number;
 	he: string;
+	heAlt?: string[];
 	en: string[];
 	type: string;
 	km: number;
