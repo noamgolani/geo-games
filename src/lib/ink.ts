@@ -57,8 +57,7 @@ const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 		id: 'city-edge',
 		type: 'line',
 		source: 'city',
-		layout: round,
-		paint: { 'line-color': tokens.cityEdge, 'line-width': 1 }
+		paint: { 'line-color': tokens.cityEdge, 'line-width': 1, 'line-dasharray': [6, 2, 1, 2] }
 	},
 	{ id: 'river', type: 'fill', source: 'water', paint: { 'fill-color': tokens.water } },
 	{
