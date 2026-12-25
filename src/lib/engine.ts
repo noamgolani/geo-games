@@ -216,6 +216,10 @@ export const matcher = (file: StreetFile): Matcher => {
 	for (const street of file.streets) {
 		const { words, optional } = hebrew(street.he);
 		addName(lookup, street.code, true, words, [...optional, String(street.code)]);
+		for (const alternative of street.heAlt ?? []) {
+			const other = hebrew(alternative);
+			addName(lookup, street.code, false, other.words, other.optional);
+		}
 	}
 	return {
 		hebrew: lookup,
