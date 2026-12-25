@@ -1,5 +1,6 @@
 import { drawings } from './marks';
 
+export { type Beach, beachesIn, beachLabels } from './beaches';
 export { addMarkImages } from './marks';
 
 export type Landmark = {
@@ -17,7 +18,9 @@ export type PlaceFile = {
 	type: 'FeatureCollection';
 	features: {
 		type: 'Feature';
-		properties: { kind: 'sea' | 'water' | 'city' | 'park' };
+		properties:
+			| { kind: 'sea' | 'water' | 'city' | 'park' }
+			| { kind: 'beach'; code: number; he: string; en: string };
 		geometry:
 			| { type: 'Polygon'; coordinates: [number, number][][] }
 			| { type: 'MultiPolygon'; coordinates: [number, number][][][] };
