@@ -15,6 +15,6 @@ test('a guess entered before the street file arrives is named when it arrives', 
 	await box.press('Enter');
 	await expect(page.getByRole('status')).toBeEmpty();
 	arrival.resolve();
-	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,474 רחובות');
+	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,445 רחובות');
 	await expect(page.getByText('דיזנגוף · ')).toBeVisible();
 });

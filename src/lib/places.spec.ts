@@ -60,7 +60,12 @@ test('Hostages Square is always a plain ink mark with its name', () => {
 		false
 	);
 	expect(square).toHaveLength(1);
-	expect(square[0]?.properties).toEqual({ known: true, label: 'כיכר החטופים', first: true });
+	expect(square[0]?.properties).toEqual({
+		known: true,
+		label: 'כיכר החטופים',
+		first: true,
+		drawing: 'point'
+	});
 });
 
 test('a gated label waits until its square is named', () => {
@@ -102,4 +107,12 @@ test('after the reveal every label shows, gated ones included', () => {
 	expect(marks(medina, new Set(), false, true).map((mark) => mark.properties.label)).toEqual([
 		'כיכר המדינה'
 	]);
+});
+
+test('every landmark but Hostages Square, Kikar HaMedina and Atarim has its own drawn mark', () => {
+	const plain = marks(landmarks, new Set(), false)
+		.map((mark, index) => [landmarks[index]?.id, mark.properties.drawing])
+		.filter(([, drawing]) => drawing === 'point')
+		.map(([id]) => id);
+	expect(plain.toSorted()).toEqual(['atarim-square', 'hostages-square', 'kikar-hamedina']);
 });

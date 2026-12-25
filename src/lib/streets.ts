@@ -6,11 +6,11 @@ export type Street = {
 	km: number;
 	lines: [number, number][][];
 	unscored?: true;
+	faint?: true;
 };
 
 export type StreetFile = {
 	totalKm: number;
 	streetCount: number;
-	bounds: [number, number, number, number];
 	streets: Street[];
 };

@@ -39,7 +39,7 @@ const streets = [
 	street(21, 'מנדלי מוכר ספרים', ['MENDELI MOKHER SFARI'])
 ];
 
-const sample: StreetFile = { totalKm: 20, streetCount: 20, bounds: [0, 0, 0, 0], streets };
+const sample: StreetFile = { totalKm: 20, streetCount: 20, streets };
 const lookup = matcher(sample);
 const named = (text: string) => guess(lookup, newProgress(), text).matched;
 
