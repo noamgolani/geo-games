@@ -8,6 +8,7 @@ from shapely import (
     LinearRing,
     LineString,
     MultiLineString,
+    MultiPoint,
     MultiPolygon,
     Point,
     Polygon,
@@ -16,6 +17,7 @@ from shapely import (
     get_coordinates,
     get_parts,
     orient_polygons,
+    polygonize,
     set_precision,
     total_bounds,
     transform,
@@ -23,7 +25,7 @@ from shapely import (
 )
 from shapely.geometry import mapping
 
-from clean import DECIMALS
+from clean import DECIMALS, read_overrides
 
 DATA = Path(__file__).parent
 STATIC = DATA.parent / "static"
@@ -44,6 +46,11 @@ PARK_SIMPLIFY_METRES = 4
 PATH_METRES = 12
 STRIP_METRES = 8
 SLIVER_METRES = 4
+BEACH_DEPTH_METRES = 100
+TO_SHORE_METRES = (-38.5, 10.8)
+PROMENADE_METRES = 6
+SPIT_METRES = 16
+BEACH_SIMPLIFY_METRES = 2
 TO_GRID = Transformer.from_crs(4326, 2039, always_xy=True)
 TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
 
@@ -114,6 +121,11 @@ def without_drains(shape: Polygon, metres: float) -> Polygon:
     return shape.difference(union_all(drains).buffer(SEAM_METRES))
 
 
+def snapped(shape: Polygon) -> Polygon:
+    degrees = transform(shape, TO_WGS84.transform, interleaved=False)
+    return transform(set_precision(degrees, 10**-DECIMALS), TO_GRID.transform, interleaved=False)
+
+
 def parks(raw: dict, sea: Polygon, water: Polygon, city: Polygon) -> MultiPolygon:
     pieces = [
         area(feature["geometry"]["rings"])
@@ -133,10 +145,55 @@ def parks(raw: dict, sea: Polygon, water: Polygon, city: Polygon) -> MultiPolygo
     green = union_all(outlines).intersection(city).difference(union_all([sea, water]))
     green = green.buffer(-SLIVER_METRES / 2, join_style="mitre")
     green = green.buffer(SLIVER_METRES / 2, join_style="mitre")
-    degrees = transform(green, TO_WGS84.transform, interleaved=False)
-    snapped = set_precision(degrees, 10**-DECIMALS)
-    green = transform(snapped, TO_GRID.transform, interleaved=False)
-    return MultiPolygon([part for part in get_parts(green) if part.area >= PARK_SQUARE_METRES])
+    return MultiPolygon(
+        [part for part in get_parts(snapped(green)) if part.area >= PARK_SQUARE_METRES]
+    )
+
+
+def largest_sand(shape: Polygon) -> Polygon:
+    opened = shape.buffer(-SPIT_METRES / 2, join_style="mitre")
+    opened = opened.buffer(SPIT_METRES / 2, join_style="mitre").intersection(shape)
+    return max(get_parts(opened), key=lambda part: part.area)
+
+
+def before_promenade(zone: Polygon, roads: MultiLineString, sea: Polygon) -> Polygon:
+    crossing = roads.intersection(zone.buffer(PROMENADE_METRES))
+    blocks = get_parts(polygonize([union_all([zone.boundary, crossing])]))
+    blocks = [block for block in blocks if zone.contains(block.representative_point())]
+    block = max(blocks, key=lambda part: part.intersection(sea.buffer(BEACH_DEPTH_METRES)).area)
+    promenade = block.boundary.difference(zone.boundary.buffer(SEAM_METRES))
+    return largest_sand(block.difference(promenade.buffer(PROMENADE_METRES)))
+
+
+def to_shore(zone: Polygon) -> Polygon:
+    xy = get_coordinates(zone.exterior)
+    sides = [
+        MultiPoint([*side, *(side + TO_SHORE_METRES)]).convex_hull
+        for side in np.stack([xy[:-1], xy[1:]], axis=1)
+    ]
+    return union_all([zone, *sides])
+
+
+def beaches(
+    raw: dict,
+    english: dict[int, list[str]],
+    streets: list[dict],
+    shapes: dict[str, Polygon],
+    green: MultiPolygon,
+) -> list[dict]:
+    roads = union_all([street_lines(street) for street in streets])
+    ground = shapes["sea"].buffer(BEACH_DEPTH_METRES).intersection(shapes["city"])
+    ground = ground.difference(union_all([shapes["sea"], shapes["water"], green]))
+    result = []
+    for record in raw["features"]:
+        names = record["attributes"]
+        zone = before_promenade(area(record["geometry"]["rings"]), roads, shapes["sea"])
+        sand = to_shore(zone).simplify(BEACH_SIMPLIFY_METRES).intersection(ground)
+        code = int(names["beach_code"])
+        he = names["beach_name"].removeprefix("חוף ").removesuffix(" נפרד")
+        [en] = english[code]
+        result.append(feature("beach", snapped(largest_sand(sand)), code=code, he=he, en=en))
+    return result
 
 
 def to_wgs84(xy: np.ndarray) -> np.ndarray:
@@ -152,10 +209,10 @@ def street_lines(street: dict) -> MultiLineString:
     )
 
 
-def feature(kind: str, shape: Polygon) -> dict:
+def feature(kind: str, shape: Polygon, **names: int | str) -> dict:
     return {
         "type": "Feature",
-        "properties": {"kind": kind},
+        "properties": {"kind": kind, **names},
         "geometry": mapping(orient_polygons(transform(shape, to_wgs84))),
     }
 
@@ -226,6 +283,10 @@ def build() -> dict[str, dict | list]:
     place_file, shapes = places(read(DATA / "raw" / "water.json"), city, streets, keep, remove)
     green = parks(read(DATA / "raw" / "parks.json"), **shapes)
     place_file["features"].append(feature("park", green))
+    english = read_overrides(DATA / "beach_english.csv")
+    place_file["features"] += beaches(
+        read(DATA / "raw" / "beaches.json"), english, streets, shapes, green
+    )
     with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     return {
