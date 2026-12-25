@@ -30,6 +30,7 @@
 	let landmarks: Landmark[] = $state.raw([]);
 
 	const padding = 24;
+	const tolerance = 0.05;
 
 	const bounds = (streets: Street[]): Box => {
 		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -57,9 +58,15 @@
 	const style = (tokens: MapTokens): StyleSpecification => ({
 		version: 8,
 		sources: {
-			streets: { type: 'geojson', data: lines(file.streets), maxzoom: tokens.maxZoom },
-			named: { type: 'geojson', data: lines([]), maxzoom: tokens.maxZoom },
-			pen: { type: 'geojson', data: lines([]), lineMetrics: true, maxzoom: tokens.maxZoom },
+			streets: { type: 'geojson', data: lines(file.streets), maxzoom: tokens.maxZoom, tolerance },
+			named: { type: 'geojson', data: lines([]), maxzoom: tokens.maxZoom, tolerance },
+			pen: {
+				type: 'geojson',
+				data: lines([]),
+				lineMetrics: true,
+				maxzoom: tokens.maxZoom,
+				tolerance
+			},
 			land: {
 				type: 'geojson',
 				data: { type: 'Feature', properties: {}, geometry: land([]).land },
