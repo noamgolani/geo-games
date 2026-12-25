@@ -6,22 +6,24 @@ from urllib.request import urlopen
 
 PAGE_SIZE = 2000
 PAUSE_SECONDS = 2
-RAW = Path(__file__).parent / "raw" / "street_axes.json"
+RAW = Path(__file__).parent / "raw"
 
 
-def fetch_page(offset: int) -> dict:
+def fetch_page(layer: int, order: str, offset: int) -> dict:
     query = urlencode(
         {
             "where": "1=1",
             "outFields": "*",
             "outSR": 2039,
-            "orderByFields": "oid_rechov",
+            "orderByFields": order,
             "resultOffset": offset,
             "resultRecordCount": PAGE_SIZE,
             "f": "json",
         }
     )
-    url = f"https://gisn.tel-aviv.gov.il/arcgis/rest/services/IView2/MapServer/507/query?{query}"
+    url = (
+        f"https://gisn.tel-aviv.gov.il/arcgis/rest/services/IView2/MapServer/{layer}/query?{query}"
+    )
     with urlopen(url, timeout=120) as response:
         page = json.load(response)
     if "error" in page:
@@ -29,18 +31,23 @@ def fetch_page(offset: int) -> dict:
     return page
 
 
-def download() -> dict:
+def download(layer: int, order: str) -> dict:
     features = []
     while True:
-        page = fetch_page(len(features))
+        page = fetch_page(layer, order, len(features))
         features += page.pop("features")
-        print(f"{len(features)} segments")
+        print(f"layer {layer}: {len(features)} features")
         if not page.pop("exceededTransferLimit", False):
             return {**page, "features": features}
         time.sleep(PAUSE_SECONDS)
 
 
-if __name__ == "__main__":
-    RAW.write_text(
-        json.dumps(download(), ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+def save(layer: int, order: str, name: str) -> None:
+    (RAW / name).write_text(
+        json.dumps(download(layer, order), ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
     )
+
+
+if __name__ == "__main__":
+    save(507, "oid_rechov", "street_axes.json")
