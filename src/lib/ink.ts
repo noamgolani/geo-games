@@ -43,6 +43,13 @@ export const drawnUpTo = (color: string, progress: number): ExpressionSpecificat
 
 const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
+const unlessUnderPen: ExpressionSpecification = [
+	'case',
+	['boolean', ['feature-state', 'pen'], false],
+	0,
+	1
+];
+
 export const labelFonts: FontFacesSpecification = {
 	[labelFont]: [
 		{ url: frankHebrew, 'unicode-range': ['U+0590-05FF', 'U+FB1D-FB4F'] },
@@ -75,7 +82,11 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 		type: 'line',
 		source: 'named',
 		layout: round,
-		paint: { 'line-color': tokens.casing, 'line-width': byZoom(tokens.namedWidth, 1, casingMargin) }
+		paint: {
+			'line-color': tokens.casing,
+			'line-width': byZoom(tokens.namedWidth, 1, casingMargin),
+			'line-opacity': unlessUnderPen
+		}
 	},
 	{
 		id: 'pen-casing',
@@ -117,7 +128,11 @@ const penLayers = (tokens: MapTokens): LayerSpecification[] => [
 		type: 'line',
 		source: 'named',
 		layout: round,
-		paint: { 'line-color': tokens.named, 'line-width': byZoom(tokens.namedWidth) }
+		paint: {
+			'line-color': tokens.named,
+			'line-width': byZoom(tokens.namedWidth),
+			'line-opacity': unlessUnderPen
+		}
 	},
 	{
 		id: 'pen',
@@ -144,7 +159,12 @@ const labelLayer = (tokens: MapTokens): LayerSpecification => ({
 		'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 15, 14],
 		'text-offset': [0, 1]
 	},
-	paint: { 'text-color': tokens.named, 'text-halo-color': tokens.paper, 'text-halo-width': 2 }
+	paint: {
+		'text-color': tokens.named,
+		'text-halo-color': tokens.paper,
+		'text-halo-width': 2,
+		'text-opacity': unlessUnderPen
+	}
 });
 
 const along = (first: number, second: number, t: number) =>
