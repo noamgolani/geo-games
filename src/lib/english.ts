@@ -3,7 +3,7 @@ import type { Street } from './streets';
 export type Spelled = Pick<Street, 'code' | 'he' | 'en'>;
 
 const typeWords = new Set(
-	'street st boulevard blvd road rd avenue ave square sq lane alley path promenade highway kikar sderot derech derekh simtat rehov rechov shvil רחוב שדרות דרך סמטת כיכר'.split(
+	'street st str boulevard blvd blv road rd avenue ave square sq lane alley path promenade highway kikar kikkar sderot sderoth derech derekh simtat rehov rechov shvil רחוב שדרות דרך סמטת כיכר'.split(
 		' '
 	)
 );
