@@ -62,7 +62,7 @@ export const englishName = (street: Street): string =>
 	street.en
 		.at(0)
 		?.toLowerCase()
-		.replaceAll(/(^|[\s(-])\p{Ll}/gu, (start) => start.toUpperCase()) ??
+		.replaceAll(/(^|[\s("-])\p{Ll}/gu, (start) => start.toUpperCase()) ??
 	street.he;
 
 const englishWords = (text: string): string[] =>

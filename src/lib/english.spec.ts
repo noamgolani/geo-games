@@ -240,6 +240,7 @@ test('with no name in mixed case, the English name is the first one in title cas
 	expect(englishName(street(7, 'פלד (רופין) רות ד"ר', ['PELED (RUPPIN) RUTH']))).toBe(
 		'Peled (Ruppin) Ruth'
 	);
+	expect(englishName(street(11, 'שפע טל', ['"SHEFA TAL"']))).toBe('"Shefa Tal"');
 	expect(englishName(street(8, "ב' בנובמבר", ['2 NOVEMBER']))).toBe('2 November');
 	expect(englishName(street(9, '1247', ['1247']))).toBe('1247');
 });

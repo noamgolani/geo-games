@@ -9,17 +9,8 @@
 		Map,
 		StyleSpecification
 	} from 'maplibre-gl';
-	import {
-		cubicBezier,
-		drawnUpTo,
-		inkLayers,
-		labelFonts,
-		lines,
-		markIcon,
-		penWidths,
-		wetInk
-	} from './ink';
-	import { coastline, land, type Landmark, marks, type PlaceFile } from './places';
+	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, lines, penWidths, wetInk } from './ink';
+	import { addMarkImages, coastline, land, type Landmark, marks, type PlaceFile } from './places';
 	import { t } from './language.svelte.ts';
 	import { limits, type Box } from './limits';
 	import { en } from './strings.ts';
@@ -55,7 +46,7 @@
 
 	const limit = (target: Map, city: Box, tokens: MapTokens) => {
 		const { clientWidth, clientHeight } = target.getContainer();
-		const view = limits(city, tokens.panMarginKm, padding, clientWidth, clientHeight);
+		const view = limits(city, padding, clientWidth, clientHeight);
 		if (view) target.setMinZoom(view.minZoom).setMaxBounds(view.maxBounds);
 	};
 
@@ -66,16 +57,17 @@
 	const style = (tokens: MapTokens): StyleSpecification => ({
 		version: 8,
 		sources: {
-			streets: { type: 'geojson', data: lines(file.streets) },
-			named: { type: 'geojson', data: lines([]) },
-			pen: { type: 'geojson', data: lines([]), lineMetrics: true },
+			streets: { type: 'geojson', data: lines(file.streets), maxzoom: tokens.maxZoom },
+			named: { type: 'geojson', data: lines([]), maxzoom: tokens.maxZoom },
+			pen: { type: 'geojson', data: lines([]), lineMetrics: true, maxzoom: tokens.maxZoom },
 			land: {
 				type: 'geojson',
-				data: { type: 'Feature', properties: {}, geometry: land([]).land }
+				data: { type: 'Feature', properties: {}, geometry: land([]).land },
+				maxzoom: tokens.maxZoom
 			},
-			water: { type: 'geojson', data: nothing },
-			city: { type: 'geojson', data: nothing },
-			coast: { type: 'geojson', data: nothing },
+			water: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+			city: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+			coast: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
 			marks: { type: 'geojson', data: nothing }
 		},
 		'font-faces': labelFonts,
@@ -92,13 +84,7 @@
 	};
 
 	const drawPlaces = async (target: Map, tokens: MapTokens) => {
-		for (const [name, ring] of [
-			['mark-ink', tokens.named],
-			['mark-pencil', tokens.unnamed]
-		]) {
-			const icon = markIcon(ring, tokens.paper);
-			if (icon) target.addImage(name, icon, { pixelRatio: 2 });
-		}
+		addMarkImages(target, tokens);
 		const places = await fetchJson<PlaceFile>('places.json');
 		const water = places?.features.find((feature) => feature.properties.kind === 'water');
 		if (water) target.getSource<GeoJSONSource>('water')?.setData(water);
@@ -197,6 +183,10 @@
 				style: style(tokens)
 			});
 			created.touchZoomRotate.disableRotation();
+			const surface = created.getCanvasContainer();
+			surface.addEventListener('pointerdown', ({ pointerId }) =>
+				surface.setPointerCapture(pointerId)
+			);
 			limit(created, city, tokens);
 			created.on('resize', ({ target }) => limit(target, city, tokens));
 			Object.assign(container, { map: created });
@@ -233,6 +223,7 @@
 	$effect(() => {
 		if (!map || !inked || focus.length === 0) return;
 		const target = map;
+		target.resize();
 		const tokens = inked;
 		const codes = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));

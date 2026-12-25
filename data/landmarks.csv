@@ -1,6 +1,6 @@
 id,he,en,lat,lon,source,respectful,gate
 central-bus-station,התחנה המרכזית,Central bus station,32.05540,34.77945,https://www.openstreetmap.org/way/230605310,false,
-ben-gurion-headstand,העמידת ראש,The headstand,32.07884,34.76656,https://www.openstreetmap.org/node/5594903075,false,
+ben-gurion-headstand,עמידת הראש,The headstand,32.07884,34.76656,https://www.openstreetmap.org/node/5594903075,false,
 hostages-square,כיכר החטופים,Hostages Square,32.07700,34.78715,https://www.openstreetmap.org/relation/15690217,true,
 jaffa-clock-tower,מגדל השעון,Clock tower,32.05507,34.75627,https://www.openstreetmap.org/way/640627236,false,
 hanging-orange-tree,העץ המרחף,The hanging orange tree,32.05307,34.75283,https://www.openstreetmap.org/node/3774173479,false,
@@ -12,3 +12,4 @@ hatikva-market,שוק התקווה,Hatikva market,32.05273,34.79044,https://www.
 bloomfield,בלומפילד,Bloomfield,32.05176,34.76157,https://www.openstreetmap.org/way/1019033128,false,
 kikar-hamedina,כיכר המדינה,Kikar HaMedina,32.08683,34.78985,https://www.openstreetmap.org/way/26260278,false,המדינה
 atarim-square,כיכר אתרים,Atarim Square,32.08560,34.76971,https://www.openstreetmap.org/relation/13658562,false,כיכר אתרים (רגלי)|נמיר- אתרים
+tel-aviv-university,אוניברסיטת תל אביב,Tel Aviv University,32.11300,34.80490,https://www.openstreetmap.org/relation/17483735,false,

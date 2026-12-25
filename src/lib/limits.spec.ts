@@ -2,8 +2,6 @@ import { expect, test } from 'vitest';
 import { limits, type Box } from './limits';
 
 const telAviv: Box = [34.742_79, 32.029_33, 34.848_47, 32.144_52];
-const kmPerDegree = 111.32;
-const cosine = Math.cos((32.087 * Math.PI) / 180);
 
 const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 
@@ -16,7 +14,7 @@ const pixels = (box: Box, zoom: number) => {
 };
 
 const limitsFor = (width: number, height: number) => {
-	const view = limits(telAviv, 3, 24, width, height);
+	const view = limits(telAviv, 24, width, height);
 	if (!view) throw new Error(`no limits for ${width}x${height}`);
 	return view;
 };
@@ -39,36 +37,26 @@ test.each(screens)(
 );
 
 test.each(screens)(
-	'in a %s the pan bounds are the city plus 3 km, widened to the screen at the minimum zoom, with the city in the middle',
+	'in a %s the pan bounds are the opening view, so at the minimum zoom the map cannot pan',
 	(_, width, height) => {
 		const view = limitsFor(width, height);
-		const zoom = view.minZoom;
-		const [west, south, east, north] = view.maxBounds;
-		const lngMargin = 3 / (kmPerDegree * cosine);
-		const latMargin = 3 / kmPerDegree;
-		const withMargin = pixels(
-			[
-				telAviv[0] - lngMargin,
-				telAviv[1] - latMargin,
-				telAviv[2] + lngMargin,
-				telAviv[3] + latMargin
-			],
-			zoom
-		);
-		const bounds = pixels([west, south, east, north], zoom);
-		expect(bounds.width).toBeCloseTo(Math.max(width, withMargin.width), 0);
-		expect(bounds.height).toBeCloseTo(Math.max(height, withMargin.height), 0);
-		expect(telAviv[0] - west).toBeCloseTo(east - telAviv[2], 9);
-		expect(telAviv[1] - south).toBeCloseTo(north - telAviv[3], 3);
+		const bounds = pixels(view.maxBounds, view.minZoom);
+		expect(bounds.width).toBeCloseTo(width, 6);
+		expect(bounds.height).toBeCloseTo(height, 6);
 	}
 );
 
+test.each(screens)('in a %s the city is in the middle of the pan bounds', (_, width, height) => {
+	const [west, south, east, north] = limitsFor(width, height).maxBounds;
+	expect(telAviv[0] - west).toBeCloseTo(east - telAviv[2], 9);
+	expect(y(telAviv[1]) - y(south)).toBeCloseTo(y(north) - y(telAviv[3]), 9);
+});
+
 test('a map too small for the padding still fits the whole city, with a quarter of its height to spare', () => {
 	const view = limitsFor(915, 25);
-	const city = pixels(telAviv, view.minZoom);
-	expect(city.height).toBeCloseTo(12.5, 6);
+	expect(pixels(telAviv, view.minZoom).height).toBeCloseTo(12.5, 6);
 });
 
 test('a map with no size sets no limits', () => {
-	expect(limits(telAviv, 3, 24, 915, 0)).toBeUndefined();
+	expect(limits(telAviv, 24, 915, 0)).toBeUndefined();
 });
