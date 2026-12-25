@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { chromium, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { Result } from 'lighthouse';
 import { scriptTimeMs, type TraceEvent } from '../tools/speed/script-time.ts';
-import { atLeast, atMost, median, shown, verdict } from './verdict.ts';
+import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
 const port = 9222;
 
@@ -235,6 +235,7 @@ test('5 guesses in a row with a 4x slower processor', async ({ browser }, testIn
 			360,
 			true
 		),
+		shown('Script time, mean (ms)', mean(runs.map((run) => run.scriptMs))),
 		atMost(
 			'Longest task, median (ms)',
 			of((run) => run.longestTaskMs),
@@ -245,14 +246,41 @@ test('5 guesses in a row with a 4x slower processor', async ({ browser }, testIn
 	]);
 });
 
-test('revealing every street with a 4x slower processor', async ({ browser }, testInfo) => {
+const startOver = async (page: Page) => {
+	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
+	const timing = await startTiming(page);
+	await page.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
+	await timing.evaluate(({ done }) => done);
+	await page.evaluate(mapIdle);
+	await pageIdle(page);
+};
+
+test('5 reveals in a row with a 4x slower processor', async ({ browser }, testInfo) => {
+	test.setTimeout(120_000);
 	const page = await fresh(browser, testInfo);
 	await open(page);
-	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
-	const confirm = page.getByRole('button', { name: 'להציג ולסיים' });
-	const measured = await measure(page, testInfo.outputPath('trace.json'), () => confirm.click());
-	await expect(page.locator('p.ended')).toBeFocused();
-	await verdict('Reveal, 4x slower processor', interaction(350, measured));
+	const reveal = async (index: number) => {
+		await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
+		const confirm = page.getByRole('button', { name: 'להציג ולסיים' });
+		const measured = await measure(page, testInfo.outputPath(`trace-${index}.json`), () =>
+			confirm.click()
+		);
+		await expect(page.locator('p.ended')).toBeFocused();
+		await pageIdle(page);
+		return measured;
+	};
+	const first = await reveal(1);
+	const runs = [first];
+	for (const index of [2, 3, 4, 5]) {
+		await startOver(page);
+		runs.push(await reveal(index));
+	}
+	expect(runs.map((run) => run.mapDrew)).toStrictEqual([true, true, true, true, true]);
+	await verdict('Reveal, 4x slower processor', [
+		...interaction(350, first),
+		shown('Script time, median of 5 (ms)', median(runs.map((run) => run.scriptMs))),
+		...runs.map((run, index) => shown(`Script time, reveal ${index + 1} (ms)`, run.scriptMs))
+	]);
 });
 
 test('switching language with a 4x slower processor', async ({ browser }, testInfo) => {

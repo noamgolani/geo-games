@@ -35,7 +35,9 @@ A pull request that changes pictures costs one retake and one full run when done
 
 - Lighthouse, at phone settings, scores accessibility or best practices below 95, or largest contentful paint is above 2.5 s;
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or over 360 ms of script time;
-- a reveal takes over 350 ms of script time, or a language switch over 100 ms.
+- the first reveal on a fresh page takes over 350 ms of script time, or a language switch over 100 ms.
+
+Two steadier figures are reported beside these and have no limit yet: the mean script time of the five guesses, and the median script time of five reveals in a row, with a start-over between them (NOA-71). After five runs of both, the limits are re-based on them and move to them.
 
 The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`.
 
