@@ -224,7 +224,7 @@ test('showing all streets asks first, then ends the run for good', async ({ page
 	await expect(score).toHaveText(oneStreet);
 
 	await revealButton.click();
-	await expect(question).toHaveAccessibleDescription('המשחק ייגמר, והתוצאה תישאר 1 רחובות.');
+	await expect(question).toHaveAccessibleDescription('המשחק ייגמר, והתוצאה תישאר רחוב אחד.');
 	await expect(question.getByRole('button', { name: 'ביטול' })).toBeFocused();
 	await question.getByRole('button', { name: 'ביטול' }).click();
 	await expect(question).toBeHidden();
