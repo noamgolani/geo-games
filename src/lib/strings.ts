@@ -1,3 +1,6 @@
+import { englishName } from './english.ts';
+import type { Street } from './streets.ts';
+
 const rounding = {
 	maximumFractionDigits: 1,
 	maximumSignificantDigits: 1,
@@ -9,6 +12,7 @@ const heDecimal = new Intl.NumberFormat('he', rounding);
 const enDecimal = new Intl.NumberFormat('en', rounding);
 const heCount = new Intl.NumberFormat('he');
 const enCount = new Intl.NumberFormat('en');
+const heStreets = (named: number) => (named === 1 ? 'רחוב אחד' : `${heCount.format(named)} רחובות`);
 
 export const he = {
 	title: 'תל אביב בעל פה',
@@ -23,6 +27,7 @@ export const he = {
 	],
 	found: (more: number, km: number) =>
 		`${more > 0 ? ` ועוד ${more}` : ''} · ${heDecimal.format(km)} ק״מ`,
+	name: (street: Street) => street.he,
 	again: 'כבר מצאתם את ',
 	missed: 'אין רחוב בשם הזה',
 	map_label: 'מפת תל אביב-יפו',
@@ -33,7 +38,7 @@ export const he = {
 	data_credit: 'נתונים: עיריית תל אביב-יפו',
 	reveal: 'הצגת כל הרחובות',
 	reveal_question: 'להציג את כל הרחובות?',
-	reveal_body: (named: number) => `המשחק ייגמר, והתוצאה תישאר ${heCount.format(named)} רחובות.`,
+	reveal_body: (named: number) => `המשחק ייגמר, והתוצאה תישאר ${heStreets(named)}.`,
 	reveal_yes: 'להציג ולסיים',
 	start_over: 'התחלה מחדש',
 	start_over_question: 'להתחיל מחדש?',
@@ -44,7 +49,7 @@ export const he = {
 	over: 'המשחק נגמר. אפשר להתחיל מחדש',
 	share: 'שיתוף',
 	share_text: (km: number, percent: number, named: number, url: string) =>
-		`מצאתי ${named === 1 ? 'רחוב אחד' : `${heCount.format(named)} רחובות`} בתל אביב-יפו, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+		`מצאתי ${heStreets(named)} בתל אביב-יפו, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
 	share_picture: (km: number, percent: number, named: number) => ({
 		count: heCount.format(named),
 		unit: named === 1 ? 'רחוב' : 'רחובות',
@@ -70,6 +75,7 @@ export const en: typeof he = {
 	],
 	found: (more: number, km: number) =>
 		`${more > 0 ? ` and ${more} more` : ''} · ${enDecimal.format(km)} km`,
+	name: englishName,
 	again: 'Already named: ',
 	missed: 'No street by that name',
 	map_label: 'Map of Tel Aviv-Yafo',
