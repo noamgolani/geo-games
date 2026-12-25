@@ -43,5 +43,8 @@ export const verdict = async (title: string, rows: Row[]) => {
 		expect.soft(row.within, `${row.figure}: ${row.value}, limit ${row.limit}`).toBe(true);
 };
 
+export const mean = (values: number[]) =>
+	values.reduce((sum, value) => sum + value, 0) / values.length;
+
 export const median = (values: number[]) =>
 	values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? Infinity;
