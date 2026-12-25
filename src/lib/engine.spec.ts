@@ -220,6 +220,23 @@ const cityNames = (text: string) => {
 	return guess(cityLookup, newProgress(), text).matched.map((code) => names.get(code));
 };
 
+test('a faint letter lane in the real city is still named and adds nothing to the score', () => {
+	expect(city.streets.find((street) => street.code === 4087)).toMatchObject({
+		he: "ח'",
+		unscored: true,
+		faint: true
+	});
+	const named = guess(cityLookup, newProgress(), "ח'");
+	expect(named.matched).toEqual([4087]);
+	expect(score(city, named.progress)).toEqual(score(city, newProgress()));
+	expect(guess(cityLookup, newProgress(), 'HEITH').matched).toEqual([4087]);
+});
+
+test('a held footbridge in the real city is still named by its own name', () => {
+	expect(city.streets.some((street) => street.code === 9046)).toBe(false);
+	expect(guess(cityLookup, newProgress(), 'לב דיזנגוף').matched).toEqual([9047]);
+});
+
 test('every street in the real file is named by its stored name', () => {
 	const missed = city.streets.filter(
 		(street) => !guess(cityLookup, newProgress(), street.he).matched.includes(street.code)
