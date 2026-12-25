@@ -276,3 +276,18 @@ test('the other Hebrew names change no guess made from a stored name', () => {
 		Array.from(stored, (text) => [text, guess(known, newProgress(), text).matched]);
 	expect(answers(cityLookup)).toEqual(answers(matcher(plain)));
 });
+
+test.each([
+	['ולפסון', 'וולפסון'],
+	['מסילת ולפסון', 'מסילת וולפסון'],
+	['לווינסקי', 'לוינסקי'],
+	['שיינקין', 'שינקין'],
+	['שיינקין מנחם', 'שינקין מנחם'],
+	['ארלוזרוב', 'ארלוזורוב'],
+	['וייצמן', 'ויצמן'],
+	['איינשטיין', 'אינשטיין']
+])('the spelling %s names exactly the streets that %s names', (spelling, stored) => {
+	const { matched } = guess(cityLookup, newProgress(), stored);
+	expect(matched.length).toBeGreaterThan(0);
+	expect(guess(cityLookup, newProgress(), spelling).matched).toEqual(matched);
+});

@@ -62,4 +62,5 @@ The performance score, total blocking time and longest task are reported but nev
 
 - The Deploy job needs the repository secrets `CLOUDFLARE_API_TOKEN` (permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. Without them it passes with a "Not deployed" notice.
 - A new external host the page loads from must be added to `csp` in `vite.config.ts`. The frame policy is in `static/_headers`.
-- Cloudflare Web Analytics counts views on the live site only, once `beaconToken` in `src/lib/visits.ts` holds the site token. It sets no cookies and stores nothing in the browser.
+- The live site's addresses are `geo-games.pages.dev` and, once the domain is added, `rehov.app`. The game shares the address it is served from, so each address and each preview shares itself.
+- Cloudflare Web Analytics counts views on those two addresses only, each once `beaconTokens` in `src/lib/visits.ts` holds its own site token (one token does not work on two domains). It sets no cookies and stores nothing in the browser.

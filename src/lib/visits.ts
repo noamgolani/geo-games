@@ -1,4 +1,4 @@
-export const beaconToken = '';
-
-export const countsVisit = (host: string, token: string) =>
-	host === 'geo-games.pages.dev' && token !== '';
+export const beaconTokens = new Map([
+	['rehov.app', ''],
+	['geo-games.pages.dev', '']
+]);

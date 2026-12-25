@@ -20,7 +20,7 @@
 	import type { Street, StreetFile } from '#lib/streets.ts';
 	import Text from '#lib/Text.svelte';
 	import { milliseconds } from '#lib/tokens.ts';
-	import { beaconToken, countsVisit } from '#lib/visits.ts';
+	import { beaconTokens } from '#lib/visits.ts';
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
@@ -87,10 +87,11 @@
 
 	onMount(async () => {
 		start();
-		if (countsVisit(location.hostname, beaconToken)) {
+		const token = beaconTokens.get(location.hostname);
+		if (token) {
 			const beacon = document.createElement('script');
 			beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-			beacon.dataset.cfBeacon = JSON.stringify({ token: beaconToken });
+			beacon.dataset.cfBeacon = JSON.stringify({ token });
 			document.body.append(beacon);
 		}
 		const response = await fetch(asset('streets.json'));
