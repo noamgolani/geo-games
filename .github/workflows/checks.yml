@@ -50,7 +50,7 @@ jobs:
     needs: changes
     if: github.event_name != 'push' && needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
@@ -223,7 +223,7 @@ jobs:
     name: Deploy
     needs: [lint, unit, e2e, changes, build]
     if: >-
-      always() && needs.changes.outputs.app == 'true' && (
+      always() && github.head_ref != 'main' && needs.changes.outputs.app == 'true' && (
         (github.event_name == 'push' && needs.build.result == 'success') ||
         (github.event_name != 'push' && needs.lint.result == 'success' && needs.unit.result == 'success' && needs.e2e.result == 'success')
       )

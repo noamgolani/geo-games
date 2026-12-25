@@ -18,6 +18,7 @@ A pull request that changes pictures costs one retake and one full run when done
 2. Retake the pictures: `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"`. On a draft it starts no full run. The command runs your branch's own copy of the workflow, so if `main` has changed `.github/workflows/update-snapshots.yml` since you branched, merge `main` and push first.
 3. When it has finished, `git pull`, then `gh pr ready`. That starts the one full run on the final commit.
 4. To change it again, `gh pr ready --undo` first, then push and retake as above.
+5. A pull request that changes no pictures is marked ready before its push. A push followed seconds later by `gh pr ready` gives one draft-only run and no full run.
 
 ## Snapshot pictures
 
@@ -34,7 +35,7 @@ A pull request that changes pictures costs one retake and one full run when done
 
 - Lighthouse, at phone settings, scores accessibility or best practices below 95, or largest contentful paint is above 2.5 s;
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or over 360 ms of script time;
-- a reveal takes over 350 ms of script time, or a language switch over 150 ms.
+- a reveal takes over 350 ms of script time, or a language switch over 100 ms.
 
 The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`.
 
