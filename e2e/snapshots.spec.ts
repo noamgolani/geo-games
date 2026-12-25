@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { dragBy, settled as settledCamera, zoomAllTheWay } from './map';
+import { dragBy, landmarkLabels, settled as settledCamera, zoomAllTheWay } from './map';
 import {
 	guessStreet,
 	many,
@@ -218,6 +218,13 @@ test.describe('places on the map', () => {
 		await guessStreet(page, 'דיזנגוף');
 		await page.waitForTimeout(2500);
 		await matchesPicture(page, 'gated-label-after.png');
+	});
+
+	test('a gated label shows after showing all streets, without its street', async ({ page }) => {
+		await guessStreet(page, 'בן יהודה');
+		await reveal(page);
+		await expect.poll(() => landmarkLabels(page)).toContain('כיכר לדוגמה');
+		await matchesPicture(page, 'ended-all-labels.png');
 	});
 });
 
