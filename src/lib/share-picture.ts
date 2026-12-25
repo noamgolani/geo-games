@@ -1,4 +1,4 @@
-import { coastline, land, type PlaceFile } from './places';
+import { type PlaceFile, shores } from './places';
 import type { Street, StreetFile } from './streets';
 import type { PictureTokens } from './tokens';
 
@@ -10,7 +10,6 @@ const look = {
 	pencil: 0.6,
 	ink: { one: 9, tenfold: 2 },
 	coast: 1.5,
-	water: 1.2,
 	hatch: { gap: 10, line: 1.5 },
 	score: { inset: 60, count: { size: 144, y: 1214 }, unit: { size: 38, y: 1278 } },
 	caption: {
@@ -103,20 +102,12 @@ const text = (
 	`<text x="${plate.dir === 'rtl' ? look.width - inset : inset}" y="${y}" font-size="${size}" font-family="${escape(font)}">${escape(content)}</text>`;
 
 const sea = (waters: PlaceFile | undefined, project: Project, tokens: PictureTokens) => {
-	const open = waters?.features.find((feature) => feature.properties.kind === 'sea');
-	const water = waters?.features.find((feature) => feature.properties.kind === 'water');
-	const rivers =
-		water?.geometry.type === 'MultiPolygon'
-			? water.geometry.coordinates.flat()
-			: (water?.geometry.coordinates ?? []);
-	if (open?.geometry.type !== 'Polygon')
-		return stroke(trace(rivers, project), tokens.water, look.water);
-	const shore = land(coastline(open.geometry.coordinates[0] ?? []));
-	const [, hole = []] = shore.land.coordinates;
+	const shore = shores(waters);
+	const [, hole = []] = shore.land?.coordinates ?? [];
 	return [
-		`<path d="${trace([hole], project)}Z" fill="url(#hatch)"/>`,
-		stroke(trace(rivers, project), tokens.water, look.water),
-		stroke(trace([shore.coast], project), tokens.ink, look.coast)
+		hole.length > 0 ? `<path d="${trace([hole], project)}Z" fill="url(#hatch)"/>` : '',
+		`<path d="${trace(shore.rivers.flat(), project)}" fill="${escape(tokens.water)}"/>`,
+		stroke(trace(shore.coast, project), tokens.ink, look.coast)
 	].join('');
 };
 
@@ -161,7 +152,7 @@ export const sharePicture = (
 	return [
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
 		`<defs><style>${fonts}</style>`,
-		`<pattern id="hatch" width="${width}" height="${hatch.gap}" patternUnits="userSpaceOnUse"><rect width="${width}" height="${hatch.line}" fill="${escape(tokens.water)}" fill-opacity="0.45"/></pattern>`,
+		`<pattern id="hatch" width="${width}" height="${hatch.gap}" patternUnits="userSpaceOnUse"><rect width="${width}" height="${hatch.line}" fill="${escape(tokens.water)}"/></pattern>`,
 		`<clipPath id="plate"><rect x="${frame}" y="${frame}" width="${width - 2 * frame}" height="${map.bottom - frame}"/></clipPath></defs>`,
 		`<rect width="100%" height="100%" fill="${escape(tokens.paper)}"/>`,
 		`<g clip-path="url(#plate)">`,

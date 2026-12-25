@@ -21,18 +21,25 @@ export const places = [
 		picture: 'marina.png'
 	},
 	{
-		title: 'the bridges beside Ibn Gabirol over the Yarkon',
+		title: 'Ibn Gabirol over the Yarkon, with no second line beside it',
 		street: 'חריפאי זהרירה',
 		status: ' 1 מתוך ',
 		pan: false,
 		picture: 'bar-yehuda.png'
 	},
 	{
-		title: 'the faint letter lanes of Kfar Shalem, one of them named',
-		street: "ח'",
-		status: ' 0 מתוך ',
+		title: 'Kfar Shalem without its letter lanes',
+		street: '4856',
+		status: ' 1 מתוך ',
 		pan: false,
 		picture: 'kfar-shalem.png'
+	},
+	{
+		title: 'Kossovsky over the Ayalon, without the bridge strokes beside it',
+		street: 'קוסובסקי',
+		status: ' 1 מתוך ',
+		pan: false,
+		picture: 'kossovsky.png'
 	},
 	{
 		title: 'the Uri Zvi Greenberg loop, its bends rounded',

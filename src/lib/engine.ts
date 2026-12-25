@@ -136,7 +136,7 @@ const leadOf = (must: string[]): string => {
 export const addName = (
 	lookup: Names,
 	code: number,
-	scored: boolean,
+	byPart: boolean,
 	words: string[],
 	optional: string[],
 	name = key(words)
@@ -147,7 +147,7 @@ export const addName = (
 	const lead = leadOf(must);
 	for (const fullKey of [...subsets(may).map((some) => key([...must, ...some])), words.join('')])
 		lookup.full.set(fullKey, withCode(lookup.full.get(fullKey) ?? [], code));
-	if (!scored) return;
+	if (!byPart) return;
 	const rest = must.filter((word) => word !== lead);
 	for (const some of subsets(rest).filter((subset) => subset.length < rest.length))
 		for (const more of subsets(may)) {
@@ -192,7 +192,7 @@ const englishNamesOf = (file: StreetFile): Names => {
 		const { words, optional } = hebrew(street.he);
 		const names = consonantNames(street, leadOfName(words, optional), optional);
 		for (const name of names.hebrew)
-			addName(lookup, street.code, !street.unscored, name.words, name.optional, street.he);
+			addName(lookup, street.code, true, name.words, name.optional, street.he);
 		for (const name of names.other) addName(lookup, street.code, false, name, [], street.he);
 	}
 	return lookup;
@@ -203,7 +203,7 @@ export const matcher = (file: StreetFile): Matcher => {
 	let built: Names | undefined;
 	for (const street of file.streets) {
 		const { words, optional } = hebrew(street.he);
-		addName(lookup, street.code, !street.unscored, words, [...optional, String(street.code)]);
+		addName(lookup, street.code, true, words, [...optional, String(street.code)]);
 	}
 	return { hebrew: lookup, english: () => (built ??= englishNamesOf(file)), streets: file.streets };
 };
@@ -240,7 +240,7 @@ export type Score = { km: number; percent: number; named: number; total: number 
 
 export const score = (file: StreetFile, progress: Progress): Score => {
 	const named = new Set(progress.named);
-	const scored = file.streets.filter((street) => !street.unscored && named.has(street.code));
+	const scored = file.streets.filter((street) => named.has(street.code));
 	const km = scored.reduce((sum, street) => sum + street.km, 0);
 	const total = file.streetCount;
 	const percent = scored.length === total ? 100 : (km / file.totalKm) * 100;
