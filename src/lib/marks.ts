@@ -1,4 +1,4 @@
-import type { Map } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, Map } from 'maplibre-gl';
 import type { MapTokens } from './tokens';
 
 export const point =
@@ -53,4 +53,67 @@ export const addMarkImages = (target: Map, tokens: MapTokens) => {
 			const icon = markIcon(drawing, ink, tokens.paper);
 			if (icon) target.addImage(`mark-${name}-${tone}`, icon, { pixelRatio: 2 });
 		}
+	target.addImage('keep-clear', { width: 6, height: 6, data: new Uint8Array(6 * 6 * 4) });
+};
+
+export const labelFont = 'Frank Ruhl Libre';
+
+const markOrder: ExpressionSpecification = ['case', ['get', 'first'], 0, 1];
+
+export const markLayers = (): LayerSpecification[] => [
+	{
+		id: 'marks',
+		type: 'symbol',
+		source: 'marks',
+		layout: {
+			'icon-image': [
+				'concat',
+				'mark-',
+				['get', 'drawing'],
+				['case', ['get', 'known'], '-ink', '-pencil']
+			],
+			'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 0.9, 16, 1.1],
+			'symbol-sort-key': markOrder
+		}
+	}
+];
+
+export const markLabelLayer = (tokens: MapTokens): LayerSpecification => ({
+	id: 'mark-labels',
+	type: 'symbol',
+	source: 'marks',
+	minzoom: 13,
+	layout: {
+		'symbol-sort-key': markOrder,
+		'text-field': [
+			'step',
+			['zoom'],
+			['case', ['get', 'crowded'], '', ['get', 'label']],
+			14,
+			['get', 'label']
+		],
+		'text-font': [labelFont],
+		'text-size': 13,
+		'text-padding': 0,
+		'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
+		'text-radial-offset': 1.5
+	},
+	paint: {
+		'text-color': ['case', ['get', 'known'], tokens.named, tokens.inkMuted],
+		'text-halo-color': tokens.paper,
+		'text-halo-width': 2
+	}
+});
+
+export const keepClearLayer: LayerSpecification = {
+	id: 'keep-clear',
+	type: 'symbol',
+	source: 'named',
+	minzoom: 13,
+	layout: {
+		'symbol-placement': 'line',
+		'symbol-spacing': 10,
+		'icon-image': 'keep-clear',
+		'icon-overlap': 'always'
+	}
 };

@@ -272,7 +272,7 @@ test.describe('the real city', () => {
 
 		for (const place of places) {
 			test(place.title, async ({ page }) => {
-				await guessStreet(page, place.street);
+				await nameAll(page, place.street);
 				await expect(page.getByRole('status')).toContainText(place.status);
 				if (place.pan) {
 					await page.locator('.map canvas').press('ArrowLeft');
