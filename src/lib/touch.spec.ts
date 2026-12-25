@@ -44,13 +44,19 @@ test('a street that touches a named one is named', () => {
 	const result = guess(lookup, play('דיזנגוף'), 'פרישמן');
 	expect(result.added).toEqual([2]);
 	expect(result.apart).toEqual([]);
-	expect(result.progress).toEqual({ named: [1, 2], ended: false, hard: true });
+	expect(result.progress).toEqual({ named: [1, 2], beaches: [], ended: false, hard: true });
 });
 
 test('a right name that does not touch is told apart from a wrong one and does not score', () => {
 	const before = play('דיזנגוף');
 	const result = guess(lookup, before, 'אלנבי');
-	expect(result).toEqual({ progress: before, matched: [], added: [], apart: [3] });
+	expect(result).toEqual({
+		progress: before,
+		matched: [],
+		added: [],
+		apart: [3],
+		beaches: { matched: [], added: [] }
+	});
 	expect(guess(lookup, before, 'אין רחוב כזה').apart).toEqual([]);
 	expect(score(file, result.progress)).toEqual(score(file, before));
 	expect(play('דיזנגוף', 'אלנבי', 'פרישמן', 'אלנבי').named).toEqual([1, 2, 3]);

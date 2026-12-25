@@ -34,9 +34,7 @@ test('hard mode names only touching streets and is kept after a reload', async (
 	await expect(score).toHaveText(oneStreet);
 	await page.reload();
 	await expect(score).toHaveText(oneStreet);
-	await expect(page.getByLabel('שם רחוב')).toHaveAccessibleDescription(
-		'הקלידו רחוב שנוגע ברחובות שלכם'
-	);
+	await expect(page.getByLabel('שם רחוב')).toHaveAccessibleDescription('הקלידו רחוב נוגע או חוף');
 	await guessStreet(page, 'פרישמן');
 	await expect(score).toContainText(' 2 מתוך ');
 });
@@ -74,7 +72,7 @@ test('each mode keeps its own run, and starting over clears only the one on scre
 	await page.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
 	await expect(score).toHaveText(noStreets);
 	await expect(mode).toBeChecked();
-	expect(await saved(page)).toEqual({ normal, hard: '{"named":[],"ended":false}' });
+	expect(await saved(page)).toEqual({ normal, hard: '{"named":[],"beaches":[],"ended":false}' });
 	await mode.uncheck();
 	await expect(score).toHaveText(twoStreets);
 });

@@ -37,6 +37,8 @@ A pull request that changes pictures costs one retake and one full run when done
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or a mean over 360 ms of script time;
 - the first reveal on a fresh page takes over 350 ms of script time, or a language switch over 100 ms.
 
+The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85).
+
 The median script time of five reveals in a row, with a start-over between them, is reported beside these and has no limit (NOA-71).
 
 The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`.

@@ -1,5 +1,7 @@
 import type { Street } from './streets';
 
+export type Spelled = Pick<Street, 'code' | 'he' | 'en'>;
+
 const typeWords = new Set(
 	'street st boulevard blvd road rd avenue ave square sq lane alley path promenade highway kikar sderot derech derekh simtat rehov rechov shvil רחוב שדרות דרך סמטת כיכר'.split(
 		' '
@@ -53,6 +55,12 @@ const spell = (word: string, fine: boolean): string =>
 		)
 	);
 
+export const hasTypeWord = (text: string): boolean =>
+	text
+		.toLowerCase()
+		.split(/[^\p{L}]+/u)
+		.some((word) => typeWords.has(word));
+
 export const hasLatin = (text: string): boolean => /[a-z]/iu.test(text);
 
 const mixedCase = (name: string): boolean => /\p{Lu}/u.test(name) && /\p{Ll}/u.test(name);
@@ -99,12 +107,12 @@ const hebrewKey = (word: string): string => {
 
 const withoutHet = (word: string): string => hebrewKey(word.replaceAll('ח', 'ה'));
 
-const notOwnCode = (street: Street): ((word: string) => boolean) => {
+const notOwnCode = (street: Spelled): ((word: string) => boolean) => {
 	const code = /[א-ת]/u.test(street.he) ? String(street.code) : '';
 	return (word) => word !== code;
 };
 
-const englishNames = (street: Street): string[][] =>
+const englishNames = (street: Spelled): string[][] =>
 	street.en
 		.map((name) => englishWords(name).filter(notOwnCode(street)))
 		.filter((name) => name.some((word) => hasLatin(word) || !/[א-ת]/u.test(street.he)));
@@ -117,7 +125,7 @@ export type ConsonantNames = {
 };
 
 export const consonantNames = (
-	street: Street,
+	street: Spelled,
 	lead: string,
 	optional: string[]
 ): ConsonantNames => {
@@ -225,9 +233,21 @@ const readings = (guessed: string[], name: string[]): [string[], string[]][] => 
 	[[guessed.join('')], [name.join('')]]
 ];
 
+export const spellingGap = (text: string, places: Spelled[]): number =>
+	Math.min(
+		...places
+			.flatMap((place) => englishNames(place))
+			.flatMap((name) => readings(englishWords(text), name))
+			.map(([words, name]) => distance(words, name, rawBetween))
+	);
+
 const crowd = 3;
 
-export const secondCheck = (text: string, whole: Street[], part: Street[]): Street[] => {
+export const secondCheck = <Place extends Spelled>(
+	text: string,
+	whole: Place[],
+	part: Place[]
+): Place[] => {
 	const candidates = [...whole, ...part.filter((street) => !whole.includes(street))];
 	const guessed = englishWords(text);
 	const size = guessKeys(text).join('').length;

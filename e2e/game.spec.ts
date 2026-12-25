@@ -19,7 +19,7 @@ test('naming streets raises the score and a wrong guess clears the box', async (
 	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,445 רחובות');
 	await box.fill('אין רחוב כזה');
 	await box.press('Enter');
-	await expect(page.getByText('אין רחוב בשם הזה')).toBeVisible();
+	await expect(page.getByText('אין רחוב או חוף בשם הזה')).toBeVisible();
 	await expect(box).toHaveValue('');
 	await expect(box).toBeFocused();
 	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,445 רחובות');
@@ -55,10 +55,10 @@ test('switching language keeps the count, flips the direction and is remembered'
 	await expect(page.locator('body')).toHaveAttribute('dir', 'ltr');
 	await page.getByRole('button', { name: 'Got it' }).click();
 	await expect(page.getByRole('button', { name: 'Got it' })).toBeHidden();
-	await expect(page.getByLabel('Street name')).toBeFocused();
+	await expect(page.getByLabel('Street or beach name')).toBeFocused();
 	await page.reload();
 	await expect(html).toHaveAttribute('lang', 'en');
-	await expect(page.getByLabel('Street name')).toBeVisible();
+	await expect(page.getByLabel('Street or beach name')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Got it' })).toBeHidden();
 });
 
@@ -261,7 +261,7 @@ test('starting over asks first, then clears the ended run', async ({ page }) => 
 	await expect(page.getByText(ended)).toBeVisible();
 
 	await startOverButton.click();
-	await expect(question).toHaveAccessibleDescription('כל הרחובות שמצאתם במצב הזה יימחקו.');
+	await expect(question).toHaveAccessibleDescription('כל הרחובות והחופים שמצאתם במצב הזה יימחקו.');
 	await question.getByRole('button', { name: 'ביטול' }).click();
 	await expect(question).toBeHidden();
 	await expect(score).toHaveText(oneStreet);

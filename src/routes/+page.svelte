@@ -3,6 +3,7 @@
 	import { onMount, tick } from 'svelte';
 	import { asset } from '$app/paths';
 	import {
+		type Beach,
 		guess,
 		hasLatin,
 		loadProgress,
@@ -22,12 +23,16 @@
 	import { milliseconds } from '#lib/tokens.ts';
 	import { beaconToken, countsVisit } from '#lib/visits.ts';
 
+	let { data }: { data: { beaches: Beach[] } } = $props();
+
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
 	let otherMode = newProgress(true);
 	let text = $state('');
-	let said: '' | 'found' | 'again' | 'apart' | 'missed' | 'over' = $state('');
+	let said: '' | 'found' | 'beach' | 'again' | 'apart' | 'missed' | 'over' = $state('');
 	let found: Street[] = $state.raw([]);
+	let sand: Beach[] = $state.raw([]);
+	let apart = $state(false);
 	let focus: number[] = $state.raw([]);
 	let box: HTMLInputElement | undefined = $state();
 	let lookup: Matcher | undefined;
@@ -36,6 +41,8 @@
 	let endedLine: HTMLElement | undefined = $state.raw();
 	let typing = $state(false);
 
+	const namedStreets = $derived(progress.named);
+	const beaches = $derived(progress.beaches);
 	const unstarted = $derived(progress.named.length === 0 && !progress.ended);
 	const growing = $derived(progress.hard && progress.named.length > 0 && !progress.ended);
 
@@ -95,11 +102,12 @@
 		}
 		const response = await fetch(asset('streets.json'));
 		const loaded: StreetFile = await response.json();
-		const saved = (hard: boolean) => loadProgress(loaded, readSaved(progressKey(hard)), hard);
+		const saved = (hard: boolean) =>
+			loadProgress(loaded, readSaved(progressKey(hard)), hard, data.beaches);
 		const hard = readSaved('mode') === 'hard';
 		progress = saved(hard);
 		otherMode = saved(!hard);
-		lookup = matcher(loaded);
+		lookup = matcher(loaded, data.beaches);
 		file = loaded;
 		if (early) apply();
 		prepareHardMode();
@@ -130,21 +138,27 @@
 		if (!file || !lookup || text.trim() === '') return;
 		const result = guess(lookup, progress, text);
 		box?.focus();
-		if (result.matched.length === 0 && result.apart.length > 0) {
+		const isNew = result.added.length > 0 || result.beaches.added.length > 0;
+		apart = result.apart.length > 0;
+		if (apart && !isNew && result.matched.length === 0) {
 			said = 'apart';
 			text = '';
 			return;
 		}
-		if (result.matched.length === 0) {
+		if (result.matched.length === 0 && result.beaches.matched.length === 0) {
 			said = 'missed';
 			shake();
 			return;
 		}
 		text = '';
 		progress = result.progress;
-		if (result.added.length > 0) save();
+		if (isNew) save();
 		found = file.streets.filter((street) => result.matched.includes(street.code));
-		said = progress.ended ? 'over' : result.added.length === 0 ? 'again' : 'found';
+		const shore = isNew ? result.beaches.added : result.beaches.matched;
+		sand = data.beaches.filter((beach) => shore.includes(beach.code));
+		if (progress.ended) said = 'over';
+		else if (result.added.length > 0) said = 'found';
+		else said = isNew ? 'beach' : 'again';
 		if (!progress.ended) focus = result.matched;
 	};
 
@@ -192,11 +206,19 @@
 		try {
 			const { picture } = await import('#lib/share.ts');
 			const { km, percent, named } = tally;
-			const message = t().share_text(km, percent, named, location.origin, progress.hard);
+			const message = t().share_text(
+				km,
+				percent,
+				named,
+				location.origin,
+				progress.hard,
+				beaches.length
+			);
 			const rtl = document.documentElement.lang === 'he';
 			const plate = {
 				title: t().title,
 				...t().share_picture(km, percent, named, progress.hard),
+				beaches: { named: beaches.length, total: data.beaches.length },
 				address: location.host,
 				dir: rtl ? ('rtl' as const) : ('ltr' as const),
 				english: !rtl
@@ -280,7 +302,16 @@
 				{:else if said === 'over'}
 					<Text of={(s) => s.over} />
 				{:else if said === 'again'}
-					<Text of={(s) => s.again} /><bdi>{t().name(found[0])}</bdi>
+					<Text of={(s) => s.again} /><bdi>
+						{found[0] ? t().name(found[0]) : t().beach(sand[0])}
+					</bdi>
+				{:else if said === 'beach'}
+					<bdi>{t().beach(sand[0])}</bdi><Text
+						of={(s) =>
+							apart
+								? s.beach_apart(sand.length - 1)
+								: s.found_beach(sand.length - 1, beaches.length, data.beaches.length)}
+					/>
 				{:else if said === 'found'}
 					<bdi>{t().name(found[0])}</bdi><Text
 						of={(s) =>
@@ -288,7 +319,9 @@
 								found.length - 1,
 								found.reduce((sum, street) => sum + street.km, 0)
 							)}
-					/>
+					/>{#if sand[0]}<Text of={(s) => s.also_beach} /><bdi>{t().beach(sand[0])}</bdi><Text
+							of={(s) => s.more_beaches(sand.length - 1)}
+						/>{/if}
 				{:else if progress.hard && unstarted}
 					<Text of={(s) => s.hard_start} />
 				{/if}
@@ -308,7 +341,7 @@
 		{/if}
 	</header>
 	{#if file}
-		<StreetMap {file} named={progress.named} {focus} ended={progress.ended} />
+		<StreetMap {file} named={namedStreets} {beaches} {focus} ended={progress.ended} />
 	{/if}
 	<footer class:typing>
 		<aside class="note">

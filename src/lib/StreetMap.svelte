@@ -16,12 +16,8 @@
 	import type { Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
-	let {
-		file,
-		named,
-		focus,
-		ended
-	}: { file: StreetFile; named: number[]; focus: number[]; ended: boolean } = $props();
+	type Codes = Record<'named' | 'beaches' | 'focus', number[]>;
+	let { file, named, focus, ended }: Codes & { file: StreetFile; ended: boolean } = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
