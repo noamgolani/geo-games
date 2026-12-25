@@ -9,6 +9,7 @@ from pyproj import Transformer
 from shapely import LineString, MultiLineString, Point, Polygon, box, union_all
 
 from clean import (
+    ALTERNATIVES,
     ARC_THIN_METRES,
     CHAIKIN_METRES,
     OUT,
@@ -17,6 +18,7 @@ from clean import (
     SCORING,
     THIN_METRES,
     TO_WGS84,
+    add_hebrew,
     clean,
     fit_circle,
     read_overrides,
@@ -189,6 +191,28 @@ def test_an_override_for_a_street_code_that_does_not_exist_is_reported(
     result = run(segment(1, "טאגור", [(0, 0), (0, 100)]), overrides={1: ["Tagore"], 99: ["Gone"]})
     assert [street["code"] for street in result["streets"]] == [1]
     assert capsys.readouterr().out == "Override for a street code that does not exist: 99 Gone\n"
+
+
+def test_a_hebrew_alternative_is_added_to_its_street_only(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    streets = [{"code": 403, "he": "ב' בנובמבר"}, {"code": 101, "he": "דיזנגוף"}]
+    add_hebrew(streets, {403: [" 2  בנובמבר "], 99: ["איננו"]})
+    assert streets == [
+        {"code": 403, "he": "ב' בנובמבר", "heAlt": ["2 בנובמבר"]},
+        {"code": 101, "he": "דיזנגוף"},
+    ]
+    out = capsys.readouterr().out
+    assert out == "Hebrew alternative for a street code that does not exist: 99\n"
+
+
+def test_the_city_file_carries_every_hebrew_alternative_of_the_street_it_was_written_for() -> None:
+    streets = json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+    alternatives = read_overrides(ALTERNATIVES, "alt")
+    assert {s["code"]: s["heAlt"] for s in streets if "heAlt" in s} == alternatives
+    names = {street["code"]: street["he"] for street in streets}
+    for code, written_for in read_overrides(ALTERNATIVES, "he").items():
+        assert set(written_for) == {names[code]}
 
 
 def test_real_streets_with_no_latin_english_name_are_listed(
@@ -745,7 +769,7 @@ def test_every_line_in_the_city_file_belongs_to_a_street_a_player_can_name() -> 
     ] == []
     assert sum(street["he"].isdigit() for street in streets) == 370
     keys = {"code", "he", "en", "type", "km", "lines"}
-    assert all(set(street) == keys and street["km"] > 0 for street in streets)
+    assert all(set(street) - {"heAlt"} == keys and street["km"] > 0 for street in streets)
     assert [street_file["totalKm"], street_file["streetCount"], len(streets)] == [
         732.229,
         2445,

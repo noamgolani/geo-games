@@ -230,3 +230,45 @@ test.each(['בן', 'בית', 'קהילת', 'הר', 'תל', 'דוד', 'ישראל
 		expect(cityNames(text)).toEqual([]);
 	}
 );
+
+test.each([
+	['23 יורדי הסירה', 205],
+	['כג יורדי הסירה', 205],
+	['2 בנובמבר', 403],
+	['ב בנובמבר', 403],
+	['לאן 1', 417],
+	['לאן 2', 352],
+	['מסילה 1', 418],
+	['מסילה 2', 420],
+	['5 באייר', 567],
+	["ה' באייר", 567],
+	['גבעת 28', 3625],
+	['גבעת כח', 3625],
+	["קינג ג'ורג'", 406],
+	['גורג קינג', 406],
+	['נתיבי אילון', 2226]
+])('the other Hebrew name %s names only its street', (text, code) => {
+	expect(guess(cityLookup, newProgress(), text).matched).toEqual([code]);
+});
+
+test('a bare number names only the street whose whole name is that number', () => {
+	const wrong = Array.from({ length: 10_000 }, (_, number) => String(number)).filter((text) =>
+		cityNames(text).some((name) => name !== text)
+	);
+	expect(wrong).toEqual([]);
+	expect(cityNames('1019')).toEqual(['1019']);
+});
+
+test('only the whole other name counts, not a part of it', () => {
+	expect(['קינג', '28', '5'].flatMap((text) => cityNames(text))).toEqual([]);
+});
+
+test('the other Hebrew names change no guess made from a stored name', () => {
+	const plain: StreetFile = structuredClone(city);
+	for (const street of plain.streets) delete street.heAlt;
+	const names = city.streets.map((street) => street.he);
+	const stored = new Set([...names, ...names.flatMap((name) => name.split(/[\s()-]+/u))]);
+	const answers = (known: ReturnType<typeof matcher>) =>
+		Array.from(stored, (text) => [text, guess(known, newProgress(), text).matched]);
+	expect(answers(cityLookup)).toEqual(answers(matcher(plain)));
+});
