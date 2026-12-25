@@ -223,7 +223,7 @@ jobs:
     name: Deploy
     needs: [lint, unit, e2e, changes, build]
     if: >-
-      always() && needs.changes.outputs.app == 'true' && (
+      always() && github.head_ref != 'main' && needs.changes.outputs.app == 'true' && (
         (github.event_name == 'push' && needs.build.result == 'success') ||
         (github.event_name != 'push' && needs.lint.result == 'success' && needs.unit.result == 'success' && needs.e2e.result == 'success')
       )
