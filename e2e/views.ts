@@ -82,5 +82,12 @@ export const places = [
 		status: ' 1 מתוך ',
 		pan: false,
 		picture: 'yarkon-bavli.png'
+	},
+	{
+		title: 'Yarkon Park on both banks of the river',
+		street: "אורבוך ג'ניה",
+		status: ' 1 מתוך ',
+		pan: true,
+		picture: 'yarkon-park.png'
 	}
 ];

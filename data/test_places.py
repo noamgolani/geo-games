@@ -5,12 +5,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
-from shapely import Point, Polygon, box
+from shapely import Point, Polygon, box, union_all
 
 from clean import RETURN_METRES, TOLERANCE_METRES, clean_name
 from places import (
     COAST_METRES,
     DATA,
+    DRAIN_METRES,
+    PARK_SQUARE_METRES,
     SIMPLIFY_METRES,
     STATIC,
     TO_GRID,
@@ -20,8 +22,10 @@ from places import (
     circles,
     encode,
     landmarks,
+    parks,
     places,
     street_lines,
+    without_drains,
     without_slivers,
 )
 
@@ -131,9 +135,11 @@ def test_islands_under_three_thousand_square_metres_are_dropped() -> None:
 
 
 def test_the_coast_is_simplified_to_eight_metres() -> None:
-    _, sea = places(WATER_RAW, BOUNDARY, STREETS, Polygon(), Polygon())
+    _, shapes = places(WATER_RAW, BOUNDARY, STREETS, Polygon(), Polygon())
     east_edge = {
-        (round(x - EAST), round(y - NORTH)) for x, y in sea.exterior.coords if x > EAST - 100
+        (round(x - EAST), round(y - NORTH))
+        for x, y in shapes["sea"].exterior.coords
+        if x > EAST - 100
     }
     assert east_edge == {(0, -2000), (0, 800), (0, 1200), (0, 2100), (20, 1000)}
 
@@ -205,6 +211,14 @@ def test_a_remove_list_entry_takes_a_wide_wedge_off_in_a_straight_line() -> None
     assert after.equals(box(0, 0, 1000, 1000))
 
 
+def test_a_dead_end_drain_is_cut_off_the_river_and_a_narrow_link_is_kept() -> None:
+    link = box(200, 20, 300, 26)
+    river = union_all([box(0, 0, 200, 40), link, box(300, 0, 500, 40)])
+    after = without_drains(river.union(box(97, 40, 103, 60)), DRAIN_METRES)
+    assert after.symmetric_difference(river).area < 10
+    assert after.bounds == (0, 0, 500, pytest.approx(40, abs=2))
+
+
 CITY = Polygon(shell(EAST - 3000, NORTH - 3000, EAST + 3000, NORTH + 3000))
 SEA = Polygon(shell(EAST - 3000, NORTH - 3000, EAST - 2000, NORTH + 3000))
 
@@ -221,6 +235,25 @@ def row(east: float, north: float, gate: str = "", respectful: str = "false") ->
         "respectful": respectful,
         "gate": gate,
     }
+
+
+def garden(kind: str, *rings: list) -> dict:
+    return {"attributes": {"shem_gan_tazuga": kind.ljust(20)}, "geometry": {"rings": list(rings)}}
+
+
+def test_parks_join_over_paths_and_leave_out_small_lawns_strips_and_water() -> None:
+    raw = {
+        "features": [
+            garden("גן", shell(EAST, NORTH, EAST + 100, NORTH + 100)),
+            garden("חורשה", shell(EAST + 105, NORTH, EAST + 200, NORTH + 100)),
+            garden("גינה", shell(EAST + 500, NORTH, EAST + 560, NORTH + 60)),
+            garden("פס ירק", shell(EAST + 1000, NORTH, EAST + 1200, NORTH + 100)),
+            {"attributes": {"shem_gan_tazuga": "גן"}},
+        ]
+    }
+    river = box(EAST, NORTH + 80, EAST + 200, NORTH + 120)
+    [park] = parks(raw, SEA, river, CITY).geoms
+    assert park.symmetric_difference(box(EAST, NORTH, EAST + 200, NORTH + 80)).area < 500
 
 
 NEAR_STREETS = [
@@ -322,8 +355,21 @@ def test_only_hostages_square_is_respectful() -> None:
 
 
 def test_the_committed_city_and_sea_overlap_by_under_ten_square_metres() -> None:
-    sea, _, city = committed("places.json")["features"]
+    sea, _, city, _ = committed("places.json")["features"]
     assert sum(a.intersection(b).area for a in to_grid(city) for b in to_grid(sea)) < 10
+
+
+def test_the_committed_parks_are_large_and_stay_in_the_city_and_off_the_water() -> None:
+    sea, water, city, park = committed("places.json")["features"]
+    assert park["properties"] == {"kind": "park"}
+    assert park["geometry"]["type"] == "MultiPolygon"
+    green = to_grid(park)
+    assert all(part.is_valid for part in green)
+    assert min(part.area for part in green) > PARK_SQUARE_METRES * 0.99
+    whole = union_all(green)
+    assert whole.difference(union_all(to_grid(city)).buffer(1)).area < 1
+    assert whole.intersection(union_all(to_grid(sea) + to_grid(water)).buffer(-1)).area < 1
+    assert whole.contains(Point(TO_GRID.transform(34.81, 32.1)))
 
 
 def test_streets_stay_in_the_city() -> None:
