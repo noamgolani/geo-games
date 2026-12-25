@@ -14,7 +14,7 @@ const tokens: PictureTokens = {
 	named: '#1d1c19',
 	ink: '#1d1c19',
 	muted: '#5c574d',
-	water: '#6f7a80',
+	water: '#b3b4ae',
 	display: "'Frank Ruhl Libre', georgia, serif",
 	text: "'IBM Plex Sans Hebrew', system-ui, sans-serif"
 };
@@ -144,6 +144,12 @@ test('the count sits at the inline start of the caption in both directions', () 
 test('the sea is hatched when the place file is there and left out when it is not', () => {
 	expect(sharePicture(file, [], hebrew, tokens, waters, '')).toContain('fill="url(#hatch)"');
 	expect(sharePicture(file, [], hebrew, tokens, undefined, '')).not.toContain('fill="url(#hatch)"');
+});
+
+test('the rivers are filled water with no bank line', () => {
+	const svg = sharePicture(file, [], hebrew, tokens, waters, '');
+	expect(svg).toMatch(/<path d="M[^"]+" fill="#b3b4ae"\/>/u);
+	expect(svg).not.toContain('stroke="#b3b4ae"');
 });
 
 const draw = () => sharePicture(file, [102, 104], english, tokens, waters, '');

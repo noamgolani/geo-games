@@ -54,17 +54,20 @@ test('after the reveal the missed streets recede at whole-city zoom so the named
 	);
 });
 
-test('the river is filled with paper above the city edge, so a border along the river is not drawn inside it', () => {
+test('the river is filled water above the city edge and under the coast and every street, with no bank line', () => {
 	const ids = inkLayers(tokens).map((layer) => layer.id);
 	expect(ids.indexOf('river')).toBeGreaterThan(ids.indexOf('city-edge'));
-	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('water'));
+	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('coast'));
+	expect(ids.indexOf('river')).toBeLessThan(ids.indexOf('casing'));
+	expect(paint('river')).toEqual({ 'fill-color': '#b3b4ae' });
+	expect(ids).not.toContain('water');
 });
 
 test('the paper casing lies under the pencil, so a pencil street that meets named ink touches it', () => {
 	const ids = inkLayers(tokens).map((layer) => layer.id);
 	expect(ids.indexOf('casing')).toBeLessThan(ids.indexOf('pencil'));
 	expect(ids.indexOf('pen-casing')).toBeLessThan(ids.indexOf('pencil'));
-	expect(ids.indexOf('casing')).toBeGreaterThan(ids.indexOf('water'));
+	expect(ids.indexOf('casing')).toBeGreaterThan(ids.indexOf('coast'));
 });
 
 const piece = (east: number, north: number): [number, number][] => [

@@ -21,7 +21,7 @@ export const mapTokens = (style: Declarations) => ({
 	revealed: read(style, 'street-revealed'),
 	casing: read(style, 'street-casing'),
 	inkMuted: read(style, 'ink-muted'),
-	water: read(style, 'water'),
+	water: read(style, 'sea-hatch'),
 	coast: read(style, 'coast'),
 	outside: read(style, 'outside'),
 	cityEdge: read(style, 'city-edge'),
@@ -44,7 +44,7 @@ export const pictureTokens = (style: Declarations) => ({
 	named: read(style, 'street-named'),
 	ink: read(style, 'ink'),
 	muted: read(style, 'ink-muted'),
-	water: read(style, 'water'),
+	water: read(style, 'sea-hatch'),
 	display: read(style, 'font-display'),
 	text: read(style, 'font-text')
 });

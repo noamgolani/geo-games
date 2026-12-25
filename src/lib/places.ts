@@ -85,6 +85,41 @@ export const land = (coast: Point[]) => {
 	return { coast: shore, land: { type: 'Polygon' as const, coordinates: [world, hole] } };
 };
 
+const mouthGap = 1e-4;
+
+const mouth = (coast: Point[], rivers: Point[][][]) => {
+	const bank = ([longitude, latitude]: Point) =>
+		rivers.flat(2).find(([lon, lat]) => Math.hypot(lon - longitude, lat - latitude) < mouthGap);
+	for (const [index, from] of coast.entries()) {
+		const to = coast[index + 1];
+		const near = bank(from);
+		const far = to && bank(to);
+		if (!near || !far) continue;
+		const seaward = ([longitude, latitude]: Point, [lon, lat]: Point): Point => [
+			2 * longitude - lon,
+			2 * latitude - lat
+		];
+		const gap = [near, seaward(from, near), seaward(to, far), far, near];
+		return {
+			coast: [coast.slice(0, index + 1), coast.slice(index + 1)],
+			rivers: [...rivers, [gap]]
+		};
+	}
+	return { coast: [coast], rivers };
+};
+
+export const shores = (places: PlaceFile | undefined) => {
+	const outline = (kind: 'sea' | 'water') =>
+		places?.features.find((feature) => feature.properties.kind === kind)?.geometry;
+	const water = outline('water');
+	const sea = outline('sea');
+	const single = water?.type === 'Polygon' ? [water.coordinates] : [];
+	const rivers = water?.type === 'MultiPolygon' ? water.coordinates : single;
+	if (sea?.type !== 'Polygon') return { rivers, coast: [], land: undefined };
+	const shore = land(coastline(sea.coordinates[0] ?? []));
+	return { ...mouth(shore.coast, rivers), land: shore.land };
+};
+
 const crowding = 0.002;
 
 const labelIn = (landmark: Landmark, english: boolean) => (english ? landmark.en : landmark.he);
