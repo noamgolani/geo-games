@@ -205,7 +205,7 @@ test('the map works and names streets when the place files are missing', async (
 	expect(errors).toEqual([]);
 });
 
-const ended = 'המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם';
+const ended = 'המשחק נגמר · בקו מקווקו: הרחובות והחופים שלא מצאתם';
 const oneStreet = '3 ק״מ, 0.4% מהעיר, 1 מתוך 2,445 רחובות';
 const twoStreets = '4.8 ק״מ, 0.6% מהעיר, 2 מתוך 2,445 רחובות';
 

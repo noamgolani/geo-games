@@ -18,7 +18,7 @@
 	import { remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import { en, he } from '#lib/strings.ts';
-	import type { Street, StreetFile } from '#lib/streets.ts';
+	import type { Focus, Street, StreetFile } from '#lib/streets.ts';
 	import Text from '#lib/Text.svelte';
 	import { milliseconds } from '#lib/tokens.ts';
 	import { beaconToken, countsVisit } from '#lib/visits.ts';
@@ -33,7 +33,7 @@
 	let found: Street[] = $state.raw([]);
 	let sand: Beach[] = $state.raw([]);
 	let apart = $state(false);
-	let focus: number[] = $state.raw([]);
+	let focus: Focus = $state.raw({ streets: [], beaches: [] });
 	let box: HTMLInputElement | undefined = $state();
 	let lookup: Matcher | undefined;
 	let revealQuestion: HTMLDialogElement | undefined = $state.raw();
@@ -56,7 +56,12 @@
 	let shareText: HTMLElement | undefined = $state();
 
 	const pictureAlt = (parts: { count: string; unit: string; km: string; percent: string }) =>
-		[`${parts.count} ${parts.unit}`, parts.km, parts.percent].join(' · ');
+		[
+			`${parts.count} ${parts.unit}`,
+			parts.km,
+			parts.percent,
+			...(beaches.length > 0 ? [t().share_beaches(beaches.length, data.beaches.length)] : [])
+		].join(' · ');
 
 	const readSaved = (key: string) => {
 		try {
@@ -159,7 +164,7 @@
 		if (progress.ended) said = 'over';
 		else if (result.added.length > 0) said = 'found';
 		else said = isNew ? 'beach' : 'again';
-		if (!progress.ended) focus = result.matched;
+		if (!progress.ended) focus = { streets: result.matched, beaches: result.beaches.matched };
 	};
 
 	const revealAll = async () => {
@@ -180,7 +185,7 @@
 	const switchMode = () => {
 		[progress, otherMode] = [otherMode, progress];
 		said = '';
-		focus = [];
+		focus = { streets: [], beaches: [] };
 		remember('mode', progress.hard ? 'hard' : 'normal');
 		prepareHardMode();
 	};
@@ -218,7 +223,7 @@
 			const plate = {
 				title: t().title,
 				...t().share_picture(km, percent, named, progress.hard),
-				beaches: { named: beaches.length, total: data.beaches.length },
+				beaches: { named: beaches.length, total: data.beaches.length, codes: beaches },
 				address: location.host,
 				dir: rtl ? ('rtl' as const) : ('ltr' as const),
 				english: !rtl

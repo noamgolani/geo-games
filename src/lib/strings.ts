@@ -59,7 +59,7 @@ export const he = {
 	start_over_body: 'כל הרחובות והחופים שמצאתם במצב הזה יימחקו.',
 	start_over_yes: 'למחוק ולהתחיל',
 	cancel: 'ביטול',
-	ended: 'המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם',
+	ended: 'המשחק נגמר · בקו מקווקו: הרחובות והחופים שלא מצאתם',
 	over: 'המשחק נגמר. אפשר להתחיל מחדש',
 	share: 'שיתוף',
 	share_text: (
@@ -71,6 +71,7 @@ export const he = {
 		beaches = 0
 	) =>
 		`מצאתי ${heStreets(named)}${beaches > 0 ? ` ו${heBeaches(beaches)}` : ''} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+	share_beaches: (named: number, total: number) => `${named} מתוך ${total} חופים`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: heCount.format(named),
 		unit: `${named === 1 ? 'רחוב' : 'רחובות'}${hard ? ' במצב קשה' : ''}`,
@@ -124,7 +125,7 @@ export const en: typeof he = {
 	start_over_body: 'Every street and beach you named in this mode will be cleared.',
 	start_over_yes: 'Clear and start',
 	cancel: 'Cancel',
-	ended: 'Game over · Dashed lines are the streets you missed',
+	ended: 'Game over · Dashed lines are the streets and beaches you missed',
 	over: 'The game is over. You can start over',
 	share: 'Share',
 	share_text: (
@@ -136,6 +137,7 @@ export const en: typeof he = {
 		beaches = 0
 	) =>
 		`I named ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'} ${beaches > 0 ? `and ${enCount.format(beaches)} ${beaches === 1 ? 'beach' : 'beaches'} ` : ''}in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
+	share_beaches: (named: number, total: number) => `${named} of ${total} beaches`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: enCount.format(named),
 		unit: `${named === 1 ? 'street' : 'streets'}${hard ? ' in hard mode' : ''}`,

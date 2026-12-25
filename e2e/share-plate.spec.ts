@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { StreetFile } from '../src/lib/streets';
-import { settled, shareMatchesPicture } from './play';
+import { guessStreet, settled, shareMatchesPicture } from './play';
 
 for (const { count, picture } of [
 	{ count: 3, picture: 'share-fallback-three.png' },
@@ -22,3 +22,12 @@ for (const { count, picture } of [
 		await expect(page.getByRole('status')).toContainText(` ${count} מתוך `);
 		await shareMatchesPicture(page, 'שיתוף', picture);
 	});
+
+test('the share plate with a street and a beach named', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/');
+	await settled(page);
+	await guessStreet(page, 'דיזנגוף');
+	await guessStreet(page, 'חוף גורדון');
+	await shareMatchesPicture(page, 'שיתוף', 'share-fallback-beaches.png');
+});

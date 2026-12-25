@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { limits, type Box } from './limits';
+import { bounds as boxAround, limits, type Box } from './limits';
+import type { PlaceFile } from './places';
+import { outlines, sandsIn } from './sand';
+import type { StreetFile } from './streets';
 
 const telAviv: Box = [34.742_79, 32.029_33, 34.848_47, 32.144_52];
 
@@ -59,4 +63,13 @@ test('a map too small for the padding still fits the whole city, with a quarter 
 
 test('a map with no size sets no limits', () => {
 	expect(limits(telAviv, 24, 915, 0)).toBeUndefined();
+});
+
+test('the map goes to a named beach, or to a street and its beach together', () => {
+	const places: PlaceFile = JSON.parse(readFileSync('static/places.json', 'utf8'));
+	const { streets }: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+	const beach = outlines(sandsIn(places).filter(({ properties }) => properties.en === 'Frishman'));
+	const street = streets.filter(({ he }) => he === 'פרישמן').flatMap(({ lines }) => lines);
+	expect(boxAround(beach)).toEqual([34.765_84, 32.079_06, 34.767_53, 32.081_18]);
+	expect(boxAround([...street, ...beach])).toEqual([34.765_84, 32.079_06, 34.779_97, 32.081_18]);
 });

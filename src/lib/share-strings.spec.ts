@@ -55,3 +55,8 @@ test('the share text counts the beaches once one is named', () => {
 	expect(en.share_text(96.39, 13.07, 1, 'u', false, 1)).toContain('1 street and 1 beach in');
 	expect(en.share_text(96.39, 13.07, 30, 'u')).not.toContain('beach');
 });
+
+test('the picture counts the beaches in one line', () => {
+	expect(he.share_beaches(3, 13)).toBe('3 מתוך 13 חופים');
+	expect(en.share_beaches(3, 13)).toBe('3 of 13 beaches');
+});

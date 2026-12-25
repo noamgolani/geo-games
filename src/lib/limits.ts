@@ -1,5 +1,17 @@
 export type Box = [west: number, south: number, east: number, north: number];
 
+export const bounds = (lines: [number, number][][]): Box => {
+	let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
+	for (const line of lines)
+		for (const [lng, lat] of line) {
+			west = Math.min(west, lng);
+			south = Math.min(south, lat);
+			east = Math.max(east, lng);
+			north = Math.max(north, lat);
+		}
+	return [west, south, east, north];
+};
+
 const tileSize = 512;
 const radians = Math.PI / 180;
 

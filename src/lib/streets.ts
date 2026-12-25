@@ -13,3 +13,5 @@ export type StreetFile = {
 	streetCount: number;
 	streets: Street[];
 };
+
+export type Focus = { streets: number[]; beaches: number[] };
