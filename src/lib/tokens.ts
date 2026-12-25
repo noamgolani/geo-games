@@ -28,8 +28,9 @@ export const mapTokens = (style: Declarations) => ({
 	unnamedWidth: stops(style, 'street-unnamed-width'),
 	namedWidth: stops(style, 'street-named-width'),
 	revealedWidth: stops(style, 'street-revealed-width'),
+	revealedOpacity: stops(style, 'street-revealed-opacity'),
+	faintOpacity: Number(read(style, 'street-faint-opacity')),
 	maxZoom: Number(read(style, 'zoom-max')),
-	panMarginKm: Number(read(style, 'pan-margin-km')),
 	ease: read(style, 'ease'),
 	fly: milliseconds(read(style, 'duration-fly')),
 	draw: milliseconds(read(style, 'duration-draw')),
@@ -44,6 +45,7 @@ export const pictureTokens = (style: Declarations) => ({
 	named: read(style, 'street-named'),
 	ink: read(style, 'ink'),
 	muted: read(style, 'ink-muted'),
+	water: read(style, 'water'),
 	display: read(style, 'font-display'),
 	text: read(style, 'font-text')
 });

@@ -6,10 +6,27 @@ test('the share text and picture show the same figures as the score', () => {
 	expect(he.share_text(96.39, 13.07, 30, 'https://example.com')).toBe(
 		'מצאתי 30 רחובות בתל אביב-יפו, 96.3 ק״מ (13% מהעיר). כמה אתם מכירים? https://example.com'
 	);
-	expect(he.share_picture(96.39, 13.07, 30)).toEqual(['30 רחובות', '96.3 ק״מ · 13% מהעיר']);
+	expect(he.share_picture(96.39, 13.07, 30)).toEqual({
+		count: '30',
+		unit: 'רחובות',
+		km: '96.3 ק״מ',
+		percent: '13% מהעיר'
+	});
 	expect(en.score(96.39, 13.07, 30, 2474)).toBe('96.3 km, 13% of the city, 30 of 2,474 streets');
 	expect(en.share_text(96.39, 13.07, 30, 'https://example.com')).toBe(
 		'I named 30 streets in Tel Aviv-Yafo, 96.3 km (13% of the city). How many do you know? https://example.com'
 	);
-	expect(en.share_picture(96.39, 13.07, 30)).toEqual(['30 streets', '96.3 km · 13% of the city']);
+	expect(en.share_picture(96.39, 13.07, 30)).toEqual({
+		count: '30',
+		unit: 'streets',
+		km: '96.3 km',
+		percent: '13% of the city'
+	});
+});
+
+test('one street is singular in the picture and the share text', () => {
+	expect(he.share_picture(0.4, 0.1, 1).unit).toBe('רחוב');
+	expect(he.share_text(0.4, 0.1, 1, 'u')).toContain('מצאתי רחוב אחד בתל אביב-יפו');
+	expect(en.share_picture(0.4, 0.1, 1).unit).toBe('street');
+	expect(en.share_text(0.4, 0.1, 1, 'u')).toContain('I named 1 street in');
 });

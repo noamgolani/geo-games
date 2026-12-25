@@ -4,16 +4,18 @@
 
 GitHub Actions minutes are billed, so the checks run only what a change can affect:
 
-- A draft pull request runs Lint only. Marking it ready runs everything.
+- A draft pull request runs Lint only, and its End-to-end check fails on purpose, so a draft can never merge on skipped checks. Marking it ready runs everything.
 - A change to documentation only (`*.md`, `docs/`) runs Lint only, on pull requests and on `main`, and deploys nothing.
 - A change to `data/` only runs Lint and the Data step. Anything that changes `static/`, the code or the config runs the browser jobs too.
 - Speed runs on `main`, and on pull requests that touch `src/`, `static/`, `speed/`, the package files, `vite.config.ts`, `playwright.config.ts` or `checks.yml`.
+- A pull request merges only when it contains current `main` and Lint, Unit tests and End-to-end are green on that head. Its run therefore tested exactly the tree that lands on `main`, so after a merge `main` runs only Build, Deploy and Speed (since 2026-12-18; this replaces Deploy waiting for Lint, Unit tests and End-to-end on `main`). If the build fails, nothing deploys. `gh workflow run checks.yml --ref main` runs everything on `main` when needed.
+- To bring a pull request up to date: `git fetch && git merge origin/main && git push`, one push and one run. For a pull request that changes pictures, `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"` does the merge and the retake in one go; it works on any pull request, but takes pictures that a non-visual one does not need.
 - A newer push to a pull request cancels its older run. On `main` a running check finishes, and if several merges queue up behind it, only the newest one runs.
 
 A pull request that changes pictures costs one retake and one full run when done in this order:
 
 1. Pass `npm run lint`, `npm run check` and `npm test` locally, then push and open the pull request as a draft: `gh pr create --draft`. Only Lint runs.
-2. Retake the pictures: `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"`. On a draft it starts no full run.
+2. Retake the pictures: `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"`. On a draft it starts no full run. The command runs your branch's own copy of the workflow, so if `main` has changed `.github/workflows/update-snapshots.yml` since you branched, merge `main` and push first.
 3. When it has finished, `git pull`, then `gh pr ready`. That starts the one full run on the final commit.
 4. To change it again, `gh pr ready --undo` first, then push and retake as above.
 
@@ -22,6 +24,7 @@ A pull request that changes pictures costs one retake and one full run when done
 - `e2e/snapshots.spec.ts` compares a screenshot of each game state, and of the map on the real city, with the approved pictures in `e2e/snapshots.spec.ts-snapshots/`. Only Linux compares them; on a Mac the test walks every state but skips the comparison.
 - A pull request that changes how anything looks updates the pictures of every state whose look changed and adds snapshot tests for new states. Pictures come only from GitHub's runner, never from a developer's computer.
 - To retake them: push the branch, open the pull request, run `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"`, then `git pull` when it finishes.
+- The retake runs every spec file in `e2e/` that takes pictures: directly with `toHaveScreenshot`, through a helper file in `e2e/` that calls it, or that already has a `-snapshots` folder. It stops with an error naming any spec that takes pictures another way.
 - The workflow first merges `main` into the branch, taking `main`'s pictures where both changed one. If another file conflicts it pushes nothing and lists the files under "merge main by hand": merge `main` yourself, push, and run it again. It refuses `main` and any branch without an open pull request.
 - A failed End-to-end part uploads the expected, actual and difference pictures as the `snapshot-differences-<part>` artifact of the run.
 
