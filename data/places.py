@@ -8,6 +8,7 @@ from shapely import (
     LinearRing,
     LineString,
     MultiLineString,
+    MultiPolygon,
     Point,
     Polygon,
     box,
@@ -15,6 +16,7 @@ from shapely import (
     get_coordinates,
     get_parts,
     orient_polygons,
+    set_precision,
     total_bounds,
     transform,
     union_all,
@@ -35,6 +37,13 @@ COAST_METRES = 12
 BORDER_METRES = 15
 RIVER_METRES = 5
 SEAM_METRES = 0.01
+DRAIN_METRES = 8
+PARKS = ["גן", "גינה", "חורשה"]
+PARK_SQUARE_METRES = 5000
+PARK_SIMPLIFY_METRES = 4
+PATH_METRES = 12
+STRIP_METRES = 8
+SLIVER_METRES = 4
 TO_GRID = Transformer.from_crs(4326, 2039, always_xy=True)
 TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
 
@@ -93,6 +102,43 @@ def without_slivers(shape: Polygon, metres: float, keep: Polygon, remove: Polygo
     return grown.difference(union_all(cut).buffer(SEAM_METRES)).simplify(SIMPLIFY_METRES)
 
 
+def without_drains(shape: Polygon, metres: float) -> Polygon:
+    opened = shape.buffer(-metres / 2).buffer(metres / 2)
+    seam = opened.buffer(SEAM_METRES)
+    drains = [
+        part
+        for part in get_parts(shape.difference(opened))
+        if not rounded_corner(part, seam, 1.5 * metres)
+        and len(get_parts(part.intersection(seam))) == 1
+    ]
+    return shape.difference(union_all(drains).buffer(SEAM_METRES))
+
+
+def parks(raw: dict, sea: Polygon, water: Polygon, city: Polygon) -> MultiPolygon:
+    pieces = [
+        area(feature["geometry"]["rings"])
+        for feature in raw["features"]
+        if feature["attributes"]["shem_gan_tazuga"].strip() in PARKS
+        and "rings" in feature.get("geometry", {})
+    ]
+    merged = union_all([*pieces, water]).buffer(PATH_METRES / 2).buffer(-PATH_METRES / 2)
+    wide = merged.buffer(-STRIP_METRES / 2).buffer(STRIP_METRES / 2)
+    outlines = [
+        Polygon(
+            part.exterior,
+            [hole for hole in part.interiors if Polygon(hole).area >= ISLAND_SQUARE_METRES],
+        )
+        for part in get_parts(wide.simplify(PARK_SIMPLIFY_METRES))
+    ]
+    green = union_all(outlines).intersection(city).difference(union_all([sea, water]))
+    green = green.buffer(-SLIVER_METRES / 2, join_style="mitre")
+    green = green.buffer(SLIVER_METRES / 2, join_style="mitre")
+    degrees = transform(green, TO_WGS84.transform, interleaved=False)
+    snapped = set_precision(degrees, 10**-DECIMALS)
+    green = transform(snapped, TO_GRID.transform, interleaved=False)
+    return MultiPolygon([part for part in get_parts(green) if part.area >= PARK_SQUARE_METRES])
+
+
 def to_wgs84(xy: np.ndarray) -> np.ndarray:
     return np.column_stack(TO_WGS84.transform(xy[:, 0], xy[:, 1])).round(DECIMALS)
 
@@ -106,9 +152,17 @@ def street_lines(street: dict) -> MultiLineString:
     )
 
 
+def feature(kind: str, shape: Polygon) -> dict:
+    return {
+        "type": "Feature",
+        "properties": {"kind": kind},
+        "geometry": mapping(orient_polygons(transform(shape, to_wgs84))),
+    }
+
+
 def places(
     water_raw: dict, boundary: Polygon, streets: list[dict], keep: Polygon, remove: Polygon
-) -> tuple[dict, Polygon]:
+) -> tuple[dict, dict[str, Polygon]]:
     rings = {
         feature["attributes"]["teur"]: feature["geometry"]["rings"]
         for feature in water_raw["features"]
@@ -118,23 +172,13 @@ def places(
     sea = area(rings[SEA]).intersection(clip).simplify(SIMPLIFY_METRES)
     sea = without_slivers(sea, COAST_METRES, keep, remove)
     water = union_all([area(rings[name]) for name in WATERS]).intersection(clip)
-    water = without_slivers(water.simplify(SIMPLIFY_METRES), RIVER_METRES, keep, remove)
+    water = without_slivers(without_drains(water, DRAIN_METRES), RIVER_METRES, keep, remove)
     border = without_slivers(boundary.simplify(SIMPLIFY_METRES), BORDER_METRES, keep, remove)
     city = border.difference(sea)
     city = union_all([part for part in get_parts(city) if part.area >= ISLAND_SQUARE_METRES])
-    features = [
-        {
-            "type": "Feature",
-            "properties": {"kind": kind},
-            "geometry": mapping(orient_polygons(transform(shape, to_wgs84))),
-        }
-        for kind, shape in [
-            ("sea", sea),
-            ("water", water),
-            ("city", city),
-        ]
-    ]
-    return {"type": "FeatureCollection", "features": features}, sea
+    shapes = {"sea": sea, "water": water, "city": city}
+    features = [feature(kind, shape) for kind, shape in shapes.items()]
+    return {"type": "FeatureCollection", "features": features}, shapes
 
 
 def landmarks(rows: list[dict], streets: list[dict], city: Polygon, sea: Polygon) -> list[dict]:
@@ -179,10 +223,15 @@ def build() -> dict[str, dict | list]:
     streets = read(STATIC / "streets.json")["streets"]
     city = area(read(DATA / "raw" / "city_boundary.json")["features"][0]["geometry"]["rings"])
     keep, remove = circles(DATA / "slivers_kept.csv"), circles(DATA / "slivers_removed.csv")
-    place_file, sea = places(read(DATA / "raw" / "water.json"), city, streets, keep, remove)
+    place_file, shapes = places(read(DATA / "raw" / "water.json"), city, streets, keep, remove)
+    green = parks(read(DATA / "raw" / "parks.json"), **shapes)
+    place_file["features"].append(feature("park", green))
     with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
-    return {"places.json": place_file, "landmarks.json": landmarks(rows, streets, city, sea)}
+    return {
+        "places.json": place_file,
+        "landmarks.json": landmarks(rows, streets, city, shapes["sea"]),
+    }
 
 
 def encode(value: dict | list) -> str:

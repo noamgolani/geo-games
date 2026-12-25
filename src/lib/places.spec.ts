@@ -55,10 +55,10 @@ test('the coast line breaks at the mouth of the Yarkon, and one more piece of wa
 	const south: [number, number] = [34.77677, 32.10209];
 	const north: [number, number] = [34.77739, 32.10248];
 	expect([coast[0]?.at(-1), coast[1]?.[0]]).toEqual([south, north]);
-	expect(rivers).toHaveLength(5);
-	expect(rivers[4]?.[0]).toHaveLength(5);
-	expect(rivers[4]?.[0]?.[0]).toEqual([34.77682, 32.10206]);
-	expect(rivers[4]?.[0]?.[3]).toEqual([34.77743, 32.10245]);
+	expect(rivers).toHaveLength(4);
+	expect(rivers[3]?.[0]).toHaveLength(5);
+	expect(rivers[3]?.[0]?.[0]).toEqual([34.77682, 32.10206]);
+	expect(rivers[3]?.[0]?.[3]).toEqual([34.77741, 32.10241]);
 });
 
 test('a mark turns to ink once a street within 300 m is named', () => {
