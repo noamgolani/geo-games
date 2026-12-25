@@ -14,7 +14,9 @@ const tokens: PictureTokens = {
 	named: '#1d1c19',
 	ink: '#1d1c19',
 	muted: '#5c574d',
-	water: '#b3b4ae',
+	water: '#94bbd0',
+	wash: '#c3d2d9',
+	park: '#c4d3aa',
 	display: "'Frank Ruhl Libre', georgia, serif",
 	text: "'IBM Plex Sans Hebrew', system-ui, sans-serif"
 };
@@ -142,14 +144,55 @@ test('the count sits at the inline start of the caption in both directions', () 
 });
 
 test('the sea is hatched when the place file is there and left out when it is not', () => {
-	expect(sharePicture(file, [], hebrew, tokens, waters, '')).toContain('fill="url(#hatch)"');
-	expect(sharePicture(file, [], hebrew, tokens, undefined, '')).not.toContain('fill="url(#hatch)"');
+	const svg = sharePicture(file, [], hebrew, tokens, waters, '');
+	expect(svg.indexOf('fill="#c3d2d9"')).toBeGreaterThan(0);
+	expect(svg.indexOf('fill="#c3d2d9"')).toBeLessThan(svg.indexOf('fill="url(#hatch)"'));
+	const bare = sharePicture(file, [], hebrew, tokens, undefined, '');
+	expect(bare).not.toContain('fill="url(#hatch)"');
+	expect(bare).not.toContain('fill="#c3d2d9"');
 });
 
 test('the rivers are filled water with no bank line', () => {
 	const svg = sharePicture(file, [], hebrew, tokens, waters, '');
-	expect(svg).toMatch(/<path d="M[^"]+" fill="#b3b4ae"\/>/u);
-	expect(svg).not.toContain('stroke="#b3b4ae"');
+	expect(svg).toMatch(/<path d="M[^"]+" fill="#94bbd0"\/>/u);
+	expect(svg).not.toContain('stroke="#94bbd0"');
+});
+
+const park: PlaceFile['features'][number] = {
+	type: 'Feature',
+	properties: { kind: 'park' },
+	geometry: {
+		type: 'MultiPolygon',
+		coordinates: [
+			[
+				[
+					[34.77, 32.07],
+					[34.78, 32.07],
+					[34.78, 32.08],
+					[34.77, 32.07]
+				]
+			]
+		]
+	}
+};
+
+test('a park is a green wash under the water and the streets, and nothing when the file has none', () => {
+	const green = /<path d="M[^"]+" fill="#c4d3aa"/u;
+	const svg = sharePicture(
+		file,
+		[],
+		hebrew,
+		tokens,
+		{
+			...waters,
+			features: [...waters.features.filter(({ properties }) => properties.kind !== 'park'), park]
+		},
+		''
+	);
+	expect(svg).toMatch(green);
+	expect(svg.search(green)).toBeLessThan(svg.lastIndexOf('fill="#94bbd0"'));
+	expect(svg.search(green)).toBeLessThan(svg.indexOf('stroke="#87817a"'));
+	expect(sharePicture(file, [], hebrew, tokens, undefined, '')).not.toMatch(green);
 });
 
 const draw = () => sharePicture(file, [102, 104], english, tokens, waters, '');

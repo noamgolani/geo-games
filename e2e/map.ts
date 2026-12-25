@@ -15,6 +15,14 @@ export const camera = (page: Page) =>
 		};
 	});
 
+export const landmarkLabels = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return map
+			.queryRenderedFeatures({ layers: ['mark-labels'] })
+			.map(({ properties }) => String(properties.label));
+	});
+
 export const settled = async (page: Page) => {
 	await expect(async () => {
 		const before = await camera(page);
