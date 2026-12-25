@@ -9,6 +9,7 @@ if (process.env.CLAUDECODE && !process.env.GITHUB_ACTIONS && !existsSync(browser
 	);
 
 export default defineConfig({
+	reporter: 'list',
 	ignoreSnapshots: process.platform !== 'linux',
 	expect: { toHaveScreenshot: { threshold: 0 } },
 	use: { ...devices['Pixel 7'], locale: 'he-IL', baseURL: 'http://localhost:4173' },
