@@ -263,12 +263,12 @@ test.describe('the real city', () => {
 		test('the coast and Kikar HaMedina', async ({ page }) => {
 			await guessStreet(page, 'הרברט סמואל');
 			await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-			await mapMatches(page, 'coast.png');
+			await mapMatches(page, 'coast.png', 'device');
 			await guessStreet(page, 'המדינה');
 			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
-			await mapMatches(page, 'kikar-hamedina.png');
+			await mapMatches(page, 'kikar-hamedina.png', 'device');
 			await reveal(page);
-			await mapMatches(page, 'kikar-hamedina-revealed.png');
+			await mapMatches(page, 'kikar-hamedina-revealed.png', 'device');
 		});
 
 		for (const place of places) {
@@ -280,7 +280,7 @@ test.describe('the real city', () => {
 					await page.locator('.map canvas').press('ArrowLeft');
 				}
 				await settledCamera(page);
-				await mapMatches(page, place.picture);
+				await mapMatches(page, place.picture, 'device');
 			});
 		}
 	});
