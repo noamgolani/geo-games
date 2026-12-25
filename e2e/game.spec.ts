@@ -261,7 +261,7 @@ test('starting over asks first, then clears the ended run', async ({ page }) => 
 	await expect(page.getByText(ended)).toBeVisible();
 
 	await startOverButton.click();
-	await expect(question).toHaveAccessibleDescription('כל הרחובות שמצאתם יימחקו.');
+	await expect(question).toHaveAccessibleDescription('כל הרחובות שמצאתם במצב הזה יימחקו.');
 	await question.getByRole('button', { name: 'ביטול' }).click();
 	await expect(question).toBeHidden();
 	await expect(score).toHaveText(oneStreet);
