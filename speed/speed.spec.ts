@@ -45,6 +45,10 @@ const fresh = async (browser: Browser, testInfo: TestInfo) => {
 	return page;
 };
 
+test.afterEach(async ({ browser }) => {
+	await Promise.all(browser.contexts().map((context) => context.close()));
+});
+
 const mapIdle = () =>
 	new Promise<void>((done) => {
 		const check = () => {
