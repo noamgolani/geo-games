@@ -3,27 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { chromium, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { Result } from 'lighthouse';
-import { scriptTimeMs, type TraceEvent } from '../tools/speed/script-time.ts';
+import type { NeighbourhoodFile } from '../src/lib/sets.ts';
+import type { StreetFile } from '../src/lib/streets.ts';
+import { scriptTimeMs } from '../tools/speed/script-time.ts';
+import { measure, type Measured, startTiming, traced } from './measure.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
 const port = 9222;
-
-const categories = [
-	'devtools.timeline',
-	'v8.execute',
-	'blink.user_timing',
-	'gpu',
-	'cc',
-	'toplevel'
-];
-
-const traced = async (page: Page, path: string, act: () => Promise<void>) => {
-	const browser = page.context().browser();
-	await browser?.startTracing(page, { categories, path });
-	await act();
-	const trace: { traceEvents: TraceEvent[] } = JSON.parse(String(await browser?.stopTracing()));
-	return trace.traceEvents;
-};
 
 test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 	const output = testInfo.outputPath('lighthouse');
@@ -120,84 +106,6 @@ test('start-up on 3 fresh pages with a 4x slower processor', async ({ browser },
 	]);
 });
 
-const startTiming = async (page: Page) => {
-	const score = await page.getByRole('status').elementHandle();
-	return page.evaluateHandle((status) => {
-		const times = { start: 0, scored: 0, longestTask: 0, drawing: false, end: 0 };
-		const tasks = new PerformanceObserver((list) => {
-			for (const task of list.getEntries())
-				times.longestTask = Math.max(times.longestTask, task.duration);
-		});
-		tasks.observe({ type: 'longtask' });
-		const map = document.querySelector('.map');
-		const scoring = new MutationObserver(() => {
-			requestAnimationFrame(() => {
-				if (times.start) times.scored ||= performance.now();
-			});
-		});
-		scoring.observe(status ?? document, { subtree: true, characterData: true, childList: true });
-		const { promise: done, resolve: ended } = Promise.withResolvers<void>();
-		const finish = () => {
-			if (times.end) return;
-			times.end = performance.now();
-			performance.mark('interaction end');
-			drawing.disconnect();
-			scoring.disconnect();
-			ended();
-		};
-		const drawing = new MutationObserver(() => {
-			if (!times.start) return;
-			if (map?.getAttribute('aria-busy') === 'true') times.drawing = true;
-			else if (times.drawing) finish();
-		});
-		drawing.observe(map ?? document, { attributes: true, attributeFilter: ['aria-busy'] });
-		const markStart = (event: Event) => {
-			removeEventListener('keydown', markStart, { capture: true });
-			removeEventListener('pointerdown', markStart, { capture: true });
-			times.start = event.timeStamp;
-			performance.mark('interaction start');
-			requestAnimationFrame(() => {
-				requestAnimationFrame(() => {
-					if (!times.drawing) finish();
-				});
-			});
-		};
-		addEventListener('keydown', markStart, { capture: true });
-		addEventListener('pointerdown', markStart, { capture: true });
-		return { times, tasks, done };
-	}, score);
-};
-
-const measure = async (page: Page, path: string, act: () => Promise<void>) => {
-	const timing = await startTiming(page);
-	const events = await traced(page, path, async () => {
-		await act();
-		await timing.evaluate(({ done }) => done);
-	});
-	const measured = await timing.evaluate(async ({ times, tasks }) => {
-		await new Promise((done) => {
-			requestAnimationFrame(() => {
-				requestAnimationFrame(done);
-			});
-		});
-		for (const task of tasks.takeRecords())
-			times.longestTask = Math.max(times.longestTask, task.duration);
-		tasks.disconnect();
-		return {
-			scoreUpdateMs: times.scored && times.start ? times.scored - times.start : Infinity,
-			endMs: times.end - times.start,
-			mapDrew: times.drawing,
-			longestTaskMs: times.longestTask
-		};
-	});
-	return {
-		...measured,
-		scriptMs: scriptTimeMs(events, 'interaction start', 'interaction end')
-	};
-};
-
-type Measured = Awaited<ReturnType<typeof measure>>;
-
 const interaction = (scriptLimitMs: number, measured: Measured) => [
 	atMost('Script time (ms)', measured.scriptMs, scriptLimitMs, true),
 	atMost('Longest task (ms)', measured.longestTaskMs, 200, false),
@@ -207,28 +115,60 @@ const interaction = (scriptLimitMs: number, measured: Measured) => [
 	)
 ];
 
-for (const { guesses, names, enforced } of [
+const readJson = async (path: string) => JSON.parse(await readFile(path, 'utf8'));
+
+const allBut = async (codes: number[], names: string[]) => {
+	const { streets }: StreetFile = await readJson('static/streets.json');
+	const places: NeighbourhoodFile = await readJson('static/neighbourhoods.json');
+	return streets
+		.filter(
+			(street, index) =>
+				!names.includes(street.he) && places.streets[index]?.some((code) => codes.includes(code))
+		)
+		.map((street) => street.code);
+};
+
+for (const { guesses, names, enforced, complete } of [
 	{
 		guesses: '5 guesses in a row',
 		names: ['דיזנגוף', 'אלנבי', 'רוטשילד', 'הירקון', 'אבן גבירול'],
-		enforced: true
+		enforced: true,
+		complete: []
 	},
 	{
 		guesses: '5 guesses that each name a street and a beach',
 		names: ['פרישמן', 'גורדון', 'בוגרשוב', 'נורדאו', 'ירושלים'],
-		enforced: false
+		enforced: false,
+		complete: []
+	},
+	{
+		guesses: '5 guesses that each complete a neighbourhood',
+		names: ['קדש ברנע', 'רמבה אייזיק', 'סנה משה', 'ארצי יצחק', 'פלומר'],
+		enforced: false,
+		complete: [16, 12, 20, 3, 29]
 	}
 ])
 	test(`${guesses} with a 4x slower processor`, async ({ browser }, testInfo) => {
 		test.setTimeout(120_000);
 		const page = await fresh(browser, testInfo);
+		if (complete.length > 0) {
+			const named = await allBut(complete, names);
+			await page.addInitScript(
+				(saved) => localStorage.setItem('geo-games:progress', saved),
+				JSON.stringify({ named, ended: false })
+			);
+		}
 		await open(page);
+		if (complete.length > 0)
+			await expect(page.getByRole('button', { name: 'שכונות וחופים' })).toBeVisible();
+		await page.evaluate(mapIdle);
 		const box = page.getByLabel('שם רחוב');
 		const runs: Measured[] = [];
 		for (const [index, name] of names.entries()) {
 			await box.fill(name);
 			const path = testInfo.outputPath(`trace-${index + 1}.json`);
 			runs.push(await measure(page, path, () => box.press('Enter')));
+			await expect(page.locator('.plaque')).toHaveCount(complete.length > 0 ? 1 : 0);
 			await pageIdle(page);
 		}
 		expect(runs.map((run) => run.mapDrew)).toStrictEqual([true, true, true, true, true]);

@@ -14,4 +14,4 @@ export type StreetFile = {
 	streets: Street[];
 };
 
-export type Focus = { streets: number[]; beaches: number[] };
+export type Focus = { streets: number[]; beaches: number[]; stamps?: [number, number][] };

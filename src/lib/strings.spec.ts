@@ -51,3 +51,12 @@ test('two beaches named at once read as one and one more', () => {
 	expect(he.found_beach(1, 2, 13)).toBe(' ועוד 1 · חופים 2/13');
 	expect(en.found_beach(1, 2, 13)).toBe(' and 1 more · beaches 2 of 13');
 });
+
+test('a neighbourhood reads its streets, and many completed at once read as one number', () => {
+	expect(he.reached_streets(14, 22)).toBe('14 מתוך 22 רחובות');
+	expect(en.reached_streets(14, 22)).toBe('14 of 22 streets');
+	expect(he.all_streets(22)).toBe('כל 22 הרחובות נמצאו');
+	expect(en.all_streets(22)).toBe('All 22 streets named');
+	expect(he.neighbourhoods_complete(17)).toBe('17 שכונות הושלמו');
+	expect(en.neighbourhoods_complete(17)).toBe('17 neighbourhoods complete');
+});

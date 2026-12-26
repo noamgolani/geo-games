@@ -13,7 +13,8 @@
 		type PlaceFile,
 		type Sand,
 		sandsIn,
-		shores
+		shores,
+		type Stamp
 	} from './places';
 	import { t } from './language.svelte.ts';
 	import { bounds, limits, type Box } from './limits';
@@ -25,9 +26,11 @@
 	type Props = Codes & {
 		file: StreetFile;
 		focus: Focus;
+		stamps: Stamp[];
 		ended: boolean;
+		onidle: () => void;
 	};
-	let { file, named, beaches, focus, ended }: Props = $props();
+	let { file, named, beaches, focus, stamps, ended, onidle }: Props = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
@@ -185,6 +188,7 @@
 			created.on('move', shiftHatch);
 			created.on('render', () => (busy = true));
 			created.on('idle', () => (busy = false));
+			created.once('idle', onidle);
 		};
 		void load();
 		return () => {
@@ -208,7 +212,7 @@
 		pen += 1;
 		hideInk(target, []);
 		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
-		const { streets: codes, beaches: shore } = focus;
+		const { streets: codes, beaches: shore, stamps: stamped = [] } = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
 		if (streets.length === 0 && sand.length === 0) return;
@@ -217,7 +221,8 @@
 		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds([
 			...streets.flatMap((street) => street.lines),
-			...outlines(sand)
+			...outlines(sand),
+			stamped
 		]);
 		const camera = target.cameraForBounds([west, south, east, north], { padding: 48 });
 		const view = target.getBounds();
@@ -276,6 +281,21 @@
 				...beachLabels(sands, new Set(beaches), t() === en, ended)
 			]
 		});
+	});
+
+	let drawnStamps = '[]';
+
+	$effect(() => {
+		if (!map || !inked) return;
+		const wanted = JSON.stringify(stamps);
+		if (wanted === drawnStamps) return;
+		drawnStamps = wanted;
+		const [target, tokens, latest] = [map, inked, stamps];
+		const stamp = async () => {
+			const { drawStamps } = await import('./stamps');
+			if (wanted === drawnStamps) drawStamps(target, tokens, latest);
+		};
+		void stamp();
 	});
 </script>
 

@@ -37,7 +37,7 @@ A pull request that changes pictures costs one retake and one full run when done
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or a mean over 360 ms of script time;
 - the first reveal on a fresh page takes over 350 ms of script time, or a language switch over 100 ms.
 
-The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85).
+The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for five guesses that each complete a neighbourhood (NOA-86).
 
 The median script time of five reveals in a row, with a start-over between them, is reported beside these and has no limit (NOA-71).
 
@@ -59,6 +59,7 @@ The performance score, total blocking time and longest task are reported but nev
 - English names: edit `data/english_overrides.csv` (street code, Hebrew name, English name). Each line adds a name; one starting with `-` drops that municipal English name. Then run `uv run python clean.py`, and `places.py` after it.
 - Other Hebrew spellings: edit `data/hebrew_alternatives.csv` (street code, stored Hebrew name, other name, where it was checked). A guess must match the whole other name. Then run `uv run python clean.py`, and `places.py` after it.
 - Beaches: names, codes and extents come from the municipal beach layer (`data/raw/beaches.json`, saved by `download_places.py`). English names are in `data/beach_english.csv` (beach code, Hebrew name, English name), one line for each beach. Then run `uv run python places.py`.
+- Neighbourhoods: `uv run python download_neighbourhoods.py` fetches the municipal polygons. Names shown in the game are in `data/neighbourhood_names.csv` (code, municipal name, Hebrew name, English name, why the English is unsure). Then run `uv run python clean.py`, which writes `static/neighbourhoods.json`: the neighbourhoods, and for each street, in the order of `streets.json`, the codes it belongs to. A street that runs along a boundary counts for both sides; `BOUNDARY_METRES = 0` in `clean.py` turns that off.
 - Commit the rebuilt files in `static/` with the change.
 
 ## Deploy and the page

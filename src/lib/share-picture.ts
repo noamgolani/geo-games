@@ -14,6 +14,11 @@ const look = {
 	coast: 1.5,
 	hatch: { gap: 10, line: 1.5 },
 	score: { inset: 60, count: { size: 144, y: 1214 }, unit: { size: 38, y: 1278 } },
+	scoreAboveNeighbourhoods: {
+		count: { size: 144, y: 1200 },
+		unit: { size: 38, y: 1254 },
+		neighbourhoods: { size: 26, y: 1296 }
+	},
 	caption: {
 		inset: 468,
 		title: { size: 48, y: 1152 },
@@ -34,6 +39,7 @@ export type PlateText = {
 	dir: 'rtl' | 'ltr';
 	english: boolean;
 	beaches?: { named: number; total: number; codes: number[] };
+	neighbourhoods?: number;
 };
 
 type Point = [number, number];
@@ -149,15 +155,25 @@ const beachLine = ({ beaches, english, dir }: PlateText, tokens: PictureTokens) 
 };
 
 const caption = (plate: PlateText, tokens: PictureTokens) => {
-	const { score, caption: column } = look;
+	const { score, scoreAboveNeighbourhoods, caption: column } = look;
+	const { count, unit } = plate.neighbourhoods ? scoreAboveNeighbourhoods : score;
 	const [from, to] =
 		plate.dir === 'rtl'
 			? [score.inset, look.width - column.inset]
 			: [column.inset, look.width - score.inset];
 	return [
 		`<g direction="${plate.dir}" text-anchor="start" fill="${escape(tokens.ink)}" font-weight="500">`,
-		text(plate.count, score.inset, score.count, plate, tokens.display),
-		text(plate.unit, score.inset, score.unit, plate, tokens.display),
+		text(plate.count, score.inset, count, plate, tokens.display),
+		text(plate.unit, score.inset, unit, plate, tokens.display),
+		plate.neighbourhoods
+			? text(
+					(plate.english ? en : he).share_neighbourhoods(plate.neighbourhoods),
+					score.inset,
+					scoreAboveNeighbourhoods.neighbourhoods,
+					plate,
+					tokens.display
+				)
+			: '',
 		text(plate.title, column.inset, column.title, plate, tokens.display),
 		text(`${plate.km} · ${plate.percent}`, column.inset, column.row, plate, tokens.display),
 		'</g>',

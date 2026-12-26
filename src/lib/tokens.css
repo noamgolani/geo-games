@@ -120,4 +120,5 @@
 	--duration-settle: 400ms;
 	--duration-shake: 320ms;
 	--duration-dialog: 160ms;
+	--duration-moment: 6s;
 }

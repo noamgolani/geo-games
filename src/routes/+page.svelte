@@ -4,6 +4,7 @@
 	import { asset } from '$app/paths';
 	import {
 		type Beach,
+		type Focus,
 		guess,
 		hasLatin,
 		loadProgress,
@@ -13,12 +14,13 @@
 		progressKey,
 		reveal,
 		saveProgress,
-		score
+		score,
+		type Street,
+		type StreetFile
 	} from '#lib/engine.ts';
-	import { remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
+	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
+	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
-	import { en, he } from '#lib/strings.ts';
-	import type { Focus, Street, StreetFile } from '#lib/streets.ts';
 	import Text from '#lib/Text.svelte';
 	import { milliseconds } from '#lib/tokens.ts';
 	import { beaconTokens } from '#lib/visits.ts';
@@ -40,11 +42,29 @@
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let endedLine: HTMLElement | undefined = $state.raw();
 	let typing = $state(false);
+	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
+	let reachedList: HTMLDialogElement | undefined = $state.raw();
 
 	const namedStreets = $derived(progress.named);
 	const beaches = $derived(progress.beaches);
 	const unstarted = $derived(progress.named.length === 0 && !progress.ended);
 	const growing = $derived(progress.hard && progress.named.length > 0 && !progress.ended);
+
+	const reached = $derived(reachedBy(namedStreets));
+	const complete = $derived(reached.filter((set) => set.complete).length);
+	const nameOf = (set: Neighbourhood) => (t() === en ? set.en : set.he);
+	const stamps = $derived(
+		reached.map((set) => ({
+			name: nameOf(set),
+			label: set.label,
+			total: set.total,
+			complete: set.complete
+		}))
+	);
+	const rows = $derived([
+		{ name: t().reached_beaches, named: beaches.length, total: data.beaches.length },
+		...reached.map((set) => ({ name: nameOf(set), named: set.named, total: set.total }))
+	]);
 
 	const tally = $derived(file && score(file, progress));
 	let sharing:
@@ -60,6 +80,7 @@
 			`${parts.count} ${parts.unit}`,
 			parts.km,
 			parts.percent,
+			...(complete > 0 ? [t().share_neighbourhoods(complete)] : []),
 			...(beaches.length > 0 ? [t().share_beaches(beaches.length, data.beaches.length)] : [])
 		].join(' · ');
 
@@ -143,6 +164,7 @@
 	const apply = () => {
 		if (!file || !lookup || text.trim() === '') return;
 		const result = guess(lookup, progress, text);
+		moment = undefined;
 		box?.focus();
 		const isNew = result.added.length > 0 || result.beaches.added.length > 0;
 		apart = result.apart.length > 0;
@@ -157,6 +179,7 @@
 			return;
 		}
 		text = '';
+		moment = newsOf(progress.named, result.added);
 		progress = result.progress;
 		if (isNew) save();
 		found = file.streets.filter((street) => result.matched.includes(street.code));
@@ -165,12 +188,18 @@
 		if (progress.ended) said = 'over';
 		else if (result.added.length > 0) said = 'found';
 		else said = isNew ? 'beach' : 'again';
-		if (!progress.ended) focus = { streets: result.matched, beaches: result.beaches.matched };
+		if (!progress.ended)
+			focus = {
+				streets: result.matched,
+				beaches: result.beaches.matched,
+				stamps: moment?.complete.map((set) => set.label)
+			};
 	};
 
 	const revealAll = async () => {
 		revealQuestion?.close();
 		progress = reveal(progress);
+		moment = undefined;
 		save();
 		await tick();
 		endedLine?.focus();
@@ -180,12 +209,14 @@
 		startOverQuestion?.close();
 		progress = newProgress(progress.hard);
 		said = '';
+		moment = undefined;
 		save();
 	};
 
 	const switchMode = () => {
 		[progress, otherMode] = [otherMode, progress];
 		said = '';
+		moment = undefined;
 		focus = { streets: [], beaches: [] };
 		remember('mode', progress.hard ? 'hard' : 'normal');
 		prepareHardMode();
@@ -210,7 +241,7 @@
 		if (!file || !tally || sharing || busy) return;
 		busy = true;
 		try {
-			const { picture } = await import('#lib/share.ts');
+			const [{ picture }] = await Promise.all([import('#lib/share.ts'), loadSets(file)]);
 			const { km, percent, named } = tally;
 			const message = t().share_text(
 				km,
@@ -225,6 +256,7 @@
 				title: t().title,
 				...t().share_picture(km, percent, named, progress.hard),
 				beaches: { named: beaches.length, total: data.beaches.length, codes: beaches },
+				neighbourhoods: complete,
 				address: location.host,
 				dir: rtl ? ('rtl' as const) : ('ltr' as const),
 				english: !rtl
@@ -339,15 +371,61 @@
 			{/if}
 		</output>
 		{#if tally}
-			<div class="score" aria-hidden="true">
+			<div class="score">
 				{#each t().score_cells(tally.km, tally.percent, tally.named, tally.total) as [figure, unit] (unit)}
-					<p><span class="figure">{figure}</span><span class="unit">{unit}</span></p>
+					<p aria-hidden="true">
+						<span class="figure">{figure}</span><span class="unit">{unit}</span>
+					</p>
 				{/each}
+				{#if reached.length > 0 || beaches.length > 0}
+					<button
+						type="button"
+						class="reached"
+						aria-label={t().reached}
+						aria-haspopup="dialog"
+						onclick={() => reachedList?.showModal()}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h6" />
+						</svg>
+					</button>
+				{/if}
 			</div>
 		{/if}
+		<div class="moment" aria-live="polite">
+			{#key moment}
+				{#if moment?.complete[0]}
+					<div class="plaque">
+						{#if moment.complete.length === 1}
+							<p class="plaque-name">{nameOf(moment.complete[0])}</p>
+							<p>{t().all_streets(moment.complete[0].total)}</p>
+						{:else}
+							<p class="plaque-name">{t().neighbourhoods_complete(moment.complete.length)}</p>
+							<p>
+								{#each moment.complete.slice(0, 3) as set, index (set.code)}
+									{index > 0 ? ' · ' : ''}<bdi>{nameOf(set)}</bdi>
+								{/each}
+								{t().more_beaches(moment.complete.length - 3)}
+							</p>
+						{/if}
+					</div>
+				{/if}
+				{#each moment?.half ?? [] as set (set.code)}
+					<p class="hidden"><bdi>{nameOf(set)}</bdi> {t().reached_streets(set.named, set.total)}</p>
+				{/each}
+			{/key}
+		</div>
 	</header>
 	{#if file}
-		<StreetMap {file} named={namedStreets} {beaches} {focus} ended={progress.ended} />
+		<StreetMap
+			{file}
+			named={namedStreets}
+			{beaches}
+			{focus}
+			{stamps}
+			ended={progress.ended}
+			onidle={() => whenIdle(() => file && loadSets(file))}
+		/>
 	{/if}
 	<footer class:typing>
 		<aside class="note">
@@ -409,6 +487,24 @@
 	</button>
 </dialog>
 
+<dialog class="sets" bind:this={reachedList} aria-labelledby="reached-title">
+	<div class="sets-top">
+		<h2 id="reached-title">{t().reached}</h2>
+		<button type="button" class="link" onclick={() => reachedList?.close()}>
+			{t().close}
+		</button>
+	</div>
+	<p>{t().reached_rule}</p>
+	<ul>
+		{#each rows as { name, named, total } (name)}
+			<li class:partial={named < total} style:--share="{(named / total) * 100}%">
+				<bdi>{name}</bdi>
+				<span class="count">{t().reached_count(named, total)}</span>
+			</li>
+		{/each}
+	</ul>
+</dialog>
+
 <dialog bind:this={dialog} onclose={closed} aria-label={t().share}>
 	{#if sharing}
 		<img
@@ -459,6 +555,7 @@
 	}
 
 	header {
+		position: relative;
 		padding-block-start: calc(var(--space-2) + env(safe-area-inset-top));
 		border-block-end: var(--border-control);
 	}
@@ -603,6 +700,68 @@
 
 	.score p + p {
 		border-inline-start: var(--border-rule);
+	}
+
+	.score p:nth-of-type(3) {
+		grid-area: 1 / 3;
+	}
+
+	.reached {
+		grid-area: 1 / 3;
+		display: flex;
+		justify-content: flex-end;
+		padding: var(--space-3) var(--space-4);
+		background: none;
+		border: 0;
+		border-radius: 0;
+	}
+
+	.reached:focus-visible {
+		outline-offset: -3px;
+	}
+
+	.reached svg {
+		inline-size: 20px;
+		block-size: 20px;
+		fill: none;
+		stroke: var(--ink);
+		stroke-width: 1.6;
+		stroke-linecap: round;
+	}
+
+	:global(:root:lang(he)) .reached svg {
+		transform: scaleX(-1);
+	}
+
+	.moment {
+		position: absolute;
+		z-index: 1;
+		inset-block-start: calc(100% + var(--space-3));
+		inset-inline: var(--space-4);
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
+	}
+
+	.plaque {
+		padding: var(--space-3) var(--space-5);
+		background: var(--paper);
+		border: 2px solid var(--ink);
+		outline: var(--border-rule);
+		outline-offset: -6px;
+		text-align: center;
+		animation: moment var(--duration-moment) var(--ease) both;
+	}
+
+	.plaque p {
+		margin: 0;
+		color: var(--ink-muted);
+		font: var(--type-status);
+	}
+
+	.plaque .plaque-name {
+		color: var(--ink);
+		font: var(--type-ended);
 	}
 
 	.figure {
@@ -754,6 +913,80 @@
 		font: var(--type-dialog-title);
 	}
 
+	.sets {
+		padding-block-start: 0;
+	}
+
+	.sets p {
+		margin-block-end: var(--space-3);
+		color: var(--ink-muted);
+	}
+
+	.sets-top {
+		position: sticky;
+		z-index: 1;
+		inset-block-start: 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding-block: var(--space-3) var(--space-1);
+		background: var(--sheet);
+	}
+
+	.sets-top h2 {
+		margin: 0;
+	}
+
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		position: relative;
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-4);
+		padding-block: var(--space-3) var(--space-2);
+		border-block-end: 1px solid var(--street-unnamed);
+		font: var(--type-title);
+	}
+
+	li::after {
+		content: '';
+		position: absolute;
+		inset-block-end: -2px;
+		inset-inline-start: 0;
+		inline-size: var(--share);
+		block-size: 3px;
+		background: var(--ink);
+	}
+
+	.partial {
+		color: var(--ink-muted);
+	}
+
+	.count {
+		flex: none;
+		font: var(--type-status);
+	}
+
+	@keyframes moment {
+		from,
+		to {
+			visibility: hidden;
+			opacity: 0;
+		}
+
+		5%,
+		95% {
+			visibility: visible;
+			opacity: 1;
+		}
+	}
+
 	@keyframes appear {
 		from {
 			opacity: 0;
@@ -762,13 +995,18 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		dialog[open],
-		dialog[open]::backdrop {
+		dialog[open]::backdrop,
+		.plaque {
 			animation: none;
 		}
 	}
 
 	@media (hover: hover) {
-		button:not(.confirm, .link, :disabled):hover {
+		.reached:hover {
+			box-shadow: inset 0 -3px var(--ink);
+		}
+
+		button:not(.confirm, .link, .reached, :disabled):hover {
 			background: var(--paper);
 		}
 
@@ -795,6 +1033,15 @@
 			position: static;
 			grid-row: 2;
 			border-block: 0 var(--border-control);
+		}
+
+		header {
+			position: static;
+		}
+
+		.moment {
+			inset-block-start: var(--space-4);
+			inset-inline: calc(var(--panel) + var(--space-4)) var(--space-4);
 		}
 
 		.note {
