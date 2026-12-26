@@ -55,6 +55,8 @@ export const he = {
 	other_language: 'English',
 	how_to_play:
 		'הקלידו שם של רחוב או חוף בתל אביב-יפו, בעברית או באנגלית. כל מה שתמצאו יידלק על המפה. אין שעון ואין עונש על טעות.',
+	misses_note:
+		'ניחושים שלא זיהינו נשלחים אלינו כדי שנשלים שמות חסרים. אנחנו שומרים רק את הטקסט, השפה והמצב, למשך 8 ימים. נא לא להקליד פרטים אישיים.',
 	how_to_play_dismiss: 'הבנתי',
 	data_credit: 'נתונים: עיריית תל אביב-יפו',
 	reveal: 'הצגת כל הרחובות',
@@ -129,6 +131,8 @@ export const en: typeof he = {
 	other_language: 'עברית',
 	how_to_play:
 		'Type any street or beach in Tel Aviv-Yafo, in Hebrew or English. Everything you name lights up on the map. No clock, no penalty for a wrong guess.',
+	misses_note:
+		"Guesses we don't recognise are sent to us, to help us add missing names. We keep only the text, the language and the mode, for 8 days. Please don't type personal details.",
 	how_to_play_dismiss: 'Got it',
 	data_credit: 'Data: Tel Aviv-Yafo Municipality',
 	reveal: 'Show all streets',

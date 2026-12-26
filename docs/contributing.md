@@ -114,3 +114,14 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 - A new external host the page loads from must be added to `csp` in `vite.config.ts`. The frame policy is in `static/_headers`.
 - The live site's addresses are `geo-games.pages.dev` and, once the domain is added, `rehov.app`. The game shares the address it is served from, so each address and each preview shares itself.
 - Cloudflare Web Analytics counts views on those two addresses only, each once `beaconTokens` in `src/lib/visits.ts` holds its own site token (one token does not work on two domains). It sets no cookies and stores nothing in the browser.
+
+## Failed guesses
+
+Built but switched off (NOA-90): `countingMisses` in `src/lib/visits.ts` is `false`, so nothing is sent and the note does not mention it. Turn it on only after the owner's steps on NOA-90 and the owner's yes.
+
+- `src/lib/miss-text.ts` decides which texts may leave the device. The browser and the server both use it.
+- `server/functions/api/misses.ts` is a Cloudflare Pages Function that adds daily counts to a D1 database. It imports nothing from npm, because it is bundled beside the deploy token. Today's Deploy job does not publish it; a `functions/` folder at the repository root would be published, so keep it in `server/`.
+- `server/create-tables.sql` creates the tables. `server/top-misses.sql` lists the last week's texts seen at least 5 times; the owner runs it in the D1 console.
+- Never add a Wrangler configuration file: it could connect a pull request's preview to the live database. The Deploy job and a unit test refuse one.
+- The note promises 8 days, but old rows are deleted only when a new miss is counted. When counting is switched off or stops, the owner empties the table: Cloudflare > D1 > `geo-games-misses` > Console, run `DELETE FROM misses;`.
+- Anyone can forge these counts. A person checks every spelling before it goes into the data files, and no script may read this table and write to them.

@@ -26,7 +26,7 @@
 	import StreetMap from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
 	import { milliseconds } from '#lib/tokens.ts';
-	import { beaconTokens } from '#lib/visits.ts';
+	import { beaconTokens, countingMisses, startCounting } from '#lib/visits.ts';
 
 	let { data }: { data: { beaches: Beach[] } } = $props();
 
@@ -41,6 +41,8 @@
 	let focus: Focus = $state.raw({ streets: [], beaches: [] });
 	let box: HTMLInputElement | undefined = $state();
 	let lookup: Matcher | undefined;
+	let countMiss: ((typed: string, language: string, mode: string) => void) | undefined =
+		$state.raw();
 	let revealQuestion: HTMLDialogElement | undefined = $state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let endedLine: HTMLElement | undefined = $state.raw();
@@ -126,6 +128,7 @@
 			beacon.dataset.cfBeacon = JSON.stringify({ token });
 			document.body.append(beacon);
 		}
+		if (countingMisses) countMiss = startCounting(readSaved('note-misses') === 'dismissed');
 		const response = await fetch(asset('streets.json'));
 		const loaded = unpack(await response.json());
 		const saved = (hard: boolean) =>
@@ -174,6 +177,12 @@
 		}
 		if (said === 'missed') {
 			shake();
+			if (countMiss) {
+				const typed = text;
+				whenIdle(() =>
+					countMiss?.(typed, document.documentElement.lang, progress.hard ? 'hard' : 'normal')
+				);
+			}
 			return;
 		}
 		text = '';
@@ -220,6 +229,7 @@
 	const dismiss = () => {
 		document.documentElement.dataset.note = 'dismissed';
 		remember('note', 'dismissed');
+		if (countMiss) remember('note-misses', 'dismissed');
 		box?.focus();
 	};
 
@@ -425,6 +435,9 @@
 	<footer class:typing>
 		<aside class="note">
 			<p><Text of={(s) => s.how_to_play} /></p>
+			{#if countMiss}
+				<p><Text of={(s) => s.misses_note} /></p>
+			{/if}
 			<button type="button" class="link" onclick={dismiss}>
 				<Text of={(s) => s.how_to_play_dismiss} />
 			</button>
@@ -790,6 +803,10 @@
 
 	.note p {
 		margin: 0;
+	}
+
+	.note p + p {
+		margin-block-start: var(--space-2);
 	}
 
 	.note .link {

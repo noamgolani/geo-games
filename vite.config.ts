@@ -30,7 +30,7 @@ export default defineConfig({
 	test: {
 		expect: { requireAssertions: true },
 		environment: 'node',
-		include: ['src/**/*.spec.ts', 'tools/**/*.spec.ts'],
+		include: ['src/**/*.spec.ts', 'server/**/*.spec.ts', 'tools/**/*.spec.ts'],
 		coverage: {
 			include: ['src/**/*.{ts,svelte}'],
 			reporter: ['text'],
