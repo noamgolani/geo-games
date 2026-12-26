@@ -182,6 +182,22 @@ test('the first wrong guess with a 4x slower processor', async ({ browser }, tes
 	await verdict('First wrong guess, 4x slower processor', interaction(360, measured));
 });
 
+test('the first guess without its article, with a 4x slower processor', async ({
+	browser
+}, testInfo) => {
+	const page = await fresh(browser, testInfo);
+	await open(page);
+	const box = page.getByLabel('שם רחוב');
+	await box.fill('ירקון');
+	const measured = await measure(page, testInfo.outputPath('trace.json'), () => box.press('Enter'));
+	expect(measured.mapDrew).toBe(true);
+	await verdict('First guess without its article, 4x slower processor', [
+		shown('Script time (ms)', measured.scriptMs),
+		shown('Longest task (ms)', measured.longestTaskMs),
+		shown('Until the map is idle again (ms)', measured.endMs)
+	]);
+});
+
 test('2 guesses with 2,000 streets named and a 4x slower processor', async ({
 	browser,
 	request,

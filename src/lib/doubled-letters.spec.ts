@@ -7,7 +7,7 @@ import { unpack } from './streets';
 
 const city = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 const beaches = beachesIn(JSON.parse(readFileSync('static/places.json', 'utf8')));
-const lookup = matcher(city, beaches);
+const lookup = { ...matcher(city, beaches), articles: () => new Map<string, Set<string>>() };
 const nothing = matcher({ ...city, streets: [] });
 const without = { ...lookup, single: () => nothing };
 const onlyWithout = {
