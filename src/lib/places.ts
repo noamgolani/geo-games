@@ -1,6 +1,7 @@
 import { drawings } from './marks';
 
 export { addMarkImages } from './marks';
+export type { Stamp } from './stamps';
 export { beachLabels, outlines, type Sand, sandsIn } from './sand';
 
 export type Landmark = {

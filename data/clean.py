@@ -18,11 +18,13 @@ from shapely import (
     buffer,
     get_parts,
     line_merge,
+    maximum_inscribed_circle,
     minimum_bounding_circle,
     minimum_bounding_radius,
     polygonize,
     prepare,
     shortest_line,
+    transform,
     union_all,
 )
 
@@ -31,6 +33,13 @@ OUT = Path(__file__).parent.parent / "static" / "streets.json"
 OVERRIDES = Path(__file__).parent / "english_overrides.csv"
 ALTERNATIVES = Path(__file__).parent / "hebrew_alternatives.csv"
 CITY = Path(__file__).parent / "raw" / "city_boundary.json"
+NEIGHBOURHOODS_OUT = Path(__file__).parent.parent / "static" / "neighbourhoods.json"
+NEIGHBOURHOODS = Path(__file__).parent / "raw" / "neighbourhoods.json"
+NEIGHBOURHOOD_NAMES = Path(__file__).parent / "neighbourhood_names.csv"
+MEMBER_METRES = 100
+MEMBER_SHARE = 0.25
+BOUNDARY_METRES = 15
+LABEL_DECIMALS = 4
 TOLERANCE_METRES = 2
 PAIR_METRES = 20
 PAIR_DEGREES = 10
@@ -639,6 +648,48 @@ def add_hebrew(streets: list[dict], alternatives: dict[int, list[str]]) -> None:
             print(f"Hebrew alternative for a street code that does not exist: {code}")
 
 
+def metres_in(lines: MultiLineString, area: Polygon) -> float:
+    inside = lines.intersection(area).length
+    if lines.distance(area) >= BOUNDARY_METRES:
+        return inside
+    band = lines.intersection(area.buffer(BOUNDARY_METRES)).difference(area)
+    parts = [part for part in get_parts(band) if part.length]
+    beside = [part.length for part in get_parts(line_merge(union_all(parts)))]
+    return inside + sum(length for length in beside if length >= 2 * BOUNDARY_METRES)
+
+
+def members(lines: MultiLineString, metres: float, areas: dict[int, Polygon]) -> list[int]:
+    shares = {code: metres_in(lines, area) / lines.length for code, area in areas.items()}
+    found = [
+        code
+        for code, share in shares.items()
+        if share >= MEMBER_SHARE or share * metres >= MEMBER_METRES
+    ]
+    return found or [min(areas, key=lambda code: (-shares[code], areas[code].distance(lines)))]
+
+
+def neighbourhoods(streets: list[dict], raw: dict, names: list[dict]) -> dict:
+    source = {feature["attributes"]["ms_shchuna"]: feature for feature in raw["features"]}
+    municipal = {code: feature["attributes"]["shem_shchuna"] for code, feature in source.items()}
+    if municipal != {int(row["code"]): row["source"] for row in names}:
+        message = "neighbourhood_names.csv does not match the downloaded neighbourhoods"
+        raise ValueError(message)
+    areas = {
+        code: union_all([Polygon(ring) for ring in feature["geometry"]["rings"]])
+        for code, feature in source.items()
+    }
+    found = []
+    for row in names:
+        lon, lat = TO_WGS84.transform(*maximum_inscribed_circle(areas[int(row["code"])]).coords[0])
+        label = [round(lon, LABEL_DECIMALS), round(lat, LABEL_DECIMALS)]
+        found.append({"code": int(row["code"]), "he": row["he"], "en": row["en"], "label": label})
+    belongs = []
+    for street in streets:
+        lines = transform(MultiLineString(street["lines"]), TO_GRID.transform, interleaved=False)
+        belongs.append(members(lines, street["km"] * 1000, areas))
+    return {"neighbourhoods": found, "streets": belongs}
+
+
 def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict, city: Polygon) -> dict:
     raw = inside_city(raw, city)
     kept = {code: codes[0] for codes in scoring["one_road"].values() for code in codes}
@@ -713,6 +764,13 @@ if __name__ == "__main__":
         union_all([Polygon(ring) for ring in rings]),
     )
     add_hebrew(street_file["streets"], read_overrides(ALTERNATIVES, "alt"))
-    OUT.write_text(
-        json.dumps(street_file, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
-    )
+    with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
+        neighbourhood_file = neighbourhoods(
+            street_file["streets"],
+            json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8")),
+            list(csv.DictReader(file)),
+        )
+    for path, value in ((OUT, street_file), (NEIGHBOURHOODS_OUT, neighbourhood_file)):
+        path.write_text(
+            json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+        )

@@ -14,6 +14,7 @@ import {
 } from './names';
 
 export type { Beach } from './beaches';
+export type { Focus, Street, StreetFile } from './streets';
 export { hasLatin } from './english';
 export { addName, namedBy } from './names';
 import type { Street, StreetFile } from './streets';

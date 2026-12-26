@@ -31,6 +31,17 @@ export const beachLabels = (page: Page) =>
 			.map(({ properties }) => String(properties.beach));
 	});
 
+export const stampsOn = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		const layers = ['stamps-half', 'stamps-complete'].filter((id) => map.getLayer(id));
+		if (layers.length === 0) return [];
+		return map.queryRenderedFeatures({ layers }).map(({ properties }) => ({
+			name: String(properties.name),
+			complete: properties.complete === true
+		}));
+	});
+
 export const lookAt = (page: Page, box: [number, number, number, number]) =>
 	page.locator('.map').evaluate((element, bounds) => {
 		const { map } = element as HTMLElement & { map: Map };
@@ -45,6 +56,15 @@ export const settled = async (page: Page) => {
 	}).toPass();
 	return camera(page);
 };
+
+export const redrawn = (page: Page) =>
+	page.locator('.map').evaluate(async (element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		map.triggerRepaint();
+		await map.once('idle');
+		map.triggerRepaint();
+		await map.once('idle');
+	});
 
 const mapBox = async (page: Page) => {
 	const box = await page.locator('.map').boundingBox();

@@ -1,5 +1,7 @@
 import { en, he } from './strings.ts';
 
+export { en, he } from './strings.ts';
+
 const tables = { he, en };
 
 let shown: 'both' | keyof typeof tables = $state('both');

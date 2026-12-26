@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 import math
@@ -12,15 +13,21 @@ from clean import (
     ALTERNATIVES,
     ARC_THIN_METRES,
     CHAIKIN_METRES,
+    NEIGHBOURHOOD_NAMES,
+    NEIGHBOURHOODS,
+    NEIGHBOURHOODS_OUT,
     OUT,
     OVERRIDES,
     RAW,
     SCORING,
     THIN_METRES,
+    TO_GRID,
     TO_WGS84,
     add_hebrew,
     clean,
     fit_circle,
+    members,
+    neighbourhoods,
     read_overrides,
     simplified,
     unnameable,
@@ -845,3 +852,90 @@ def test_the_city_streets_that_meet_share_a_point_and_all_but_four_scored_ones_c
         queue += touching[code] - reached
         reached |= touching[code]
     assert set(touching) - reached == {2054, 2169, 2405, 3863}
+
+
+@pytest.mark.parametrize(
+    ("inside", "length", "belongs"),
+    [(99, 1000, False), (100, 1000, True), (24, 100, False), (25, 100, True)],
+)
+def test_a_street_belongs_to_a_neighbourhood_from_100_m_or_a_quarter_of_its_length(
+    inside: int, length: int, *, belongs: bool
+) -> None:
+    areas = {1: box(0, -50, inside, 50), 2: box(inside, -50, length, 50)}
+    street = MultiLineString([[(0, 0), (length, 0)]])
+    assert members(street, length, areas) == ([1, 2] if belongs else [2])
+
+
+def test_both_carriageways_of_a_street_count_as_one_length() -> None:
+    areas = {1: box(0, -50, 60, 50), 2: box(60, -50, 1000, 50)}
+    street = MultiLineString([[(0, 0), (1000, 0)], [(0, 10), (1000, 10)]])
+    assert members(street, 1000, areas) == [2]
+
+
+def test_a_street_under_the_rule_everywhere_goes_where_most_of_it_lies_or_else_the_nearest() -> (
+    None
+):
+    areas = {code: box(code * 20, 0, code * 20 + 20, 50) for code in range(5)}
+    assert members(MultiLineString([[(1, 25), (22, 25)], [(25, 99), (199, 99)]]), 95, areas) == [0]
+    assert members(MultiLineString([[(120, 0), (120, 50)]]), 50, areas) == [4]
+
+
+@pytest.mark.parametrize(
+    ("line", "belongs"),
+    [
+        ([(-10, 0), (-10, 200)], [1, 2]),
+        ([(-20, 0), (-20, 200)], [2]),
+        ([(0, 100), (-50, 100)], [2]),
+        ([(5, 100), (-45, 100)], [2]),
+        ([(-10, 0), (-10, 60), (-400, 60)], [2]),
+    ],
+    ids=["along", "too far", "touching", "crossing at one end", "along for a short stretch"],
+)
+def test_a_street_along_a_boundary_belongs_to_both_sides_but_one_that_meets_it_does_not(
+    line: list[tuple[float, float]], belongs: list[int]
+) -> None:
+    areas = {1: box(0, 0, 500, 500), 2: box(-500, 0, 0, 500)}
+    street = LineString(line)
+    assert members(MultiLineString([street]), street.length, areas) == belongs
+
+
+def test_hacarmel_and_ben_gurion_count_for_the_neighbourhoods_on_both_sides() -> None:
+    city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
+    names = {found["code"]: found["he"] for found in city_file["neighbourhoods"]}
+    streets = json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+    belongs = {
+        street["code"]: {names[code] for code in codes}
+        for street, codes in zip(streets, city_file["streets"], strict=True)
+    }
+    assert belongs[9] == {"לב תל-אביב", "נוה צדק", "כרם התימנים"}
+    assert belongs[204] == {"הצפון הישן - החלק הצפוני", "הצפון הישן - החלק הדרומי"}
+
+
+def test_a_neighbourhood_missing_from_the_names_file_stops_the_build() -> None:
+    raw = {"features": [{"attributes": {"ms_shchuna": 1, "shem_shchuna": "אפקה"}}]}
+    with pytest.raises(ValueError, match="does not match"):
+        neighbourhoods([], raw, [])
+
+
+def test_the_city_file_puts_every_street_in_a_neighbourhood_and_names_and_places_each_one() -> None:
+    city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
+    streets = json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+    raw = json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8"))
+    with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
+        assert city_file == neighbourhoods(streets, raw, list(csv.DictReader(file)))
+    assert len(city_file["streets"]) == len(streets)
+    assert all(city_file["streets"])
+    codes = [found["code"] for found in city_file["neighbourhoods"]]
+    assert set(codes) == {code for street in city_file["streets"] for code in street}
+    areas = {
+        feature["attributes"]["ms_shchuna"]: Polygon(feature["geometry"]["rings"][0])
+        for feature in raw["features"]
+    }
+    rings = json.loads(CITY_FILE.read_text(encoding="utf-8"))["features"][0]["geometry"]["rings"]
+    city = union_all([Polygon(ring) for ring in rings])
+    for found in city_file["neighbourhoods"]:
+        assert re.search("[א-ת]", found["he"])
+        assert re.fullmatch("[A-Z][A-Za-z', ()-]+", found["en"])
+        label = Point(TO_GRID.transform(*found["label"]))
+        assert city.contains(label)
+        assert areas[found["code"]].buffer(-50).contains(label)

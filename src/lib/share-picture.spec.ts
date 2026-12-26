@@ -231,6 +231,18 @@ test('a plate with no named beach is the plate as it was', () => {
 	expect(plain).not.toContain('#e0b866');
 });
 
+test('a plate says how many neighbourhoods are whole, and without any is the plate as it was', () => {
+	const plain = sharePicture(file, [101], hebrew, tokens, waters, '');
+	expect(sharePicture(file, [101], { ...hebrew, neighbourhoods: 0 }, tokens, waters, '')).toBe(
+		plain
+	);
+	const one = sharePicture(file, [101], { ...hebrew, neighbourhoods: 1 }, tokens, waters, '');
+	expect(one).toContain('>שכונה שלמה אחת</text>');
+	expect(one).toContain('y="1296" font-size="26"');
+	const many = sharePicture(file, [101], { ...english, neighbourhoods: 17 }, tokens, waters, '');
+	expect(many).toContain('>17 whole neighbourhoods</text>');
+});
+
 const draw = () => sharePicture(file, [102, 104], english, tokens, waters, '');
 
 test('the same input draws the same picture', () => {

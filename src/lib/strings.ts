@@ -45,6 +45,13 @@ export const he = {
 	hard_placeholder: 'הקלידו רחוב נוגע או חוף',
 	apart: 'השם נכון, אבל הרחוב עוד לא נוגע ברחובות שלכם',
 	map_label: 'מפת תל אביב-יפו',
+	reached: 'שכונות וחופים',
+	reached_rule: 'שכונה נכנסת לרשימה כשמצאתם חצי מהרחובות שלה.',
+	reached_beaches: 'חופים',
+	reached_count: (named: number, total: number) => `${named} מתוך ${total}`,
+	reached_streets: (named: number, total: number) => `${named} מתוך ${total} רחובות`,
+	all_streets: (total: number) => `כל ${total} הרחובות נמצאו`,
+	neighbourhoods_complete: (count: number) => `${count} שכונות הושלמו`,
 	other_language: 'English',
 	how_to_play:
 		'הקלידו שם של רחוב או חוף בתל אביב-יפו, בעברית או באנגלית. כל מה שתמצאו יידלק על המפה. אין שעון ואין עונש על טעות.',
@@ -72,6 +79,8 @@ export const he = {
 	) =>
 		`מצאתי ${heStreets(named)}${beaches > 0 ? ` ו${heBeaches(beaches)}` : ''} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
 	share_beaches: (named: number, total: number) => `${named} מתוך ${total} חופים`,
+	share_neighbourhoods: (count: number) =>
+		count === 1 ? 'שכונה שלמה אחת' : `${count} שכונות שלמות`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: heCount.format(named),
 		unit: `${named === 1 ? 'רחוב' : 'רחובות'}${hard ? ' במצב קשה' : ''}`,
@@ -110,6 +119,13 @@ export const en: typeof he = {
 	hard_placeholder: 'Type a touching street or a beach',
 	apart: 'Right name, but it does not touch your streets yet',
 	map_label: 'Map of Tel Aviv-Yafo',
+	reached: 'Neighbourhoods and beaches',
+	reached_rule: 'A neighbourhood joins the list once you have named half its streets.',
+	reached_beaches: 'Beaches',
+	reached_count: (named: number, total: number) => `${named} of ${total}`,
+	reached_streets: (named: number, total: number) => `${named} of ${total} streets`,
+	all_streets: (total: number) => `All ${total} streets named`,
+	neighbourhoods_complete: (count: number) => `${count} neighbourhoods complete`,
 	other_language: 'עברית',
 	how_to_play:
 		'Type any street or beach in Tel Aviv-Yafo, in Hebrew or English. Everything you name lights up on the map. No clock, no penalty for a wrong guess.',
@@ -138,6 +154,8 @@ export const en: typeof he = {
 	) =>
 		`I named ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'} ${beaches > 0 ? `and ${enCount.format(beaches)} ${beaches === 1 ? 'beach' : 'beaches'} ` : ''}in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
 	share_beaches: (named: number, total: number) => `${named} of ${total} beaches`,
+	share_neighbourhoods: (count: number) =>
+		`${count} whole ${count === 1 ? 'neighbourhood' : 'neighbourhoods'}`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: enCount.format(named),
 		unit: `${named === 1 ? 'street' : 'streets'}${hard ? ' in hard mode' : ''}`,

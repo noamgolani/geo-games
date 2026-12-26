@@ -1,5 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
-import { beachLabels, camera, expectInside, lookAt, settled as settledCamera } from './map';
+import {
+	beachLabels,
+	camera,
+	expectInside,
+	lookAt,
+	redrawn,
+	settled as settledCamera
+} from './map';
 import { guessStreet, mapMatches, matchesPicture, reveal, settled } from './play';
 
 const nothing = '0 ק״מ, 0% מהעיר, 0 מתוך 2,445 רחובות';
@@ -125,6 +132,7 @@ test.describe('the look of the beaches', () => {
 		await lookAt(page, beside);
 		await settledCamera(page);
 		await expect.poll(() => beachLabels(page)).toContain('גורדון');
+		await redrawn(page);
 		await mapMatches(page, 'beach-named.png', 'device');
 		await reveal(page);
 		await lookAt(page, beside);
