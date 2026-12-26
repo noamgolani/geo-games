@@ -152,7 +152,7 @@ def parks(raw: dict, sea: Polygon, water: Polygon, city: Polygon) -> MultiPolygo
 
 def largest_sand(shape: Polygon) -> Polygon:
     opened = shape.buffer(-SPIT_METRES / 2, join_style="mitre")
-    opened = opened.buffer(SPIT_METRES / 2, join_style="mitre").intersection(shape)
+    opened = opened.buffer(SPIT_METRES / 2 + SEAM_METRES, join_style="mitre").intersection(shape)
     return max(get_parts(opened), key=lambda part: part.area)
 
 
@@ -171,7 +171,7 @@ def to_shore(zone: Polygon) -> Polygon:
         MultiPoint([*side, *(side + TO_SHORE_METRES)]).convex_hull
         for side in np.stack([xy[:-1], xy[1:]], axis=1)
     ]
-    return union_all([zone, *sides])
+    return Polygon(union_all([zone, *sides]).exterior)
 
 
 def beaches(
