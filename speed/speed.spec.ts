@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { chromium, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { Result } from 'lighthouse';
-import type { NeighbourhoodFile } from '../src/lib/sets.ts';
-import { unpack } from '../src/lib/streets.ts';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
-import { measure, type Measured, startTiming, traced } from './measure.ts';
+import { measure, type Measured, startTiming } from './measure.ts';
+import { pageIdle, traced } from './page.ts';
+import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
 const port = 9222;
@@ -61,14 +61,6 @@ const mapIdle = () =>
 		check();
 	});
 
-const pageIdle = (page: Page) =>
-	page.evaluate(
-		() =>
-			new Promise((done) => {
-				requestIdleCallback(done);
-			})
-	);
-
 const open = async (page: Page) => {
 	await page.goto('/');
 	await page.evaluate(mapIdle);
@@ -119,23 +111,24 @@ const interaction = (scriptLimitMs: number, measured: Measured) => [
 	)
 ];
 
-const readJson = async (path: string) => JSON.parse(await readFile(path, 'utf8'));
-
-const allBut = async (codes: number[], names: string[]) => {
-	const { streets } = unpack(await readJson('static/streets.json'));
-	const places: NeighbourhoodFile = await readJson('static/neighbourhoods.json');
-	return streets
-		.filter(
-			(street, index) =>
-				!names.includes(street.he) && places.streets[index]?.some((code) => codes.includes(code))
-		)
-		.map((street) => street.code);
+const guessInTurn = async (page: Page, testInfo: TestInfo, names: string[], plaques: number) => {
+	const box = page.getByLabel('שם רחוב');
+	const runs: Measured[] = [];
+	for (const [index, name] of names.entries()) {
+		await box.fill(name);
+		const path = testInfo.outputPath(`trace-${index + 1}.json`);
+		runs.push(await measure(page, path, () => box.press('Enter')));
+		await expect(page.locator('.plaque')).toHaveCount(plaques);
+		await pageIdle(page);
+	}
+	expect(runs.map((run) => run.mapDrew)).toStrictEqual(names.map(() => true));
+	return runs;
 };
 
 for (const { guesses, names, enforced, complete } of [
 	{
 		guesses: '5 guesses in a row',
-		names: ['דיזנגוף', 'אלנבי', 'רוטשילד', 'הירקון', 'אבן גבירול'],
+		names: cityGuesses,
 		enforced: true,
 		complete: []
 	},
@@ -166,16 +159,7 @@ for (const { guesses, names, enforced, complete } of [
 		if (complete.length > 0)
 			await expect(page.getByRole('button', { name: 'שכונות וחופים' })).toBeVisible();
 		await page.evaluate(mapIdle);
-		const box = page.getByLabel('שם רחוב');
-		const runs: Measured[] = [];
-		for (const [index, name] of names.entries()) {
-			await box.fill(name);
-			const path = testInfo.outputPath(`trace-${index + 1}.json`);
-			runs.push(await measure(page, path, () => box.press('Enter')));
-			await expect(page.locator('.plaque')).toHaveCount(complete.length > 0 ? 1 : 0);
-			await pageIdle(page);
-		}
-		expect(runs.map((run) => run.mapDrew)).toStrictEqual([true, true, true, true, true]);
+		const runs = await guessInTurn(page, testInfo, names, complete.length > 0 ? 1 : 0);
 		const scripts = runs.map((run) => run.scriptMs);
 		const updates = runs.map((run) => run.scoreUpdateMs);
 		const tasks = runs.map((run) => run.longestTaskMs);
@@ -196,6 +180,27 @@ test('the first wrong guess with a 4x slower processor', async ({ browser }, tes
 	const measured = await measure(page, testInfo.outputPath('trace.json'), () => box.press('Enter'));
 	await expect(page.locator('form.missed')).toBeVisible();
 	await verdict('First wrong guess, 4x slower processor', interaction(360, measured));
+});
+
+test('2 guesses with 2,000 streets named and a 4x slower processor', async ({
+	browser,
+	request,
+	baseURL
+}, testInfo) => {
+	test.setTimeout(120_000);
+	const page = await fresh(browser, testInfo);
+	await page.addInitScript(keep, await savedGame(request, baseURL ?? ''));
+	await open(page);
+	await expect(page.getByRole('status')).toContainText('2,000 מתוך');
+	const runs = await guessInTurn(page, testInfo, cityGuesses.slice(0, 2), 0);
+	await verdict('2 guesses with 2,000 streets named, 4x slower processor', [
+		shown('Script time, mean (ms)', mean(runs.map((run) => run.scriptMs))),
+		...runs.flatMap((run, index) => [
+			shown(`Script time, guess ${index + 1} (ms)`, run.scriptMs),
+			shown(`Guess to new score, guess ${index + 1} (ms)`, run.scoreUpdateMs),
+			shown(`Longest task, guess ${index + 1} (ms)`, run.longestTaskMs)
+		])
+	]);
 });
 
 const startOver = async (page: Page) => {

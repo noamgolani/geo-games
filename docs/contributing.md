@@ -7,7 +7,7 @@ GitHub Actions minutes are billed, so the checks run only what a change can affe
 - A draft pull request runs Lint only, and its End-to-end check fails on purpose, so a draft can never merge on skipped checks. Marking it ready runs everything.
 - A change to documentation only (`*.md`, `docs/`) runs Lint only, on pull requests and on `main`, and deploys nothing.
 - A change to `data/` only runs Lint and the Data step. Anything that changes `static/`, the code or the config runs the browser jobs too.
-- Speed runs on `main`, and on pull requests that touch `src/`, `static/`, `speed/`, the package files, `vite.config.ts`, `playwright.config.ts` or `checks.yml`.
+- Speed runs on `main`, and on pull requests that touch `src/`, `static/`, `speed/`, `tools/speed/`, the package files, `vite.config.ts`, `playwright.config.ts` or `checks.yml`.
 - A pull request merges only when it contains current `main` and Lint, Unit tests and End-to-end are green on that head. Its run therefore tested exactly the tree that lands on `main`, so after a merge `main` runs only Build, Deploy and Speed (since 2026-12-18; this replaces Deploy waiting for Lint, Unit tests and End-to-end on `main`). If the build fails, nothing deploys. `gh workflow run checks.yml --ref main` runs everything on `main` when needed.
 - To bring a pull request up to date: `git fetch && git merge origin/main && git push`, one push and one run. For a pull request that changes pictures, `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"` does the merge and the retake in one go; it works on any pull request, but takes pictures that a non-visual one does not need.
 - A newer push to a pull request cancels its older run. On `main` a running check finishes, and if several merges queue up behind it, only the newest one runs.
@@ -40,9 +40,53 @@ A pull request that changes pictures costs one retake and one full run when done
 
 The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for five guesses that each complete a neighbourhood (NOA-86).
 
+Two guesses with 2,000 streets already named are reported and have no limit yet: the limit is set once five runner measurements exist.
+
 The median script time of five reveals in a row, with a start-over between them, is reported beside these and has no limit (NOA-71).
 
 The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`.
+
+## Size limits and coverage floor
+
+- After the speed tests, the Speed job runs `node tools/speed/check-sizes.ts` on the built site. It prints the brotli size of each group of files and fails when one is over its limit in `speed/size-limits.json`. The limits are the sizes of 2026-12-26 plus 2%. A pull request that needs more raises the number in that file and says why; one that saves bytes lowers it. To check locally, run `npm run build` first.
+- It compresses with brotli quality 4, which gives a first load within 1% of what Cloudflare sends. Fonts count uncompressed, as they are served.
+- `npm test -- --coverage`, which the Unit tests job runs, fails when coverage of `src/` falls below the thresholds in `vite.config.ts`. Raise them when coverage rises.
+
+## Speed budget measurement
+
+`speed/budget.spec.ts` measures what a player feels and sets no limits. A full run takes about 8 minutes, so it is run by hand. It is skipped unless `BUDGET_SITE` holds the address to measure, so the Speed check does not run it:
+
+`BUDGET_SITE=https://geo-games.pages.dev npx playwright test --project speed speed/budget.spec.ts`
+
+It prints one JSON line per figure (runs, mean, spread as the sample standard deviation, lowest, highest, every value) and the same table in the job summary. Every page runs with the processor slowed 4x, as in the Speed check. "Slow 4G" adds Lighthouse's phone network to the browser: 562.5 ms of latency per request, 1,475 kbit/s down, 675 kbit/s up. The map's worker thread is not slowed.
+
+Load figures count from the start of the navigation:
+
+- **First byte, first text painted**: from the browser's navigation and paint timing.
+- **A guess is accepted**: the street file is parsed and the name lookup is built, seen as the hard-mode checkbox losing `disabled`. The text box can be typed in earlier; a guess sent earlier waits for this moment.
+- **Map visible with its streets**: the frame after MapLibre's `load` event, which fires in the first frame drawn with every street tile loaded.
+- **Named streets in ink** (saved game only): the frame after the first map frame drawn once the `named` source has reloaded with the saved streets.
+- **Map idle for the first time**: MapLibre's first `idle`, the moment the Speed check calls "map idle".
+- **Coast, parks and landmarks drawn**: the first `idle` after the coast is on the map and `landmarks.json` has arrived.
+- **Script time**: main-thread script time from a Chrome trace, as in the Speed check, on the runs without slow 4G.
+- **Long tasks, longest task, time blocked**: `longtask` entries until all is drawn; time blocked is the part of each task over 50 ms.
+- **Requests, from the cache, revalidated, bytes transferred**: from resource timing. A request with no bytes transferred came from the cache; one that transferred less than its body was revalidated. The first run also prints every file.
+- **Cold** is a new browser context. **Repeat** is a second page in the same context, so with the cache the first visit left.
+- **Load with 2,000 streets named** starts with a saved game of 2,000 streets in `localStorage`.
+
+Figures after an action count from the key press or the click:
+
+- **Enter to the new score**: the frame after the score text changes.
+- **Enter to the first ink of the stroke**: the frame after the first map frame in which the pen has drawn more than 1% of the street. The camera flies there first when the street is out of view.
+- **Enter to the street fully in ink**: the frame after the first map frame with the whole stroke drawn. **Beyond the designed animation** subtracts the 650 ms stroke and, when the camera flew, the 900 ms flight, so it is the delay the player did not ask for.
+- **Enter to the map idle again**, **script time**: as in the Speed check.
+- **Frames over 50 ms, longest frame**: gaps between `requestAnimationFrame` calls until the goal.
+- **Hard mode, time inside the guess call**: the guess is sent from the page in the same task that switches the mode on, so the first guess builds the touching relation inside the call. Later guesses reuse it.
+- **Show all streets**: click to the frame after the first map frame drawn once the `streets` source has reloaded with the revealed layer on.
+- **Share picture**: click to the frame after the picture in the share dialog has loaded.
+- **Drag, zoom step**: a mouse drag of 170 px in 12 steps, or one wheel step, from the first event until the map is idle. Script time per frame is the script time divided by the frames.
+
+GitHub's runner draws the map without a GPU, so its frame times and elapsed times are slower than a phone's and are for comparing one run with another on the same runner. Script time and sizes carry over.
 
 ## Agents and the browser
 

@@ -1,0 +1,43 @@
+import { expect, it } from 'vitest';
+import { checkSizes, groupSizes } from './sizes.ts';
+
+const file = (path: string, bytes: number, text = '') => ({ path, bytes, text });
+
+it('puts every built file in one group and leaves later scripts out of the first load', () => {
+	const sizes = groupSizes([
+		file('index.html', 1, '<link href="./_app/immutable/chunks/game.js">'),
+		file('_app/immutable/chunks/game.js', 10),
+		file('_app/immutable/chunks/map.js', 100, 'maplibregl-canvas'),
+		file('_app/immutable/workers/worker.js', 200),
+		file('_app/immutable/chunks/share.js', 1000),
+		file('_app/immutable/assets/style.css', 2, '.maplibregl-canvas'),
+		file('_app/immutable/assets/hebrew.woff2', 20),
+		file('streets.json', 30),
+		file('places.json', 40),
+		file('_app/version.json', 5000)
+	]);
+	expect(Object.fromEntries(sizes)).toStrictEqual({
+		'First load, total': 403,
+		'Page, styles and the rest': 3,
+		'App scripts': 10,
+		'Map library and worker': 300,
+		'Scripts loaded later': 1000,
+		Fonts: 20,
+		'streets.json': 30,
+		'places.json': 40
+	});
+});
+
+it('fails a group that is over its limit, has no limit, or matched no file', () => {
+	const rows = checkSizes(new Map(Object.entries({ at: 5, over: 6, unlimited: 1 })), {
+		at: 5,
+		over: 5,
+		gone: 5
+	});
+	expect(rows.map(({ group, within }) => [group, within])).toStrictEqual([
+		['at', true],
+		['over', false],
+		['gone', false],
+		['unlimited', false]
+	]);
+});

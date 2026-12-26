@@ -22,9 +22,11 @@ export default defineConfig({
 		},
 		{ name: 'speed', testDir: 'speed' }
 	],
-	webServer: {
-		command: 'npm run build && npm run preview',
-		port: 4173,
-		reuseExistingServer: !process.env.CI
-	}
+	webServer: process.env.BUDGET_SITE
+		? undefined
+		: {
+				command: 'npm run build && npm run preview',
+				port: 4173,
+				reuseExistingServer: !process.env.CI
+			}
 });
