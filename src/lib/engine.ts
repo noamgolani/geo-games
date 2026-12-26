@@ -28,6 +28,7 @@ export type Matcher = {
 	touch: () => Touch;
 	streets: Street[];
 	beaches: BeachNames;
+	single: () => Matcher;
 };
 
 export type GuessResult = {
@@ -39,6 +40,10 @@ export type GuessResult = {
 };
 
 const longestSaved = 100_000;
+
+const readsDoubledLetters = true;
+
+const singled = (text: string): string => text.replaceAll(/([וי])\1+/gu, '$1');
 
 export const newProgress = (hard = false): Progress => ({
 	named: [],
@@ -63,6 +68,7 @@ export const matcher = (file: StreetFile, beaches: Beach[] = []): Matcher => {
 	const lookup = noNames();
 	let built: Names | undefined;
 	let touch: Touch | undefined;
+	let single: Matcher | undefined;
 	for (const street of file.streets) {
 		const { words, optional } = hebrew(street.he);
 		addName(lookup, street.code, true, words, [...optional, String(street.code)]);
@@ -76,7 +82,19 @@ export const matcher = (file: StreetFile, beaches: Beach[] = []): Matcher => {
 		english: () => (built ??= englishNamesOf(file)),
 		touch: () => (touch ??= touchOf(file)),
 		streets: file.streets,
-		beaches: beachNames(beaches)
+		beaches: beachNames(beaches),
+		single: () =>
+			(single ??= matcher(
+				{
+					...file,
+					streets: file.streets.map((street) => ({
+						...street,
+						he: singled(street.he),
+						heAlt: street.heAlt?.map((name) => singled(name))
+					}))
+				},
+				beaches.map((beach) => ({ ...beach, he: singled(beach.he) }))
+			))
 	};
 };
 
@@ -120,8 +138,16 @@ const heard = (lookup: Matcher, text: string): Heard => {
 	};
 };
 
+const heardAnyway = (lookup: Matcher, text: string): Heard => {
+	const said = heard(lookup, text);
+	const missed = said.matched.length === 0 && said.shore.length === 0;
+	return readsDoubledLetters && missed && !hasLatin(text)
+		? heard(lookup.single(), singled(clean(text).join(' ')))
+		: said;
+};
+
 export const guess = (lookup: Matcher, progress: Progress, text: string): GuessResult => {
-	const { matched, shore } = heard(lookup, text);
+	const { matched, shore } = heardAnyway(lookup, text);
 	if (progress.ended)
 		return { progress, matched, added: [], apart: [], beaches: { matched: shore, added: [] } };
 	const wanted = matched.filter((code) => !progress.named.includes(code));

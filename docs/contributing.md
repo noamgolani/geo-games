@@ -35,6 +35,7 @@ A pull request that changes pictures costs one retake and one full run when done
 
 - Lighthouse, at phone settings, scores accessibility or best practices below 95, or largest contentful paint is above 2.5 s;
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or a mean over 360 ms of script time;
+- the first wrong guess on a fresh page, which builds the second lookup for doubled ו and י, takes over 360 ms of script time (NOA-90);
 - the first reveal on a fresh page takes over 350 ms of script time, or a language switch over 100 ms.
 
 The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for five guesses that each complete a neighbourhood (NOA-86).
