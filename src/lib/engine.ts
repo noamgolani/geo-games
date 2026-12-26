@@ -15,6 +15,7 @@ import {
 
 export type { Beach } from './beaches';
 export type { Focus, Street, StreetFile } from './streets';
+export { unpack } from './streets';
 export { hasLatin } from './english';
 export { addName, namedBy } from './names';
 import type { Street, StreetFile } from './streets';
@@ -165,6 +166,15 @@ export const guess = (lookup: Matcher, progress: Progress, text: string): GuessR
 		apart,
 		beaches: { matched: shore, added: found }
 	};
+};
+
+export const answer = ({ progress, matched, added, apart, beaches }: GuessResult) => {
+	const isNew = added.length > 0 || beaches.added.length > 0;
+	if (apart.length > 0 && !isNew && matched.length === 0) return 'apart';
+	if (matched.length === 0 && beaches.matched.length === 0) return 'missed';
+	if (progress.ended) return 'over';
+	if (added.length > 0) return 'found';
+	return isNew ? 'beach' : 'again';
 };
 
 export const reveal = (progress: Progress): Progress => ({ ...progress, ended: true });

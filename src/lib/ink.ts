@@ -29,6 +29,9 @@ export const penWidths = (tokens: MapTokens, wetness: number) => {
 	};
 };
 
+export const drying = (ease: (share: number) => number, share: number) =>
+	wetInk - (wetInk - 1) * ease(Math.min(1, share));
+
 export const drawnUpTo = (color: string, progress: number): ExpressionSpecification => [
 	'step',
 	['line-progress'],

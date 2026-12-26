@@ -34,7 +34,7 @@ export default defineConfig({
 		coverage: {
 			include: ['src/**/*.{ts,svelte}'],
 			reporter: ['text'],
-			thresholds: { statements: 56, branches: 59, functions: 70, lines: 55 }
+			thresholds: { statements: 66, branches: 67, functions: 76, lines: 66 }
 		}
 	}
 });
