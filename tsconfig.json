@@ -6,6 +6,7 @@
 	},
 	"include": [
 		"src",
+		"server",
 		"static/language.js",
 		"e2e",
 		"speed",

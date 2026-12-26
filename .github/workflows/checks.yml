@@ -258,6 +258,13 @@ jobs:
         with:
           persist-credentials: false
       - if: steps.secrets.outputs.ready
+        run: |
+          files=$(git ls-files)
+          if grep -E '(^|/)(wrangler\.|cloudflare\.config\.|\.wrangler/)' <<< "$files"; then
+            echo "::error::A Wrangler configuration file could connect a preview to the live database. Remove it."
+            exit 1
+          fi
+      - if: steps.secrets.outputs.ready
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
