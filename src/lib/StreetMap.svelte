@@ -294,6 +294,12 @@
 	});
 </script>
 
+<svelte:head>
+	<link rel="preload" href={workerUrl} as="fetch" crossorigin="anonymous" />
+	<link rel="preload" href={asset('places.json')} as="fetch" crossorigin="anonymous" />
+	<link rel="preload" href={asset('landmarks.json')} as="fetch" crossorigin="anonymous" />
+</svelte:head>
+
 <div class="map" class:sea aria-busy={busy} {@attach mount}></div>
 
 <style>
