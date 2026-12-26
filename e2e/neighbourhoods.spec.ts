@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Response, test } from '@playwright/test';
 import type { NeighbourhoodFile } from '../src/lib/sets';
 import type { StreetFile } from '../src/lib/streets';
 import { lookAt, settled as settledCamera, stampsOn } from './map';
@@ -17,6 +17,13 @@ const streetsOf = (codes: number[]) =>
 		.filter((_, index) => places.streets[index]?.some((code) => codes.includes(code)))
 		.map((street) => street.code);
 
+const withNeighbourhoods = async (page: Page, load: () => Promise<Response | null>) => {
+	const loaded = page.waitForResponse('**/neighbourhoods.json');
+	await load();
+	await loaded;
+	await settled(page);
+};
+
 const openWith = async (page: Page, named: number[], hard = false) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.addInitScript(
@@ -31,10 +38,7 @@ const openWith = async (page: Page, named: number[], hard = false) => {
 		},
 		[JSON.stringify({ named, beaches: [], ended: false }), hard ? 'hard' : 'normal'] as const
 	);
-	const loaded = page.waitForResponse('**/neighbourhoods.json');
-	await page.goto('/');
-	await loaded;
-	await settled(page);
+	await withNeighbourhoods(page, () => page.goto('/'));
 };
 
 const listButton = (page: Page) => page.getByRole('button', { name: 'שכונות וחופים' });
@@ -89,7 +93,7 @@ test('the moment a neighbourhood is complete', async ({ page }) => {
 	await expect(page.locator('.plaque')).toContainText('כל 5 הרחובות נמצאו');
 	await expect.poll(() => stampsOn(page)).toContainEqual({ name: 'מעוז אביב', complete: true });
 	await matchesPicture(page, 'neighbourhood-complete.png');
-	await page.reload();
+	await withNeighbourhoods(page, () => page.reload());
 	await expect.poll(async () => (await stampsOn(page)).length).toBeGreaterThan(0);
 	await expect(page.locator('.plaque')).toBeHidden();
 });

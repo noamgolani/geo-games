@@ -57,6 +57,15 @@ export const settled = async (page: Page) => {
 	return camera(page);
 };
 
+export const redrawn = (page: Page) =>
+	page.locator('.map').evaluate(async (element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		map.triggerRepaint();
+		await map.once('idle');
+		map.triggerRepaint();
+		await map.once('idle');
+	});
+
 const mapBox = async (page: Page) => {
 	const box = await page.locator('.map').boundingBox();
 	if (!box) throw new Error('the map is not on the page');
