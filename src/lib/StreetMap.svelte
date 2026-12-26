@@ -3,7 +3,7 @@
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { asset } from '$app/paths';
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
-	import { cubicBezier, drawnUpTo, lines, mapStyle, penWidths, wetInk } from './ink';
+	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
 	import {
 		addMarkImages,
 		beachLabels,
@@ -130,12 +130,7 @@
 			else if (inkStillWet) {
 				inkStillWet = false;
 				drawPen(target, tokens, 1);
-			} else
-				wetPen(
-					target,
-					tokens,
-					wetInk - (wetInk - 1) * ease(Math.min(1, (elapsed - drawing) / tokens.settle))
-				);
+			} else wetPen(target, tokens, drying(ease, (elapsed - drawing) / tokens.settle));
 			if (elapsed < drawing + tokens.settle) {
 				requestAnimationFrame(step);
 				return;

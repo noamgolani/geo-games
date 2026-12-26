@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { cubicBezier, inkLayers, lines, penWidths } from './ink';
+import { cubicBezier, drying, inkLayers, lines, penWidths, wetInk } from './ink';
 import type { Street } from './streets';
 import { byZoom, mapTokens } from './tokens';
 
@@ -31,6 +31,15 @@ test('the easing curve starts at 0, ends at 1 and front-loads the motion', () =>
 	expect(ease(1)).toBeCloseTo(1, 5);
 	expect(ease(0.25)).toBeGreaterThan(0.5);
 	expect(ease(0.5)).toBeGreaterThan(ease(0.25));
+});
+
+test('ink dries from its wet width to the settled one without widening again, and stays there', () => {
+	const ease = cubicBezier(tokens.ease);
+	const widths = [0, 0.25, 0.5, 0.75, 1].map((share) => drying(ease, share));
+	expect(widths[0]).toBeCloseTo(wetInk, 5);
+	expect(widths).toEqual(widths.toSorted((a, b) => b - a));
+	expect(widths.at(-1)).toBeCloseTo(1, 5);
+	expect(drying(ease, 3)).toBe(widths.at(-1));
 });
 
 test('a street under the pen hides its ink, casing and label by feature state, which reloads no tiles', () => {

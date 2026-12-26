@@ -3,6 +3,7 @@
 	import { onMount, tick } from 'svelte';
 	import { asset } from '$app/paths';
 	import {
+		answer,
 		type Beach,
 		type Focus,
 		guess,
@@ -16,12 +17,13 @@
 		saveProgress,
 		score,
 		type Street,
-		type StreetFile
+		type StreetFile,
+		unpack
 	} from '#lib/engine.ts';
+	import { keyboardWatch } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
-	import { unpack } from '#lib/streets.ts';
 	import Text from '#lib/Text.svelte';
 	import { milliseconds } from '#lib/tokens.ts';
 	import { beaconTokens } from '#lib/visits.ts';
@@ -32,7 +34,7 @@
 	let progress = $state.raw(newProgress());
 	let otherMode = newProgress(true);
 	let text = $state('');
-	let said: '' | 'found' | 'beach' | 'again' | 'apart' | 'missed' | 'over' = $state('');
+	let said: '' | ReturnType<typeof answer> = $state('');
 	let found: Street[] = $state.raw([]);
 	let sand: Beach[] = $state.raw([]);
 	let apart = $state(false);
@@ -106,13 +108,9 @@
 	onMount(() => {
 		const viewport = visualViewport;
 		if (!viewport) return;
-		let width = 0;
-		let tallest = 0;
+		const keyboardOpen = keyboardWatch();
 		const measure = () => {
-			if (viewport.width !== width) tallest = 0;
-			width = viewport.width;
-			tallest = Math.max(tallest, viewport.height);
-			typing = viewport.height < tallest * 0.75;
+			typing = keyboardOpen(viewport);
 		};
 		measure();
 		viewport.addEventListener('resize', measure);
@@ -169,13 +167,12 @@
 		box?.focus();
 		const isNew = result.added.length > 0 || result.beaches.added.length > 0;
 		apart = result.apart.length > 0;
-		if (apart && !isNew && result.matched.length === 0) {
-			said = 'apart';
+		said = answer(result);
+		if (said === 'apart') {
 			text = '';
 			return;
 		}
-		if (result.matched.length === 0 && result.beaches.matched.length === 0) {
-			said = 'missed';
+		if (said === 'missed') {
 			shake();
 			return;
 		}
@@ -186,9 +183,6 @@
 		found = file.streets.filter((street) => result.matched.includes(street.code));
 		const shore = isNew ? result.beaches.added : result.beaches.matched;
 		sand = data.beaches.filter((beach) => shore.includes(beach.code));
-		if (progress.ended) said = 'over';
-		else if (result.added.length > 0) said = 'found';
-		else said = isNew ? 'beach' : 'again';
 		if (!progress.ended)
 			focus = {
 				streets: result.matched,
