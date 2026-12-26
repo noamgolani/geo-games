@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { guess, matcher, newProgress } from './engine';
 import { englishName, guessKeys, hasLatin } from './english';
 import fixture from './english-spellings.json';
-import type { Street, StreetFile } from './streets';
+import { type Street, type StreetFile, unpack } from './streets';
 
 const street = (code: number, he: string, en: string[]): Street => ({
 	code,
@@ -157,7 +157,7 @@ test('spelling variants share one consonant key, and so do some different names'
 	expect(guessKeys('Herzl')).toEqual(guessKeys('Raziel'));
 });
 
-const city: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+const city = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 const cityLookup = matcher(city);
 const litInCity = (text: string) => {
 	const codes = guess(cityLookup, newProgress(), text).matched;

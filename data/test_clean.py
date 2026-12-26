@@ -28,9 +28,11 @@ from clean import (
     fit_circle,
     members,
     neighbourhoods,
+    pack,
     read_overrides,
     simplified,
     unnameable,
+    unpack,
 )
 from clean import CITY as CITY_FILE
 
@@ -72,6 +74,62 @@ def run(
 ) -> dict:
     raw = {"spatialReference": {"wkid": 2039}, "features": list(segments)}
     return clean(raw, overrides or {}, scoring, city)
+
+
+def city_streets() -> dict:
+    return unpack(json.loads(OUT.read_text(encoding="utf-8")))
+
+
+def test_the_packed_file_holds_whole_number_steps_and_unpacks_to_the_same_streets() -> None:
+    street_file = {
+        "totalKm": 1.5,
+        "streetCount": 2,
+        "streets": [
+            {
+                "code": 7,
+                "he": "יפו",
+                "en": ["Jaffa"],
+                "type": "דרך",
+                "km": 1,
+                "lines": [[[34.76741, 32.05962], [34.767409, 32.05972]]],
+            },
+            {
+                "code": 10,
+                "he": "2",
+                "en": [],
+                "type": "רחוב",
+                "km": 0.5,
+                "lines": [[[34.7674, 32.05], [34.7675, 32.05]], [[34.7, 32.1], [34.7, 32.2]]],
+                "heAlt": ["שתיים"],
+            },
+        ],
+    }
+    packed = json.loads(json.dumps(pack(street_file)))
+    assert packed == {
+        "totalKm": 1.5,
+        "streetCount": 2,
+        "codeSteps": [7, 3],
+        "he": ["יפו", "2"],
+        "heAlt": {"10": ["שתיים"]},
+        "en": [["Jaffa"], []],
+        "type": ["דרך", "רחוב"],
+        "km": [1, 0.5],
+        "steps": [
+            [[34767410, 32059620, -1, 100]],
+            [[-9, -9720, 100, 0], [-67500, 50000, 0, 100000]],
+        ],
+    }
+    assert unpack(packed) == street_file
+
+
+def test_packing_loses_nothing_that_the_data_step_builds() -> None:
+    bend = [(x, 40 * math.sin(x / 40)) for x in range(0, 400, 7)]
+    built = run(segment(1, "אלנבי", bend, "ALLENBY"), segment(5, "הרצל", [(0, 90), (300, 95)]))
+    assert unpack(pack(built)) == built
+
+
+def test_the_city_file_packs_to_itself() -> None:
+    assert pack(city_streets()) == json.loads(OUT.read_text(encoding="utf-8"))
 
 
 def test_segments_are_grouped_into_streets_by_code() -> None:
@@ -214,7 +272,7 @@ def test_a_hebrew_alternative_is_added_to_its_street_only(
 
 
 def test_the_city_file_carries_every_hebrew_alternative_of_the_street_it_was_written_for() -> None:
-    streets = json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+    streets = city_streets()["streets"]
     alternatives = read_overrides(ALTERNATIVES, "alt")
     assert {s["code"]: s["heAlt"] for s in streets if "heAlt" in s} == alternatives
     names = {street["code"]: street["he"] for street in streets}
@@ -764,7 +822,7 @@ def test_letter_lanes_are_told_from_street_names_that_are_initials() -> None:
 
 
 def test_every_line_in_the_city_file_belongs_to_a_street_a_player_can_name() -> None:
-    street_file = json.loads(OUT.read_text(encoding="utf-8"))
+    street_file = city_streets()
     streets = street_file["streets"]
     rail_foot_or_ramp = re.compile(r"\b(רכבת|ברזל|רגלי|הולכי|גישה|כניסה|לכוון)\b")
     assert [
@@ -792,7 +850,7 @@ def test_drawn_lines_follow_their_own_street_but_for_six_attached_pieces_and_a_f
         code = feature["attributes"]["k_rechov"]
         survey.setdefault(2226 if code == 2227 else code, []).extend(feature["geometry"]["paths"])
     off = {}
-    for street in json.loads(OUT.read_text(encoding="utf-8"))["streets"]:
+    for street in city_streets()["streets"]:
         drawn = MultiLineString(
             [[GRID.transform(*point) for point in line] for line in street["lines"]]
         )
@@ -805,7 +863,7 @@ def test_drawn_lines_follow_their_own_street_but_for_six_attached_pieces_and_a_f
 def test_every_street_end_at_a_drawn_circle_lies_on_the_circle() -> None:
     lines = [
         [GRID.transform(*point) for point in line]
-        for street in json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+        for street in city_streets()["streets"]
         for line in street["lines"]
     ]
     rings = []
@@ -835,7 +893,7 @@ def test_a_capped_arc_is_thinned_more_finely_than_the_rest_of_the_line() -> None
 
 
 def test_the_city_streets_that_meet_share_a_point_and_all_but_four_scored_ones_connect() -> None:
-    streets = json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+    streets = city_streets()["streets"]
     at = {}
     for street in streets:
         for point in {tuple(point) for line in street["lines"] for point in line}:
@@ -902,7 +960,7 @@ def test_a_street_along_a_boundary_belongs_to_both_sides_but_one_that_meets_it_d
 def test_hacarmel_and_ben_gurion_count_for_the_neighbourhoods_on_both_sides() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
     names = {found["code"]: found["he"] for found in city_file["neighbourhoods"]}
-    streets = json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+    streets = city_streets()["streets"]
     belongs = {
         street["code"]: {names[code] for code in codes}
         for street, codes in zip(streets, city_file["streets"], strict=True)
@@ -919,7 +977,7 @@ def test_a_neighbourhood_missing_from_the_names_file_stops_the_build() -> None:
 
 def test_the_city_file_puts_every_street_in_a_neighbourhood_and_names_and_places_each_one() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
-    streets = json.loads(OUT.read_text(encoding="utf-8"))["streets"]
+    streets = city_streets()["streets"]
     raw = json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8"))
     with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
         assert city_file == neighbourhoods(streets, raw, list(csv.DictReader(file)))

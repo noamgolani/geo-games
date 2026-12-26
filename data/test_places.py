@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 import pytest
 from shapely import Point, Polygon, box, union_all
 
-from clean import RETURN_METRES, TOLERANCE_METRES, clean_name
+from clean import RETURN_METRES, TOLERANCE_METRES, clean_name, unpack
 from places import (
     BEACH_DEPTH_METRES,
     COAST_METRES,
@@ -337,7 +337,7 @@ def committed(name: str) -> dict | list:
 
 
 def test_no_label_shows_a_street_name_before_its_gate_opens() -> None:
-    streets = committed("streets.json")["streets"]
+    streets = unpack(committed("streets.json"))["streets"]
     for landmark in committed("landmarks.json"):
         shown = {
             street["code"]
@@ -349,7 +349,9 @@ def test_no_label_shows_a_street_name_before_its_gate_opens() -> None:
 
 
 def test_gated_labels_wait_for_the_streets_they_name() -> None:
-    names = {street["code"]: street["he"] for street in committed("streets.json")["streets"]}
+    names = {
+        street["code"]: street["he"] for street in unpack(committed("streets.json"))["streets"]
+    }
     gates = {
         landmark["id"]: sorted(names[code] for code in landmark["labelGate"])
         for landmark in committed("landmarks.json")
@@ -443,7 +445,7 @@ def test_streets_stay_in_the_city() -> None:
     [city] = to_grid(committed("places.json")["features"][2])
     outside = {
         street["code"]
-        for street in committed("streets.json")["streets"]
+        for street in unpack(committed("streets.json"))["streets"]
         if street_lines(street).difference(city.buffer(OUTSIDE_METRES)).length > 0
     }
     assert outside == set()

@@ -12,12 +12,12 @@ import {
 	saveProgress,
 	score
 } from './engine';
-import type { StreetFile } from './streets';
+import { unpack } from './streets';
 
 const read = (name: string) =>
 	JSON.parse(readFileSync(new URL(`../../static/${name}`, import.meta.url), 'utf8'));
 
-const file: StreetFile = read('streets.json');
+const file = unpack(read('streets.json'));
 const beaches = beachesIn(read('places.json'));
 const lookup = matcher(file, beaches);
 const streetsOnly = matcher(file);

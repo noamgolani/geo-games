@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import type { StreetFile } from '../src/lib/streets';
+import { unpack } from '../src/lib/streets';
 import { guessStreet, settled, shareMatchesPicture } from './play';
 
 for (const { count, picture } of [
@@ -9,14 +10,14 @@ for (const { count, picture } of [
 	test(`the share plate of the real city with ${count} streets named`, async ({ page }) => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.goto('/');
-		await page.evaluate(async (longest) => {
-			const { streets }: StreetFile = await (await fetch('/streets.json')).json();
-			const named = streets
-				.toSorted((a, b) => b.km - a.km || a.code - b.code)
-				.slice(20, 20 + longest)
-				.map((street) => street.code);
-			localStorage.setItem('geo-games:progress', JSON.stringify({ named, ended: false }));
-		}, count);
+		const named = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')))
+			.streets.toSorted((a, b) => b.km - a.km || a.code - b.code)
+			.slice(20, 20 + count)
+			.map((street) => street.code);
+		await page.evaluate(
+			(run) => localStorage.setItem('geo-games:progress', run),
+			JSON.stringify({ named, ended: false })
+		);
 		await page.reload();
 		await settled(page);
 		await expect(page.getByRole('status')).toContainText(` ${count} מתוך `);

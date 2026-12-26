@@ -3,10 +3,10 @@ import { expect, test } from 'vitest';
 import type { PlaceFile } from './places';
 import sample from './sample-streets.json';
 import { type PlateText, sharePicture } from './share-picture';
-import type { StreetFile } from './streets';
+import { unpack } from './streets';
 import type { PictureTokens } from './tokens';
 
-const file = sample as StreetFile;
+const file = unpack(sample);
 const codes = file.streets.map((street) => street.code);
 const tokens: PictureTokens = {
 	paper: '#ebe4d3',
@@ -62,8 +62,8 @@ const inked = (svg: string) => {
 	};
 };
 
-const city: StreetFile = JSON.parse(
-	readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8')
+const city = unpack(
+	JSON.parse(readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8'))
 );
 
 const all = city.streets.flatMap((street) => street.lines.flat());

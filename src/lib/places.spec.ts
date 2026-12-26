@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { coastline, land, type Landmark, marks, type PlaceFile, shores } from './places';
-import type { StreetFile } from './streets';
+import { unpack } from './streets';
 
 const landmarks: Landmark[] = JSON.parse(
 	readFileSync(new URL('../../static/landmarks.json', import.meta.url), 'utf8')
 );
-const streets: StreetFile = JSON.parse(
-	readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8')
+const streets = unpack(
+	JSON.parse(readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8'))
 );
 
 test('the coastline is the sea outline without the straight edges of the clip box', () => {
