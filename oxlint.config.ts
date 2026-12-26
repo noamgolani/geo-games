@@ -30,7 +30,7 @@ export default defineConfig({
 	},
 	overrides: [
 		{ files: ['tools/oxlint/**/*.spec.ts'], rules: { 'vitest/valid-title': 'off' } },
-		{ files: ['speed/speed.spec.ts'], rules: { 'no-await-in-loop': 'off' } }
+		{ files: ['speed/*.spec.ts'], rules: { 'no-await-in-loop': 'off' } }
 	],
 	ignorePatterns: ['data', 'tools/oxlint/anti-slop']
 });

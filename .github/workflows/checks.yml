@@ -43,7 +43,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --coverage
 
   e2e-part:
     name: End-to-end part ${{ matrix.part }}
@@ -134,6 +134,8 @@ jobs:
         run: npx playwright install --only-shell chromium
       - run: npm run test:speed
       - if: ${{ !cancelled() }}
+        run: node tools/speed/check-sizes.ts
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: speed-report
@@ -161,14 +163,18 @@ jobs:
             data:
               - 'data/**'
               - 'static/*.json'
+              - '.github/workflows/checks.yml'
             speed:
               - 'src/**'
               - 'static/**'
               - 'speed/**'
+              - 'tools/speed/**'
               - 'package.json'
               - 'package-lock.json'
               - 'vite.config.ts'
               - 'playwright.config.ts'
+              - 'tsconfig.json'
+              - '.nvmrc'
               - '.github/workflows/checks.yml'
       - id: app
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d

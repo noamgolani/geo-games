@@ -1,22 +1,6 @@
 import type { Page } from '@playwright/test';
-import { scriptTimeMs, type TraceEvent } from '../tools/speed/script-time.ts';
-
-const categories = [
-	'devtools.timeline',
-	'v8.execute',
-	'blink.user_timing',
-	'gpu',
-	'cc',
-	'toplevel'
-];
-
-export const traced = async (page: Page, path: string, act: () => Promise<void>) => {
-	const browser = page.context().browser();
-	await browser?.startTracing(page, { categories, path });
-	await act();
-	const trace: { traceEvents: TraceEvent[] } = JSON.parse(String(await browser?.stopTracing()));
-	return trace.traceEvents;
-};
+import { scriptTimeMs } from '../tools/speed/script-time.ts';
+import { traced } from './page.ts';
 
 export const startTiming = async (page: Page) => {
 	const score = await page.getByRole('status').elementHandle();
