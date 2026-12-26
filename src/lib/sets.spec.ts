@@ -12,10 +12,10 @@ import {
 	setsState,
 	setsSummary
 } from './sets';
-import type { Street, StreetFile } from './streets';
+import { type Street, unpack } from './streets';
 
-const file: StreetFile = JSON.parse(
-	readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8')
+const file = unpack(
+	JSON.parse(readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8'))
 );
 const places: NeighbourhoodFile = JSON.parse(
 	readFileSync(new URL('../../static/neighbourhoods.json', import.meta.url), 'utf8')

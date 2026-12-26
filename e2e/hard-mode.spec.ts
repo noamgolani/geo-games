@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import type { StreetFile } from '../src/lib/streets';
+import { unpack } from '../src/lib/streets';
 import { guessStreet, matchesPicture, reveal, settled, shareMatchesPicture } from './play';
 
 const sample = 'src/lib/sample-streets.json';
@@ -43,7 +43,7 @@ test('each mode keeps its own run, and starting over clears only the one on scre
 	page
 }) => {
 	await page.goto('/');
-	const { streets }: StreetFile = JSON.parse(readFileSync(city, 'utf8'));
+	const { streets } = unpack(JSON.parse(readFileSync(city, 'utf8')));
 	const code = (name: string) => streets.find((street) => street.he === name)?.code;
 	const normal = JSON.stringify({ named: [code('דיזנגוף'), code('אלנבי')], ended: false });
 	await page.evaluate((run) => localStorage.setItem('geo-games:progress', run), normal);

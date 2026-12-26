@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { chromium, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { Result } from 'lighthouse';
 import type { NeighbourhoodFile } from '../src/lib/sets.ts';
-import type { StreetFile } from '../src/lib/streets.ts';
+import { unpack } from '../src/lib/streets.ts';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { measure, type Measured, startTiming, traced } from './measure.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
@@ -122,7 +122,7 @@ const interaction = (scriptLimitMs: number, measured: Measured) => [
 const readJson = async (path: string) => JSON.parse(await readFile(path, 'utf8'));
 
 const allBut = async (codes: number[], names: string[]) => {
-	const { streets }: StreetFile = await readJson('static/streets.json');
+	const { streets } = unpack(await readJson('static/streets.json'));
 	const places: NeighbourhoodFile = await readJson('static/neighbourhoods.json');
 	return streets
 		.filter(

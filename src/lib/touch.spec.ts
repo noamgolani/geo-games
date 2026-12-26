@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { guess, matcher, newProgress, type Progress, reveal, score } from './engine';
-import type { Street, StreetFile } from './streets';
+import { type Street, type StreetFile, unpack } from './streets';
 import { touchOf } from './touch';
 
 const street = (code: number, he: string, ...line: [number, number][]): Street => ({
@@ -91,7 +91,7 @@ test('normal mode and an ended run do not ask whether a street touches', () => {
 	});
 });
 
-const city: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+const city = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 
 test('the touching streets of the real city are found in well under a second', () => {
 	const start = performance.now();

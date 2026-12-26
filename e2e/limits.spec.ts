@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
-import type { StreetFile } from '../src/lib/streets.ts';
+import { unpack } from '../src/lib/streets.ts';
 import { camera, dragBy, expectInside, settled, zoomAllTheWay } from './map';
 
-const file: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+const file = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 
 const extent = (lines: [number, number][][]) => {
 	const box = [Infinity, Infinity, -Infinity, -Infinity];

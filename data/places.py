@@ -25,7 +25,7 @@ from shapely import (
 )
 from shapely.geometry import mapping
 
-from clean import DECIMALS, read_overrides
+from clean import DECIMALS, read_overrides, unpack
 
 DATA = Path(__file__).parent
 STATIC = DATA.parent / "static"
@@ -277,7 +277,7 @@ def read(path: Path) -> dict:
 
 
 def build() -> dict[str, dict | list]:
-    streets = read(STATIC / "streets.json")["streets"]
+    streets = unpack(read(STATIC / "streets.json"))["streets"]
     city = area(read(DATA / "raw" / "city_boundary.json")["features"][0]["geometry"]["rings"])
     keep, remove = circles(DATA / "slivers_kept.csv"), circles(DATA / "slivers_removed.csv")
     place_file, shapes = places(read(DATA / "raw" / "water.json"), city, streets, keep, remove)

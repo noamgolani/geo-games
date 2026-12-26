@@ -11,9 +11,9 @@ import {
 	saveProgress,
 	score
 } from './engine';
-import type { StreetFile } from './streets';
+import { unpack } from './streets';
 
-const file = sample as StreetFile;
+const file = unpack(sample);
 const lookup = matcher(file);
 
 const play = (...texts: string[]) =>

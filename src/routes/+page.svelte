@@ -21,6 +21,7 @@
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
+	import { unpack } from '#lib/streets.ts';
 	import Text from '#lib/Text.svelte';
 	import { milliseconds } from '#lib/tokens.ts';
 	import { beaconTokens } from '#lib/visits.ts';
@@ -128,7 +129,7 @@
 			document.body.append(beacon);
 		}
 		const response = await fetch(asset('streets.json'));
-		const loaded: StreetFile = await response.json();
+		const loaded = unpack(await response.json());
 		const saved = (hard: boolean) =>
 			loadProgress(loaded, readSaved(progressKey(hard)), hard, data.beaches);
 		const hard = readSaved('mode') === 'hard';

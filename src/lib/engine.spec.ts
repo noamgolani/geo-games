@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import sample from './sample-streets.json';
 import { guess, matcher, newProgress, score } from './engine';
-import type { StreetFile } from './streets';
+import { type StreetFile, unpack } from './streets';
 
-const file = sample as StreetFile;
+const file = unpack(sample);
 const lookup = matcher(file);
 
 const play = (...texts: string[]) =>
@@ -174,7 +174,7 @@ test.each(['בגן', 'בגינ', 'מנחם בגן', 'שטר'])('a wrong letter i
 	expect(guess(lookup, newProgress(), text).matched).toEqual([]);
 });
 
-const city: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+const city = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 
 test('the real street file adds up to its own totals', () => {
 	const result = score(city, {

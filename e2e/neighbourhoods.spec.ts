@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, type Response, test } from '@playwright/test';
 import type { NeighbourhoodFile } from '../src/lib/sets';
-import type { StreetFile } from '../src/lib/streets';
+import { unpack } from '../src/lib/streets';
 import { lookAt, settled as settledCamera, stampsOn } from './map';
 import { guessStreet, mapMatches, matchesPicture, settled } from './play';
 
-const { streets }: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+const { streets } = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 const places: NeighbourhoodFile = JSON.parse(readFileSync('static/neighbourhoods.json', 'utf8'));
 
 const maozAviv = [801, 804, 806, 817, 2051];

@@ -49,6 +49,7 @@ CIRCLE_SHARE = 0.03
 CIRCLE_METRES = 2
 CHORD_METRES = 0.1
 GENERATED_DECIMALS = 6
+PACKED_UNITS = 10**GENERATED_DECIMALS
 SHARP_DEGREES = 75
 DOG_LEG_DEGREES = 30
 DOG_LEG_METRES = 30
@@ -755,6 +756,64 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict, city: Polyg
     }
 
 
+def pack(street_file: dict) -> dict:
+    streets = street_file["streets"]
+    codes = [0, *(street["code"] for street in streets)]
+    lng = lat = 0
+    steps = []
+    for street in streets:
+        lines = []
+        for line in street["lines"]:
+            flat = []
+            for point in line:
+                x, y = (round(value * PACKED_UNITS) for value in point)
+                flat += [x - lng, y - lat]
+                lng, lat = x, y
+            lines.append(flat)
+        steps.append(lines)
+    return {
+        "totalKm": street_file["totalKm"],
+        "streetCount": street_file["streetCount"],
+        "codeSteps": [code - before for before, code in itertools.pairwise(codes)],
+        "he": [street["he"] for street in streets],
+        "heAlt": {str(street["code"]): street["heAlt"] for street in streets if "heAlt" in street},
+        "en": [street["en"] for street in streets],
+        "type": [street["type"] for street in streets],
+        "km": [street["km"] for street in streets],
+        "steps": steps,
+    }
+
+
+def unpack(packed: dict) -> dict:
+    lng = lat = 0
+    streets = []
+    for code, he, en, kind, km, steps in zip(
+        itertools.accumulate(packed["codeSteps"]),
+        packed["he"],
+        packed["en"],
+        packed["type"],
+        packed["km"],
+        packed["steps"],
+        strict=True,
+    ):
+        lines = []
+        for flat in steps:
+            line = []
+            for x, y in itertools.batched(flat, 2, strict=True):
+                lng, lat = lng + x, lat + y
+                line.append([lng / PACKED_UNITS, lat / PACKED_UNITS])
+            lines.append(line)
+        street = {"code": code, "he": he, "en": en, "type": kind, "km": km, "lines": lines}
+        if str(code) in packed["heAlt"]:
+            street["heAlt"] = packed["heAlt"][str(code)]
+        streets.append(street)
+    return {
+        "totalKm": packed["totalKm"],
+        "streetCount": packed["streetCount"],
+        "streets": streets,
+    }
+
+
 if __name__ == "__main__":
     rings = json.loads(CITY.read_text(encoding="utf-8"))["features"][0]["geometry"]["rings"]
     street_file = clean(
@@ -770,7 +829,7 @@ if __name__ == "__main__":
             json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8")),
             list(csv.DictReader(file)),
         )
-    for path, value in ((OUT, street_file), (NEIGHBOURHOODS_OUT, neighbourhood_file)):
+    for path, value in ((OUT, pack(street_file)), (NEIGHBOURHOODS_OUT, neighbourhood_file)):
         path.write_text(
             json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
         )

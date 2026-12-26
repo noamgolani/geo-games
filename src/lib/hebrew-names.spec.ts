@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { guess, matcher, newProgress } from './engine';
-import type { StreetFile } from './streets';
+import { unpack } from './streets';
 
-const city: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'));
+const city = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 const lookup = matcher(city);
 const codes = (text: string) => guess(lookup, newProgress(), text).matched;
 const carrying = (he: string) =>
