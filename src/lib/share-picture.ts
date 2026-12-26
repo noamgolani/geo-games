@@ -1,5 +1,7 @@
 import { type PlaceFile, shores } from './places';
+import { outlines, type Sand, sandsIn } from './sand';
 import type { Street, StreetFile } from './streets';
+import { en, he } from './strings';
 import type { PictureTokens } from './tokens';
 
 const look = {
@@ -17,6 +19,7 @@ const look = {
 		title: { size: 48, y: 1152 },
 		row: { size: 36, y: 1221 },
 		address: { size: 26, y: 1278 },
+		beaches: { inset: 60, size: 26, y: 1278 },
 		rules: [1176, 1242]
 	}
 };
@@ -30,6 +33,7 @@ export type PlateText = {
 	address: string;
 	dir: 'rtl' | 'ltr';
 	english: boolean;
+	beaches?: { named: number; total: number; codes: number[] };
 };
 
 type Point = [number, number];
@@ -101,7 +105,29 @@ const text = (
 ) =>
 	`<text x="${plate.dir === 'rtl' ? look.width - inset : inset}" y="${y}" font-size="${size}" font-family="${escape(font)}">${escape(content)}</text>`;
 
-const sea = (waters: PlaceFile | undefined, project: Project, tokens: PictureTokens) => {
+const sand = (
+	sands: Sand[],
+	project: Project,
+	tokens: PictureTokens,
+	codes: number[],
+	ink: number
+) =>
+	[
+		`<path d="${trace(outlines(sands), project)}" fill="${escape(tokens.sand)}"/>`,
+		stroke(
+			trace(outlines(sands.filter(({ id }) => codes.includes(id))), project),
+			tokens.named,
+			ink
+		)
+	].join('');
+
+const sea = (
+	waters: PlaceFile | undefined,
+	project: Project,
+	tokens: PictureTokens,
+	beaches: PlateText['beaches'],
+	ink: number
+) => {
 	const shore = shores(waters);
 	const [, hole = []] = shore.land?.coordinates ?? [];
 	const open = `<path d="${trace([hole], project)}Z"`;
@@ -109,8 +135,17 @@ const sea = (waters: PlaceFile | undefined, project: Project, tokens: PictureTok
 		hole.length > 0 ? `${open} fill="${escape(tokens.wash)}"/>${open} fill="url(#hatch)"/>` : '',
 		`<path d="${trace(shore.parks.flat(), project)}" fill="${escape(tokens.park)}" fill-rule="evenodd"/>`,
 		`<path d="${trace(shore.rivers.flat(), project)}" fill="${escape(tokens.water)}"/>`,
+		beaches?.named ? sand(sandsIn(waters), project, tokens, beaches.codes, ink) : '',
 		stroke(trace(shore.coast, project), tokens.ink, look.coast)
 	].join('');
+};
+
+const beachLine = ({ beaches, english, dir }: PlateText, tokens: PictureTokens) => {
+	if (!beaches?.named) return '';
+	const { inset, size, y } = look.caption.beaches;
+	const x = english ? look.width - inset : inset;
+	const count = (english ? en : he).share_beaches(beaches.named, beaches.total);
+	return `<text direction="${dir}" text-anchor="end" x="${x}" y="${y}" font-size="${size}" font-family="${escape(tokens.display)}" font-weight="500" fill="${escape(tokens.ink)}">${count}</text>`;
 };
 
 const caption = (plate: PlateText, tokens: PictureTokens) => {
@@ -131,7 +166,8 @@ const caption = (plate: PlateText, tokens: PictureTokens) => {
 		),
 		`<g direction="ltr" text-anchor="${plate.dir === 'rtl' ? 'end' : 'start'}" fill="${escape(tokens.ink)}" font-weight="600">`,
 		text(plate.address, column.inset, column.address, plate, tokens.text),
-		'</g>'
+		'</g>',
+		beachLine(plate, tokens)
 	].join('');
 };
 
@@ -158,7 +194,7 @@ export const sharePicture = (
 		`<clipPath id="plate"><rect x="${frame}" y="${frame}" width="${width - 2 * frame}" height="${map.bottom - frame}"/></clipPath></defs>`,
 		`<rect width="100%" height="100%" fill="${escape(tokens.paper)}"/>`,
 		`<g clip-path="url(#plate)">`,
-		sea(waters, project, tokens),
+		sea(waters, project, tokens, plate.beaches, inkWidth(ink.length)),
 		stroke(
 			trace(
 				pencil.flatMap((street) => street.lines),

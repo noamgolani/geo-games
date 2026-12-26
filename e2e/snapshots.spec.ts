@@ -39,7 +39,7 @@ test('after a correct guess', async ({ page }) => {
 
 test('after a wrong guess', async ({ page }) => {
 	await guessStreet(page, 'אין רחוב כזה');
-	await expect(page.getByText('אין רחוב בשם הזה')).toBeVisible();
+	await expect(page.getByText('אין רחוב או חוף בשם הזה')).toBeVisible();
 	await expect(page.getByLabel('שם רחוב')).toHaveValue('');
 	await matchesPicture(page, 'wrong-guess.png');
 });
@@ -173,8 +173,8 @@ test.describe('an English browser at play', () => {
 
 	test('after a wrong guess in English', async ({ page }) => {
 		await guessStreet(page, 'Via Dolorosa');
-		await expect(page.getByText('No street by that name')).toBeVisible();
-		await expect(page.getByLabel('Street name')).toHaveValue('');
+		await expect(page.getByText('No street or beach by that name')).toBeVisible();
+		await expect(page.getByLabel('Street or beach name')).toHaveValue('');
 		await matchesPicture(page, 'wrong-guess-english.png');
 	});
 

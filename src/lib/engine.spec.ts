@@ -179,6 +179,7 @@ const city: StreetFile = JSON.parse(readFileSync('static/streets.json', 'utf8'))
 test('the real street file adds up to its own totals', () => {
 	const result = score(city, {
 		named: city.streets.map((street) => street.code),
+		beaches: [],
 		ended: false,
 		hard: false
 	});
@@ -190,7 +191,7 @@ test('the real street file adds up to its own totals', () => {
 test('the real city with its shortest street missing stays under 100 percent', () => {
 	const shortest = city.streets.toSorted((a, b) => a.km - b.km)[0];
 	const named = city.streets.filter((street) => street !== shortest).map((street) => street.code);
-	const result = score(city, { named, ended: false, hard: false });
+	const result = score(city, { named, beaches: [], ended: false, hard: false });
 	expect(result.named).toBe(city.streetCount - 1);
 	expect(result.percent).toBeLessThan(100);
 });

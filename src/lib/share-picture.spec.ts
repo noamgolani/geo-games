@@ -17,6 +17,7 @@ const tokens: PictureTokens = {
 	water: '#94bbd0',
 	wash: '#c3d2d9',
 	park: '#c4d3aa',
+	sand: '#e0b866',
 	display: "'Frank Ruhl Libre', georgia, serif",
 	text: "'IBM Plex Sans Hebrew', system-ui, sans-serif"
 };
@@ -193,6 +194,41 @@ test('a park is a green wash under the water and the streets, and nothing when t
 	expect(svg.search(green)).toBeLessThan(svg.lastIndexOf('fill="#94bbd0"'));
 	expect(svg.search(green)).toBeLessThan(svg.indexOf('stroke="#87817a"'));
 	expect(sharePicture(file, [], hebrew, tokens, undefined, '')).not.toMatch(green);
+});
+
+test('a plate with a named beach shows the sand under the coast and one count line, in its language', () => {
+	const beaches = { named: 3, total: 13, codes: [4, 10, 2] };
+	const svg = sharePicture(file, [], { ...hebrew, beaches }, tokens, waters, '');
+	expect(svg.indexOf('fill="#e0b866"')).toBeGreaterThan(svg.lastIndexOf('fill="#94bbd0"'));
+	expect(svg.indexOf('fill="#e0b866"')).toBeLessThan(svg.indexOf('stroke="#1d1c19"'));
+	expect(svg).toContain('x="60" y="1278" font-size="26"');
+	expect(svg).toContain('>3 מתוך 13 חופים</text>');
+	const other = sharePicture(file, [], { ...english, beaches }, tokens, waters, '');
+	expect(other).toContain('x="1020" y="1278" font-size="26"');
+	expect(other).toContain('>3 of 13 beaches</text>');
+});
+
+const withBeaches = (named: number[]) => {
+	const beaches = { named: named.length, total: 13, codes: named };
+	return sharePicture(file, [101], { ...hebrew, beaches }, tokens, waters, '');
+};
+
+test('a plate inks the named beaches as wide as the named streets, over the sand and under the coast', () => {
+	const svg = withBeaches([4, 10]);
+	const [beach, street] = strokes(svg).filter(({ width }) => width === 9);
+	expect(beach?.moves).toBe(2);
+	expect(street?.moves).toBe(lineCount([101]));
+	const ink = svg.indexOf('stroke="#1d1c19" stroke-width="9"');
+	expect(ink).toBeGreaterThan(svg.indexOf('fill="#e0b866"'));
+	expect(ink).toBeLessThan(svg.indexOf('stroke="#1d1c19" stroke-width="1.5"'));
+	expect(withBeaches([4])).not.toBe(withBeaches([10]));
+});
+
+test('a plate with no named beach is the plate as it was', () => {
+	const plain = sharePicture(file, [101], hebrew, tokens, waters, '');
+	const none = { ...hebrew, beaches: { named: 0, total: 13, codes: [] } };
+	expect(sharePicture(file, [101], none, tokens, waters, '')).toBe(plain);
+	expect(plain).not.toContain('#e0b866');
 });
 
 const draw = () => sharePicture(file, [102, 104], english, tokens, waters, '');

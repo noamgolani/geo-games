@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { guess, matcher, newProgress } from './engine';
-import { englishName, guessKeys } from './english';
+import { englishName, guessKeys, hasLatin } from './english';
 import fixture from './english-spellings.json';
 import type { Street, StreetFile } from './streets';
 
@@ -208,6 +208,17 @@ test('no street in the real city is named by its own code', () => {
 		);
 	expect(lit).toEqual([]);
 });
+
+test.each(['X str', 'X blv', 'sderoth X', 'kikkar X'])(
+	'%s names the same streets as X in the whole real city',
+	(form) => {
+		const changed = city.streets
+			.map((one) => englishName(one))
+			.filter((name) => hasLatin(name))
+			.filter((name) => litInCity(form.replace('X', name)).join() !== litInCity(name).join());
+		expect(changed).toEqual([]);
+	}
+);
 
 test('Ayalon names only the highway in the real city', () => {
 	expect(guess(cityLookup, newProgress(), 'Ayalon').matched).toEqual([2226]);

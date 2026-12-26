@@ -4,22 +4,18 @@ import type {
 	ExpressionSpecification,
 	FontFacesSpecification,
 	GeoJSONSourceSpecification,
-	LayerSpecification
+	LayerSpecification,
+	StyleSpecification
 } from 'maplibre-gl';
+import { beachLabelLayer, beachLayers } from './sand';
 import { keepClearLayer, labelFont, markLabelLayer, markLayers } from './marks';
+import { land } from './places';
 import type { Street } from './streets';
-import type { MapTokens } from './tokens';
+import { byZoom, type MapTokens } from './tokens';
 
 export const wetInk = 1.7;
 const casingMargin = 2.2;
 const wetCasingMargin = 4;
-
-export const byZoom = (stops: number[][], scale = 1, margin = 0): ExpressionSpecification => [
-	'interpolate',
-	['exponential', 1.5],
-	['zoom'],
-	...stops.flatMap(([zoom = 0, width = 0]) => [zoom, width * scale + margin])
-];
 
 export const penWidths = (tokens: MapTokens, wetness: number) => {
 	const wet = (wetness - 1) / (wetInk - 1);
@@ -68,6 +64,7 @@ const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 		paint: { 'line-color': tokens.cityEdge, 'line-width': 1, 'line-dasharray': [6, 2, 1, 2] }
 	},
 	{ id: 'river', type: 'fill', source: 'water', paint: { 'fill-color': tokens.water } },
+	...beachLayers(tokens),
 	{
 		id: 'coast',
 		type: 'line',
@@ -175,6 +172,7 @@ export const inkLayers = (tokens: MapTokens) => [
 	...placeLayers(tokens),
 	...streetLayers(tokens),
 	markLabelLayer(tokens),
+	beachLabelLayer(tokens),
 	...penLayers(tokens),
 	keepClearLayer,
 	labelLayer(tokens),
@@ -238,4 +236,36 @@ export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecifi
 			)
 		];
 	})
+});
+
+const nothing: GeoJSONSourceSpecification['data'] = { type: 'FeatureCollection', features: [] };
+
+const tolerance = 0.05;
+
+export const mapStyle = (streets: Street[], tokens: MapTokens): StyleSpecification => ({
+	version: 8,
+	sources: {
+		streets: { type: 'geojson', data: lines(streets), maxzoom: tokens.maxZoom, tolerance },
+		named: { type: 'geojson', data: lines([]), maxzoom: tokens.maxZoom, tolerance },
+		pen: {
+			type: 'geojson',
+			data: lines([]),
+			lineMetrics: true,
+			maxzoom: tokens.maxZoom,
+			tolerance
+		},
+		land: {
+			type: 'geojson',
+			data: { type: 'Feature', properties: {}, geometry: land([]).land },
+			maxzoom: tokens.maxZoom
+		},
+		park: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+		water: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+		beach: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom, tolerance },
+		city: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+		coast: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+		marks: { type: 'geojson', data: nothing }
+	},
+	'font-faces': labelFonts,
+	layers: inkLayers(tokens)
 });

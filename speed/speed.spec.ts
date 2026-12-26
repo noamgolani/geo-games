@@ -207,42 +207,42 @@ const interaction = (scriptLimitMs: number, measured: Measured) => [
 	)
 ];
 
-test('5 guesses in a row with a 4x slower processor', async ({ browser }, testInfo) => {
-	test.setTimeout(120_000);
-	const page = await fresh(browser, testInfo);
-	await open(page);
-	const box = page.getByLabel('שם רחוב');
-	const runs: Measured[] = [];
-	for (const [index, street] of ['דיזנגוף', 'אלנבי', 'רוטשילד', 'הירקון', 'אבן גבירול'].entries()) {
-		await box.fill(street);
-		runs.push(
-			await measure(page, testInfo.outputPath(`trace-${index + 1}.json`), () => box.press('Enter'))
-		);
-		await pageIdle(page);
+for (const { guesses, names, enforced } of [
+	{
+		guesses: '5 guesses in a row',
+		names: ['דיזנגוף', 'אלנבי', 'רוטשילד', 'הירקון', 'אבן גבירול'],
+		enforced: true
+	},
+	{
+		guesses: '5 guesses that each name a street and a beach',
+		names: ['פרישמן', 'גורדון', 'בוגרשוב', 'נורדאו', 'ירושלים'],
+		enforced: false
 	}
-	expect(runs.map((run) => run.mapDrew)).toStrictEqual([true, true, true, true, true]);
-	const of = (figure: (run: Measured) => number) => median(runs.map((run) => figure(run)));
-	await verdict('5 guesses in a row, 4x slower processor', [
-		atMost(
-			'Guess to new score, median (ms)',
-			of((run) => run.scoreUpdateMs),
-			100,
-			true
-		),
-		atMost('Script time, mean (ms)', mean(runs.map((run) => run.scriptMs)), 360, true),
-		shown(
-			'Script time, median (ms)',
-			of((run) => run.scriptMs)
-		),
-		atMost(
-			'Longest task, median (ms)',
-			of((run) => run.longestTaskMs),
-			200,
-			false
-		),
-		...runs.map((run, index) => shown(`Script time, guess ${index + 1} (ms)`, run.scriptMs))
-	]);
-});
+])
+	test(`${guesses} with a 4x slower processor`, async ({ browser }, testInfo) => {
+		test.setTimeout(120_000);
+		const page = await fresh(browser, testInfo);
+		await open(page);
+		const box = page.getByLabel('שם רחוב');
+		const runs: Measured[] = [];
+		for (const [index, name] of names.entries()) {
+			await box.fill(name);
+			const path = testInfo.outputPath(`trace-${index + 1}.json`);
+			runs.push(await measure(page, path, () => box.press('Enter')));
+			await pageIdle(page);
+		}
+		expect(runs.map((run) => run.mapDrew)).toStrictEqual([true, true, true, true, true]);
+		const scripts = runs.map((run) => run.scriptMs);
+		const updates = runs.map((run) => run.scoreUpdateMs);
+		const tasks = runs.map((run) => run.longestTaskMs);
+		await verdict(`${guesses}, 4x slower processor`, [
+			atMost('Guess to new score, median (ms)', median(updates), 100, enforced),
+			atMost('Script time, mean (ms)', mean(scripts), 360, enforced),
+			shown('Script time, median (ms)', median(scripts)),
+			atMost('Longest task, median (ms)', median(tasks), 200, false),
+			...scripts.map((script, index) => shown(`Script time, guess ${index + 1} (ms)`, script))
+		]);
+	});
 
 const startOver = async (page: Page) => {
 	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
@@ -287,6 +287,6 @@ test('switching language with a 4x slower processor', async ({ browser }, testIn
 	const measured = await measure(page, testInfo.outputPath('trace.json'), () =>
 		page.getByRole('button', { name: 'English' }).click()
 	);
-	await expect(page.getByLabel('Street name')).toBeVisible();
+	await expect(page.getByLabel('Street or beach name')).toBeVisible();
 	await verdict('Language switch, 4x slower processor', interaction(100, measured));
 });

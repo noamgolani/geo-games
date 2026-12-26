@@ -29,7 +29,11 @@ test('saved progress restores the same named streets', () => {
 
 test('saved progress names streets by code', () => {
 	const progress = guess(lookup, newProgress(), 'דיזנגוף').progress;
-	expect(JSON.parse(saveProgress(progress))).toEqual({ named: [101], ended: false });
+	expect(JSON.parse(saveProgress(progress))).toEqual({
+		named: [101],
+		beaches: [],
+		ended: false
+	});
 });
 
 test('a saved code that is not in the street file is ignored', () => {
@@ -44,6 +48,7 @@ test('saved codes that are not whole street codes, or repeat, are ignored', () =
 test('fields the loader does not know are ignored', () => {
 	expect(loadProgress(file, '{"named":[102],"ended":false,"hints":3}')).toEqual({
 		named: [102],
+		beaches: [],
 		ended: false,
 		hard: false
 	});
@@ -72,7 +77,7 @@ test('saved progress too long to be real starts a new game', () => {
 
 test('a reveal ends the run and keeps the named streets', () => {
 	const ended = reveal(play('דיזנגוף', 'אלנבי'));
-	expect(ended).toEqual({ named: [101, 104], ended: true, hard: false });
+	expect(ended).toEqual({ named: [101, 104], beaches: [], ended: true, hard: false });
 });
 
 test('a guess after the reveal matches but changes neither progress nor score', () => {
@@ -93,6 +98,7 @@ test('an ended run is still ended after saving and loading, with the same score'
 test('progress saved before runs could end loads as not ended', () => {
 	expect(loadProgress(file, '{"named":[101,104]}')).toEqual({
 		named: [101, 104],
+		beaches: [],
 		ended: false,
 		hard: false
 	});
@@ -107,10 +113,11 @@ test('starting over after a reveal clears named streets, score and the end', () 
 	const ended = reveal(play('דיזנגוף', 'אלנבי'));
 	expect(loadProgress(file, saveProgress(ended)).ended).toBe(true);
 	const fresh = newProgress();
-	expect(fresh).toEqual({ named: [], ended: false, hard: false });
+	expect(fresh).toEqual({ named: [], beaches: [], ended: false, hard: false });
 	expect(score(file, fresh)).toEqual({ km: 0, percent: 0, named: 0, total: 15 });
 	expect(guess(lookup, fresh, 'אלנבי').progress).toEqual({
 		named: [104],
+		beaches: [],
 		ended: false,
 		hard: false
 	});
@@ -131,26 +138,56 @@ test('each mode saves and loads its own run, and neither holds the other’s str
 	keep(play('דיזנגוף', 'רוטשילד'));
 	expect(loadFrom(saved, true)).toEqual(newProgress(true));
 	keep(guess(touching, loadFrom(saved, true), 'אלנבי').progress);
-	expect(loadFrom(saved, false)).toEqual({ named: [101, 105], ended: false, hard: false });
-	expect(loadFrom(saved, true)).toEqual({ named: [104], ended: false, hard: true });
+	expect(loadFrom(saved, false)).toEqual({
+		named: [101, 105],
+		beaches: [],
+		ended: false,
+		hard: false
+	});
+	expect(loadFrom(saved, true)).toEqual({ named: [104], beaches: [], ended: false, hard: true });
 	keep(reveal(guess(touching, loadFrom(saved, true), 'דיזנגוף').progress));
-	expect(loadFrom(saved, false)).toEqual({ named: [101, 105], ended: false, hard: false });
-	expect(loadFrom(saved, true)).toEqual({ named: [104, 101], ended: true, hard: true });
+	expect(loadFrom(saved, false)).toEqual({
+		named: [101, 105],
+		beaches: [],
+		ended: false,
+		hard: false
+	});
+	expect(loadFrom(saved, true)).toEqual({
+		named: [104, 101],
+		beaches: [],
+		ended: true,
+		hard: true
+	});
 	keep(newProgress(true));
-	expect(loadFrom(saved, false)).toEqual({ named: [101, 105], ended: false, hard: false });
+	expect(loadFrom(saved, false)).toEqual({
+		named: [101, 105],
+		beaches: [],
+		ended: false,
+		hard: false
+	});
 	expect(loadFrom(saved, true)).toEqual(newProgress(true));
 });
 
 test('progress saved before hard mode is found as the normal run', () => {
 	const saved = new Map([['geo-games:progress', '{"named":[101,104],"ended":true}']]);
-	expect(loadFrom(saved, false)).toEqual({ named: [101, 104], ended: true, hard: false });
+	expect(loadFrom(saved, false)).toEqual({
+		named: [101, 104],
+		beaches: [],
+		ended: true,
+		hard: false
+	});
 	expect(loadFrom(saved, true)).toEqual(newProgress(true));
 });
 
 test('a data refresh keeps every street the file still has in both runs, touching or not', () => {
 	const saved = '{"named":[101,2226,107],"ended":false}';
 	for (const hard of [false, true])
-		expect(loadProgress(file, saved, hard)).toEqual({ named: [101, 107], ended: false, hard });
+		expect(loadProgress(file, saved, hard)).toEqual({
+			named: [101, 107],
+			beaches: [],
+			ended: false,
+			hard
+		});
 });
 
 test('broken saved progress starts a new hard-mode run in hard mode', () => {

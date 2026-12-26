@@ -2,47 +2,40 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { asset } from '$app/paths';
-	import type {
-		GeoJSONSource,
-		GeoJSONSourceSpecification,
-		Map,
-		StyleSpecification
-	} from 'maplibre-gl';
-	import { cubicBezier, drawnUpTo, inkLayers, labelFonts, lines, penWidths, wetInk } from './ink';
-	import { addMarkImages, land, type Landmark, marks, type PlaceFile, shores } from './places';
+	import type { GeoJSONSource, Map } from 'maplibre-gl';
+	import { cubicBezier, drawnUpTo, lines, mapStyle, penWidths, wetInk } from './ink';
+	import {
+		addMarkImages,
+		beachLabels,
+		type Landmark,
+		marks,
+		outlines,
+		type PlaceFile,
+		type Sand,
+		sandsIn,
+		shores
+	} from './places';
 	import { t } from './language.svelte.ts';
-	import { limits, type Box } from './limits';
+	import { bounds, limits, type Box } from './limits';
 	import { en } from './strings.ts';
-	import type { Street, StreetFile } from './streets';
+	import type { Focus, Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
-	let {
-		file,
-		named,
-		focus,
-		ended
-	}: { file: StreetFile; named: number[]; focus: number[]; ended: boolean } = $props();
+	type Codes = Record<'named' | 'beaches', number[]>;
+	type Props = Codes & {
+		file: StreetFile;
+		focus: Focus;
+		ended: boolean;
+	};
+	let { file, named, beaches, focus, ended }: Props = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
 	let sea = $state(false);
 	let landmarks: Landmark[] = $state.raw([]);
+	let sands: Sand[] = $state.raw([]);
 
 	const padding = 24;
-	const tolerance = 0.05;
-
-	const bounds = (streets: Street[]): Box => {
-		let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
-		for (const street of streets)
-			for (const line of street.lines)
-				for (const [lng, lat] of line) {
-					west = Math.min(west, lng);
-					south = Math.min(south, lat);
-					east = Math.max(east, lng);
-					north = Math.max(north, lat);
-				}
-		return [west, south, east, north];
-	};
 
 	const limit = (target: Map, city: Box, tokens: MapTokens) => {
 		const { clientWidth, clientHeight } = target.getContainer();
@@ -51,35 +44,6 @@
 	};
 
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-	const nothing: GeoJSONSourceSpecification['data'] = { type: 'FeatureCollection', features: [] };
-
-	const style = (tokens: MapTokens): StyleSpecification => ({
-		version: 8,
-		sources: {
-			streets: { type: 'geojson', data: lines(file.streets), maxzoom: tokens.maxZoom, tolerance },
-			named: { type: 'geojson', data: lines([]), maxzoom: tokens.maxZoom, tolerance },
-			pen: {
-				type: 'geojson',
-				data: lines([]),
-				lineMetrics: true,
-				maxzoom: tokens.maxZoom,
-				tolerance
-			},
-			land: {
-				type: 'geojson',
-				data: { type: 'Feature', properties: {}, geometry: land([]).land },
-				maxzoom: tokens.maxZoom
-			},
-			park: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
-			water: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
-			city: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
-			coast: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
-			marks: { type: 'geojson', data: nothing }
-		},
-		'font-faces': labelFonts,
-		layers: inkLayers(tokens)
-	});
 
 	const fetchJson = async <T,>(name: 'places.json' | 'landmarks.json'): Promise<T | undefined> => {
 		try {
@@ -104,6 +68,10 @@
 			properties: {},
 			geometry: { type: 'MultiPolygon', coordinates: shore.rivers }
 		});
+		sands = sandsIn(places);
+		target
+			.getSource<GeoJSONSource>('beach')
+			?.setData({ type: 'FeatureCollection', features: sands });
 		const city = places?.features.find((feature) => feature.properties.kind === 'city');
 		if (city) {
 			target.getSource<GeoJSONSource>('city')?.setData(city);
@@ -183,7 +151,7 @@
 			if (removed) return;
 			setWorkerUrl(workerUrl);
 			const tokens = mapTokens(getComputedStyle(container));
-			const city = bounds(file.streets);
+			const city = bounds(file.streets.flatMap((street) => street.lines));
 			created = new Map({
 				container,
 				bounds: city,
@@ -194,7 +162,7 @@
 				attributionControl: false,
 				fadeDuration: still() ? 0 : 300,
 				locale: { 'Map.Title': t().map_label },
-				style: style(tokens)
+				style: mapStyle(file.streets, tokens)
 			});
 			created.touchZoomRotate.disableRotation();
 			const surface = created.getCanvasContainer();
@@ -240,13 +208,17 @@
 		pen += 1;
 		hideInk(target, []);
 		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
-		if (focus.length === 0) return;
+		const { streets: codes, beaches: shore } = focus;
+		const streets = file.streets.filter((street) => codes.includes(street.code));
+		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
+		if (streets.length === 0 && sand.length === 0) return;
 		target.resize();
 		const tokens = inked;
-		const codes = focus;
-		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const drawOn = streets.some((street) => !shown.has(street.code));
-		const [west, south, east, north] = bounds(streets);
+		const [west, south, east, north] = bounds([
+			...streets.flatMap((street) => street.lines),
+			...outlines(sand)
+		]);
 		const camera = target.cameraForBounds([west, south, east, north], { padding: 48 });
 		const view = target.getBounds();
 		const comfortable =
@@ -259,7 +231,7 @@
 		}
 		const own = pen;
 		const begin = () => {
-			if (own === pen) draw(target, tokens, streets, drawOn);
+			if (own === pen && streets.length > 0) draw(target, tokens, streets, drawOn);
 		};
 		if (!camera || comfortable) {
 			begin();
@@ -285,13 +257,24 @@
 		if (!map) return;
 		map.setLayoutProperty('revealed', 'visibility', ended ? 'visible' : 'none');
 		map.setLayoutProperty('pencil', 'visibility', ended ? 'none' : 'visible');
+		map.setLayoutProperty('beach-revealed', 'visibility', ended ? 'visible' : 'none');
+		map.setLayoutProperty('beach-pencil', 'visibility', ended ? 'none' : 'visible');
+	});
+
+	$effect(() => {
+		if (!map) return;
+		map.removeFeatureState({ source: 'beach' });
+		for (const id of beaches) map.setFeatureState({ source: 'beach', id }, { named: true });
 	});
 
 	$effect(() => {
 		if (!map) return;
 		map.getSource<GeoJSONSource>('marks')?.setData({
 			type: 'FeatureCollection',
-			features: marks(landmarks, new Set(named), t() === en, ended)
+			features: [
+				...marks(landmarks, new Set(named), t() === en, ended),
+				...beachLabels(sands, new Set(beaches), t() === en, ended)
+			]
 		});
 	});
 </script>

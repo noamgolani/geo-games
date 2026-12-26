@@ -27,3 +27,27 @@ test('the line under the box gives a street the same kilometres as the score', (
 test('a street shorter than 100 m still reads more than zero', () => {
 	expect(en.found(0, 0.04)).toBe(' · 0.04 km');
 });
+
+const frishman = { code: 10, he: 'פרישמן', en: 'Frishman' };
+
+test('a beach reads as a beach, with the count of beaches only when no street is new', () => {
+	expect(`${he.found(0, 1.1)}${he.also_beach}${he.beach(frishman)}`).toBe(
+		' · 1.1 ק״מ · וגם חוף פרישמן'
+	);
+	expect(`${en.found(0, 1.1)}${en.also_beach}${en.beach(frishman)}`).toBe(
+		' · 1.1 km · and Frishman beach'
+	);
+	expect(`${he.beach(frishman)}${he.found_beach(0, 3, 13)}`).toBe('חוף פרישמן · חופים 3/13');
+	expect(`${en.beach(frishman)}${en.found_beach(0, 3, 13)}`).toBe(
+		'Frishman beach · beaches 3 of 13'
+	);
+	expect(`${he.beach(frishman)}${he.beach_apart(0)}`).toBe('חוף פרישמן · הרחוב עוד לא נוגע');
+	expect(`${en.beach(frishman)}${en.beach_apart(0)}`).toBe(
+		'Frishman beach · the street does not touch yet'
+	);
+});
+
+test('two beaches named at once read as one and one more', () => {
+	expect(he.found_beach(1, 2, 13)).toBe(' ועוד 1 · חופים 2/13');
+	expect(en.found_beach(1, 2, 13)).toBe(' and 1 more · beaches 2 of 13');
+});

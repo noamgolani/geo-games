@@ -1,3 +1,4 @@
+import type { Beach } from './beaches.ts';
 import { englishName } from './english.ts';
 import type { Street } from './streets.ts';
 
@@ -14,10 +15,14 @@ const heCount = new Intl.NumberFormat('he');
 const enCount = new Intl.NumberFormat('en');
 const heStreets = (named: number) => (named === 1 ? 'רחוב אחד' : `${heCount.format(named)} רחובות`);
 
+const heBeaches = (named: number) => (named === 1 ? 'חוף אחד' : `-${heCount.format(named)} חופים`);
+const heMore = (more: number) => (more > 0 ? ` ועוד ${more}` : '');
+const enMore = (more: number) => (more > 0 ? ` and ${more} more` : '');
+
 export const he = {
 	title: 'תל אביב בעל פה',
-	street_name: 'שם רחוב',
-	street_placeholder: 'הקלידו שם של רחוב',
+	street_name: 'שם רחוב או חוף',
+	street_placeholder: 'הקלידו שם של רחוב או חוף',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${heDecimal.format(km)} ק״מ, ${heDecimal.format(percent)}% מהעיר, ${heCount.format(named)} מתוך ${heCount.format(total)} רחובות`,
 	score_cells: (km: number, percent: number, named: number, total: number) => [
@@ -25,19 +30,24 @@ export const he = {
 		[`${heDecimal.format(percent)}%`, 'מהעיר'],
 		[heCount.format(named), `מתוך ${heCount.format(total)} רחובות`]
 	],
-	found: (more: number, km: number) =>
-		`${more > 0 ? ` ועוד ${more}` : ''} · ${heDecimal.format(km)} ק״מ`,
+	found: (more: number, km: number) => `${heMore(more)} · ${heDecimal.format(km)} ק״מ`,
 	name: (street: Street) => street.he,
+	beach: (beach: Beach) => `חוף ${beach.he}`,
+	also_beach: ' · וגם ',
+	more_beaches: heMore,
+	found_beach: (more: number, named: number, total: number) =>
+		`${heMore(more)} · חופים ${named}/${total}`,
+	beach_apart: (more: number) => `${heMore(more)} · הרחוב עוד לא נוגע`,
 	again: 'כבר מצאתם את ',
-	missed: 'אין רחוב בשם הזה',
+	missed: 'אין רחוב או חוף בשם הזה',
 	hard_mode: 'מצב קשה',
 	hard_start: 'הרחוב הראשון חופשי, ואחריו רק רחובות נוגעים',
-	hard_placeholder: 'הקלידו רחוב שנוגע ברחובות שלכם',
+	hard_placeholder: 'הקלידו רחוב נוגע או חוף',
 	apart: 'השם נכון, אבל הרחוב עוד לא נוגע ברחובות שלכם',
 	map_label: 'מפת תל אביב-יפו',
 	other_language: 'English',
 	how_to_play:
-		'הקלידו שם של רחוב בתל אביב-יפו, בעברית או באנגלית. כל רחוב שתמצאו יידלק על המפה. אין שעון ואין עונש על טעות.',
+		'הקלידו שם של רחוב או חוף בתל אביב-יפו, בעברית או באנגלית. כל מה שתמצאו יידלק על המפה. אין שעון ואין עונש על טעות.',
 	how_to_play_dismiss: 'הבנתי',
 	data_credit: 'נתונים: עיריית תל אביב-יפו',
 	reveal: 'הצגת כל הרחובות',
@@ -46,14 +56,22 @@ export const he = {
 	reveal_yes: 'להציג ולסיים',
 	start_over: 'התחלה מחדש',
 	start_over_question: 'להתחיל מחדש?',
-	start_over_body: 'כל הרחובות שמצאתם במצב הזה יימחקו.',
+	start_over_body: 'כל הרחובות והחופים שמצאתם במצב הזה יימחקו.',
 	start_over_yes: 'למחוק ולהתחיל',
 	cancel: 'ביטול',
-	ended: 'המשחק נגמר · בקו מקווקו: הרחובות שלא מצאתם',
+	ended: 'המשחק נגמר · בקו מקווקו: הרחובות והחופים שלא מצאתם',
 	over: 'המשחק נגמר. אפשר להתחיל מחדש',
 	share: 'שיתוף',
-	share_text: (km: number, percent: number, named: number, url: string, hard = false) =>
-		`מצאתי ${heStreets(named)} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+	share_text: (
+		km: number,
+		percent: number,
+		named: number,
+		url: string,
+		hard = false,
+		beaches = 0
+	) =>
+		`מצאתי ${heStreets(named)}${beaches > 0 ? ` ו${heBeaches(beaches)}` : ''} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+	share_beaches: (named: number, total: number) => `${named} מתוך ${total} חופים`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: heCount.format(named),
 		unit: `${named === 1 ? 'רחוב' : 'רחובות'}${hard ? ' במצב קשה' : ''}`,
@@ -68,8 +86,8 @@ export const he = {
 
 export const en: typeof he = {
 	title: 'Tel Aviv by heart',
-	street_name: 'Street name',
-	street_placeholder: 'Type a street name',
+	street_name: 'Street or beach name',
+	street_placeholder: 'Type a street or a beach',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${enDecimal.format(km)} km, ${enDecimal.format(percent)}% of the city, ${enCount.format(named)} of ${enCount.format(total)} streets`,
 	score_cells: (km: number, percent: number, named: number, total: number) => [
@@ -77,19 +95,24 @@ export const en: typeof he = {
 		[`${enDecimal.format(percent)}%`, 'of the city'],
 		[enCount.format(named), `of ${enCount.format(total)} streets`]
 	],
-	found: (more: number, km: number) =>
-		`${more > 0 ? ` and ${more} more` : ''} · ${enDecimal.format(km)} km`,
+	found: (more: number, km: number) => `${enMore(more)} · ${enDecimal.format(km)} km`,
 	name: englishName,
+	beach: (beach: Beach) => `${beach.en} beach`,
+	also_beach: ' · and ',
+	more_beaches: enMore,
+	found_beach: (more: number, named: number, total: number) =>
+		`${enMore(more)} · beaches ${named} of ${total}`,
+	beach_apart: (more: number) => `${enMore(more)} · the street does not touch yet`,
 	again: 'Already named: ',
-	missed: 'No street by that name',
+	missed: 'No street or beach by that name',
 	hard_mode: 'Hard mode',
 	hard_start: 'Start anywhere, then only touching streets',
-	hard_placeholder: 'Type a street that touches yours',
+	hard_placeholder: 'Type a touching street or a beach',
 	apart: 'Right name, but it does not touch your streets yet',
 	map_label: 'Map of Tel Aviv-Yafo',
 	other_language: 'עברית',
 	how_to_play:
-		'Type any street in Tel Aviv-Yafo, in Hebrew or English. Every street you name lights up on the map. No clock, no penalty for a wrong guess.',
+		'Type any street or beach in Tel Aviv-Yafo, in Hebrew or English. Everything you name lights up on the map. No clock, no penalty for a wrong guess.',
 	how_to_play_dismiss: 'Got it',
 	data_credit: 'Data: Tel Aviv-Yafo Municipality',
 	reveal: 'Show all streets',
@@ -99,14 +122,22 @@ export const en: typeof he = {
 	reveal_yes: 'Show and end',
 	start_over: 'Start over',
 	start_over_question: 'Start over?',
-	start_over_body: 'Every street you named in this mode will be cleared.',
+	start_over_body: 'Every street and beach you named in this mode will be cleared.',
 	start_over_yes: 'Clear and start',
 	cancel: 'Cancel',
-	ended: 'Game over · Dashed lines are the streets you missed',
+	ended: 'Game over · Dashed lines are the streets and beaches you missed',
 	over: 'The game is over. You can start over',
 	share: 'Share',
-	share_text: (km: number, percent: number, named: number, url: string, hard = false) =>
-		`I named ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'} in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
+	share_text: (
+		km: number,
+		percent: number,
+		named: number,
+		url: string,
+		hard = false,
+		beaches = 0
+	) =>
+		`I named ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'} ${beaches > 0 ? `and ${enCount.format(beaches)} ${beaches === 1 ? 'beach' : 'beaches'} ` : ''}in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
+	share_beaches: (named: number, total: number) => `${named} of ${total} beaches`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: enCount.format(named),
 		unit: `${named === 1 ? 'street' : 'streets'}${hard ? ' in hard mode' : ''}`,

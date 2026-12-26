@@ -65,6 +65,7 @@ export const markLayers = (): LayerSpecification[] => [
 		id: 'marks',
 		type: 'symbol',
 		source: 'marks',
+		filter: ['has', 'drawing'],
 		layout: {
 			'icon-image': [
 				'concat',

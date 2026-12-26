@@ -6,6 +6,7 @@ LAYERS = [
     (504, "oid_mayim", "water.json"),
     (890, "oid_gvul", "city_boundary.json"),
     (551, "oid_shetach", "parks.json"),
+    (579, "OBJECTID", "beaches.json"),
 ]
 
 if __name__ == "__main__":

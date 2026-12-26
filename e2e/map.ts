@@ -23,6 +23,20 @@ export const landmarkLabels = (page: Page) =>
 			.map(({ properties }) => String(properties.label));
 	});
 
+export const beachLabels = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return map
+			.queryRenderedFeatures({ layers: ['beach-labels'] })
+			.map(({ properties }) => String(properties.beach));
+	});
+
+export const lookAt = (page: Page, box: [number, number, number, number]) =>
+	page.locator('.map').evaluate((element, bounds) => {
+		const { map } = element as HTMLElement & { map: Map };
+		map.fitBounds(bounds, { animate: false });
+	}, box);
+
 export const settled = async (page: Page) => {
 	await expect(async () => {
 		const before = await camera(page);

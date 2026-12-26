@@ -1,3 +1,5 @@
+import type { ExpressionSpecification } from 'maplibre-gl';
+
 type Declarations = Pick<CSSStyleDeclaration, 'getPropertyValue'>;
 
 const read = (style: Declarations, name: string) => {
@@ -23,6 +25,7 @@ export const mapTokens = (style: Declarations) => ({
 	inkMuted: read(style, 'ink-muted'),
 	water: read(style, 'sea-hatch'),
 	park: read(style, 'park'),
+	sand: read(style, 'sand'),
 	coast: read(style, 'coast'),
 	outside: read(style, 'outside'),
 	cityEdge: read(style, 'city-edge'),
@@ -30,6 +33,8 @@ export const mapTokens = (style: Declarations) => ({
 	namedWidth: stops(style, 'street-named-width'),
 	revealedWidth: stops(style, 'street-revealed-width'),
 	revealedOpacity: stops(style, 'street-revealed-opacity'),
+	beachUnnamedWidth: stops(style, 'beach-unnamed-width'),
+	beachSpread: stops(style, 'beach-spread'),
 	maxZoom: Number(read(style, 'zoom-max')),
 	ease: read(style, 'ease'),
 	fly: milliseconds(read(style, 'duration-fly')),
@@ -48,8 +53,16 @@ export const pictureTokens = (style: Declarations) => ({
 	water: read(style, 'sea-hatch'),
 	wash: read(style, 'sea-wash'),
 	park: read(style, 'park'),
+	sand: read(style, 'sand'),
 	display: read(style, 'font-display'),
 	text: read(style, 'font-text')
 });
 
 export type PictureTokens = ReturnType<typeof pictureTokens>;
+
+export const byZoom = (widths: number[][], scale = 1, margin = 0): ExpressionSpecification => [
+	'interpolate',
+	['exponential', 1.5],
+	['zoom'],
+	...widths.flatMap(([zoom = 0, width = 0]) => [zoom, width * scale + margin])
+];

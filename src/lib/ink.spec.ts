@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { byZoom, cubicBezier, inkLayers, lines, penWidths } from './ink';
+import { cubicBezier, inkLayers, lines, penWidths } from './ink';
 import type { Street } from './streets';
-import { mapTokens } from './tokens';
+import { byZoom, mapTokens } from './tokens';
 
 const declared = new Map(
 	[
@@ -44,6 +44,7 @@ test('a landmark label is drawn under the ink and placed after the streets have 
 	const symbols = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
 	expect(symbols.map((layer) => [layer.id, layer.source])).toEqual([
 		['mark-labels', 'marks'],
+		['beach-labels', 'marks'],
 		['keep-clear', 'named'],
 		['labels', 'named'],
 		['marks', 'marks']
