@@ -53,7 +53,7 @@
 	let pannedBy = $state(0);
 	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
 	let border: [number, number][][] | undefined = $state.raw();
-	let areas: Awaited<ReturnType<typeof fetchAreas>> = $state.raw();
+	let areas: Awaited<ReturnType<typeof fetchAreas>> | null = $state.raw();
 
 	const namedStreets = $derived(progress.named);
 	const beaches = $derived(progress.beaches);
@@ -257,7 +257,7 @@
 
 	const openList = async () => {
 		(await openFree())?.list();
-		areas ??= await fetchAreas();
+		areas ??= (await fetchAreas()) ?? null;
 	};
 
 	const ask = () => {
@@ -291,6 +291,8 @@
 					english: t() === en
 				})
 			);
+		} catch {
+			notLoaded();
 		} finally {
 			busy = false;
 		}
@@ -521,6 +523,7 @@
 		shore={allBeaches.length}
 		{areas}
 		visit={(points) => {
+			if (!points[0]) return notLoaded();
 			moment = undefined;
 			focus = { streets: [], beaches: [], stamps: points };
 		}}

@@ -77,6 +77,20 @@ test('after the how to play note is dismissed', async ({ page }) => {
 	await matchesPicture(page, 'note-dismissed.png');
 });
 
+test('when the share picture cannot be made the game says so', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await page.evaluate(() => {
+		OffscreenCanvas.prototype.convertToBlob = () => Promise.reject(new Error('no picture'));
+	});
+	const button = page.getByRole('button', { name: 'שיתוף' });
+	await button.click();
+	await expect(page.getByText('הטעינה נכשלה. נסו שוב')).toBeVisible();
+	await expect(button).toHaveAttribute('aria-busy', 'false');
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await page.waitForTimeout(2500);
+	await matchesPicture(page, 'share-failed.png');
+});
+
 test('the share fallback', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 	await shareMatchesPicture(page, 'שיתוף', 'share-fallback.png');
