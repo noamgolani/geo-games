@@ -24,6 +24,7 @@ export default defineConfig({
 					'script-src': [
 						'self',
 						'https://static.cloudflareinsights.com/beacon.min.js',
+						'https://static.cloudflareinsights.com/beacon.min.js/',
 						`sha256-${recoveryHash}`
 					],
 					'connect-src': ['self', 'https://cloudflareinsights.com'],

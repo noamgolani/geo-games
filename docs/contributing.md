@@ -33,7 +33,8 @@ A pull request that changes pictures costs one retake and one full run when done
 
 `npm run test:speed` fails when:
 
-- Lighthouse, at phone settings, scores accessibility or best practices below 95, or largest contentful paint is above 2.5 s;
+- Lighthouse, at phone settings, scores accessibility, best practices or SEO below 95, or largest contentful paint is above 2.5 s;
+- everything that moves while a fresh page loads adds up to a layout shift above 0.1, in Hebrew or English, with the how to play note shown or dismissed (NOA-126). The street file is held back until the first paint, so a fast runner cannot hide a shift;
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or a mean over 360 ms of script time;
 - the first wrong guess on a fresh page, which builds the second lookup for doubled ו and י, takes over 360 ms of script time (NOA-90);
 - a language switch takes over 100 ms of script time.
@@ -115,8 +116,9 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 - After a deploy Cloudflare Pages answers 404 for the hashed files of the version before, unless a cache still holds them. The script in `src/app.html` handles that: when the game cannot start, it checks that the served page and its files are there, reloads once for each version, and otherwise shows a notice with a button. A running game reloads only when a later script fails and a new version is out.
 - The styles are written into the page (`inlineStyleThreshold`), and the policy allows them by hash. `src/lib/map-library.css` holds the few MapLibre rules the map uses: compare it with `maplibre-gl.css` when MapLibre is upgraded, or when the map gets a MapLibre control, marker or popup.
 - A new external host the page loads from must be added to `csp` in `vite.config.ts`. The frame policy is in `static/_headers`.
-- The live site's addresses are `geo-games.pages.dev` and, once the domain is added, `rehov.app`. The game shares the address it is served from, so each address and each preview shares itself.
-- Cloudflare Web Analytics counts views on those two addresses only, each once `beaconTokens` in `src/lib/visits.ts` holds its own site token (one token does not work on two domains). It sets no cookies and stores nothing in the browser.
+- The live site's addresses are `rehov.app` and `geo-games.pages.dev`. The game shares the address it is served from, so each address and each preview shares itself.
+- Cloudflare Web Analytics counts views on `rehov.app`: Cloudflare itself adds the counter's script to the page there, from a versioned path under `beacon.min.js/`, so leave its token in `beaconTokens` (`src/lib/visits.ts`) empty or each visit counts twice. `geo-games.pages.dev` counts once `beaconTokens` holds that address's own token. It sets no cookies and stores nothing in the browser.
+- `static/404.html` is what an unknown address gets. Without it Cloudflare Pages answers every unknown address with the game and status 200.
 
 ## Run links
 
