@@ -3,6 +3,8 @@ import { checkSizes, groupSizes } from './sizes.ts';
 
 const file = (path: string, bytes: number, text = '') => ({ path, bytes, text });
 
+const page = 'Page, styles and the rest';
+
 it('puts every built file in one group and leaves later scripts out of the first load', () => {
 	const sizes = groupSizes([
 		file('index.html', 1, '<link href="./_app/immutable/chunks/game.js">'),
@@ -42,4 +44,11 @@ it('fails a group that is over its limit, has no limit, or matched no file', () 
 		['gone', false],
 		['unlimited', false]
 	]);
+});
+
+it('leaves out a stylesheet that is written into the page, and counts one that is linked', () => {
+	const sheet = file('_app/immutable/assets/style.css', 10);
+	const link = '<link href="./_app/immutable/assets/style.css" rel="stylesheet"';
+	expect(groupSizes([file('index.html', 1, `${link} disabled>`), sheet]).get(page)).toBe(1);
+	expect(groupSizes([file('index.html', 1, `${link}>`), sheet]).get(page)).toBe(11);
 });

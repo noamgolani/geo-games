@@ -1,6 +1,4 @@
 <script lang="ts">
-	import 'maplibre-gl/dist/maplibre-gl.css';
-	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { asset } from '$app/paths';
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
 	import type { Locator } from './here.svelte.ts';
@@ -24,6 +22,7 @@
 	import { en, t } from './language.svelte.ts';
 	import { bounds, inset, limits, type Box } from './limits';
 	import type { Focus, Street, StreetFile } from './streets';
+	import { mapLibrary, workerUrl } from './map-library.ts';
 	import { mapTokens, type MapTokens } from './tokens';
 
 	type Codes = Record<'named' | 'beaches', number[]>;
@@ -145,9 +144,8 @@
 		let created: Map | undefined;
 		let removed = false;
 		const load = async () => {
-			const { Map, setWorkerUrl } = await import('maplibre-gl');
+			const Map = await mapLibrary(container);
 			if (removed) return;
-			setWorkerUrl(workerUrl);
 			const tokens = mapTokens(getComputedStyle(container));
 			const city = bounds(file.streets.flatMap((street) => street.lines));
 			created = new Map({

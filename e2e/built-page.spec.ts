@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { en, he } from '../src/lib/strings.ts';
 
@@ -20,4 +20,11 @@ test('search engines get a description, one address and a valid robots.txt', () 
 
 test('an unknown address gets the not found page, because 404.html is at the top of the site', () => {
 	expect(existsSync('build/404.html')).toBe(true);
+});
+
+test('every stylesheet is written into the page, so none can fail to load', () => {
+	const page = readFileSync('build/index.html', 'utf8');
+	const sheets = globSync('build/**/*.css').map((file) => file.replace(/^build\//u, ''));
+	expect(sheets.length).toBeGreaterThan(0);
+	expect(sheets.filter((file) => !page.includes(`${file}" rel="stylesheet" disabled`))).toEqual([]);
 });
