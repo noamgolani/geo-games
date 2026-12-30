@@ -91,3 +91,23 @@ export const places = [
 		picture: 'yarkon-park.png'
 	}
 ];
+
+export const labels: {
+	street: string;
+	center: [number, number];
+	zoom: number;
+	picture: string;
+}[] = [
+	{
+		street: 'גולומב',
+		center: [34.78298, 32.050732],
+		zoom: 14,
+		picture: 'label-golomb-zoom-14.png'
+	},
+	{
+		street: 'המרד',
+		center: [34.763664, 32.063481],
+		zoom: 16,
+		picture: 'label-hamered-zoom-16.png'
+	}
+];

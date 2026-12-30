@@ -60,6 +60,15 @@ export const lookAt = (page: Page, box: [number, number, number, number]) =>
 		map.fitBounds(bounds, { animate: false });
 	}, box);
 
+export const centreOn = (page: Page, center: [number, number], zoom: number) =>
+	page.locator('.map').evaluate(
+		(element, to) => {
+			const { map } = element as HTMLElement & { map: Map };
+			map.jumpTo(to);
+		},
+		{ center, zoom }
+	);
+
 export const settled = async (page: Page) => {
 	await expect(async () => {
 		const before = await camera(page);
