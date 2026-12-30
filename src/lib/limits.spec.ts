@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { bounds as boxAround, limits, type Box } from './limits';
+import { bounds as boxAround, inset, limits, type Box } from './limits';
 import type { PlaceFile } from './places';
 import { outlines, sandsIn } from './sand';
 import { unpack } from './streets';
@@ -72,4 +72,10 @@ test('the map goes to a named beach, or to a street and its beach together', () 
 	const street = streets.filter(({ he }) => he === 'פרישמן').flatMap(({ lines }) => lines);
 	expect(boxAround(beach)).toEqual([34.7658, 32.078_92, 34.767_53, 32.081_48]);
 	expect(boxAround([...street, ...beach])).toEqual([34.7658, 32.078_92, 34.779_97, 32.081_48]);
+});
+
+test('the edge kept clear shrinks on a small map, so a street always has room', () => {
+	expect(inset(48, { clientWidth: 412, clientHeight: 560 })).toBe(48);
+	expect(inset(48, { clientWidth: 360, clientHeight: 96 })).toBe(24);
+	expect(inset(48, { clientWidth: 360, clientHeight: 40 })).toBe(10);
 });

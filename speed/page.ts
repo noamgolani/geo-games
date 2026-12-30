@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { TraceEvent } from '../tools/speed/script-time.ts';
 
 export { areasReady, awake } from '../e2e/map.ts';
+export { openKeyboard, settled } from '../e2e/play.ts';
 
 const categories = [
 	'devtools.timeline',
