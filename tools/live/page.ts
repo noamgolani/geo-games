@@ -18,10 +18,13 @@ export const filesOf = (html: string) => {
 	};
 };
 
+export const shown = (header: string | null) =>
+	JSON.stringify(header?.replaceAll(/[#[]/gu, '') ?? 'none');
+
 export const answerFault = ({ status, type }: Answer, wanted: string) =>
 	status === 200 && type.includes(wanted)
 		? undefined
-		: `answered ${status} ${JSON.stringify(type)}, not 200 ${wanted}`;
+		: `answered ${status} ${shown(type)}, not 200 ${wanted}`;
 
 export const brokenAtEnd = (polls: string[][], last = 5) =>
 	polls.length < last || polls.slice(-last).every((faults) => faults.length > 0);

@@ -298,14 +298,14 @@ jobs:
           if [ "$BRANCH" = main ]; then url="https://${url#https://*.}"; fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Deployed $BRANCH to $url" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Watch the live page for 60 seconds
-        if: steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
+      - name: What the live page did during the deploy
+        if: always() && steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
         run: |
           kill "$(cat "$RUNNER_TEMP/live.pid")" || true
-          echo "During the deploy:"
-          cat "$RUNNER_TEMP/live.log"
-          echo "After the deploy:"
-          node tools/live/watch.ts 60 build/index.html
+          cat "$RUNNER_TEMP/live.log" || true
+      - name: Watch the live page for 60 seconds
+        if: steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
+        run: node tools/live/watch.ts 60 build/index.html
       - if: steps.secrets.outputs.ready && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}

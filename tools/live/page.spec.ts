@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { answerFault, brokenAtEnd, filesOf } from './page.ts';
+import { answerFault, brokenAtEnd, filesOf, shown } from './page.ts';
 
 const start = './_app/immutable/entry/start.DHHfQQKe.js';
 const app = './_app/immutable/entry/app.B9ysy18q.js';
@@ -43,4 +44,19 @@ test('the page is broken at the end when each of the last polls has a fault', ()
 	expect(brokenAtEnd([good, bad, bad, bad], 3)).toBe(true);
 	expect(brokenAtEnd([bad, good, good], 3)).toBe(false);
 	expect(brokenAtEnd([], 3)).toBe(true);
+});
+
+test('a header is logged without the characters that start a workflow command', () => {
+	expect(shown('##[error]text/html')).toBe('"error]text/html"');
+	expect(shown(null)).toBe('"none"');
+	expect(answerFault({ status: 200, type: '##[group]a' }, 'text/css')).not.toMatch(/[#[]/u);
+});
+
+test('the log from during the deploy is printed when the deploy fails too', () => {
+	const steps = readFileSync('.github/workflows/checks.yml', 'utf8').split(/\n {6}- /u);
+	const printing = steps.filter((step) => step.includes('cat "$RUNNER_TEMP/live.log"'));
+	expect(printing).toHaveLength(1);
+	expect(printing[0]).toContain(
+		"if: always() && steps.secrets.outputs.ready && github.ref == 'refs/heads/main'"
+	);
 });

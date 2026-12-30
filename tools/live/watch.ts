@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
-import { answerFault, brokenAtEnd, filesOf } from './page.ts';
+import { answerFault, brokenAtEnd, filesOf, shown } from './page.ts';
 
 const sites = ['https://rehov.app/', 'https://geo-games.pages.dev/'];
 const seconds = Number(process.argv[2]);
@@ -21,12 +21,12 @@ const ask = async (url: URL | string, type: string) => {
 			{ status: response.status, type: response.headers.get('content-type') ?? '' },
 			type
 		);
-		const ray = JSON.stringify(response.headers.get('cf-ray'));
+		const ray = shown(response.headers.get('cf-ray'));
 		return { body, fault: fault && `${new URL(url).pathname} ${fault}, ray ${ray}` };
 	} catch (error) {
 		return {
 			body: '',
-			fault: `${new URL(url).pathname} gave no answer: ${JSON.stringify(String(error))}`
+			fault: `${new URL(url).pathname} gave no answer: ${shown(String(error))}`
 		};
 	}
 };
