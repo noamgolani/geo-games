@@ -168,6 +168,12 @@ form p {
 	padding-block: var(--space-1);
 }
 
+form .link {
+	margin-block: calc(-1 * var(--space-1));
+	margin-inline-start: calc(-1 * var(--space-2));
+	font: inherit;
+}
+
 form bdi {
 	color: var(--ink);
 	font-weight: 600;

@@ -152,11 +152,10 @@ test('a run link whose script fails to load is back in the address, and opens af
 	await page.goto('/');
 	await mapDrawn(page);
 	await page.route('**/_app/immutable/**/*.js', (route) => route.abort());
-	const failed = page.waitForEvent('pageerror');
 	await page.evaluate(() => {
 		location.hash = '#run=1broken';
 	});
-	await failed;
+	await expect(page.getByRole('button', { name: 'הטעינה נכשלה. נסו שוב' })).toBeVisible();
 	await expect(page).toHaveURL('/#run=1broken');
 	await page.unroute('**/_app/immutable/**/*.js');
 	await page.reload();
