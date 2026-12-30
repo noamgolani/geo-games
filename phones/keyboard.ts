@@ -3,6 +3,7 @@ import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { en, he } from '../src/lib/strings.ts';
 import { dizengoff, locate } from './location.ts';
 import { pictures, publish, screen, settled, until, type Phone, type Picture } from './phone.ts';
+import { share } from './share.ts';
 import { faults, mapInView, wrongGuessFaults } from './verdict.ts';
 
 const languages = {
@@ -153,6 +154,6 @@ export const playInBothLanguages = async (phone: Phone) => {
 	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
 	await phone.openInHebrew();
 	await until('the page is in Hebrew', () => phone.run(inHebrew));
-	found.push(...(await play(phone, 'he')), ...(await locate(phone)));
+	found.push(...(await play(phone, 'he')), ...(await locate(phone)), ...(await share(phone)));
 	if (found.length > 0) throw new Error(found.join('; '));
 };
