@@ -39,7 +39,7 @@ test('a beach reads as a beach, with the count of beaches only when no street is
 	expect(`${en.beach(frishman)}${en.found_beach(0, 3, 27)}`).toBe('Frishman beach · shore 3 of 27');
 	expect(`${he.beach(frishman)}${he.beach_apart(0)}`).toBe('חוף פרישמן · הרחוב עוד לא נוגע');
 	expect(`${en.beach(frishman)}${en.beach_apart(0)}`).toBe(
-		'Frishman beach · the street does not touch yet'
+		'Frishman beach · street not touching yet'
 	);
 });
 

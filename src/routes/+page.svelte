@@ -876,17 +876,13 @@
 			border-block-end: 0;
 		}
 
-		:global(.share::before) {
-			content: '';
-			block-size: 100%;
-		}
-
 		:global(.typing .share) {
 			flex: 1;
 			display: flex;
 			flex-wrap: wrap;
 			justify-content: flex-end;
 			overflow: hidden;
+			min-inline-size: min-content;
 			block-size: var(--space-5);
 		}
 	}
