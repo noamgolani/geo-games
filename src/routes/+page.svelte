@@ -1081,7 +1081,6 @@
 	}
 
 	:global(li) {
-		position: relative;
 		display: grid;
 		border-block-end: 1px solid var(--street-unnamed);
 	}
@@ -1103,12 +1102,9 @@
 
 	:global(li::after) {
 		content: '';
-		position: absolute;
-		inset-block-end: -2px;
-		inset-inline-start: 0;
 		inline-size: var(--share);
-		block-size: 3px;
-		background: var(--ink);
+		margin-block-end: -1px;
+		border-block-end: 3px solid var(--ink);
 	}
 
 	:global(.partial) {
@@ -1121,7 +1117,18 @@
 	}
 
 	:global(.count::after) {
-		content: ' ›' / '';
+		content: '';
+		display: inline-block;
+		margin-inline: var(--space-1) 2px;
+		padding: 3px;
+		border: solid;
+		border-width: 2px 2px 0 0;
+		translate: 0 -1.5px;
+		rotate: 45deg;
+	}
+
+	:global(:root:lang(he) .count::after) {
+		rotate: -135deg;
 	}
 
 	@keyframes moment {
