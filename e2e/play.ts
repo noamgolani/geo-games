@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
+import { redrawn } from './map';
 
 export const settled = async (page: Page) => {
 	await page.evaluate(async () => {
@@ -101,6 +102,6 @@ export const failingShare = async (page: Page, share: string, line: string, name
 	await expect(page.getByText(line)).toBeVisible();
 	await expect(button).toHaveAttribute('aria-busy', 'false');
 	await expect(page.getByRole('dialog')).toBeHidden();
-	await page.waitForTimeout(2500);
+	await redrawn(page);
 	await matchesPicture(page, name);
 };

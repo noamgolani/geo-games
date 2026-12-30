@@ -126,3 +126,20 @@ export const northLabels: LabelView = {
 	zoom: 14,
 	picture: 'labels-north-zoom-14.png'
 };
+
+const opensWith = (saved: Record<string, string>) => ({
+	cookies: [],
+	origins: [
+		{
+			origin: 'http://localhost:4173',
+			localStorage: Object.entries(saved).map(([name, value]) => ({ name, value }))
+		}
+	]
+});
+
+export const noteDismissed = opensWith({ note: 'dismissed' });
+
+export const northNamed = opensWith({
+	note: 'dismissed',
+	'geo-games:progress': JSON.stringify({ named: [854, 842, 994, 902] })
+});

@@ -18,7 +18,7 @@ import {
 	settled,
 	shareMatchesPicture
 } from './play';
-import { labels, type LabelView, northLabels, places } from './views';
+import { labels, type LabelView, northLabels, northNamed, noteDismissed, places } from './views';
 
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
@@ -40,7 +40,7 @@ test('first visit', async ({ page }) => {
 test('after a correct guess', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 	await expect(page.getByRole('status')).toHaveText('2.3 ק״מ, 12.9% מהעיר, 1 מתוך 15 רחובות');
-	await page.waitForTimeout(2500);
+	await redrawn(page);
 	await matchesPicture(page, 'correct-guess.png');
 });
 
@@ -55,7 +55,7 @@ test('named streets with their names on the map', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 	await guessStreet(page, 'אבן גבירול');
 	await expect(page.getByRole('status')).toHaveText('5.1 ק״מ, 29.2% מהעיר, 2 מתוך 15 רחובות');
-	await page.waitForTimeout(2500);
+	await redrawn(page);
 	await matchesPicture(page, 'street-names.png');
 });
 
@@ -131,7 +131,7 @@ test.describe('an English browser', () => {
 		await guessStreet(page, 'Dizengoff');
 		await expect(page.getByRole('status')).toHaveText('2.3 km, 12.9% of the city, 1 of 15 streets');
 		await expect(page.getByText('Dizengoff · 2.3 km')).toBeVisible();
-		await page.waitForTimeout(2500);
+		await redrawn(page);
 		await matchesPicture(page, 'english-guess.png');
 	});
 
@@ -206,7 +206,7 @@ test.describe('places on the map', () => {
 	test('a gated label waits for its street', async ({ page }) => {
 		await matchesPicture(page, 'gated-label-before.png');
 		await guessStreet(page, 'דיזנגוף');
-		await page.waitForTimeout(2500);
+		await redrawn(page);
 		await matchesPicture(page, 'gated-label-after.png');
 	});
 });
@@ -233,20 +233,12 @@ test.describe('the city and its border', () => {
 
 const labelsMatch = async (page: Page, { street, center, zoom, picture }: LabelView) => {
 	const names = street.split(',');
-	await nameAll(page, street);
 	await expect(page.getByRole('status')).toContainText(` ${names.length} מתוך `);
 	await centreOn(page, center, zoom);
 	await redrawn(page);
 	await settledCamera(page);
 	await expect.poll(() => streetLabels(page)).toEqual(expect.arrayContaining(names));
 	await mapMatches(page, picture, 'device');
-};
-
-const noteDismissed = {
-	cookies: [],
-	origins: [
-		{ origin: 'http://localhost:4173', localStorage: [{ name: 'note', value: 'dismissed' }] }
-	]
 };
 
 test.describe('the real city', () => {
@@ -270,12 +262,13 @@ test.describe('the real city', () => {
 
 		for (const view of labels) {
 			test(`the name of ${view.street} at zoom ${view.zoom}`, async ({ page }) => {
+				await nameAll(page, view.street);
 				await labelsMatch(page, view);
 			});
 		}
 
 		test.describe('on a wider screen', () => {
-			test.use({ viewport: { width: 700, height: 1000 } });
+			test.use({ viewport: { width: 700, height: 1000 }, storageState: northNamed });
 
 			test(`the names of ${northLabels.street} at zoom ${northLabels.zoom}`, async ({ page }) => {
 				await labelsMatch(page, northLabels);
