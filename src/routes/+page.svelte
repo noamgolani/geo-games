@@ -945,6 +945,10 @@
 		grid-column: 1 / -1;
 	}
 
+	dialog > button:first-of-type:nth-last-of-type(3) {
+		margin-block-end: var(--space-2);
+	}
+
 	dialog::backdrop {
 		background: var(--scrim);
 	}
