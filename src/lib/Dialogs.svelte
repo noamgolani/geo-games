@@ -13,7 +13,7 @@
 		reached: Neighbourhood[];
 		beaches: number;
 		shore: number;
-		areas?: AreaFile;
+		areas?: AreaFile | null;
 		visit: (points: [number, number][]) => void;
 	};
 	let { moving, reached, beaches, shore, areas, visit }: Props = $props();
@@ -123,7 +123,7 @@
 			<li class:partial={row.share < 1} style:--share="{row.share * 100}%">
 				<button
 					type="button"
-					disabled={!row.set && !areas}
+					disabled={!row.set && areas === undefined}
 					onclick={() => {
 						reachedList?.close();
 						visit(areaPoints(areas, row.set));

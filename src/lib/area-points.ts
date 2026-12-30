@@ -2,7 +2,7 @@ import type { Neighbourhood } from './reached.svelte.ts';
 import type { AreaFile } from './stamps.ts';
 
 export const areaPoints = (
-	file?: AreaFile,
+	file?: AreaFile | null,
 	set?: Pick<Neighbourhood, 'code' | 'label'>
 ): [number, number][] => {
 	const points = file?.areas.flatMap((rings, at) => {
