@@ -3,6 +3,8 @@ import {
 	areasReady,
 	awake,
 	beachLabels,
+	camera,
+	expectInside,
 	lookAt,
 	redrawn,
 	settled as settledCamera,
@@ -21,6 +23,7 @@ const many = [
 type Box = Parameters<typeof lookAt>[1];
 const neveTzedek: Box = [34.752, 32.053, 34.776, 32.072];
 const oldNorthShore: Box = [34.76, 32.083, 34.782, 32.099];
+const maozAvivBox: Box = [34.8106, 32.1068, 34.8169, 32.1138];
 const bavli: Box = [34.788, 32.088, 34.812, 32.106];
 
 const listButton = (page: Page) => page.getByRole('button', { name: 'שכונות וקו החוף' });
@@ -60,6 +63,63 @@ test('the list of neighbourhoods and the shore', async ({ page }) => {
 	await listButton(page).click();
 	await expect(page.getByRole('dialog').getByRole('listitem').nth(4)).toBeVisible();
 	await matchesPicture(page, 'neighbourhood-list.png');
+});
+
+const expectAtMaozAviv = async (page: Page) => {
+	const { view, limit, zoom, minZoom, maxZoom } = await settledCamera(page);
+	const [west = 0, south = 0, east = 0, north = 0] = view;
+	const center = [(west + east) / 2, (south + north) / 2];
+	expectInside([...center, ...center], maozAvivBox);
+	expectInside(maozAvivBox, view);
+	expectInside(view, limit);
+	expect(zoom).toBeGreaterThan(13);
+	expect(zoom).toBeGreaterThanOrEqual(minZoom);
+	expect(zoom).toBeLessThanOrEqual(maxZoom);
+};
+
+for (const hard of [false, true])
+	test(`a pressed row closes the list and shows its neighbourhood${hard ? ', in hard mode' : ''}`, async ({
+		page
+	}) => {
+		await openWith(page, maozAviv.slice(0, hard ? 5 : 3), hard);
+		await listButton(page).click();
+		const row = page.getByRole('dialog').getByRole('button', { name: /^מעוז אביב/u });
+		await expect(row).toHaveAccessibleName(hard ? /5 מתוך 5$/u : /3 מתוך 5$/u);
+		const box = await row.boundingBox();
+		expect(box?.height).toBeGreaterThanOrEqual(44);
+		await row.click();
+		await expect(page.getByRole('dialog')).toBeHidden();
+		await expect(listButton(page)).toBeFocused();
+		await expectAtMaozAviv(page);
+	});
+
+test('a row pressed from the keyboard flies when motion is allowed', async ({ page }) => {
+	await openWith(page, maozAviv);
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await listButton(page).focus();
+	await page.keyboard.press('Enter');
+	const row = page.getByRole('dialog').getByRole('button', { name: /^מעוז אביב/u });
+	await expect(row).toBeVisible();
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('Tab');
+	await expect(row).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(listButton(page)).toBeFocused();
+	await expectAtMaozAviv(page);
+});
+
+test('the shore row shows the whole shore again', async ({ page }) => {
+	await openWith(page, maozAviv);
+	await lookAt(page, maozAvivBox);
+	const near = await settledCamera(page);
+	await listButton(page).click();
+	await page
+		.getByRole('dialog')
+		.getByRole('button', { name: /^קו החוף/u })
+		.click();
+	await expect.poll(async () => (await camera(page)).zoom).toBeLessThan(near.zoom - 1);
+	const { view } = await settledCamera(page);
+	expectInside([34.7422, 32.0327, 34.8024, 32.146], view);
 });
 
 test('a neighbourhood half named stays muted and has no name on the map', async ({ page }) => {
@@ -169,6 +229,9 @@ test.describe('an English browser', () => {
 		const list = page.getByRole('dialog');
 		await expect(list.getByRole('listitem').filter({ hasText: 'Maoz Aviv' })).toContainText(
 			'5 of 5'
+		);
+		await expect(list.getByRole('button', { name: /^Maoz Aviv/u })).toHaveAccessibleName(
+			'Maoz Aviv 5 of 5'
 		);
 		await list.getByRole('button', { name: 'Close' }).click();
 		await lookAt(page, [34.803, 32.102, 34.825, 32.121]);

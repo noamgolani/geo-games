@@ -1,18 +1,22 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { areaPoints } from './area-points.ts';
 	import { en, t } from './language.svelte.ts';
 	import * as later from './later-strings.ts';
 	import type { mover, Words } from './moving.svelte.ts';
 	import type { Neighbourhood } from './reached.svelte.ts';
 	import type { picture } from './share.ts';
+	import type { AreaFile } from './stamps.ts';
 
 	type Props = {
 		moving: ReturnType<typeof mover>;
 		reached: Neighbourhood[];
 		beaches: number;
 		shore: number;
+		areas?: AreaFile;
+		visit: (points: [number, number][]) => void;
 	};
-	let { moving, reached, beaches, shore }: Props = $props();
+	let { moving, reached, beaches, shore, areas, visit }: Props = $props();
 
 	let reachedList: HTMLDialogElement | undefined = $state.raw();
 	let moveQuestion: HTMLDialogElement | undefined = $state.raw();
@@ -27,20 +31,17 @@
 	const words = $derived(english ? later.en : later.he);
 	const word = (line: Words | undefined) => (english ? line?.en : line?.he);
 
-	const rows = $derived([
-		{
-			name: t().reached_beaches,
-			named: beaches,
-			total: shore,
-			count: words.shore_count(beaches, shore)
-		},
-		...reached.map((set) => ({
-			name: english ? set.en : set.he,
-			named: set.named,
-			total: set.total,
-			count: words.reached_count(set.named, set.total)
-		}))
-	]);
+	const rows = $derived(
+		[undefined, ...reached].map((set) => {
+			const { named, total } = set ?? { named: beaches, total: shore };
+			return {
+				set,
+				name: word(set) ?? t().reached_beaches,
+				share: named / total,
+				count: words[set ? 'reached_count' : 'shore_count'](named, total)
+			};
+		})
+	);
 
 	export const list = () => {
 		if (!reachedList?.open) reachedList?.showModal();
@@ -119,9 +120,17 @@
 	<p>{words.reached_rule}</p>
 	<ul>
 		{#each rows as row (row.name)}
-			<li class:partial={row.named < row.total} style:--share="{(row.named / row.total) * 100}%">
-				<bdi>{row.name}</bdi>
-				<span class="count">{row.count}</span>
+			<li class:partial={row.share < 1} style:--share="{row.share * 100}%">
+				<button
+					type="button"
+					onclick={() => {
+						reachedList?.close();
+						visit(areaPoints(areas, row.set));
+					}}
+				>
+					<bdi>{row.name}</bdi>
+					<span class="count">{row.count}</span>
+				</button>
 			</li>
 		{/each}
 	</ul>

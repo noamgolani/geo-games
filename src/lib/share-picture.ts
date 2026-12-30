@@ -1,20 +1,26 @@
 import type { Areas } from './stamps';
 import { type PlaceFile, shores } from './places';
-import { edgesIn, outlines, type Sand, sandsIn } from './sand';
+import { edgesIn, outlines, sandsIn } from './sand';
 import type { Street, StreetFile } from './streets';
 import { en, he } from './later-strings.ts';
 import type { PictureTokens } from './tokens';
+
+const mapBottom = 1082;
+const mapPadding = 36;
+const closestMap = 3;
+const mapFill = 0.8;
+const pencilWidth = 0.6;
+const oneStreetInk = 9;
+const tenfoldInk = 2;
+const coastWidth = 1.5;
+const jointWidth = 5;
+const hatchGap = 10;
+const hatchLine = 1.5;
 
 const look = {
 	width: 1080,
 	height: 1350,
 	frame: 28,
-	map: { bottom: 1082, padding: 36, closest: 3, fill: 0.8 },
-	pencil: 0.6,
-	ink: { one: 9, tenfold: 2 },
-	coast: 1.5,
-	joint: 5,
-	hatch: { gap: 10, line: 1.5 },
 	score: { inset: 60, count: { size: 144, y: 1214 }, unit: { size: 38, y: 1278 } },
 	scoreAboveNeighbourhoods: {
 		count: { size: 144, y: 1200 },
@@ -26,7 +32,6 @@ const look = {
 		title: { size: 48, y: 1152 },
 		row: { size: 36, y: 1221 },
 		address: { size: 26, y: 1278 },
-		beaches: { inset: 60, size: 26, y: 1278 },
 		rules: [1176, 1242]
 	}
 };
@@ -71,16 +76,15 @@ const extent = (streets: Street[], stretch: number) => {
 };
 
 const projection = (city: Street[], named: Street[]): Project => {
-	const [south, north] = range(city.flatMap((street) => street.lines.flat().map(([, lat]) => lat)));
-	const stretch = Math.cos((middle(south, north) * Math.PI) / 180);
-	const width = look.width - 2 * (look.frame + look.map.padding);
-	const height = look.map.bottom - look.frame - 2 * look.map.padding;
+	const stretch = Math.cos((extent(city, 1).y * Math.PI) / 180);
+	const width = look.width - 2 * (look.frame + mapPadding);
+	const height = mapBottom - look.frame - 2 * mapPadding;
 	const fit = (box: { width: number; height: number }) =>
 		Math.min(width / box.width, height / box.height);
 	const whole = extent(city, stretch);
 	const aim = named.length > 0 ? extent(named, stretch) : whole;
 	const furthest = fit(whole);
-	const scale = Math.max(furthest, Math.min(look.map.closest * furthest, look.map.fill * fit(aim)));
+	const scale = Math.max(furthest, Math.min(closestMap * furthest, mapFill * fit(aim)));
 	const towards = (from: number, to: number, side: number) => {
 		const reach = (side / furthest - side / scale) / 2;
 		return from + Math.min(reach, Math.max(-reach, to - from));
@@ -89,7 +93,7 @@ const projection = (city: Street[], named: Street[]): Project => {
 	const y = towards(whole.y, aim.y, height);
 	return ([lon, lat]) => [
 		Math.round((look.width / 2 + (lon * stretch - x) * scale) * 10) / 10,
-		Math.round((middle(look.frame, look.map.bottom) + (y - lat) * scale) * 10) / 10
+		Math.round((middle(look.frame, mapBottom) + (y - lat) * scale) * 10) / 10
 	];
 };
 
@@ -123,12 +127,14 @@ const sand = (
 ) => {
 	const sands = sandsIn(waters);
 	const inked = edgesIn(waters).filter(({ id }) => codes.includes(id));
-	const fill = (some: Sand[], color: string) =>
-		some.length > 0 ? `<path d="${trace(outlines(some), project)}" fill="${escape(color)}"/>` : '';
-	const places = (kind: 'beach' | 'shore', isAwake: boolean) =>
-		sands.filter(
+	const fill = (kind: 'beach' | 'shore', isAwake: boolean, color: string) => {
+		const some = sands.filter(
 			({ id, properties }) => properties.kind === kind && awake.includes(id) === isAwake
 		);
+		return some.length > 0
+			? `<path d="${trace(outlines(some), project)}" fill="${escape(color)}"/>`
+			: '';
+	};
 	return [
 		stroke(
 			trace(
@@ -139,11 +145,11 @@ const sand = (
 			ink,
 			'butt'
 		),
-		fill(places('beach', false), tokens.sand),
-		fill(places('beach', true), tokens.awakeSand),
-		fill(places('shore', false), tokens.shore),
-		fill(places('shore', true), tokens.awakeShore),
-		stroke(trace(waters?.joints ?? [], project), tokens.paper, look.joint)
+		fill('beach', false, tokens.sand),
+		fill('beach', true, tokens.awakeSand),
+		fill('shore', false, tokens.shore),
+		fill('shore', true, tokens.awakeShore),
+		stroke(trace(waters?.joints ?? [], project), tokens.paper, jointWidth)
 	].join('');
 };
 
@@ -180,7 +186,7 @@ const sea = (
 						.map(([beach]) => beach)
 				)
 			: '',
-		stroke(trace(shore.coast, project), tokens.ink, look.coast)
+		stroke(trace(shore.coast, project), tokens.ink, coastWidth)
 	].join('');
 };
 
@@ -205,8 +211,8 @@ const beachLine = (plate: PlateText, tokens: PictureTokens) => {
 	const count = beachCount(plate);
 	if (!count) return '';
 	const { english, dir } = plate;
-	const { inset, size, y } = look.caption.beaches;
-	const x = english ? look.width - inset : inset;
+	const { size, y } = look.caption.address;
+	const x = english ? look.width - look.score.inset : look.score.inset;
 	return `<text direction="${dir}" text-anchor="end" x="${x}" y="${y}" font-size="${size}" font-family="${escape(tokens.display)}" font-weight="500" fill="${escape(tokens.ink)}">${count}</text>`;
 };
 
@@ -244,7 +250,7 @@ const caption = (plate: PlateText, tokens: PictureTokens) => {
 };
 
 const inkWidth = (streets: number) =>
-	Math.round((look.ink.one - look.ink.tenfold * Math.log10(Math.max(1, streets))) * 10) / 10;
+	Math.round((oneStreetInk - tenfoldInk * Math.log10(Math.max(1, streets))) * 10) / 10;
 
 export const sharePicture = (
 	file: StreetFile,
@@ -259,12 +265,12 @@ export const sharePicture = (
 	const pencil = file.streets.filter((street) => !lit.has(street.code));
 	const ink = file.streets.filter((street) => lit.has(street.code));
 	const project = projection(file.streets, ink);
-	const { frame, width, height, hatch, map } = look;
+	const { frame, width, height } = look;
 	return [
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
 		`<defs><style>${fonts}</style>`,
-		`<pattern id="hatch" width="${width}" height="${hatch.gap}" patternUnits="userSpaceOnUse"><rect width="${width}" height="${hatch.line}" fill="${escape(tokens.water)}"/></pattern>`,
-		`<clipPath id="plate"><rect x="${frame}" y="${frame}" width="${width - 2 * frame}" height="${map.bottom - frame}"/></clipPath></defs>`,
+		`<pattern id="hatch" width="${width}" height="${hatchGap}" patternUnits="userSpaceOnUse"><rect width="${width}" height="${hatchLine}" fill="${escape(tokens.water)}"/></pattern>`,
+		`<clipPath id="plate"><rect x="${frame}" y="${frame}" width="${width - 2 * frame}" height="${mapBottom - frame}"/></clipPath></defs>`,
 		`<rect width="100%" height="100%" fill="${escape(tokens.paper)}"/>`,
 		`<g clip-path="url(#plate)">`,
 		sea(waters, project, tokens, plate, inkWidth(ink.length), areas),
@@ -274,7 +280,7 @@ export const sharePicture = (
 				project
 			),
 			tokens.unnamed,
-			look.pencil
+			pencilWidth
 		),
 		stroke(
 			trace(
@@ -286,7 +292,7 @@ export const sharePicture = (
 		),
 		'</g>',
 		`<rect x="${frame + 0.5}" y="${frame + 0.5}" width="${width - 2 * frame - 1}" height="${height - 2 * frame - 1}" fill="none" stroke="${escape(tokens.ink)}" stroke-width="1"/>`,
-		`<path d="M${frame} ${map.bottom + 0.5}H${width - frame}" stroke="${escape(tokens.ink)}" stroke-width="1"/>`,
+		`<path d="M${frame} ${mapBottom + 0.5}H${width - frame}" stroke="${escape(tokens.ink)}" stroke-width="1"/>`,
 		caption(plate, tokens),
 		'</svg>'
 	].join('');
