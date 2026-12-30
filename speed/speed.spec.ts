@@ -28,11 +28,13 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 	const score = (id: string) => (lhr.categories[id]?.score ?? 0) * 100;
 	const audit = (id: string) => lhr.audits[id]?.numericValue ?? Infinity;
 	await verdict('Lighthouse at phone settings', [
-		atLeast('Accessibility score', score('accessibility'), 95, true),
-		atLeast('Best practices score', score('best-practices'), 95, true),
-		atLeast('SEO score', score('seo'), 95, true),
+		atLeast('Accessibility score', score('accessibility'), 100, true),
+		atLeast('Best practices score', score('best-practices'), 100, true),
+		atLeast('SEO score', score('seo'), 100, true),
+		atMost('Cumulative layout shift', audit('cumulative-layout-shift'), 0.1, true),
 		atMost('Largest contentful paint (ms)', audit('largest-contentful-paint'), 2500, true),
-		atLeast('Performance score', score('performance'), 90, false),
+		atLeast('Performance score', score('performance'), 64, true),
+		shown('Time to interactive (ms)', audit('interactive')),
 		atMost('Total blocking time (ms)', audit('total-blocking-time'), 200, false),
 		shown('Runner CPU benchmark index', lhr.environment.benchmarkIndex)
 	]);
