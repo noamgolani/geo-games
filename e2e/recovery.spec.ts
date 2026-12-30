@@ -95,17 +95,33 @@ test('a street file that arrives damaged reloads the page twice and then says so
 	await mapDrawn(page);
 });
 
-test('a street file that is missing once is loaded again without the player', async ({ page }) => {
+test('a street file missing for 6 seconds after a deploy loads without the player', async ({
+	page
+}) => {
 	const loads = countLoads(page);
-	await page.route('**/streets.*.json', (route) =>
-		loads.length === 1 && route.request().resourceType() !== 'fetch'
+	let firstAsked = 0;
+	await page.route('**/streets.*.json', (route) => {
+		firstAsked ||= Date.now();
+		return Date.now() - firstAsked < 6000
 			? route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' })
-			: route.continue()
-	);
+			: route.continue();
+	});
 	await page.goto('/');
 	await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
+	expect(Date.now() - firstAsked).toBeGreaterThanOrEqual(6000);
 	await mapDrawn(page);
 	await expect(page.getByRole('alert')).toBeHidden();
+	expect(loads).toHaveLength(2);
+});
+
+test('a street file that stays missing leads to the notice within 15 seconds', async ({ page }) => {
+	const loads = countLoads(page);
+	await page.route('**/streets.*.json', (route) =>
+		route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' })
+	);
+	await page.goto('/');
+	await expect(page.getByRole('alert')).toContainText('המשחק לא נטען', { timeout: 15_000 });
+	expect(loads).toHaveLength(1);
 });
 
 test('a running game whose data file is gone reloads when a new version is out', async ({

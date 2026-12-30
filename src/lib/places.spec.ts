@@ -9,7 +9,8 @@ import {
 	shores,
 	unpackPlaces,
 	fetchAreas,
-	fetchPlaces
+	fetchPlaces,
+	fetchStreets
 } from './places';
 import { unpack } from './streets';
 
@@ -177,6 +178,18 @@ const loaded = async (body: string, load: () => Promise<object | undefined>) => 
 	vi.unstubAllGlobals();
 	return file;
 };
+
+test('a street file answered with a 404 page starts the recovery, because Chrome reports no rejection', async () => {
+	const sent = vi.fn<(type: string) => boolean>(() => true);
+	const arrived = vi.fn<() => void>();
+	vi.stubGlobal('dispatchEvent', ({ type }: Event) => sent(type));
+	vi.stubGlobal('fetch', () => Promise.resolve(new Response('<!doctype html>', { status: 404 })));
+	const file = await fetchStreets(arrived);
+	vi.unstubAllGlobals();
+	expect(file).toBeUndefined();
+	expect(arrived).not.toHaveBeenCalled();
+	expect(sent.mock.calls).toEqual([['vite:preloadError']]);
+});
 
 const damages: [string, (text: string) => string][] = [
 	['is empty', () => ''],
