@@ -167,7 +167,9 @@ jobs:
             sleep 2
           done
           if [ -n "$run" ]; then
-            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run/approve"
+            for held in $run; do
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$held/approve"
+            done
           elif [ "$(gh pr view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
             echo "::notice::The pull request is a draft, so no checks run is started; marking it ready starts the full run."
           else

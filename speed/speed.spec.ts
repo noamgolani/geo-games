@@ -36,6 +36,12 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 		atLeast('Performance score', score('performance'), 64, true),
 		shown('Time to interactive (ms)', audit('interactive')),
 		atMost('Total blocking time (ms)', audit('total-blocking-time'), 200, false),
+		atMost(
+			'Total blocking time, as on a runner with CPU index 2000 (ms)',
+			(audit('total-blocking-time') * lhr.environment.benchmarkIndex) / 2000,
+			13_500,
+			true
+		),
 		shown('Runner CPU benchmark index', lhr.environment.benchmarkIndex)
 	]);
 });

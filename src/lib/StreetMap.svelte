@@ -74,9 +74,8 @@
 			if (city.geometry.type === 'Polygon') border = city.geometry.coordinates;
 		}
 		sea = shore.land !== undefined;
-		landmarks = (await fetchJson<Landmark[]>('landmarks.json')) ?? [];
-		await target.once('idle');
 		parks = shore.parks;
+		landmarks = (await fetchJson<Landmark[]>('landmarks.json')) ?? [];
 	};
 
 	let pen = 0;
@@ -166,7 +165,7 @@
 				if (created)
 					container.style.backgroundPositionY = `${created.project(hatchAnchor).y % 5}px`;
 			};
-			created.once('load', () => {
+			created.once('style.load', () => {
 				inked = tokens;
 				map = created;
 				shiftHatch();
