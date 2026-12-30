@@ -111,6 +111,9 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 ## Deploy and the page
 
 - The Deploy job needs the repository secrets `CLOUDFLARE_API_TOKEN` (permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. Without them it passes with a "Not deployed" notice.
+- On `main` the Deploy job runs `tools/live/watch.ts` beside the deploy and for 60 seconds after it. Every half second it asks both live addresses for the page, its start scripts and its stylesheet, and logs each fault with its time. The job fails if the last five polls of an address all had a fault, which includes still serving the version before.
+- After a deploy Cloudflare Pages answers 404 for the hashed files of the version before, unless a cache still holds them. The script in `src/app.html` handles that: when the game cannot start, it checks that the served page and its files are there, reloads once for each version, and otherwise shows a notice with a button. A running game reloads only when a later script fails and a new version is out.
+- The styles are written into the page (`inlineStyleThreshold`), and the policy allows them by hash. `src/lib/map-library.css` holds the few MapLibre rules the map uses: compare it with `maplibre-gl.css` when MapLibre is upgraded, or when the map gets a MapLibre control, marker or popup.
 - A new external host the page loads from must be added to `csp` in `vite.config.ts`. The frame policy is in `static/_headers`.
 - The live site's addresses are `geo-games.pages.dev` and, once the domain is added, `rehov.app`. The game shares the address it is served from, so each address and each preview shares itself.
 - Cloudflare Web Analytics counts views on those two addresses only, each once `beaconTokens` in `src/lib/visits.ts` holds its own site token (one token does not work on two domains). It sets no cookies and stores nothing in the browser.

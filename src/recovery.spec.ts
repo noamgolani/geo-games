@@ -1,0 +1,107 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { expect, test } from 'vitest';
+
+const script = /<script>(.*?)<\/script>/su.exec(readFileSync('src/app.html', 'utf8'))?.[1] ?? '';
+const appOf = (version: string) => `./_app/immutable/entry/app.${version}.js`;
+const pageOf = (version: string) => `<link href="${appOf(version)}" rel="modulepreload">`;
+
+type Visit = {
+	event?: string;
+	running?: string[];
+	served?: string;
+	filesOk?: boolean;
+	offline?: boolean;
+	storage?: Map<string, string>;
+	blocked?: boolean;
+};
+
+const network =
+	({ served, filesOk, offline }: Pick<Visit, 'served' | 'filesOk' | 'offline'>) =>
+	(url: string) =>
+		offline
+			? Promise.reject(new TypeError('Failed to fetch'))
+			: Promise.resolve({
+					ok: url === 'https://game.test/' || filesOk,
+					text: () => Promise.resolve(pageOf(served ?? ''))
+				});
+
+const visit = async ({
+	event = 'unhandledrejection',
+	running = [],
+	served = 'one',
+	filesOk = true,
+	offline = false,
+	storage = new Map<string, string>(),
+	blocked = false
+}: Visit) => {
+	const handlers = new Map<string, () => void>();
+	const button = { addEventListener: () => {} };
+	const notice = { hidden: true, querySelector: () => button };
+	const link = { getAttribute: () => appOf('one') };
+	const found = new Map<string, object>([
+		['.unloaded', notice],
+		['link[href*="/entry/app."]', link],
+		...running.map((selector): [string, object] => [selector, {}])
+	]);
+	let reloads = 0;
+	const context = {
+		document: { querySelector: (selector: string) => found.get(selector) ?? null },
+		location: {
+			href: 'https://game.test/',
+			reload: () => {
+				reloads += 1;
+			}
+		},
+		AbortSignal,
+		setTimeout: (done: () => void) => setTimeout(done, 0),
+		fetch: network({ served, filesOk, offline }),
+		addEventListener: (name: string, handler: () => void) => handlers.set(name, handler)
+	};
+	Object.defineProperty(context, 'sessionStorage', {
+		get: () => {
+			if (blocked) throw new Error('storage blocked');
+			return {
+				getItem: (key: string) => storage.get(key) ?? null,
+				setItem: (key: string, value: string) => storage.set(key, value)
+			};
+		}
+	});
+	runInNewContext(script, context);
+	handlers.get(event)?.();
+	await new Promise((done) => {
+		setTimeout(done, 40);
+	});
+	return { reloads, told: !notice.hidden };
+};
+
+test('a page whose script fails once reloads once, and then says so instead of looping', async () => {
+	const storage = new Map<string, string>();
+	expect(await visit({ storage })).toEqual({ reloads: 1, told: false });
+	expect(await visit({ storage })).toEqual({ reloads: 0, told: true });
+});
+
+test('it does not reload into a page whose files are missing, or with no network', async () => {
+	expect(await visit({ filesOk: false })).toEqual({ reloads: 0, told: true });
+	expect(await visit({ offline: true })).toEqual({ reloads: 0, told: true });
+});
+
+test('with storage blocked it cannot count reloads, so it only says so', async () => {
+	expect(await visit({ blocked: true })).toEqual({ reloads: 0, told: true });
+});
+
+test('a rejected promise in a running game changes nothing', async () => {
+	expect(await visit({ running: ['.map'], served: 'two' })).toEqual({ reloads: 0, told: false });
+});
+
+test('a later script that fails reloads a running game only when a new version is out', async () => {
+	const running = ['.map', '.map canvas'];
+	const event = 'vite:preloadError';
+	expect(await visit({ event, running })).toEqual({ reloads: 0, told: false });
+	expect(await visit({ event, running, served: 'two' })).toEqual({ reloads: 1, told: false });
+});
+
+test('a map library that fails to load reloads the page', async () => {
+	const event = 'vite:preloadError';
+	expect(await visit({ event, running: ['.map'] })).toEqual({ reloads: 1, told: false });
+});

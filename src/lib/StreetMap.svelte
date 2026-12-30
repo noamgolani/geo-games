@@ -1,5 +1,5 @@
 <script lang="ts">
-	import 'maplibre-gl/dist/maplibre-gl.css';
+	import './map-library.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { asset } from '$app/paths';
 	import type { GeoJSONSource, Map } from 'maplibre-gl';

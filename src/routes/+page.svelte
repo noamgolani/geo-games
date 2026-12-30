@@ -548,6 +548,21 @@
 		display: none;
 	}
 
+	:global(.unloaded) {
+		position: fixed;
+		inset-block-start: 45%;
+		inset-inline: var(--space-4);
+		text-align: center;
+	}
+
+	:global(:root:lang(he) .unloaded [lang='en'], :root:lang(en) .unloaded [lang='he']) {
+		display: none;
+	}
+
+	:global(.unloaded p) {
+		margin-block: 0 var(--space-3);
+	}
+
 	main {
 		display: flex;
 		flex-direction: column;
@@ -578,7 +593,8 @@
 		font: var(--type-title);
 	}
 
-	button {
+	button,
+	:global(.unloaded button) {
 		min-block-size: var(--target);
 		min-inline-size: var(--target);
 		padding-inline: var(--space-3);
@@ -606,7 +622,8 @@
 		text-underline-offset: 4px;
 	}
 
-	button:focus-visible {
+	button:focus-visible,
+	:global(.unloaded button:focus-visible) {
 		outline: var(--focus-ring);
 		outline-offset: 2px;
 	}
