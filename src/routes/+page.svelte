@@ -952,7 +952,7 @@
 		cursor: default;
 	}
 
-	.primary {
+	:global(.primary) {
 		background: var(--ink);
 		color: var(--sheet);
 	}
@@ -1109,7 +1109,9 @@
 			box-shadow: inset 0 -3px var(--ink);
 		}
 
-		:global(button:not(.confirm, .link, .reached, [aria-pressed='true'], :disabled):hover) {
+		:global(
+			button:not(.confirm, .primary, .link, .reached, [aria-pressed='true'], :disabled):hover
+		) {
 			background: var(--paper);
 		}
 

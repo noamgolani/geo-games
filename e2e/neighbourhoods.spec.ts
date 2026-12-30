@@ -77,7 +77,9 @@ test('no list before anything is reached, and progress below half stays hidden',
 	expect(await stampsOn(page)).toEqual([]);
 	await guessStreet(page, 'חוף גורדון');
 	await listButton(page).click();
-	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([/קו החוף\s*1 מתוך 27/u]);
+	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([
+		/קו החוף\s*1 מתוך 27 מקומות/u
+	]);
 });
 
 test('the list opens and closes from the keyboard and gives the focus back', async ({ page }) => {

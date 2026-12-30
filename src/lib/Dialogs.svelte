@@ -28,11 +28,17 @@
 	const word = (line: Words | undefined) => (english ? line?.en : line?.he);
 
 	const rows = $derived([
-		{ name: t().reached_beaches, named: beaches, total: shore },
+		{
+			name: t().reached_beaches,
+			named: beaches,
+			total: shore,
+			count: words.shore_count(beaches, shore)
+		},
 		...reached.map((set) => ({
 			name: english ? set.en : set.he,
 			named: set.named,
-			total: set.total
+			total: set.total,
+			count: words.reached_count(set.named, set.total)
 		}))
 	]);
 
@@ -92,8 +98,8 @@
 >
 	<h2 id="move-title">{word(moving.question?.title)}</h2>
 	<p id="move-body" aria-live="polite">{word(moving.question?.body)}</p>
-	{#each moving.question?.choices ?? [] as { label, danger, act } (label.en)}
-		<button type="button" class:confirm={danger} onclick={act}>{word(label)}</button>
+	{#each moving.question?.choices ?? [] as { label, danger, primary, act } (label.en)}
+		<button type="button" class:confirm={danger} class:primary onclick={act}>{word(label)}</button>
 	{/each}
 	<button type="button" autofocus onclick={moving.close}>
 		{word(moving.question?.close)}
@@ -109,10 +115,10 @@
 	</div>
 	<p>{words.reached_rule}</p>
 	<ul>
-		{#each rows as { name, named, total } (name)}
+		{#each rows as { name, named, total, count } (name)}
 			<li class:partial={named < total} style:--share="{(named / total) * 100}%">
 				<bdi>{name}</bdi>
-				<span class="count">{words.reached_count(named, total)}</span>
+				<span class="count">{count}</span>
 			</li>
 		{/each}
 	</ul>

@@ -57,6 +57,7 @@ test('a device with a run is asked, and each answer does only what it says', () 
 	const { asked, said } = opened(linkFor(allenby), dizengoff);
 	expect(said).toEqual([]);
 	expect(labels(asked[0])).toEqual(['Join both games', 'Clear and replace']);
+	expect(asked[0]?.choices.map(({ primary }) => primary)).toEqual([true, undefined]);
 	expect(asked[0]?.body.en).toBe(
 		'Here: 1 street. In the link: 1 street and 1 shore place. Replacing clears the game that is here.'
 	);
