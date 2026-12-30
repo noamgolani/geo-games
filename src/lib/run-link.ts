@@ -8,7 +8,9 @@ const start = '#run=1';
 
 const longestLink = 2000;
 
-const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678-9_';
+const capitals = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+const alphabet = `${capitals}${capitals.toLowerCase()}012345678-9_`;
 
 const orders = Array.from({ length: 16 }, (_, order) => order);
 
@@ -104,8 +106,8 @@ const playable = (lookup: Matcher, { named, hard }: Progress): boolean =>
 			shareName(lookup.english(), pieces)
 	);
 
-export const linkOf = (lookup: Matcher, run: Progress): { link: string } | { refused: 'apart' } =>
-	playable(lookup, run) ? { link: packed(run) } : { refused: 'apart' };
+export const linkOf = (lookup: Matcher, run: Progress): string | undefined =>
+	playable(lookup, run) ? packed(run) : undefined;
 
 export const runIn = (
 	lookup: Matcher,
@@ -128,15 +130,11 @@ export const runIn = (
 	return playable(lookup, run) ? { run } : { refused: 'apart' };
 };
 
-export const joined = (
-	lookup: Matcher,
-	own: Progress,
-	linked: Progress
-): { run: Progress } | { refused: 'apart' } => {
+export const joined = (lookup: Matcher, own: Progress, linked: Progress): Progress | undefined => {
 	const run = {
 		...own,
 		named: [...new Set([...own.named, ...linked.named])],
 		beaches: [...new Set([...own.beaches, ...linked.beaches])]
 	};
-	return playable(lookup, run) ? { run } : { refused: 'apart' };
+	return playable(lookup, run) ? run : undefined;
 };
