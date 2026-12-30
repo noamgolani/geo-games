@@ -128,3 +128,24 @@ export const outsideFaults = (
 			`the map moved from ${earlier.view.join(', ')} to ${view.join(', ')} outside the map`,
 		...shifts(before, after, 'outside the map')
 	].filter((fault) => fault !== false);
+
+export type Shared = {
+	type: string;
+	bytes: number;
+	width: number;
+	height: number;
+	text: { title: number; distance: number; word: number };
+};
+
+export const shareFaults = ({ type, bytes, width, height, text }: Shared) =>
+	[
+		type !== 'image/png' && `the share picture is "${type}", not a PNG file`,
+		(width !== 1080 || height !== 1350) &&
+			`the share picture is ${width} by ${height} px, not 1080 by 1350`,
+		bytes < 50_000 && `the share picture is only ${bytes} bytes, so it is empty`,
+		text.title < 1000 && `the title is missing from the share picture (${text.title} dark pixels)`,
+		text.distance < 700 &&
+			`the distance is missing from the share picture (${text.distance} dark pixels)`,
+		text.word < 200 &&
+			`the word under the count is missing from the share picture (${text.word} dark pixels)`
+	].filter((fault) => fault !== false);

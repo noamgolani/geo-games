@@ -13,7 +13,7 @@ export type Phone = {
 	type: (name: string) => Promise<void>;
 	screenshot: () => Promise<Buffer>;
 	placeAt: (point: Point) => void;
-	tapLocation: (label: string) => Promise<void>;
+	tapButton: (label: string) => Promise<void>;
 	locationQuestion: () => Promise<{ text: string; allow: () => Promise<void> } | null>;
 };
 
