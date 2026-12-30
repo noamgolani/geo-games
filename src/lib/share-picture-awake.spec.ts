@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { type PlaceFile, shores } from './places';
+import { shores, unpackPlaces } from './places';
 import sample from './sample-streets.json';
 import { sharePicture } from './share-picture';
 import { areasOf } from './stamps';
@@ -15,16 +15,26 @@ const declared = new Map(
 	].map(([, name, value]) => [name, value])
 );
 const tokens = pictureTokens({ getPropertyValue: (name: string) => declared.get(name) ?? '' });
-const waters: PlaceFile = JSON.parse(
-	readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
+const waters = unpackPlaces(
+	JSON.parse(readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8'))
 );
 const { parks } = shores(waters);
 const areas = areasOf(
 	{
 		codes: [16, 20],
 		edges: [
-			[3477000, 3207000, 1000, 0, 0, 1000, -1000, -1000],
-			[0, 0, 1000, 0, 0, 1000, -1000, -1000]
+			[
+				[34.77, 32.07],
+				[34.78, 32.07],
+				[34.78, 32.08],
+				[34.77, 32.07]
+			],
+			[
+				[34.77, 32.07],
+				[34.78, 32.07],
+				[34.78, 32.08],
+				[34.77, 32.07]
+			]
 		],
 		areas: [[[0]], [[1]]],
 		parks: [16, 20],

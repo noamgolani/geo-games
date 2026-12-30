@@ -174,7 +174,7 @@ test('a link with anything after the run, or packed another way, is refused', ()
 });
 
 const places = (codes: number[]): Street[] =>
-	codes.map((code) => ({ code, he: `רחוב ${code}`, en: [], type: '', km: 1, lines: [] }));
+	codes.map((code) => ({ code, he: `רחוב ${code}`, en: [], km: 1, lines: [] }));
 
 const newer = matcher({ ...file, streets: [...places([10_001]), ...file.streets] }, [
 	{ code: 99, he: 'חדש', en: 'New', other: [], shore: false },
