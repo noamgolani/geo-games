@@ -65,6 +65,24 @@ test('the list of neighbourhoods and the shore', async ({ page }) => {
 	await matchesPicture(page, 'neighbourhood-list.png');
 });
 
+test('a long list of neighbourhoods, scrolled part way down', async ({ page }) => {
+	await openWith(page, streetsOf(many));
+	await areasReady(page);
+	await listButton(page).click();
+	const list = page.getByRole('dialog');
+	const rows = list.getByRole('listitem');
+	await expect(rows.nth(many.length)).toBeAttached();
+	await list.evaluate((dialog) => {
+		const row = dialog.querySelectorAll('li')[4]?.getBoundingClientRect();
+		if (!row) throw new Error('the list is too short to scroll');
+		dialog.scrollTop = Math.round(row.top + row.height / 2 - dialog.getBoundingClientRect().top);
+	});
+	await expect(rows.first()).not.toBeInViewport();
+	await expect(rows.nth(4)).toBeInViewport();
+	await expect(rows.last()).not.toBeInViewport();
+	await matchesPicture(page, 'neighbourhood-list-scrolled.png');
+});
+
 const expectAtMaozAviv = async (page: Page) => {
 	const { view, limit, zoom, minZoom, maxZoom } = await settledCamera(page);
 	const [west = 0, south = 0, east = 0, north = 0] = view;
@@ -100,6 +118,7 @@ test('a row pressed from the keyboard flies when motion is allowed', async ({ pa
 	await page.keyboard.press('Enter');
 	const row = page.getByRole('dialog').getByRole('button', { name: /^מעוז אביב/u });
 	await expect(row).toBeVisible();
+	await expect(page.getByRole('dialog').getByRole('button', { name: /^קו החוף/u })).toBeEnabled();
 	await page.keyboard.press('Tab');
 	await page.keyboard.press('Tab');
 	await expect(row).toBeFocused();
@@ -238,6 +257,14 @@ test.describe('an English browser', () => {
 		await expect.poll(() => stampsOn(page)).toContain('Maoz Aviv');
 		await page.getByRole('button', { name: 'עברית' }).click();
 		await expect.poll(() => stampsOn(page)).toContain('מעוז אביב');
+	});
+
+	test('the list of neighbourhoods and the shore in English', async ({ page }) => {
+		await openWith(page, [...streetsOf(small), ...streetsOf([3]).slice(0, 5)]);
+		await areasReady(page);
+		await page.getByRole('button', { name: 'Neighbourhoods and shore' }).click();
+		await expect(page.getByRole('dialog').getByRole('listitem').nth(4)).toBeVisible();
+		await matchesPicture(page, 'neighbourhood-list-english.png');
 	});
 
 	test('a neighbourhood awake has its English name', async ({ page }) => {
