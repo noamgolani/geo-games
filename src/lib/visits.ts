@@ -7,6 +7,11 @@ export const beaconTokens = new Map([
 
 export const countingMisses = false;
 
+export const missesNote = {
+	he: 'ניחושים שלא זיהינו נשלחים אלינו כדי שנשלים שמות חסרים. אנחנו שומרים רק את הטקסט, השפה והמצב, למשך 8 ימים. נא לא להקליד פרטים אישיים.',
+	en: "Guesses we don't recognise are sent to us, to help us add missing names. We keep only the text, the language and the mode, for 8 days. Please don't type personal details."
+};
+
 const perRequest = 10;
 
 const mostWaiting = 30;

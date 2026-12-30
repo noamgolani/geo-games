@@ -1,19 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
+import type { Progress } from './engine';
 import sample from './sample-streets.json';
 import { picture } from './share';
-import type { PlateText } from './share-picture';
 import { unpack } from './streets';
-import { en } from './strings';
+import { en, he } from './later-strings';
 
 const file = unpack(sample);
 const [first] = file.streets.map((street) => street.code);
-const plate: PlateText = {
+const run = { named: [first ?? 0], beaches: [], hard: false };
+const score = {
+	km: 27.8,
+	percent: 3.7,
+	named: 12,
+	shore: 27,
+	neighbourhoods: [16].slice(1),
+	english: true
+};
+const plate = {
 	title: en.title,
 	...en.share_picture(27.8, 3.7, 12),
-	address: 'geo-games.pages.dev',
-	dir: 'ltr',
-	english: true
+	address: 'geo-games.test'
 };
 const declared = new Map(
 	[
@@ -35,14 +42,19 @@ class Reader extends EventTarget {
 
 const shared = async (
 	places: () => Response = () => new Response(readFileSync('static/places.json')),
-	canDraw = true
+	canDraw = true,
+	progress: Progress = run,
+	shown = score
 ) => {
 	vi.stubGlobal('fetch', (url: string) =>
 		Promise.resolve(url).then((path) =>
-			path.endsWith('places.json') ? places() : new Response(`font ${path}`)
+			path.endsWith('places.json')
+				? places()
+				: new Response(path.endsWith('areas.json') ? '{}' : `font ${path}`)
 		)
 	);
 	vi.stubGlobal('FileReader', Reader);
+	vi.stubGlobal('location', { host: 'geo-games.test', origin: 'https://geo-games.test' });
 	const image = {
 		src: '',
 		naturalWidth: 0,
@@ -73,8 +85,8 @@ const shared = async (
 	vi.stubGlobal('getComputedStyle', () => ({
 		getPropertyValue: (name: string) => declared.get(name) ?? ''
 	}));
-	const { svg, png } = await picture(file, [first ?? 0], plate);
-	return { svg, drawing: decoded(svg), png };
+	const { svg, png, alt, message } = await picture(file, progress, shown);
+	return { svg, drawing: decoded(svg), png, alt, message };
 };
 
 const sea = `fill="${declared.get('--sea-wash')}"`;
@@ -87,11 +99,28 @@ test('the shared file is the whole picture the player sees, as a png', async () 
 });
 
 test('the picture shows the score, the sea and one street in ink', async () => {
-	const { drawing } = await shared();
+	const { drawing, alt } = await shared();
+	expect(alt).toBe(`${plate.count} ${plate.unit} · ${plate.km} · ${plate.percent}`);
+	expect(drawing).toContain('<g direction="ltr" text-anchor="start"');
 	for (const shown of [plate.title, plate.count, `${plate.km} · ${plate.percent}`, plate.address])
 		expect(drawing).toContain(`>${shown}<`);
 	expect(drawing).toContain(`stroke="${declared.get('--street-named')}" stroke-width="9"`);
 	expect(drawing).toContain(sea);
+});
+
+test('the text, the picture and its description count the same run, in the language on screen', async () => {
+	const { drawing, alt, message } = await shared(
+		undefined,
+		true,
+		{ ...run, beaches: [4, 24], hard: true },
+		{ ...score, neighbourhoods: [16, 20], english: false }
+	);
+	expect(message).toBe(he.share_text(27.8, 3.7, 12, 'https://geo-games.test', true, 2));
+	expect(alt).toBe(
+		'12 רחובות במצב קשה · 27.8 ק״מ · 3.7% מהעיר · 2 שכונות שלמות · קו החוף: 2 מתוך 27'
+	);
+	expect(drawing).toContain('<g direction="rtl" text-anchor="start"');
+	expect(drawing).toContain('>קו החוף: 2 מתוך 27<');
 });
 
 test('the picture carries its own fonts, since a picture cannot load files', async () => {
@@ -118,4 +147,11 @@ test.each([
 
 test('a browser that cannot make the png says so instead of sharing an empty file', async () => {
 	await expect(shared(undefined, false)).rejects.toThrow('The picture could not be drawn');
+});
+
+test('with a broken shapes file the picture is still shared, only with no colours', async () => {
+	const { drawing } = await shared(undefined, true, run, { ...score, neighbourhoods: [16] });
+	expect(drawing).toContain(`>${plate.count}<`);
+	expect(drawing).toContain(sea);
+	expect(drawing).not.toContain(`fill="${declared.get('--awake')}"`);
 });

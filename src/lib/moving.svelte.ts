@@ -8,12 +8,13 @@ type Game = {
 	saved?: (hard: boolean) => Progress | undefined;
 };
 
+export { firstUse } from './first-use.svelte.ts';
 export type { Words } from './run-move';
 
-const ownRun =
-	({ shown, other, saved }: Game) =>
-	(hard: boolean) =>
-		saved?.(hard) ?? (hard === shown.hard ? shown : other);
+const ownRun = (game: () => Game) => (hard: boolean) => {
+	const { shown, other, saved } = game();
+	return saved?.(hard) ?? (hard === shown.hard ? shown : other);
+};
 
 const takeLink = () => {
 	const { hash, pathname, search } = location;
@@ -26,6 +27,16 @@ const putBack = (link: string) => {
 	if (link !== '') history.replaceState(history.state, '', link);
 };
 
+const arriving = async (link: string) => {
+	try {
+		const { arrive } = await import('./run-move.ts');
+		return arrive;
+	} catch (error) {
+		putBack(link);
+		throw error;
+	}
+};
+
 export const mover = (game: () => Game, tell: Screen['say']) => {
 	let question: Question | undefined = $state.raw();
 	let link = '';
@@ -34,26 +45,24 @@ export const mover = (game: () => Game, tell: Screen['say']) => {
 		question = asked;
 	};
 
+	const close = () => {
+		question = undefined;
+		link = '';
+	};
+
 	const screen: Screen = {
 		ask,
 		say: (line, run) => {
-			question = undefined;
+			close();
 			tell(line, run);
 		}
 	};
 
 	const open = async () => {
 		if (link === '' || !game().lookup) return;
-		try {
-			const { arrive } = await import('./run-move.ts');
-			const opened = link;
-			link = '';
-			const now = game();
-			if (now.lookup && opened) arrive(now.lookup, opened, ownRun(now), screen);
-		} catch (error) {
-			putBack(link);
-			throw error;
-		}
+		const arrive = await arriving(link);
+		const { lookup } = game();
+		if (lookup && link) arrive(lookup, link, ownRun(game), screen);
 	};
 
 	return {
@@ -61,9 +70,12 @@ export const mover = (game: () => Game, tell: Screen['say']) => {
 			return question;
 		},
 		open,
-		leave: (event: Event) => (question ? event.preventDefault() : putBack(link)),
+		leave: (event: Event, askable: boolean) =>
+			question && askable ? event.preventDefault() : putBack(link),
 		take: () => {
-			link = takeLink() || link;
+			const taken = takeLink();
+			if (taken === '') return;
+			link = taken;
 			void open();
 		},
 		send: async () => {
@@ -71,6 +83,6 @@ export const mover = (game: () => Game, tell: Screen['say']) => {
 			const { lookup, shown } = game();
 			if (lookup) depart(lookup, shown, location.origin + location.pathname, screen);
 		},
-		close: () => ask()
+		close
 	};
 };

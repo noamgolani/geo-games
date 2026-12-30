@@ -16,17 +16,19 @@ it('puts every built file in one group and leaves later scripts out of the first
 		file('_app/immutable/assets/hebrew.woff2', 20),
 		file('streets.json', 30),
 		file('places.json', 40),
+		file('areas.json', 50),
 		file('_app/version.json', 5000)
 	]);
 	expect(Object.fromEntries(sizes)).toStrictEqual({
-		'First load, total': 403,
+		'First load, total': 453,
 		'Page, styles and the rest': 3,
 		'App scripts': 10,
 		'Map library and worker': 300,
 		'Scripts loaded later': 1000,
 		Fonts: 20,
 		'streets.json': 30,
-		'places.json': 40
+		'places.json': 40,
+		'areas.json': 50
 	});
 });
 

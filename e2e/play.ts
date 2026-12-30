@@ -48,6 +48,9 @@ export const matchesPicture = async (page: Page, name: string) => {
 
 export const mapMatches = async (page: Page, name: string, scale: 'css' | 'device' = 'css') => {
 	await settled(page);
+	await page.locator('.here').evaluate((button) => {
+		button.style.visibility = 'hidden';
+	});
 	await expect(page.locator('.map')).toHaveScreenshot(name, { scale });
 };
 

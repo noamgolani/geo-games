@@ -1,14 +1,17 @@
 <script lang="ts">
-	import './map-library.css';
-	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { asset } from '$app/paths';
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
+	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
 	import {
 		addMarkImages,
+		type AreaFile,
 		beachLabels,
+		fetchJson,
+		jointsIn,
 		type Landmark,
 		marks,
+		type openStamps,
 		outlines,
 		type PlaceFile,
 		type Sand,
@@ -16,10 +19,10 @@
 		shores,
 		type Stamp
 	} from './places';
-	import { t } from './language.svelte.ts';
+	import { en, t } from './language.svelte.ts';
 	import { bounds, limits, type Box } from './limits';
-	import { en } from './strings.ts';
 	import type { Focus, Street, StreetFile } from './streets';
+	import { mapLibrary, workerUrl } from './map-library.ts';
 	import { mapTokens, type MapTokens } from './tokens';
 
 	type Codes = Record<'named' | 'beaches', number[]>;
@@ -27,13 +30,16 @@
 		file: StreetFile;
 		focus: Focus;
 		stamps: Stamp[];
+		here?: Pick<Locator, 'at' | 'draw'>;
+		border?: [number, number][][];
 		onidle: () => void;
 	};
-	let { file, named, beaches, focus, stamps, onidle }: Props = $props();
+	let { file, named, beaches, focus, stamps, here, border = $bindable(), onidle }: Props = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
 	let sea = $state(false);
+	let parks: ReturnType<typeof shores>['parks'] | undefined = $state.raw();
 	let landmarks: Landmark[] = $state.raw([]);
 	let sands: Sand[] = $state.raw([]);
 
@@ -46,15 +52,6 @@
 	};
 
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-	const fetchJson = async <T,>(name: 'places.json' | 'landmarks.json'): Promise<T | undefined> => {
-		try {
-			const response = await fetch(asset(name));
-			return response.ok ? await response.json() : undefined;
-		} catch {
-			return undefined;
-		}
-	};
 
 	const drawPlaces = async (target: Map, tokens: MapTokens) => {
 		addMarkImages(target, tokens);
@@ -73,11 +70,12 @@
 		sands = sandsIn(places);
 		target
 			.getSource<GeoJSONSource>('beach')
-			?.setData({ type: 'FeatureCollection', features: sands });
+			?.setData({ type: 'FeatureCollection', features: [...sands, jointsIn(places)] });
 		const city = places?.features.find((feature) => feature.properties.kind === 'city');
 		if (city) {
 			target.getSource<GeoJSONSource>('city')?.setData(city);
 			target.setPaintProperty('land', 'fill-color', tokens.outside);
+			if (city.geometry.type === 'Polygon') border = city.geometry.coordinates;
 		}
 		if (shore.land) {
 			target
@@ -91,6 +89,8 @@
 			sea = true;
 		}
 		landmarks = (await fetchJson<Landmark[]>('landmarks.json')) ?? [];
+		await target.once('idle');
+		parks = shore.parks;
 	};
 
 	let pen = 0;
@@ -140,23 +140,12 @@
 		requestAnimationFrame(step);
 	};
 
-	const mapLibrary = async (container: HTMLElement) => {
-		try {
-			const { Map, setWorkerUrl } = await import('maplibre-gl');
-			return { Map, setWorkerUrl };
-		} catch (error) {
-			container.dataset.failed = '';
-			throw error;
-		}
-	};
-
 	const mount = (container: HTMLElement) => {
 		let created: Map | undefined;
 		let removed = false;
 		const load = async () => {
-			const { Map, setWorkerUrl } = await mapLibrary(container);
+			const Map = await mapLibrary(container);
 			if (removed) return;
-			setWorkerUrl(workerUrl);
 			const tokens = mapTokens(getComputedStyle(container));
 			const city = bounds(file.streets.flatMap((street) => street.lines));
 			created = new Map({
@@ -264,8 +253,8 @@
 
 	$effect(() => {
 		if (!map) return;
-		map.removeFeatureState({ source: 'beach' });
-		for (const id of beaches) map.setFeatureState({ source: 'beach', id }, { named: true });
+		for (const { id } of sands)
+			map.setFeatureState({ source: 'beach', id }, { named: beaches.includes(id) });
 	});
 
 	$effect(() => {
@@ -279,17 +268,31 @@
 		});
 	});
 
-	let drawnStamps = '[]';
+	let placed = false;
 
 	$effect(() => {
 		if (!map || !inked) return;
-		const wanted = JSON.stringify(stamps);
-		if (wanted === drawnStamps) return;
-		drawnStamps = wanted;
-		const [target, tokens, latest] = [map, inked, stamps];
+		here?.draw(map, inked, here.at);
+		if (here?.at && !placed) map.flyTo({ center: here.at, zoom: 15, duration: inked.fly });
+		placed = here?.at !== undefined;
+	});
+
+	let stamping: Promise<ReturnType<typeof openStamps> | undefined> | undefined;
+
+	$effect(() => {
+		if (!map || !inked || !parks) return;
+		const [target, tokens, lawns, latest] = [map, inked, parks, stamps];
+		const open = async () => {
+			const [opened, areas] = await Promise.all([
+				import('./stamps'),
+				fetchJson<AreaFile>('areas.json')
+			]);
+			return areas && opened.openStamps(target, tokens, areas, lawns);
+		};
 		const stamp = async () => {
-			const { drawStamps } = await import('./stamps');
-			if (wanted === drawnStamps) drawStamps(target, tokens, latest);
+			const drawStamps = await (stamping ??= open()).catch(() => null);
+			if (drawStamps) drawStamps(latest);
+			else stamping = undefined;
 		};
 		void stamp();
 	});
@@ -307,7 +310,7 @@
 	.map {
 		flex: 1;
 		min-block-size: 0;
-		background: var(--paper);
+		background: var(--land);
 	}
 
 	.sea {

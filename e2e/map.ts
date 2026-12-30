@@ -26,13 +26,27 @@ export const beachLabels = (page: Page) =>
 export const stampsOn = (page: Page) =>
 	page.locator('.map').evaluate((element) => {
 		const { map } = element as HTMLElement & { map: Map };
-		const layers = ['stamps-half', 'stamps-complete'].filter((id) => map.getLayer(id));
-		if (layers.length === 0) return [];
-		return map.queryRenderedFeatures({ layers }).map(({ properties }) => ({
-			name: String(properties.name),
-			complete: properties.complete === true
-		}));
+		if (!map.getLayer('stamps')) return [];
+		return map
+			.queryRenderedFeatures({ layers: ['stamps'] })
+			.map(({ properties }) => String(properties.name));
 	});
+
+export const areasReady = (page: Page) =>
+	expect
+		.poll(() =>
+			page.locator('.map').evaluate((element) => {
+				const { map } = element as HTMLElement & { map: Map };
+				return Boolean(map.getLayer('stamps')) && map.isSourceLoaded('areas');
+			})
+		)
+		.toBe(true);
+
+export const awake = (page: Page, codes: number[]) =>
+	page.locator('.map').evaluate((element, ids) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return ids.filter((id) => map.getFeatureState({ source: 'areas', id })['awake'] === true);
+	}, codes);
 
 export const lookAt = (page: Page, box: [number, number, number, number]) =>
 	page.locator('.map').evaluate((element, bounds) => {

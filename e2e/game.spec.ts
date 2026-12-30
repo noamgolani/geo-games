@@ -241,7 +241,7 @@ test('starting over asks first, then clears the run', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 
 	await startOverButton.click();
-	await expect(question).toHaveAccessibleDescription('כל הרחובות והחופים שמצאתם במצב הזה יימחקו.');
+	await expect(question).toHaveAccessibleDescription('כל מה שמצאתם במצב הזה יימחק.');
 	await expect(question.getByRole('button', { name: 'ביטול' })).toBeFocused();
 	await question.getByRole('button', { name: 'ביטול' }).click();
 	await expect(question).toBeHidden();

@@ -80,7 +80,8 @@ test('the parks come out as polygons, and as none while the file has no park', (
 				properties: { kind: 'park' },
 				geometry: { type: 'MultiPolygon', coordinates: lawn }
 			}
-		]
+		],
+		joints: []
 	};
 	expect(shores(file).parks).toEqual(lawn);
 	expect(shores({ ...file, features: [] }).parks).toEqual([]);
