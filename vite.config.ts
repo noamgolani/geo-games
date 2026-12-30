@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-static';
@@ -11,6 +12,8 @@ const language = readFileSync('src/language.js', 'utf8');
 const firstScript = minifySync('first.js', recovery + language).code.trim();
 const firstScriptHash = createHash('sha256').update(firstScript).digest('base64');
 
+const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+
 export default defineConfig({
 	plugins: [
 		sveltekit({
@@ -20,6 +23,7 @@ export default defineConfig({
 					filename.split(/[/\\]/u).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
+			version: { name: commit },
 			inlineStyleThreshold: Infinity,
 			csp: {
 				mode: 'hash',
