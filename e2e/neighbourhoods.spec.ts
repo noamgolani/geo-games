@@ -158,7 +158,9 @@ test('the moment a neighbourhood is complete', async ({ page }) => {
 	await openWith(page, maozAviv.slice(0, 4).with(3, 2051));
 	await expect(listButton(page)).toBeVisible();
 	await guessStreet(page, 'קדש ברנע');
-	await settledCamera(page);
+	const { zoom } = await settledCamera(page);
+	expect(zoom).toBeGreaterThan(14);
+	expect(zoom).toBeLessThan(15);
 	await expect(page.locator('.plaque')).toContainText('כל 5 הרחובות נמצאו');
 	await expect.poll(() => stampsOn(page)).toContain('מעוז אביב');
 	expect(await awake(page, [maozAvivArea])).toEqual([maozAvivArea]);

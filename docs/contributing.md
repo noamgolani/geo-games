@@ -36,7 +36,7 @@ A pull request that changes pictures costs one retake and one full run when done
 - Lighthouse, at phone settings, scores accessibility, best practices or SEO below 95, or largest contentful paint is above 2.5 s;
 - everything that moves while a fresh page loads adds up to a layout shift above 0.1, in Hebrew or English, with the how to play note shown or dismissed (NOA-126). The street file is held back until the first paint, so a fast runner cannot hide a shift;
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or a mean over 360 ms of script time;
-- five guesses that each complete a neighbourhood, so that its area changes colour, go over the same limits (NOA-111);
+- five guesses that each complete a neighbourhood, so that its area changes colour, go over the same limits (NOA-111). Such a guess flies in no closer than zoom 14.9 (`wakingZoom`): from 15 the map loads one more level of tiles (NOA-139);
 - the usual five guesses with the phone keyboard open, so that the typing layout shows, go over the same limits (NOA-124);
 - the first wrong guess on a fresh page, which builds the second lookup for doubled ו and י, takes over 360 ms of script time (NOA-90);
 - a language switch takes over 100 ms of script time.
