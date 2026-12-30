@@ -37,6 +37,14 @@ export const streetLabels = (page: Page) =>
 			.map(({ properties }) => String(properties.he));
 	});
 
+export const landmarkLabels = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return map
+			.queryRenderedFeatures({ layers: ['mark-labels'] })
+			.map(({ properties }) => String(properties.label));
+	});
+
 export const stampsOn = (page: Page) =>
 	page.locator('.map').evaluate((element) => {
 		const { map } = element as HTMLElement & { map: Map };

@@ -323,6 +323,7 @@ def landmarks(spots: list[dict], streets: list[dict], city: Polygon, sea: Polygo
         if missing:
             msg = f"{row['id']} gate names no street: {missing}"
             raise ValueError(msg)
+        same_name = {"area": int(row["neighbourhood"])} if row["neighbourhood"] else {}
         result.append(
             {
                 "id": row["id"],
@@ -335,6 +336,7 @@ def landmarks(spots: list[dict], streets: list[dict], city: Polygon, sea: Polygo
                 "near": sorted(
                     code for code, line in lines.items() if line.distance(point) <= NEAR_METRES
                 ),
+                **same_name,
             }
         )
     return result

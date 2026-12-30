@@ -21,6 +21,7 @@ export type Landmark = {
 	respectful: boolean;
 	labelGate: number[];
 	near: number[];
+	area?: number;
 };
 
 export type PlaceFile = {
@@ -232,13 +233,19 @@ const crowding = 0.002;
 
 const labelIn = (landmark: Landmark, english: boolean) => (english ? landmark.en : landmark.he);
 
-export const marks = (landmarks: Landmark[], named: Set<number>, english: boolean) =>
+export const marks = (
+	landmarks: Landmark[],
+	named: Set<number>,
+	english: boolean,
+	awake: { code: number }[] = []
+) =>
 	landmarks.map((landmark, index) => ({
 		type: 'Feature' as const,
 		properties: {
 			known: landmark.respectful || landmark.near.some((code) => named.has(code)),
 			label:
-				landmark.labelGate.length === 0 || landmark.labelGate.some((code) => named.has(code))
+				!awake.some(({ code }) => code === landmark.area) &&
+				(landmark.labelGate.length === 0 || landmark.labelGate.some((code) => named.has(code)))
 					? labelIn(landmark, english)
 					: '',
 			first: landmark.respectful,
