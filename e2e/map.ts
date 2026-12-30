@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { Map } from 'maplibre-gl';
+import type { GeoJSONSource, Map } from 'maplibre-gl';
 
 export type Box = number[];
 
@@ -43,6 +43,15 @@ export const landmarkLabels = (page: Page) =>
 		return map
 			.queryRenderedFeatures({ layers: ['mark-labels'] })
 			.map(({ properties }) => String(properties.label));
+	});
+
+export const landmarkNames = (page: Page) =>
+	page.locator('.map').evaluate(async (element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		const data = await map.getSource<GeoJSONSource>('marks')?.getData();
+		return data?.type === 'FeatureCollection'
+			? data.features.map(({ properties }) => String(properties?.['label']))
+			: [];
 	});
 
 export const stampsOn = (page: Page) =>

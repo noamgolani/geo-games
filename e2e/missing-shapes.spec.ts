@@ -3,7 +3,7 @@ import {
 	areasReady,
 	awake,
 	camera,
-	landmarkLabels,
+	landmarkNames,
 	lookAt,
 	redrawn,
 	settled,
@@ -37,14 +37,13 @@ test('the square keeps its own name until the name of its neighbourhood is drawn
 	let missing = true;
 	await page.route('**/areas.*.json', (route) => (missing ? route.abort() : route.continue()));
 	await openWith(page, streetsOf([kikarHaMedina]));
-	await lookAt(page, [34.785, 32.083, 34.795, 32.091]);
-	await redrawn(page);
-	await expect.poll(() => landmarkLabels(page)).toContain('כיכר המדינה');
+	await lookAt(page, [34.781, 32.0785, 34.799, 32.0965]);
+	await expect.poll(() => landmarkNames(page)).toContain('כיכר המדינה');
 	missing = false;
 	await page.evaluate(() => dispatchEvent(new Event('online')));
 	await areasReady(page);
-	await expect.poll(() => landmarkLabels(page)).not.toContain('כיכר המדינה');
-	expect(await stampsOn(page)).toContain('כיכר המדינה');
+	await expect.poll(() => landmarkNames(page)).not.toContain('כיכר המדינה');
+	await expect.poll(() => stampsOn(page)).toContain('כיכר המדינה');
 });
 
 test('the shore row says so when the shapes did not load, and works once they do', async ({
