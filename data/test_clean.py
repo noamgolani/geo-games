@@ -4,6 +4,7 @@ import itertools
 import json
 import math
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -982,20 +983,32 @@ def test_hacarmel_and_ben_gurion_count_for_the_neighbourhoods_on_both_sides() ->
     assert belongs[204] == {"הצפון הישן - החלק הצפוני", "הצפון הישן - החלק הדרומי"}
 
 
+def test_a_street_that_is_only_a_number_counts_for_no_neighbourhood() -> None:
+    city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
+    streets = city_streets()["streets"]
+    pairs = list(zip(streets, city_file["streets"], strict=True))
+    assert {street["he"] for street, codes in pairs if not codes} == {
+        street["he"] for street in streets if street["he"].isdigit()
+    }
+    totals = Counter(code for codes in city_file["streets"] for code in codes)
+    named = dict(zip(city_file["en"], city_file["codes"], strict=True))
+    assert totals[named["Neve Ofer"]] == 26
+    assert totals[named["Maoz Aviv"]] == 5
+
+
 def test_a_neighbourhood_missing_from_the_names_file_stops_the_build() -> None:
     raw = {"features": [{"attributes": {"ms_shchuna": 1, "shem_shchuna": "אפקה"}}]}
     with pytest.raises(ValueError, match="does not match"):
         neighbourhoods([], raw, [])
 
 
-def test_the_city_file_puts_every_street_in_a_neighbourhood_and_names_and_places_each_one() -> None:
+def test_the_city_file_puts_every_named_street_in_a_neighbourhood_and_places_each_one() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
     streets = city_streets()["streets"]
     raw = json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8"))
     with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
         assert city_file == neighbourhoods(streets, raw, list(csv.DictReader(file)))
     assert len(city_file["streets"]) == len(streets)
-    assert all(city_file["streets"])
     assert set(city_file["codes"]) == {code for street in city_file["streets"] for code in street}
     areas = {
         feature["attributes"]["ms_shchuna"]: Polygon(feature["geometry"]["rings"][0])

@@ -59,7 +59,7 @@ test('the list opens and closes from the keyboard and gives the focus back', asy
 });
 
 test('the list of neighbourhoods and the shore', async ({ page }) => {
-	await openWith(page, [...streetsOf(small), ...streetsOf([3]).slice(0, 5)]);
+	await openWith(page, [...streetsOf(small), ...streetsOf([3]).slice(0, 3)]);
 	await listButton(page).click();
 	await expect(page.getByRole('dialog').getByRole('listitem').nth(4)).toBeVisible();
 	await matchesPicture(page, 'neighbourhood-list.png');
