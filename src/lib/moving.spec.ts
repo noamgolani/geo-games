@@ -8,8 +8,7 @@ import { unpack } from './streets';
 
 const lookup = matcher(unpack(JSON.parse(readFileSync('static/streets.json', 'utf8'))));
 const { progress: run } = guess(lookup, newProgress(), 'דיזנגוף');
-const sent = linkOf(lookup, run);
-const link = 'link' in sent ? sent.link : sent.refused;
+const link = linkOf(lookup, run) ?? 'refused';
 
 const visit = (hash: string) => {
 	const replaceState = vi.fn<History['replaceState']>();

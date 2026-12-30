@@ -1,11 +1,10 @@
-import type { GeoJSONSource, LayerSpecification, Map } from 'maplibre-gl';
-import { stampLayer } from './marks';
-import { lineReader } from './streets';
+import type { GeoJSONSource, LayerSpecification, Map, SymbolLayerSpecification } from 'maplibre-gl';
+import { labelFont } from './marks';
 import { ifState, type MapTokens } from './tokens';
 
 export type AreaFile = {
 	codes: number[];
-	edges: number[][];
+	edges: [number, number][][];
 	areas: number[][][];
 	parks: number[];
 	beaches: [number, number][];
@@ -18,8 +17,6 @@ export const areasOf = (
 	parks: Polygon[],
 	colors: Pick<MapTokens, 'awake' | 'awakePark'>
 ) => {
-	const read = lineReader(1e5);
-	const drawn = edges.map((steps) => read(steps));
 	const painted = (id: number, color: string, coordinates: Polygon[]) => ({
 		type: 'Feature' as const,
 		id,
@@ -34,7 +31,7 @@ export const areasOf = (
 					codes[index] ?? 0,
 					colors.awake,
 					rings.map((ring) => [
-						ring.flatMap((edge) => (edge < 0 ? drawn[~edge]?.toReversed() : drawn[edge]) ?? [])
+						ring.flatMap((edge) => (edge < 0 ? edges[~edge]?.toReversed() : edges[edge]) ?? [])
 					])
 				)
 			),
@@ -56,6 +53,32 @@ export const areaLayer: LayerSpecification = {
 		'fill-opacity': ifState('awake', 1, 0)
 	}
 };
+
+export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
+	id: 'stamps',
+	type: 'symbol',
+	source: 'stamps',
+	layout: {
+		'symbol-sort-key': ['-', ['get', 'total']],
+		'text-field': [
+			'step',
+			['zoom'],
+			['case', ['get', 'crowded'], '', ['get', 'name']],
+			12,
+			['get', 'name']
+		],
+		'text-font': [labelFont],
+		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 19],
+		'text-max-width': 8,
+		'text-variable-anchor': ['center', 'top', 'bottom'],
+		'text-radial-offset': 0.5
+	},
+	paint: {
+		'text-color': tokens.named,
+		'text-halo-color': tokens.awake,
+		'text-halo-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 4.5]
+	}
+});
 
 export const stampFeatures = (stamps: Stamp[]) => {
 	const kept: Stamp['label'][] = [];

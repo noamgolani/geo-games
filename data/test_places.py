@@ -8,6 +8,7 @@ import pytest
 from shapely import LineString, MultiPolygon, Point, Polygon, box, get_parts, union_all
 
 from clean import RETURN_METRES, TOLERANCE_METRES, clean_name, unpack
+from packing import unpack_lines
 from places import (
     BEACH_DEPTH_METRES,
     COAST_METRES,
@@ -34,6 +35,7 @@ from places import (
     rows,
     shore,
     street_lines,
+    unpack_places,
     without_drains,
     without_slivers,
 )
@@ -353,6 +355,10 @@ def reveals(label: str, name: str) -> bool:
     return bool(a and b) and b not in COMMON_NOUNS and (contains(a, b) or contains(b, a))
 
 
+def committed_places() -> dict:
+    return unpack_places(committed("places.json"))
+
+
 def committed(name: str) -> dict | list:
     return json.loads((STATIC / name).read_text(encoding="utf-8"))
 
@@ -401,12 +407,12 @@ def test_only_hostages_square_is_respectful() -> None:
 
 
 def test_the_committed_city_and_sea_overlap_by_under_ten_square_metres() -> None:
-    sea, _, city, *_ = committed("places.json")["features"]
+    sea, _, city, *_ = committed_places()["features"]
     assert sum(a.intersection(b).area for a in to_grid(city) for b in to_grid(sea)) < 10
 
 
 def test_the_committed_parks_are_large_and_stay_in_the_city_and_off_the_water() -> None:
-    sea, water, city, park, *_ = committed("places.json")["features"]
+    sea, water, city, park, *_ = committed_places()["features"]
     assert park["properties"] == {"kind": "park"}
     assert park["geometry"]["type"] == "MultiPolygon"
     green = to_grid(park)
@@ -422,7 +428,7 @@ def test_the_committed_parks_are_large_and_stay_in_the_city_and_off_the_water() 
 def committed_shore() -> dict[int, dict]:
     return {
         feature["properties"]["code"]: feature
-        for feature in committed("places.json")["features"]
+        for feature in committed_places()["features"]
         if "code" in feature["properties"]
     }
 
@@ -510,7 +516,7 @@ def test_every_official_cut_lies_on_the_municipal_shape_it_cites() -> None:
 
 def test_every_shore_place_lies_on_the_coast_and_overlaps_only_small_lawns() -> None:
     sea, water, city, park, *_ = [
-        union_all(to_grid(feature)) for feature in committed("places.json")["features"][:4]
+        union_all(to_grid(feature)) for feature in committed_places()["features"][:4]
     ]
     shapes = [union_all(to_grid(place)) for place in committed_shore().values()]
     for shape in shapes:
@@ -528,7 +534,7 @@ def test_the_shore_is_one_line_with_a_joint_wherever_two_places_touch() -> None:
     shapes = {code: union_all(to_grid(place)) for code, place in committed_shore().items()}
     cuts = rows(DATA / "shore_cuts.csv")
     assert [cut["north"] for cut in cuts[:-1]] == [cut["south"] for cut in cuts[1:]]
-    lines = committed("places.json")["joints"]
+    lines = committed_places()["joints"]
     assert len(lines) == len(cuts) == 26
     for cut, line in zip(cuts, lines, strict=True):
         south, north = shapes[int(cut["south"])], shapes[int(cut["north"])]
@@ -581,13 +587,10 @@ def test_an_edge_between_two_areas_is_stored_once() -> None:
 
 def committed_areas() -> dict[int, list[Polygon]]:
     packed = committed("areas.json")
-    x = y = 0
-    edges = []
-    for flat in packed["edges"]:
-        edges.append([])
-        for dx, dy in zip(flat[::2], flat[1::2], strict=True):
-            x, y = x + dx, y + dy
-            edges[-1].append(TO_GRID.transform(x / 1e5, y / 1e5))
+    edges = [
+        [TO_GRID.transform(*point) for point in line]
+        for line in unpack_lines(packed["points"], packed["steps"])
+    ]
     return {
         code: [
             Polygon(
@@ -600,11 +603,9 @@ def committed_areas() -> dict[int, list[Polygon]]:
 
 
 def test_the_committed_areas_fill_the_city_once_and_stay_out_of_the_sea() -> None:
-    sea, _, city, *_ = [union_all(to_grid(found)) for found in committed("places.json")["features"]]
+    sea, _, city, *_ = [union_all(to_grid(found)) for found in committed_places()["features"]]
     found = committed_areas()
-    assert set(found) == {
-        place["code"] for place in committed("neighbourhoods.json")["neighbourhoods"]
-    }
+    assert set(found) == set(committed("neighbourhoods.json")["codes"])
     parts = [part for rings in found.values() for part in rings]
     assert all(part.is_valid for part in parts)
     whole = union_all(parts)
@@ -616,11 +617,11 @@ def test_the_committed_areas_fill_the_city_once_and_stay_out_of_the_sea() -> Non
 
 def test_the_committed_areas_hold_their_own_name_label_parks_and_shore_places() -> None:
     found = {code: union_all(parts) for code, parts in committed_areas().items()}
-    for place in committed("neighbourhoods.json")["neighbourhoods"]:
-        label = Point(TO_GRID.transform(*place["label"]))
-        assert found[place["code"]].contains(label), place["en"]
+    named = committed("neighbourhoods.json")
+    for code, en, place in zip(named["codes"], named["en"], named["label"], strict=True):
+        assert found[code].contains(Point(TO_GRID.transform(*place))), en
     packed = committed("areas.json")
-    green = to_grid(committed("places.json")["features"][3])
+    green = to_grid(committed_places()["features"][3])
     for park, owner in zip(green, packed["parks"], strict=True):
         assert park.intersection(found[owner]).area > 0.94 * park.area
     shore = committed_shore()
@@ -632,7 +633,7 @@ def test_the_committed_areas_hold_their_own_name_label_parks_and_shore_places() 
 
 
 def test_streets_stay_in_the_city() -> None:
-    [city] = to_grid(committed("places.json")["features"][2])
+    [city] = to_grid(committed_places()["features"][2])
     outside = {
         street["code"]
         for street in unpack(committed("streets.json"))["streets"]

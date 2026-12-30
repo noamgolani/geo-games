@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import type { PlaceFile } from './places';
+import { type PlaceFile, unpackPlaces } from './places';
 import sample from './sample-streets.json';
 import { altOf, type PlateText, sharePicture } from './share-picture';
 import { unpack } from './streets';
@@ -37,8 +37,8 @@ const hebrew: PlateText = {
 	english: false
 };
 const english: PlateText = { ...hebrew, dir: 'ltr', english: true, unit: 'streets' };
-const waters: PlaceFile = JSON.parse(
-	readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
+const waters = unpackPlaces(
+	JSON.parse(readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8'))
 );
 const strokes = (svg: string) =>
 	[...svg.matchAll(/<path d="([^"]*)" fill="none" stroke="([^"]*)" stroke-width="([^"]*)"/gu)].map(

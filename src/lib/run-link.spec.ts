@@ -20,10 +20,7 @@ const run = (named: number[], sand: number[] = [], hard = false): Progress => ({
 	hard
 });
 
-const linkFor = (progress: Progress, by = lookup): string => {
-	const result = linkOf(by, progress);
-	return 'link' in result ? result.link : result.refused;
-};
+const linkFor = (progress: Progress, by = lookup): string => linkOf(by, progress) ?? 'refused';
 
 const runsIn = (link: string): Progress[] => {
 	const result = runIn(lookup, link);
@@ -133,7 +130,7 @@ const [sheinkin = 0] = play(newProgress(), 'שינקין').named;
 
 test('a hard-mode run the rule does not allow is neither sent nor read', () => {
 	const apart = run([dizengoff, sheinkin], [], true);
-	expect(linkOf(lookup, apart)).toEqual({ refused: 'apart' });
+	expect(linkOf(lookup, apart)).toBeUndefined();
 	const loose = matcher({ ...file, streets: file.streets.map((one) => ({ ...one, lines: [] })) });
 	const link = linkFor(apart, loose);
 	expect(link).toMatch(/^#run=1/u);
@@ -177,7 +174,7 @@ test('a link with anything after the run, or packed another way, is refused', ()
 });
 
 const places = (codes: number[]): Street[] =>
-	codes.map((code) => ({ code, he: `רחוב ${code}`, en: [], type: '', km: 1, lines: [] }));
+	codes.map((code) => ({ code, he: `רחוב ${code}`, en: [], km: 1, lines: [] }));
 
 const newer = matcher({ ...file, streets: [...places([10_001]), ...file.streets] }, [
 	{ code: 99, he: 'חדש', en: 'New', other: [], shore: false },
@@ -222,24 +219,25 @@ test('random text never throws, and gives a run only when it is that run’s own
 test('joining keeps the device’s order, adds what the link has more, and changes neither run', () => {
 	const own = run([sheinkin, dizengoff], [3]);
 	const linked = run([dizengoff, 1], [2, 3]);
-	expect(joined(lookup, own, linked)).toEqual({ run: run([sheinkin, dizengoff, 1], [3, 2]) });
-	expect(joined(lookup, newProgress(), linked)).toEqual({ run: linked });
-	expect(joined(lookup, own, newProgress())).toEqual({ run: own });
+	expect(joined(lookup, own, linked)).toEqual(run([sheinkin, dizengoff, 1], [3, 2]));
+	expect(joined(lookup, newProgress(), linked)).toEqual(linked);
+	expect(joined(lookup, own, newProgress())).toEqual(own);
 	expect(own).toEqual(run([sheinkin, dizengoff], [3]));
 	expect(linked).toEqual(run([dizengoff, 1], [2, 3]));
 });
 
 test('two hard-mode runs join only into a run the rule allows', () => {
 	const own = play(newProgress(true), 'דיזנגוף', 'גורדון');
-	expect(joined(lookup, own, run([sheinkin], [], true))).toEqual({ refused: 'apart' });
+	expect(joined(lookup, own, run([sheinkin], [], true))).toBeUndefined();
 	const near = play(newProgress(true), 'גורדון');
 	expect(joined(lookup, run([dizengoff], [], true), near)).toEqual({
-		run: { ...own, named: [dizengoff, ...near.named] }
+		...own,
+		named: [dizengoff, ...near.named]
 	});
 	const bridge = run(streets, [], true);
-	expect(joined(lookup, own, bridge)).toHaveProperty('run');
+	expect(joined(lookup, own, bridge)).toBeDefined();
 	const [north = 0, south = 0] = play(newProgress(true), 'העליה').named;
-	expect(joined(lookup, run([north], [], true), run([south], [], true))).toEqual({
-		run: run([north, south], [], true)
-	});
+	expect(joined(lookup, run([north], [], true), run([south], [], true))).toEqual(
+		run([north, south], [], true)
+	);
 });

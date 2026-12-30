@@ -1,8 +1,10 @@
 import { asset } from '$app/paths';
 import { drawings } from './marks';
+import type { AreaFile } from './stamps';
+import { linesOf, numbers } from './streets';
 
 export { addMarkImages } from './marks';
-export type { AreaFile, openStamps, Stamp } from './stamps';
+export type { openStamps, Stamp } from './stamps';
 export { mainMatch } from './main-match';
 export { beachLabels, edgesIn, jointsIn, outlines, type Sand, sandsIn } from './sand';
 
@@ -31,16 +33,64 @@ export type PlaceFile = {
 	joints: [number, number][][];
 };
 
+export type PackedPlaces = {
+	features: {
+		properties: PlaceFile['features'][number]['properties'];
+		type: 'Polygon' | 'MultiPolygon';
+		points: number[][];
+	}[];
+	joints: number[];
+	steps: string;
+};
+
+export const unpackPlaces = ({ features, joints, steps }: PackedPlaces): PlaceFile => {
+	const counts = [...features.flatMap(({ points }) => points.flat()), ...joints];
+	const lines = linesOf(counts, numbers(steps)).values();
+	const line = () => lines.next().value ?? [];
+	return {
+		type: 'FeatureCollection',
+		features: features.map(({ properties, type, points }) => {
+			const polygons = points.map((rings) => rings.map(() => line()));
+			return {
+				type: 'Feature',
+				properties,
+				geometry:
+					type === 'Polygon'
+						? { type, coordinates: polygons[0] ?? [] }
+						: { type, coordinates: polygons }
+			};
+		}),
+		joints: [...lines]
+	};
+};
+
 type DataFile = 'places.json' | 'landmarks.json' | 'areas.json';
 
-export const fetchJson = async <T>(name: DataFile): Promise<T | undefined> => {
+const fetchData = async <Packed, T>(
+	name: DataFile,
+	open: (packed: Packed) => T
+): Promise<T | undefined> => {
 	try {
 		const response = await fetch(asset(name));
-		return response.ok ? await response.json() : undefined;
+		return response.ok ? open(await response.json()) : undefined;
 	} catch {
 		return undefined;
 	}
 };
+
+export type PackedAreas = Omit<AreaFile, 'edges'> & { points: number[]; steps: string };
+
+export const unpackAreas = ({ points, steps, ...areas }: PackedAreas): AreaFile => ({
+	...areas,
+	edges: linesOf(points, numbers(steps))
+});
+
+export const fetchAreas = () => fetchData('areas.json', unpackAreas);
+
+export const fetchPlaces = () => fetchData('places.json', unpackPlaces);
+
+export const fetchLandmarks = () =>
+	fetchData('landmarks.json', (landmarks: Landmark[]) => landmarks);
 
 type Point = [number, number];
 

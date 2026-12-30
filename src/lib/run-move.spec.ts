@@ -12,10 +12,7 @@ const lookup = matcher(unpack(read('streets.json')), beachesIn(read('places.json
 const play = (hard: boolean, ...texts: string[]) =>
 	texts.reduce((progress, text) => guess(lookup, progress, text).progress, newProgress(hard));
 
-const linkFor = (run: Progress) => {
-	const result = linkOf(lookup, run);
-	return 'link' in result ? result.link : result.refused;
-};
+const linkFor = (run: Progress) => linkOf(lookup, run) ?? 'refused';
 
 const screen = () => {
 	const asked: Question[] = [];

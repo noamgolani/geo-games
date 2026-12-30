@@ -1,11 +1,11 @@
 {
-	"First load, total": 700000,
+	"First load, total": 661000,
 	"Map library and worker": 404000,
-	"streets.json": 120000,
+	"streets.json": 91650,
 	"Fonts": 74400,
 	"App scripts": 62000,
-	"places.json": 22500,
-	"areas.json": 7334,
-	"Page, styles and the rest": 15000,
-	"Scripts loaded later": 12100
+	"places.json": 10650,
+	"areas.json": 6100,
+	"Page, styles and the rest": 14720,
+	"Scripts loaded later": 11850
 }

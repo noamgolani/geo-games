@@ -3,8 +3,8 @@ import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-lati
 import plexLatin from '@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-600-normal.woff2?url';
 import type { Progress } from './engine.ts';
 import { en, he } from './later-strings.ts';
-import { fetchJson, type PlaceFile, shores } from './places.ts';
-import { type AreaFile, type Areas, areasOf } from './stamps.ts';
+import { fetchAreas, fetchPlaces, shores } from './places.ts';
+import { type Areas, areasOf } from './stamps.ts';
 import { altOf, type PlateText, sharePicture } from './share-picture.ts';
 import type { StreetFile } from './streets.ts';
 import { pictureTokens } from './tokens.ts';
@@ -36,12 +36,13 @@ type Shared = {
 	english: boolean;
 };
 
-const plateOf = (
-	{ beaches, hard }: Progress,
+export const picture = async (
+	file: StreetFile,
+	{ named: codes, beaches, hard }: Progress,
 	{ km, percent, named, shore, neighbourhoods, english }: Shared
-): PlateText => {
+) => {
 	const words = english ? en : he;
-	return {
+	const plate: PlateText = {
 		title: words.title,
 		...words.share_picture(km, percent, named, hard),
 		beaches: { named: beaches.length, total: shore, codes: beaches },
@@ -50,25 +51,18 @@ const plateOf = (
 		dir: english ? 'ltr' : 'rtl',
 		english
 	};
-};
-
-const messageOf = ({ beaches, hard }: Progress, { km, percent, named, english }: Shared) =>
-	(english ? en : he).share_text(km, percent, named, location.origin, hard, beaches.length);
-
-export const picture = async (file: StreetFile, run: Progress, score: Shared) => {
-	const plate = plateOf(run, score);
 	const [fonts, waters] = await Promise.all([
 		Promise.all([
 			face('Frank Ruhl Libre', 500, frankHebrew, hebrew),
 			face('Frank Ruhl Libre', 500, frankLatin, latin),
 			face('IBM Plex Sans Hebrew', 600, plexLatin, latin)
 		]),
-		fetchJson<PlaceFile>('places.json')
+		fetchPlaces()
 	]);
 	const tokens = pictureTokens(getComputedStyle(document.documentElement));
-	const areas = plate.neighbourhoods?.length ? await fetchJson<AreaFile>('areas.json') : undefined;
+	const areas = neighbourhoods.length > 0 ? await fetchAreas() : undefined;
 	const draw = (colours?: Areas) =>
-		sharePicture(file, run.named, plate, tokens, waters, fonts.join(''), colours);
+		sharePicture(file, codes, plate, tokens, waters, fonts.join(''), colours);
 	const drawn = () => {
 		try {
 			return draw(areas && areasOf(areas, shores(waters).parks, tokens));
@@ -80,18 +74,13 @@ export const picture = async (file: StreetFile, run: Progress, score: Shared) =>
 	const image = new Image();
 	image.src = svg;
 	await image.decode();
-	const canvas = document.createElement('canvas');
-	canvas.width = image.naturalWidth;
-	canvas.height = image.naturalHeight;
+	const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
 	canvas.getContext('2d')?.drawImage(image, 0, 0);
-	const blob = await new Promise<Blob | null>((resolve) => {
-		canvas.toBlob(resolve, 'image/png');
-	});
-	if (!blob) throw new Error('The picture could not be drawn');
+	const blob = await canvas.convertToBlob();
 	return {
 		svg,
 		png: new File([blob], 'tel-aviv.png', { type: 'image/png' }),
 		alt: altOf(plate),
-		message: messageOf(run, score)
+		message: words.share_text(km, percent, named, location.origin, hard, beaches.length)
 	};
 };

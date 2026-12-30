@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { bounds as boxAround, inset, limits, type Box } from './limits';
-import type { PlaceFile } from './places';
+import { unpackPlaces } from './places';
 import { outlines, sandsIn } from './sand';
 import { unpack } from './streets';
 
@@ -66,7 +66,7 @@ test('a map with no size sets no limits', () => {
 });
 
 test('the map goes to a named beach, or to a street and its beach together', () => {
-	const places: PlaceFile = JSON.parse(readFileSync('static/places.json', 'utf8'));
+	const places = unpackPlaces(JSON.parse(readFileSync('static/places.json', 'utf8')));
 	const { streets } = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 	const beach = outlines(sandsIn(places).filter(({ properties }) => properties.en === 'Frishman'));
 	const street = streets.filter(({ he }) => he === 'פרישמן').flatMap(({ lines }) => lines);

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { playInBothLanguages } from './keyboard.ts';
 
@@ -17,7 +18,7 @@ const call = async <T>(
 		body: body && JSON.stringify(body)
 	});
 	const { value } = await response.json();
-	if (!response.ok) throw new Error(`${method} ${path}: ${value.message}`);
+	if (!response.ok) throw new Error(`${method} ${path}: ${value.error}: ${value.message}`);
 	return value;
 };
 
@@ -65,6 +66,18 @@ const textBox = [
 	'**/XCUIElementTypeWebView/**/XCUIElementTypeTextField'
 ] as const;
 
+const alertButtons = async () => {
+	try {
+		return await call<string[]>('POST', `${session}/execute/sync`, {
+			script: 'mobile: alert',
+			args: [{ action: 'getButtons' }]
+		});
+	} catch (error) {
+		if (String(error).includes('no such alert')) return null;
+		throw error;
+	}
+};
+
 const tap = async (using: string, value: string) => {
 	await call('POST', `${await find(using, value)}/click`, {});
 };
@@ -95,7 +108,38 @@ try {
 				await tap('-ios predicate string', 'type == "XCUIElementTypeButton" AND name ==[c] "go"');
 			}),
 		screenshot: () =>
-			native(async () => Buffer.from(await call<string>('GET', `${session}/screenshot`), 'base64'))
+			native(async () => Buffer.from(await call<string>('GET', `${session}/screenshot`), 'base64')),
+		placeAt: ([longitude, latitude]) => {
+			execFileSync(
+				'xcrun',
+				['simctl', 'location', String(process.env.UDID), 'set', `${latitude},${longitude}`],
+				{ stdio: 'inherit' }
+			);
+		},
+		tapLocation: (label) => native(() => tap('-ios predicate string', `label == "${label}"`)),
+		locationQuestion: () =>
+			native(async () => {
+				const buttons = await alertButtons();
+				if (!buttons) return null;
+				const text = await call<string>('GET', `${session}/alert/text`);
+				const buttonLabel = buttons.find((label) =>
+					/^Allow(?: While Using (?:the )?App)?$/u.test(label)
+				);
+				if (!buttonLabel)
+					throw new Error(
+						`The iPhone asks "${text}" with only these buttons: ${buttons.join(', ')}`
+					);
+				return {
+					text: `${text} [${buttonLabel}]`,
+					allow: () =>
+						native(() =>
+							call('POST', `${session}/execute/sync`, {
+								script: 'mobile: alert',
+								args: [{ action: 'accept', buttonLabel }]
+							})
+						)
+				};
+			})
 	});
 } catch (error) {
 	await native(async () =>

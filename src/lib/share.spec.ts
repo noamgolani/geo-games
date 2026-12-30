@@ -70,18 +70,19 @@ const shared = async (
 	vi.stubGlobal('Image', function created() {
 		return image;
 	});
-	const canvas = {
-		width: 0,
-		height: 0,
-		painted: '',
-		getContext: () => ({
-			drawImage: ({ src }: { src: string }) => {
-				canvas.painted = `${canvas.width}x${canvas.height} ${src}`;
-			}
-		}),
-		toBlob: (done: (blob: Blob | null) => void) => done(canDraw ? new Blob([canvas.painted]) : null)
-	};
-	vi.stubGlobal('document', { documentElement: {}, createElement: () => canvas });
+	vi.stubGlobal('OffscreenCanvas', function created(width: number, height: number) {
+		let painted = '';
+		return {
+			getContext: () => ({
+				drawImage: ({ src }: { src: string }) => {
+					painted = `${width}x${height} ${src}`;
+				}
+			}),
+			convertToBlob: () =>
+				canDraw ? Promise.resolve(new Blob([painted])) : Promise.reject(new Error('no png'))
+		};
+	});
+	vi.stubGlobal('document', { documentElement: {} });
 	vi.stubGlobal('getComputedStyle', () => ({
 		getPropertyValue: (name: string) => declared.get(name) ?? ''
 	}));
@@ -146,7 +147,11 @@ test.each([
 });
 
 test('a browser that cannot make the png says so instead of sharing an empty file', async () => {
-	await expect(shared(undefined, false)).rejects.toThrow('The picture could not be drawn');
+	await expect(shared(undefined, false)).rejects.toThrow('no png');
+});
+
+test('with a places file that cannot be read the picture is still shared', async () => {
+	expect((await shared(() => new Response('{"features":[{}]}'))).png.type).toBe('image/png');
 });
 
 test('with a broken shapes file the picture is still shared, only with no colours', async () => {

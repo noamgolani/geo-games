@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { inkLayers } from './ink';
-import type { PlaceFile } from './places';
+import { type PlaceFile, unpackPlaces } from './places';
 import { beachLabels, edgesIn, jointsIn, sandsIn } from './sand';
 import { byZoom, mapTokens } from './tokens';
 
@@ -13,8 +13,8 @@ const declared = new Map(
 	].map(([, name, value]) => [name, value])
 );
 const tokens = mapTokens({ getPropertyValue: (name: string) => declared.get(name) ?? '' });
-const cityPlaces: PlaceFile = JSON.parse(
-	readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
+const cityPlaces = unpackPlaces(
+	JSON.parse(readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8'))
 );
 const layerOf = (id: string) => inkLayers(tokens).find((layer) => layer.id === id);
 const paint = (id: string) => layerOf(id)?.paint;

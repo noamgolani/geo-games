@@ -9,8 +9,8 @@ let loading: Promise<void> | undefined;
 
 const fetchSets = async (file: StreetFile) => {
 	try {
-		const [{ neighbourhoodSets: open }, response] = await Promise.all([
-			import('./sets.ts'),
+		const [open, response] = await Promise.all([
+			import('./sets.ts').then((module) => module.neighbourhoodSets),
 			fetch(asset('neighbourhoods.json'))
 		]);
 		const places: NeighbourhoodFile = await response.json();

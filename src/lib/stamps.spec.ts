@@ -2,9 +2,16 @@ import { readFileSync } from 'node:fs';
 import type { Map as MapLibre } from 'maplibre-gl';
 import { expect, test } from 'vitest';
 import { inkLayers } from './ink';
-import { stampLayer } from './marks';
-import { type PlaceFile, shores } from './places';
-import { type AreaFile, areaLayer, areasOf, openStamps, type Stamp, stampFeatures } from './stamps';
+import { shores, unpackAreas, unpackPlaces } from './places';
+import {
+	type AreaFile,
+	areaLayer,
+	areasOf,
+	openStamps,
+	type Stamp,
+	stampFeatures,
+	stampLayer
+} from './stamps';
 import { mapTokens } from './tokens';
 
 const declared = new Map(
@@ -18,8 +25,8 @@ const tokens = mapTokens({ getPropertyValue: (name: string) => declared.get(name
 
 const read = (name: string) =>
 	JSON.parse(readFileSync(new URL(`../../static/${name}`, import.meta.url), 'utf8'));
-const cityAreas: AreaFile = read('areas.json');
-const cityPlaces: PlaceFile = read('places.json');
+const cityAreas = unpackAreas(read('areas.json'));
+const cityPlaces = unpackPlaces(read('places.json'));
 const { parks } = shores(cityPlaces);
 
 const maozAviv: Stamp = { code: 16, name: 'מעוז אביב', label: [34.8139, 32.1114], total: 5 };
@@ -84,9 +91,20 @@ test('an edge shared by two areas is stored once and read backwards for the seco
 	const file: AreaFile = {
 		codes: [1, 2],
 		edges: [
-			[0, 0, 100000, 0],
-			[0, 0, 0, 100000, -100000, -100000],
-			[0, 0, 100000, -100000, 0, 100000]
+			[
+				[0, 0],
+				[1, 0]
+			],
+			[
+				[1, 0],
+				[1, 1],
+				[0, 0]
+			],
+			[
+				[0, 0],
+				[1, -1],
+				[1, 0]
+			]
 		],
 		areas: [[[0, 1]], [[-1, 2]]],
 		parks: [2],
