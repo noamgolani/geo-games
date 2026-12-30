@@ -366,7 +366,9 @@
 					{#each t()
 						.score_cells(tally.km, tally.percent, tally.named, tally.total)
 						.slice(1, 2) as [figure, unit] (unit)}
-						<span class="share" aria-hidden="true"><bdi>{figure}</bdi><span>{unit}</span></span>
+						<span class="share" aria-hidden="true">
+							<bdi>{figure}</bdi><span>&nbsp;{unit}</span>
+						</span>
 					{/each}
 				{/if}
 			</div>
@@ -449,7 +451,7 @@
 			onidle={() => whenIdle(() => file && loadSets(file))}
 		/>
 	{/if}
-	<footer>
+	<footer hidden={typing > 0}>
 		<aside class="note">
 			<p><Text of={(s) => s.how_to_play} /></p>
 			{#if countingMisses && countMiss}
@@ -585,16 +587,8 @@
 	form {
 		display: flex;
 		flex-direction: column;
+		color: var(--ink-muted);
 		font: var(--type-status);
-	}
-
-	.strip {
-		display: flex;
-		column-gap: var(--space-3);
-	}
-
-	.share {
-		display: none;
 	}
 
 	.hidden {
@@ -644,7 +638,8 @@
 		pointer-events: none;
 	}
 
-	input:not(:placeholder-shown) + .hint {
+	input:not(:placeholder-shown) + .hint,
+	:global(.share) {
 		display: none;
 	}
 
@@ -653,7 +648,6 @@
 		box-sizing: border-box;
 		margin: 0;
 		padding-block: var(--space-1);
-		color: var(--ink-muted);
 	}
 
 	form bdi {
@@ -783,8 +777,53 @@
 		border-block-start: var(--border-control);
 	}
 
-	.typing footer {
-		display: none;
+	@media (max-width: 639px) {
+		:global(.typing) {
+			--field-height: 44px;
+
+			touch-action: pan-x pinch-zoom;
+		}
+
+		:global(.typing .here),
+		:global(.typing .moment) {
+			inset-block: auto calc(100% + var(--space-3));
+		}
+
+		:global(.typing form) {
+			flex-direction: column-reverse;
+			line-height: var(--space-5);
+		}
+
+		:global(.typing form p) {
+			min-block-size: var(--space-5);
+			padding-block: 0;
+		}
+
+		:global(.typing .title),
+		:global(.typing .score) {
+			display: none;
+		}
+
+		:global(.typing header) {
+			order: 1;
+			padding-block: 0 var(--space-1);
+			border-block-start: var(--border-control);
+			border-block-end: 0;
+		}
+
+		:global(.share::before) {
+			content: '';
+			block-size: 100%;
+		}
+
+		:global(.typing .share) {
+			flex: 1;
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			overflow: hidden;
+			block-size: var(--space-5);
+		}
 	}
 
 	.note {
@@ -810,6 +849,7 @@
 		margin-inline-start: auto;
 	}
 
+	:global(.strip),
 	:global(.actions) {
 		display: flex;
 		gap: var(--space-2);
@@ -1024,62 +1064,6 @@
 
 		:global(.link:hover) {
 			text-decoration-thickness: 2px;
-		}
-	}
-
-	@media (max-width: 639px) {
-		.typing {
-			touch-action: pan-x pinch-zoom;
-		}
-
-		.typing > :global(.map) {
-			order: -1;
-		}
-
-		.typing header {
-			padding-block: 0 var(--space-1);
-			border-block-start: var(--border-control);
-			border-block-end: 0;
-		}
-
-		.typing .title,
-		.typing .score {
-			display: none;
-		}
-
-		.typing form {
-			flex-direction: column-reverse;
-			line-height: var(--space-5);
-		}
-
-		.typing .field input {
-			block-size: 44px;
-		}
-
-		.typing form p {
-			min-block-size: var(--space-5);
-			padding-block: 0;
-		}
-
-		.typing .share {
-			flex: 1;
-			display: flex;
-			flex-wrap: wrap;
-			justify-content: flex-end;
-			column-gap: var(--space-1);
-			overflow: hidden;
-			block-size: var(--space-5);
-			color: var(--ink-muted);
-		}
-
-		.share::before {
-			content: '';
-			block-size: 100%;
-		}
-
-		.typing .here,
-		.typing .moment {
-			inset-block: auto calc(100% + var(--space-3));
 		}
 	}
 
