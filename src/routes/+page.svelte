@@ -24,7 +24,7 @@
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import { firstUse, mover, type Words } from '#lib/moving.svelte.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
-	import StreetMap from '#lib/StreetMap.svelte';
+	import StreetMap, { startMapLibrary } from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
 	import { beaconTokens, countingMisses, missesNote, startCounting } from '#lib/visits.ts';
 
@@ -115,7 +115,9 @@
 		}
 		if (countingMisses) countMiss = startCounting(readSaved('note-misses') === 'dismissed');
 		const response = await fetch(asset('streets.json'));
-		const loaded = unpack(await response.json());
+		const packed = await response.json();
+		startMapLibrary();
+		const loaded = unpack(packed);
 		file = loaded;
 		const hard = readSaved('mode') === 'hard';
 		progress = saved(hard) ?? newProgress(hard);

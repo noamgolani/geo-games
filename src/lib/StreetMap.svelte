@@ -1,3 +1,7 @@
+<script module lang="ts">
+	export { startMapLibrary } from './map-library.ts';
+</script>
+
 <script lang="ts">
 	import { asset } from '$app/paths';
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
