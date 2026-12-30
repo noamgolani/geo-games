@@ -33,7 +33,7 @@ A pull request that changes pictures costs one retake and one full run when done
 
 `npm run test:speed` fails when:
 
-- Lighthouse, at phone settings, scores accessibility, best practices or SEO below 95, or largest contentful paint is above 2.5 s;
+- Lighthouse, at phone settings, scores accessibility, best practices or SEO below 100, or performance below 64, or its layout shift is above 0.1, or largest contentful paint is above 2.5 s (NOA-133). The performance floor is 3 points under the lowest of 11 runs of 2026-12-30 (67 to 70), because that score moves with the runner. Without a GPU, blocking time scores 0 there, so 70 is about the most it can reach. Floors only go up;
 - everything that moves while a fresh page loads adds up to a layout shift above 0.1, in Hebrew or English, with the how to play note shown or dismissed (NOA-126). The street file is held back until the first paint, so a fast runner cannot hide a shift;
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or a mean over 360 ms of script time;
 - five guesses that each complete a neighbourhood, so that its area changes colour, go over the same limits (NOA-111). Such a guess flies in no closer than zoom 14.9 (`wakingZoom`): from 15 the map loads one more level of tiles (NOA-139);
@@ -47,7 +47,7 @@ The first guess that leaves out the article ה on a fresh page (`ירקון`), w
 
 Two guesses with 2,000 streets already named are reported and have no limit yet: the limit is set once five runner measurements exist.
 
-The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`. Each case of five guesses also records the runner's CPU index, measured after the guesses with the slowdown still on; it never changes the result.
+Total blocking time, time to interactive and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`. Each case of five guesses also records the runner's CPU index, measured after the guesses with the slowdown still on; it never changes the result.
 
 ## Size limits and coverage floor
 
