@@ -131,7 +131,7 @@ def to_wgs84(line: list[Coords], exact: set[Coords]) -> list[list[float]]:
     for x, y, point in zip(xs, ys, line, strict=True):
         decimals = GENERATED_DECIMALS if point in exact else DECIMALS
         out.append([round(x, decimals), round(y, decimals)])
-    return out
+    return [point for point, _ in itertools.groupby(out)]
 
 
 def fit_circle(ring: LineString) -> tuple[float, float, float, float]:
@@ -655,17 +655,15 @@ def nudge(streets: list[dict], rows: list[dict]) -> None:
     by_code = {street["code"]: street for street in streets}
     for row in rows:
         start = [float(row["from_lng"]), float(row["from_lat"])]
-        inner = [
-            (line, at)
-            for line in by_code[int(row["code"])]["lines"]
-            for at in range(1, len(line) - 1)
-            if line[at] == start
-        ]
-        if len(inner) != 1:
+        end = [float(row["to_lng"]), float(row["to_lat"])]
+        inner = [point for line in by_code[int(row["code"])]["lines"] for point in line[1:-1]]
+        if inner.count(start) != 1:
             message = f"label_nudges.csv does not match the drawn street {row['code']} {row['he']}"
             raise ValueError(message)
-        [(line, at)] = inner
-        line[at] = [float(row["to_lng"]), float(row["to_lat"])]
+        for street in streets:
+            street["lines"] = [
+                [end if point == start else point for point in line] for line in street["lines"]
+            ]
 
 
 def metres_in(lines: MultiLineString, area: Polygon) -> float:
