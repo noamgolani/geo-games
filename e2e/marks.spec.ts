@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { redrawn } from './map';
 import { matchesPicture } from './play';
 
 const settled = async (page: Page) => {
@@ -50,7 +51,7 @@ test('every landmark mark, drawn in pencil and in ink', async ({ page }) => {
 	await page.getByRole('button', { name: 'הבנתי' }).click();
 	await page.getByRole('textbox').fill('דיזנגוף');
 	await page.getByRole('textbox').press('Enter');
-	await page.waitForTimeout(2500);
 	await settled(page);
+	await redrawn(page);
 	await matchesPicture(page, 'landmark-marks.png');
 });
