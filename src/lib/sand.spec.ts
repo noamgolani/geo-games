@@ -109,7 +109,7 @@ test('a joint is a break in the paper colour, drawn only along the joints', () =
 	expect(jointsIn(missing).geometry.coordinates).toEqual([]);
 });
 
-test('at whole-city zoom the sand spreads 3 px inland, and close up it keeps its true outline', () => {
+test('at whole-city zoom the sand spreads 3 px inland, a named edge shows 1.8 px outside it, and close up both keep their true shape', () => {
 	expect(paint('beach-spread')?.['line-width' as never]).toEqual(
 		byZoom([
 			[11, 3],

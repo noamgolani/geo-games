@@ -55,6 +55,21 @@ test('a street under the pen hides its ink, casing and label by feature state, w
 	expect(paint('labels')?.['text-opacity' as never]).toEqual(underPen);
 });
 
+test('a street with only a number for a name shows it from zoom 15, and every other street at any zoom', () => {
+	const labels = inkLayers(tokens).find((layer) => layer.id === 'labels');
+	expect(labels?.layout?.['text-field' as never]).toEqual([
+		'step',
+		['zoom'],
+		['case', ['>', ['to-number', ['get', 'he'], 0], 0], '', ['get', 'he']],
+		15,
+		['get', 'he']
+	]);
+	const { he } = JSON.parse(
+		readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8')
+	);
+	expect(he.filter((name: string) => Number(name) > 0)).toHaveLength(370);
+});
+
 test('a landmark label is drawn under the ink and placed after the streets have claimed their room', () => {
 	const symbols = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
 	expect(symbols.map((layer) => [layer.id, layer.source])).toEqual([

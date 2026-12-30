@@ -94,7 +94,9 @@ test('the longest line, two streets and a beach, at 360 pixels', async ({ page }
 	await expect(page.locator('form p')).toHaveText(
 		'גורדון יהודה ליב ועוד 1 · 1.2 ק״מ · וגם חוף גורדון'
 	);
-	await settledCamera(page);
+	const { zoom, view } = await settledCamera(page);
+	expect(zoom).toBeGreaterThan(13);
+	expect(view[2]).toBeLessThan(34.82);
 	await matchesPicture(page, 'beach-longest-line.png');
 });
 

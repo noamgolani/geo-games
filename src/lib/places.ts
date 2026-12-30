@@ -3,6 +3,7 @@ import { drawings } from './marks';
 
 export { addMarkImages } from './marks';
 export type { AreaFile, openStamps, Stamp } from './stamps';
+export { mainMatch } from './main-match';
 export { beachLabels, jointsIn, outlines, type Sand, sandsIn } from './sand';
 
 export type Landmark = {
