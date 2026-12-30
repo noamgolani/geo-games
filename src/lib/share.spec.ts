@@ -4,7 +4,7 @@ import type { Progress } from './engine';
 import sample from './sample-streets.json';
 import { picture } from './share';
 import { unpack } from './streets';
-import { en, he } from './strings';
+import { en, he } from './later-strings';
 
 const file = unpack(sample);
 const [first] = file.streets.map((street) => street.code);
@@ -17,7 +17,11 @@ const score = {
 	neighbourhoods: [16].slice(1),
 	english: true
 };
-const plate = { title: en.title, ...en.share_picture(27.8, 3.7, 12), address: 'geo-games.test' };
+const plate = {
+	title: en.title,
+	...en.share_picture(27.8, 3.7, 12),
+	address: 'geo-games.test'
+};
 const declared = new Map(
 	[
 		...readFileSync(new URL('tokens.css', import.meta.url), 'utf8').matchAll(

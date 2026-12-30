@@ -9,18 +9,11 @@ const rounding = {
 	roundingMode: 'trunc'
 } as const;
 
-const heDecimal = new Intl.NumberFormat('he', rounding);
-const enDecimal = new Intl.NumberFormat('en', rounding);
-const heCount = new Intl.NumberFormat('he');
-const enCount = new Intl.NumberFormat('en');
-const heStreets = (named: number) => (named === 1 ? 'רחוב אחד' : `${heCount.format(named)} רחובות`);
+export const heDecimal = new Intl.NumberFormat('he', rounding);
+export const enDecimal = new Intl.NumberFormat('en', rounding);
+export const heCount = new Intl.NumberFormat('he');
+export const enCount = new Intl.NumberFormat('en');
 
-const heBeaches = (named: number) =>
-	named === 1 ? 'מקום אחד בחוף' : `-${heCount.format(named)} מקומות בחוף`;
-export const heFound = (named: number, beaches: number) =>
-	`${heStreets(named)}${beaches > 0 ? ` ו${heBeaches(beaches)}` : ''}`;
-export const enFound = (named: number, beaches: number) =>
-	`${enCount.format(named)} ${named === 1 ? 'street' : 'streets'}${beaches > 0 ? ` and ${enCount.format(beaches)} shore ${beaches === 1 ? 'place' : 'places'}` : ''}`;
 const heMore = (more: number) => (more > 0 ? ` ועוד ${more}` : '');
 const enMore = (more: number) => (more > 0 ? ` and ${more} more` : '');
 
@@ -52,14 +45,8 @@ export const he = {
 	apart: 'השם נכון, אבל הרחוב עוד לא נוגע ברחובות שלכם',
 	map_label: 'מפת תל אביב-יפו',
 	here: 'הצגת המיקום שלי',
-	here_wait: 'מחפשים את המיקום שלכם',
-	here_found: 'הנקודה הכחולה היא אתם',
-	here_outside: 'אתם מחוץ למפה',
-	here_lost: 'המיקום לא התקבל. בדקו את ההרשאה ונסו שוב',
 	reached: 'שכונות וקו החוף',
-	reached_rule: 'שכונה נכנסת לרשימה כשמצאתם חצי מהרחובות שלה.',
 	reached_beaches: 'קו החוף',
-	reached_count: (named: number, total: number) => `${named} מתוך ${total}`,
 	reached_streets: (named: number, total: number) => `${named} מתוך ${total} רחובות`,
 	all_streets: (total: number) => `כל ${total} הרחובות נמצאו`,
 	neighbourhoods_complete: (count: number) => `${count} שכונות הושלמו`,
@@ -73,30 +60,7 @@ export const he = {
 	start_over_body: 'כל מה שמצאתם במצב הזה יימחק.',
 	start_over_yes: 'למחוק ולהתחיל',
 	cancel: 'ביטול',
-	share: 'שיתוף',
-	share_text: (
-		km: number,
-		percent: number,
-		named: number,
-		url: string,
-		hard = false,
-		beaches = 0
-	) =>
-		`מצאתי ${heFound(named, beaches)} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
-	share_beaches: (named: number, total: number) => `קו החוף: ${named} מתוך ${total}`,
-	share_neighbourhoods: (count: number) =>
-		count === 1 ? 'שכונה שלמה אחת' : `${count} שכונות שלמות`,
-	share_picture: (km: number, percent: number, named: number, hard = false) => ({
-		count: heCount.format(named),
-		unit: `${named === 1 ? 'רחוב' : 'רחובות'}${hard ? ' במצב קשה' : ''}`,
-		km: `${heDecimal.format(km)} ק״מ`,
-		percent: `${heDecimal.format(percent)}% מהעיר`
-	}),
-	save_picture: 'שמירת התמונה',
-	copy_text: 'העתקת הטקסט',
-	copied: 'הטקסט הועתק',
-	move: 'העברה למכשיר אחר',
-	close: 'סגירה'
+	share: 'שיתוף'
 };
 
 export const en: typeof he = {
@@ -127,14 +91,8 @@ export const en: typeof he = {
 	apart: 'Right name, but it does not touch your streets yet',
 	map_label: 'Map of Tel Aviv-Yafo',
 	here: 'Show my location',
-	here_wait: 'Finding your location',
-	here_found: 'The blue dot is you',
-	here_outside: 'You are outside the map',
-	here_lost: 'No location. Check the permission and try again',
 	reached: 'Neighbourhoods and shore',
-	reached_rule: 'A neighbourhood joins the list once you have named half its streets.',
 	reached_beaches: 'Shore',
-	reached_count: (named: number, total: number) => `${named} of ${total}`,
 	reached_streets: (named: number, total: number) => `${named} of ${total} streets`,
 	all_streets: (total: number) => `All ${total} streets named`,
 	neighbourhoods_complete: (count: number) => `${count} neighbourhoods complete`,
@@ -148,28 +106,5 @@ export const en: typeof he = {
 	start_over_body: 'Everything you named in this mode will be cleared.',
 	start_over_yes: 'Clear and start',
 	cancel: 'Cancel',
-	share: 'Share',
-	share_text: (
-		km: number,
-		percent: number,
-		named: number,
-		url: string,
-		hard = false,
-		beaches = 0
-	) =>
-		`I named ${enFound(named, beaches)} in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
-	share_beaches: (named: number, total: number) => `Shore: ${named} of ${total}`,
-	share_neighbourhoods: (count: number) =>
-		`${count} whole ${count === 1 ? 'neighbourhood' : 'neighbourhoods'}`,
-	share_picture: (km: number, percent: number, named: number, hard = false) => ({
-		count: enCount.format(named),
-		unit: `${named === 1 ? 'street' : 'streets'}${hard ? ' in hard mode' : ''}`,
-		km: `${enDecimal.format(km)} km`,
-		percent: `${enDecimal.format(percent)}% of the city`
-	}),
-	save_picture: 'Save picture',
-	copy_text: 'Copy text',
-	copied: 'Text copied',
-	move: 'Move to another device',
-	close: 'Close'
+	share: 'Share'
 };

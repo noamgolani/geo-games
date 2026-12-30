@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { locator, onTheMap } from './here.svelte';
+import { lines, locator, onTheMap } from './here.svelte';
 import { outlines, type PlaceFile } from './places';
 import { en, he } from './strings.ts';
 
@@ -66,16 +66,16 @@ const device = () => {
 };
 
 let phone = device();
-let lines: (string | undefined)[] = [];
+let told: (string | undefined)[] = [];
 const located = () =>
 	locator(
 		() => square,
-		(line) => lines.push(line?.en)
+		(line) => told.push(line?.en)
 	);
 
 beforeEach(() => {
 	phone = device();
-	lines = [];
+	told = [];
 });
 
 afterEach(() => {
@@ -110,7 +110,7 @@ test('inside the city the dot follows the player, and one line says so', () => {
 	phone.moveTo(34.5, 32.5);
 	phone.moveTo(34.6, 32.5);
 	expect(here.at).toEqual([34.6, 32.5]);
-	expect(lines).toEqual([en.here_wait, en.here_found]);
+	expect(told).toEqual([lines.wait.en, lines.found.en]);
 });
 
 test('outside the city there is a line, no dot, and the watch ends', () => {
@@ -119,7 +119,7 @@ test('outside the city there is a line, no dot, and the watch ends', () => {
 	phone.moveTo(36, 32.5);
 	expect([here.on, here.at]).toEqual([false, undefined]);
 	expect(phone.watches.size).toBe(0);
-	expect(lines.at(-1)).toBe(en.here_outside);
+	expect(told.at(-1)).toBe(lines.outside.en);
 });
 
 test.each([
@@ -131,7 +131,7 @@ test.each([
 	here.toggle();
 	phone.fail(code);
 	expect([here.on, here.at]).toEqual([false, undefined]);
-	expect(lines.at(-1)).toBe(en.here_lost);
+	expect(told.at(-1)).toBe(lines.lost.en);
 	here.toggle();
 	phone.moveTo(34.5, 32.5);
 	expect(here.at).toEqual([34.5, 32.5]);
@@ -144,7 +144,7 @@ test('a second tap, or a hidden page, ends the watch and removes the dot and its
 	here.toggle();
 	expect([here.on, here.at]).toEqual([false, undefined]);
 	expect(phone.watches.size).toBe(0);
-	expect(lines.at(-1)).toBeUndefined();
+	expect(told.at(-1)).toBeUndefined();
 	expect(phone.watchPosition).toHaveBeenCalledOnce();
 });
 
@@ -176,8 +176,8 @@ test('the real border holds Dizengoff Square and leaves out Ramat Gan, Bat Yam a
 });
 
 test('every line is written in both languages', () => {
-	for (const key of ['here', 'here_wait', 'here_found', 'here_outside', 'here_lost'] as const)
-		expect(he[key]).not.toBe(en[key]);
+	expect(he.here).not.toBe(en.here);
+	for (const line of Object.values(lines)) expect(line.he).not.toBe(line.en);
 });
 
 test('a late position from a watch that was turned off does not bring the dot back', () => {
@@ -202,7 +202,7 @@ test('a position good to 100 metres shows the dot, and a rougher one keeps waiti
 	const here = located();
 	here.toggle();
 	phone.moveTo(34.5, 32.5, phone.watches, 101);
-	expect([here.on, here.at, lines.at(-1)]).toEqual([true, undefined, en.here_wait]);
+	expect([here.on, here.at, told.at(-1)]).toEqual([true, undefined, lines.wait.en]);
 	phone.moveTo(34.5, 32.5, phone.watches, 100);
 	expect(here.at).toEqual([34.5, 32.5]);
 });
@@ -213,7 +213,7 @@ test('15 seconds of rough positions end the watch with the unavailable line, and
 	here.toggle();
 	phone.moveTo(34.5, 32.5, phone.watches, 500);
 	vi.advanceTimersByTime(15_000);
-	expect([here.on, lines.at(-1)]).toEqual([false, en.here_lost]);
+	expect([here.on, told.at(-1)]).toEqual([false, lines.lost.en]);
 	here.toggle();
 	phone.moveTo(34.5, 32.5);
 	vi.advanceTimersByTime(15_000);
@@ -226,11 +226,11 @@ test('a player who is slow to allow is not told the location is unavailable', ()
 	const here = located();
 	here.toggle();
 	vi.advanceTimersByTime(60_000);
-	expect([here.on, lines.at(-1)]).toEqual([true, en.here_wait]);
+	expect([here.on, told.at(-1)]).toEqual([true, lines.wait.en]);
 	phone.moveTo(34.5, 32.5, phone.watches, 500);
 	vi.advanceTimersByTime(14_999);
 	expect(here.on).toBe(true);
 	vi.advanceTimersByTime(1);
-	expect([here.on, lines.at(-1)]).toEqual([false, en.here_lost]);
+	expect([here.on, told.at(-1)]).toEqual([false, lines.lost.en]);
 	vi.useRealTimers();
 });

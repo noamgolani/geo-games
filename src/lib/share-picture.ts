@@ -2,7 +2,7 @@ import type { Areas } from './stamps';
 import { type PlaceFile, shores } from './places';
 import { outlines, type Sand, sandsIn } from './sand';
 import type { Street, StreetFile } from './streets';
-import { en, he } from './strings';
+import { en, he } from './later-strings.ts';
 import type { PictureTokens } from './tokens';
 
 const look = {

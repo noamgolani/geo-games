@@ -1,6 +1,6 @@
 import type { Matcher, Progress } from './engine';
 import { joined, linkOf, runIn, type Unreadable } from './run-link';
-import { enFound, heFound } from './strings';
+import { enFound, heFound } from './later-strings.ts';
 
 export type Words = { he: string; en: string };
 export type Choice = { label: Words; danger?: boolean; act: () => void };
@@ -67,11 +67,17 @@ const blocked = {
 const size = ({ named, beaches }: Progress) => named.length + beaches.length;
 
 const choosing = (
-	own: Progress,
+	lookup: Matcher,
 	run: Progress,
-	both: ReturnType<typeof joined>,
-	say: Screen['say']
+	ownRun: () => Progress,
+	{ ask, say }: Screen
 ): Question => {
+	const both = joined(lookup, ownRun(), run);
+	const join = () => {
+		const now = joined(lookup, ownRun(), run);
+		if ('run' in now) say(together, now.run);
+		else ask(choosing(lookup, run, ownRun, { ask, say }));
+	};
 	const why = 'refused' in both ? unjoinable : { he: '', en: '' };
 	const replace = {
 		label: { he: 'למחוק ולהחליף', en: 'Clear and replace' },
@@ -82,19 +88,16 @@ const choosing = (
 		title: run.hard
 			? { he: 'כבר יש במכשיר הזה משחק במצב קשה', en: 'This device already has a hard mode game' }
 			: { he: 'כבר יש משחק במכשיר הזה', en: 'This device already has a game' },
-		body: {
-			he: `כאן: ${heFound(own.named.length, own.beaches.length)}. בקישור: ${heFound(run.named.length, run.beaches.length)}. ${why.he}החלפה תמחק את המשחק שכאן.`,
-			en: `Here: ${enFound(own.named.length, own.beaches.length)}. In the link: ${enFound(run.named.length, run.beaches.length)}. ${why.en}Replacing clears the game that is here.`
+		get body() {
+			const { named, beaches } = ownRun();
+			return {
+				he: `כאן: ${heFound(named.length, beaches.length)}. בקישור: ${heFound(run.named.length, run.beaches.length)}. ${why.he}החלפה תמחק את המשחק שכאן.`,
+				en: `Here: ${enFound(named.length, beaches.length)}. In the link: ${enFound(run.named.length, run.beaches.length)}. ${why.en}Replacing clears the game that is here.`
+			};
 		},
 		choices:
 			'run' in both
-				? [
-						{
-							label: { he: 'לחבר את שני המשחקים', en: 'Join both games' },
-							act: () => say(together, both.run)
-						},
-						replace
-					]
+				? [{ label: { he: 'לחבר את שני המשחקים', en: 'Join both games' }, act: join }, replace]
 				: [replace],
 		close: cancel
 	};
@@ -122,7 +125,7 @@ export const arrive = (
 		say(loaded, run);
 		return;
 	}
-	ask(choosing(own, run, both, say));
+	ask(choosing(lookup, run, () => ownRun(run.hard), { ask, say }));
 };
 
 export const depart = (

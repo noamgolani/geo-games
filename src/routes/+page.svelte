@@ -22,11 +22,13 @@
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
-	import { mover, type Words } from '#lib/moving.svelte.ts';
+	import { firstUse, mover, type Words } from '#lib/moving.svelte.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
-	import StreetMap, { locator } from '#lib/StreetMap.svelte';
+	import StreetMap from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
 	import { beaconTokens, countingMisses, missesNote, startCounting } from '#lib/visits.ts';
+
+	type Panel = ReturnType<typeof import('#lib/Dialogs.svelte').default>;
 
 	let { data }: { data: { beaches: string } } = $props();
 
@@ -46,12 +48,10 @@
 	let countMiss: ((typed: string, language: string, mode: string) => void) | undefined =
 		$state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
-	let moveQuestion: HTMLDialogElement | undefined = $state.raw();
 	let moved: Words | undefined = $state.raw();
 	let typing = $state(false);
 	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
 	let border: [number, number][][] | undefined = $state.raw();
-	let reachedList: HTMLDialogElement | undefined = $state.raw();
 
 	const namedStreets = $derived(progress.named);
 	const beaches = $derived(progress.beaches);
@@ -69,19 +69,10 @@
 			total: set.total
 		}))
 	);
-	const rows = $derived([
-		{ name: t().reached_beaches, named: beaches.length, total: allBeaches.length },
-		...reached.map((set) => ({ name: nameOf(set), named: set.named, total: set.total }))
-	]);
 
 	const tally = $derived(file && score(file, progress));
-	let sharing:
-		| { preview: string; alt: string; download: string; text: string; png: File; native: boolean }
-		| undefined = $state();
 	let busy = $state(false);
-	let copied = $state(false);
-	let dialog: HTMLDialogElement | undefined = $state();
-	let shareText: HTMLElement | undefined = $state();
+	let panel: Panel | undefined = $state.raw();
 
 	const word = (words: Words | undefined) => (t() === en ? words?.en : words?.he);
 
@@ -212,18 +203,54 @@
 
 	const moving = mover(() => ({ lookup, shown: progress, other: otherMode, saved }), say);
 
-	const here = locator(
-		() => border ?? [],
-		(line) => {
-			if (line) say(line);
-			else if (said === 'moved') said = '';
-		}
-	);
+	const notLoaded = () => {
+		say({ he: 'הטעינה נכשלה. נסו שוב', en: 'That did not load. Try again' });
+	};
 
-	$effect(() => {
-		if (!moving.question) moveQuestion?.close();
-		else if (!moveQuestion?.open) moveQuestion?.showModal();
-	});
+	const dialogs = firstUse(() => import('#lib/Dialogs.svelte'), notLoaded);
+
+	const picturing = firstUse(() => import('#lib/share.ts'), notLoaded);
+
+	const locating = firstUse(async () => {
+		const { locator } = await import('#lib/here.svelte.ts');
+		return locator(
+			() => border ?? [],
+			(line) => {
+				if (line) say(line);
+				else if (said === 'moved') said = '';
+			}
+		);
+	}, notLoaded);
+
+	const openPanel = async () => {
+		await dialogs.use();
+		await tick();
+		return panel;
+	};
+
+	let wanted = false;
+
+	const locate = async () => {
+		if (locating.ready) {
+			locating.ready.toggle();
+			return;
+		}
+		wanted = !wanted;
+		const here = await locating.use();
+		if (!here) wanted = false;
+		else if (!document.hidden && wanted !== here.on) here.toggle();
+	};
+
+	const openFree = async () => {
+		const shown = await openPanel();
+		return moving.question ? undefined : shown;
+	};
+
+	const ask = () => {
+		if (moving.question) void openPanel();
+	};
+
+	$effect(ask);
 
 	const dismiss = () => {
 		document.documentElement.dataset.note = 'dismissed';
@@ -233,53 +260,22 @@
 	};
 
 	const share = async () => {
-		if (!file || !tally || sharing || busy) return;
+		if (!file || !tally || busy) return;
 		busy = true;
 		try {
-			const [{ picture }] = await Promise.all([import('#lib/share.ts'), loadSets(file)]);
-			const { svg, png, alt, message } = await picture(file, progress, {
-				...tally,
-				shore: allBeaches.length,
-				neighbourhoods: complete.map(({ code }) => code),
-				english: t() === en
-			});
-			const native = 'canShare' in navigator && navigator.canShare({ files: [png] });
-			sharing = {
-				preview: svg,
-				alt,
-				download: URL.createObjectURL(png),
-				text: message,
-				png,
-				native
-			};
-			copied = false;
-			await tick();
-			dialog?.showModal();
+			const [shown, drawing] = await Promise.all([openFree(), picturing.use(), loadSets(file)]);
+			if (!shown || !drawing) return;
+			await shown.share(
+				await drawing.picture(file, progress, {
+					...tally,
+					shore: allBeaches.length,
+					neighbourhoods: complete.map(({ code }) => code),
+					english: t() === en
+				})
+			);
 		} finally {
 			busy = false;
 		}
-	};
-
-	const sendPicture = async () => {
-		if (!sharing) return;
-		try {
-			await navigator.share({ files: [sharing.png], text: sharing.text });
-			dialog?.close();
-		} catch {}
-	};
-
-	const copy = async () => {
-		try {
-			await navigator.clipboard.writeText(sharing?.text ?? '');
-			copied = true;
-		} catch {
-			if (shareText) getSelection()?.selectAllChildren(shareText);
-		}
-	};
-
-	const closed = () => {
-		if (sharing) URL.revokeObjectURL(sharing.download);
-		sharing = undefined;
 	};
 </script>
 
@@ -287,9 +283,9 @@
 	<title>{t().title}</title>
 </svelte:head>
 
-<svelte:window onhashchange={moving.take} />
+<svelte:window onhashchange={moving.take} ononline={ask} />
 
-<svelte:document onvisibilitychange={here.stop} />
+<svelte:document onvisibilitychange={() => locating.ready?.stop()} />
 
 <main>
 	<header>
@@ -378,7 +374,7 @@
 						class="reached"
 						aria-label={t().reached}
 						aria-haspopup="dialog"
-						onclick={() => reachedList?.showModal()}
+						onclick={async () => (await openFree())?.list()}
 					>
 						<svg viewBox="0 0 24 24" aria-hidden="true">
 							<path d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h6" />
@@ -393,8 +389,8 @@
 				class="here"
 				dir="ltr"
 				aria-label={t().here}
-				aria-pressed={here.on}
-				onclick={here.toggle}
+				aria-pressed={locating.ready?.on ?? false}
+				onclick={locate}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
 					<circle cx="12" cy="12" r="6" />
@@ -433,7 +429,7 @@
 			{beaches}
 			{focus}
 			{stamps}
-			here={here.at}
+			here={locating.ready}
 			bind:border
 			onidle={() => whenIdle(() => file && loadSets(file))}
 		/>
@@ -482,65 +478,15 @@
 	</button>
 </dialog>
 
-<dialog
-	bind:this={moveQuestion}
-	onclose={moving.close}
-	aria-labelledby="move-title"
-	aria-describedby="move-body"
->
-	<h2 id="move-title">{word(moving.question?.title)}</h2>
-	<p id="move-body" aria-live="polite">{word(moving.question?.body)}</p>
-	{#each moving.question?.choices ?? [] as { label, danger, act } (label.en)}
-		<button type="button" class:confirm={danger} onclick={act}>{word(label)}</button>
-	{/each}
-	<button type="button" autofocus onclick={moving.close}>
-		{word(moving.question?.close)}
-	</button>
-</dialog>
-
-<dialog class="sets" bind:this={reachedList} aria-labelledby="reached-title">
-	<div class="sets-top">
-		<h2 id="reached-title">{t().reached}</h2>
-		<button type="button" class="link" onclick={() => reachedList?.close()}>
-			{t().close}
-		</button>
-	</div>
-	<p>{t().reached_rule}</p>
-	<ul>
-		{#each rows as { name, named, total } (name)}
-			<li class:partial={named < total} style:--share="{(named / total) * 100}%">
-				<bdi>{name}</bdi>
-				<span class="count">{t().reached_count(named, total)}</span>
-			</li>
-		{/each}
-	</ul>
-</dialog>
-
-<dialog bind:this={dialog} onclose={closed} aria-label={t().share}>
-	{#if sharing}
-		<img src={sharing.preview} alt={sharing.alt} />
-		<p bind:this={shareText} class="text">{sharing.text}</p>
-		<p class="copied" aria-live="polite">{copied ? t().copied : ''}</p>
-		<div class="actions">
-			{#if sharing.native}
-				<button type="button" onclick={sendPicture}>{t().share}</button>
-			{/if}
-			<a href={sharing.download} download="tel-aviv.png">{t().save_picture}</a>
-			<button type="button" onclick={copy}>{t().copy_text}</button>
-			<button type="button" onclick={() => dialog?.close()}>{t().close}</button>
-		</div>
-		<button
-			type="button"
-			class="link move"
-			onclick={() => {
-				dialog?.close();
-				void moving.send();
-			}}
-		>
-			{t().move}
-		</button>
-	{/if}
-</dialog>
+{#if dialogs.ready}
+	<dialogs.ready.default
+		bind:this={panel}
+		{moving}
+		{reached}
+		beaches={beaches.length}
+		shore={allBeaches.length}
+	/>
+{/if}
 
 <style>
 	:global(body) {
@@ -588,7 +534,7 @@
 		font: var(--type-title);
 	}
 
-	button {
+	:global(button) {
 		min-block-size: var(--target);
 		min-inline-size: var(--target);
 		padding-inline: var(--space-3);
@@ -606,7 +552,7 @@
 		cursor: default;
 	}
 
-	.link {
+	:global(.link) {
 		margin-inline-end: calc(-1 * var(--space-2));
 		padding-inline: var(--space-2);
 		background: none;
@@ -616,7 +562,7 @@
 		text-underline-offset: 4px;
 	}
 
-	button:focus-visible {
+	:global(button:focus-visible) {
 		outline: var(--focus-ring);
 		outline-offset: 2px;
 	}
@@ -837,16 +783,16 @@
 		margin-inline-start: auto;
 	}
 
-	.actions {
+	:global(.actions) {
 		display: flex;
 		gap: var(--space-2);
 	}
 
-	dialog .actions {
+	:global(dialog .actions) {
 		flex-wrap: wrap;
 	}
 
-	.actions button {
+	:global(.actions button) {
 		flex: 1 1 auto;
 	}
 
@@ -893,7 +839,7 @@
 		color: var(--sheet);
 	}
 
-	.confirm {
+	:global(.confirm) {
 		background: var(--danger);
 		color: var(--sheet);
 		border-color: var(--danger);
@@ -907,7 +853,7 @@
 		text-align: center;
 	}
 
-	dialog {
+	:global(dialog) {
 		box-sizing: border-box;
 		inline-size: 100%;
 		max-inline-size: 100%;
@@ -919,49 +865,49 @@
 		border-block-start: var(--border-control);
 	}
 
-	dialog[open] {
+	:global(dialog[open]) {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 0 var(--space-2);
 	}
 
-	dialog > :not(button),
-	dialog > button:first-of-type:nth-last-of-type(odd) {
+	:global(dialog > :not(button)),
+	:global(dialog > button:first-of-type:nth-last-of-type(odd)) {
 		grid-column: 1 / -1;
 	}
 
-	dialog > button:first-of-type:nth-last-of-type(3) {
+	:global(dialog > button:first-of-type:nth-last-of-type(3)) {
 		margin-block-end: var(--space-2);
 	}
 
-	dialog::backdrop {
+	:global(dialog::backdrop) {
 		background: var(--scrim);
 	}
 
-	dialog p {
+	:global(dialog p) {
 		margin: 0 0 var(--space-5);
 	}
 
-	dialog[open],
-	dialog[open]::backdrop {
+	:global(dialog[open]),
+	:global(dialog[open]::backdrop) {
 		animation: appear var(--duration-dialog) var(--ease);
 	}
 
-	h2 {
+	:global(h2) {
 		margin: 0 0 var(--space-2);
 		font: var(--type-dialog-title);
 	}
 
-	.sets {
+	:global(.sets) {
 		padding-block-start: 0;
 	}
 
-	.sets p {
+	:global(.sets p) {
 		margin-block-end: var(--space-3);
 		color: var(--ink-muted);
 	}
 
-	.sets-top {
+	:global(.sets-top) {
 		position: sticky;
 		z-index: 1;
 		inset-block-start: 0;
@@ -972,17 +918,17 @@
 		background: var(--sheet);
 	}
 
-	.sets-top h2 {
+	:global(.sets-top h2) {
 		margin: 0;
 	}
 
-	ul {
+	:global(ul) {
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	li {
+	:global(li) {
 		position: relative;
 		display: flex;
 		align-items: baseline;
@@ -993,7 +939,7 @@
 		font: var(--type-title);
 	}
 
-	li::after {
+	:global(li::after) {
 		content: '';
 		position: absolute;
 		inset-block-end: -2px;
@@ -1003,11 +949,11 @@
 		background: var(--ink);
 	}
 
-	.partial {
+	:global(.partial) {
 		color: var(--ink-muted);
 	}
 
-	.count {
+	:global(.count) {
 		flex: none;
 		font: var(--type-status);
 	}
@@ -1033,8 +979,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		dialog[open],
-		dialog[open]::backdrop,
+		:global(dialog[open]),
+		:global(dialog[open]::backdrop),
 		.plaque {
 			animation: none;
 		}
@@ -1045,11 +991,11 @@
 			box-shadow: inset 0 -3px var(--ink);
 		}
 
-		button:not(.confirm, .link, .reached, [aria-pressed='true'], :disabled):hover {
+		:global(button:not(.confirm, .link, .reached, [aria-pressed='true'], :disabled):hover) {
 			background: var(--paper);
 		}
 
-		.link:hover {
+		:global(.link:hover) {
 			text-decoration-thickness: 2px;
 		}
 	}
@@ -1097,14 +1043,14 @@
 			inline-size: calc(var(--panel) - 2 * var(--space-4));
 		}
 
-		dialog {
+		:global(dialog) {
 			inline-size: var(--panel);
 			margin-inline: 0 auto;
 			border-inline-end: var(--border-control);
 		}
 	}
 
-	img {
+	:global(img) {
 		display: block;
 		inline-size: 100%;
 		block-size: auto;
@@ -1112,23 +1058,23 @@
 		object-fit: contain;
 	}
 
-	.text {
+	:global(.text) {
 		margin: var(--space-3) 0 0;
 		user-select: text;
 	}
 
-	.copied {
+	:global(.copied) {
 		min-block-size: var(--space-5);
 		margin: 0;
 		font: var(--type-status);
 	}
 
-	.move {
+	:global(.move) {
 		justify-self: center;
 		margin: var(--space-2) 0 0;
 	}
 
-	.actions a {
+	:global(.actions a) {
 		display: inline-flex;
 		align-items: center;
 		min-block-size: var(--target);
@@ -1141,7 +1087,7 @@
 		text-decoration: none;
 	}
 
-	.actions a:focus-visible {
+	:global(.actions a:focus-visible) {
 		outline: var(--focus-ring);
 		outline-offset: 2px;
 	}

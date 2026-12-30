@@ -87,6 +87,21 @@ test.describe('with the permission given', () => {
 		await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
 		await expect.poll(() => dots(page)).toBe(0);
 	});
+
+	test('a location script that fails to load says so, and the next tap tries again', async ({
+		page
+	}) => {
+		const scripts = '**/_app/immutable/**/*.js';
+		await page.route(scripts, (route) => route.abort());
+		await button(page).click();
+		await expect(page.getByText('הטעינה נכשלה. נסו שוב')).toBeVisible();
+		await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
+		expect(await page.evaluate(() => globalThis.asked)).toEqual([]);
+		await page.unroute(scripts);
+		await button(page).click();
+		await expect(page.getByText('הנקודה הכחולה היא אתם')).toBeVisible();
+		await expect(button(page)).toHaveAttribute('aria-pressed', 'true');
+	});
 });
 
 test.describe('with the player outside the city', () => {

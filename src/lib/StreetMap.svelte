@@ -1,13 +1,9 @@
-<script lang="ts" module>
-	export { locator } from './here.svelte.ts';
-</script>
-
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { asset } from '$app/paths';
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
-	import { drawHere } from './here.svelte.ts';
+	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
 	import {
 		addMarkImages,
@@ -35,7 +31,7 @@
 		file: StreetFile;
 		focus: Focus;
 		stamps: Stamp[];
-		here?: [number, number];
+		here?: Pick<Locator, 'at' | 'draw'>;
 		border?: [number, number][][];
 		onidle: () => void;
 	};
@@ -278,9 +274,9 @@
 
 	$effect(() => {
 		if (!map || !inked) return;
-		drawHere(map, inked, here);
-		if (here && !placed) map.flyTo({ center: here, zoom: 15, duration: inked.fly });
-		placed = here !== undefined;
+		here?.draw(map, inked, here.at);
+		if (here?.at && !placed) map.flyTo({ center: here.at, zoom: 15, duration: inked.fly });
+		placed = here?.at !== undefined;
 	});
 
 	let stamping: Promise<ReturnType<typeof openStamps> | undefined> | undefined;
