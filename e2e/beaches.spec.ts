@@ -120,6 +120,7 @@ test.describe('an English browser', () => {
 		await guessStreet(page, 'נמל תל אביב');
 		const line = page.locator('form p');
 		await expect(line).toHaveText('Namel Tel Aviv · 0.5 km · and Tel Aviv Port on the shore');
+		await expect(page.locator('.share bdi')).toBeInViewport({ ratio: 1 });
 		await settledCamera(page);
 		await matchesPicture(page, 'keyboard-longest-line-english.png');
 	});

@@ -30,11 +30,13 @@ test('hard mode names only touching streets and is kept after a reload', async (
 	await guessStreet(page, 'דיזנגוף');
 	await expect(score).toHaveText(oneStreet);
 	await guessStreet(page, 'אלנבי');
-	await expect(page.getByText('השם נכון, אבל הרחוב עוד לא נוגע ברחובות שלכם')).toBeVisible();
+	await expect(page.getByText('השם נכון, אבל הרחוב עוד לא נוגע')).toBeVisible();
 	await expect(score).toHaveText(oneStreet);
 	await page.reload();
 	await expect(score).toHaveText(oneStreet);
-	await expect(page.getByLabel('שם רחוב')).toHaveAccessibleDescription('הקלידו רחוב נוגע או חוף');
+	await expect(page.getByLabel('שם רחוב')).toHaveAccessibleDescription(
+		'הקלידו רחוב נוגע, חוף או נמל'
+	);
 	await guessStreet(page, 'פרישמן');
 	await expect(score).toContainText(' 2 מתוך ');
 });
@@ -88,8 +90,8 @@ for (const { locale, mode, share, suffix, start, apart, score, none } of [
 		mode: 'מצב קשה',
 		share: 'שיתוף',
 		suffix: '',
-		start: 'הרחוב הראשון חופשי, ואחריו רק רחובות נוגעים',
-		apart: 'השם נכון, אבל הרחוב עוד לא נוגע ברחובות שלכם',
+		start: 'הרחוב הראשון חופשי, ואחריו רק נוגעים',
+		apart: 'השם נכון, אבל הרחוב עוד לא נוגע',
 		score: ' 1 מתוך ',
 		none: ' 0 מתוך '
 	},
@@ -98,8 +100,8 @@ for (const { locale, mode, share, suffix, start, apart, score, none } of [
 		mode: 'Hard mode',
 		share: 'Share',
 		suffix: '-english',
-		start: 'Start anywhere, then only touching streets',
-		apart: 'Right name, but it does not touch your streets yet',
+		start: 'Any street first, then touching ones',
+		apart: 'Right name, but not touching yet',
 		score: ' 1 of ',
 		none: ' 0 of '
 	}
@@ -145,37 +147,32 @@ for (const { locale, mode, share, suffix, start, apart, score, none } of [
 		});
 	});
 
-for (const { locale, mode, apart, suffix, room } of [
+for (const { locale, mode, apart, suffix } of [
 	{
 		locale: 'he-IL',
 		mode: 'מצב קשה',
-		apart: 'השם נכון, אבל הרחוב עוד לא נוגע ברחובות שלכם',
-		suffix: '',
-		room: true
+		apart: 'השם נכון, אבל הרחוב עוד לא נוגע',
+		suffix: ''
 	},
 	{
 		locale: 'en-US',
 		mode: 'Hard mode',
-		apart: 'Right name, but it does not touch your streets yet',
-		suffix: '-english',
-		room: false
+		apart: 'Right name, but not touching yet',
+		suffix: '-english'
 	}
 ])
 	test.describe(`hard mode above an open keyboard in ${locale}`, () => {
 		test.use({ locale, viewport: { width: 360, height: 640 } });
 
-		test('the longest answer is whole, and the share of the city is whole or gone', async ({
-			page
-		}) => {
+		test('the answer and the share of the city are both whole', async ({ page }) => {
 			await open(page, city, mode);
 			await openKeyboard(page, 350);
 			await guessStreet(page, 'דיזנגוף');
 			await expect(page.locator('.share')).toBeInViewport({ ratio: 1 });
 			await guessStreet(page, 'אלנבי');
 			await expect(page.getByText(apart)).toBeInViewport({ ratio: 1 });
-			const figure = page.locator('.share bdi');
-			if (room) await expect(figure).toBeInViewport({ ratio: 1 });
-			else await expect(figure).not.toBeInViewport();
+			await expect(page.locator('.share bdi')).toBeInViewport({ ratio: 1 });
+			await expect(page.locator('.share > span')).toBeInViewport({ ratio: 1 });
 			await matchesPicture(page, `hard-mode-keyboard${suffix}.png`);
 		});
 	});
