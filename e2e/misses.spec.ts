@@ -30,7 +30,7 @@ test('with counting switched off, a failed guess on rehov.app sends nothing and 
 		Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
 		document.dispatchEvent(new Event('visibilitychange'));
 	});
-	expect(asked).toContain('/streets.json');
+	expect(asked).toContainEqual(expect.stringContaining('/streets.'));
 	expect(asked).not.toContain('/api/misses');
 	await expect(page.locator('html[data-beacon]')).toHaveCount(0);
 });

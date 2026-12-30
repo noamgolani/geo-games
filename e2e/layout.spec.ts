@@ -15,7 +15,7 @@ import {
 
 test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.route('**/streets.json', (route) =>
+	await page.route('**/streets.*.json', (route) =>
 		route.fulfill({ path: 'src/lib/sample-streets.json' })
 	);
 	await page.goto('/');

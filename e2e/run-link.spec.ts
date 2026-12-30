@@ -49,7 +49,7 @@ const question = (page: Page) => page.getByRole('dialog', { name: 'כבר יש' 
 test.beforeEach(async ({ context, page }) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.route('**/streets.json', (route) => route.fulfill({ path: sample }));
+	await page.route('**/streets.*.json', (route) => route.fulfill({ path: sample }));
 });
 
 test('a link opened on a clean device loads the run and leaves the address bar', async ({
