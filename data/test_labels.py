@@ -354,7 +354,7 @@ def test_no_street_name_gets_letters_on_top_of_each_other() -> None:
         "These street names now have two letters 1 px or more too close:\n"
         + "\n".join(new)
         + "\nIf the point is less than about 20 units from the anchor and no other street shares "
-        "it, add a line to label_nudges.csv that moves it 1 to 3 m along its own street, or change "
+        "it, add a line to label_nudges.csv that moves it 1 to 4 m along its own street, or change "
         "the line the street already has, and run clean.py. If the street bends there, or the "
         "point is shared, add its code and name to crowded_labels.csv."
     )
