@@ -127,7 +127,7 @@ const opened = () => {
 test('the colour goes under the city edge, the water and the streets, with no outline', () => {
 	expect(opened().layers).toEqual([
 		['areas', 'city-edge'],
-		['stamps', undefined]
+		['stamps', 'new-names-level']
 	]);
 	expect(areaLayer.type).toBe('fill');
 	expect(areaLayer.paint).toEqual({

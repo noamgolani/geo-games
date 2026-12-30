@@ -94,7 +94,7 @@ export const openStamps = (target: Map, tokens: MapTokens, file: AreaFile, parks
 	});
 	target.addLayer(areaLayer, 'city-edge');
 	target.addSource('stamps', { type: 'geojson', data: stampFeatures([]) });
-	target.addLayer(stampLayer(tokens));
+	target.addLayer(stampLayer(tokens), 'new-names-level');
 	let drawn: Stamp[] = [];
 	const wake = (stamps: Stamp[], awake: boolean) => {
 		for (const { code } of stamps) {

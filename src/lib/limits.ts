@@ -45,3 +45,9 @@ export const limits = (city: Box, padding: number, width: number, height: number
 	];
 	return { maxBounds, minZoom: Math.log2(scale / tileSize) };
 };
+
+export const underPlaque = (box: HTMLElement) => {
+	const plaque = document.querySelector('.plaque')?.getBoundingClientRect();
+	if (!plaque) return 0;
+	return Math.min(plaque.bottom - box.getBoundingClientRect().top + 8, box.clientHeight / 2);
+};

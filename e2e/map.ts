@@ -15,6 +15,14 @@ export const camera = (page: Page) =>
 		};
 	});
 
+export const newNamesOn = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return map
+			.queryRenderedFeatures({ layers: ['new-names', 'new-names-level'] })
+			.map(({ properties }) => String(properties.he));
+	});
+
 export const topOnMap = (page: Page, latitude: number) =>
 	page.locator('.map').evaluate((element, north) => {
 		const { map } = element as HTMLElement & { map: Map };

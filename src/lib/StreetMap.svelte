@@ -21,7 +21,7 @@
 		type Stamp
 	} from './places';
 	import { en, t } from './language.svelte.ts';
-	import { bounds, inset, limits, type Box } from './limits';
+	import { bounds, inset, limits, type Box, underPlaque } from './limits';
 	import type { Focus, Street, StreetFile } from './streets';
 	import { mapLibrary, workerUrl } from './map-library.ts';
 	import { mapTokens, type MapTokens } from './tokens';
@@ -180,16 +180,12 @@
 		};
 	};
 
-	const underPlaque = (box: HTMLElement) => {
-		const plaque = document.querySelector('.plaque')?.getBoundingClientRect();
-		if (!plaque) return 0;
-		return Math.min(plaque.bottom - box.getBoundingClientRect().top + 8, box.clientHeight / 2);
-	};
-
 	const hatchAnchor: [number, number] = [34.7, 32.08];
 
 	let inked: MapTokens | undefined;
 	let shown = new Set<number>();
+	let newCodes: number[] = [];
+	let newZoom = 0;
 
 	$effect(() => {
 		map?.getCanvas().setAttribute('aria-label', t().map_label);
@@ -201,6 +197,7 @@
 		pen += 1;
 		if (penDown) lift(target);
 		const { streets: codes, beaches: shore, stamps: stamped = [], quiet } = focus;
+		newCodes = codes;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
 		if (streets.length === 0 && sand.length === 0) return;
@@ -213,7 +210,7 @@
 		]);
 		const box = target.getContainer();
 		const edge = inset(48, box);
-		const top = underPlaque(box);
+		const top = stamped.length > 0 ? underPlaque(box) : 0;
 		const camera = target.cameraForBounds([west, south, east, north], {
 			padding: { top: Math.max(edge, top), bottom: edge, left: edge, right: edge },
 			maxZoom: stamped.length > 0 ? wakingZoom : tokens.maxZoom
@@ -224,6 +221,7 @@
 			view.contains([east, north]) &&
 			(top === 0 || target.project([west, north]).y >= top) &&
 			target.getZoom() > (camera?.zoom ?? 0) - 1;
+		newZoom = (comfortable ? undefined : camera?.zoom) ?? target.getZoom();
 		if (still()) {
 			if (camera && !comfortable) target.jumpTo(camera);
 			return;
@@ -243,12 +241,8 @@
 	$effect(() => {
 		if (!map || !inked) return;
 		const now = new Set(named);
-		map.getSource<GeoJSONSource>('named')?.setData(
-			lines(
-				file.streets.filter((street) => now.has(street.code)),
-				true
-			)
-		);
+		const drawn = file.streets.filter((street) => now.has(street.code));
+		map.getSource<GeoJSONSource>('named')?.setData(lines(drawn, true, newCodes, newZoom));
 		shown = now;
 	});
 
