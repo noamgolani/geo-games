@@ -1,43 +1,69 @@
 code,he,en
 1,יפו,Jaffa
+8,רוטשילד,Rothschild
 18,שינקין מנחם,Menachem Sheinkin
 19,מרכז בעלי מלאכה,Merkaz Baalei Melaha
+29,מסילת העולים,Mesilat HaOlim
 95,מנדלי מוכר ספרים,Mendele Mocher Sforim
 193,ארלוזורוב,Arlosoroff
 200,הרברט סמואל,Herbert Samuel
 205,"כ""ג יורדי הסירה",Kaf Gimel Yordei HaSira
 221,הושע,Hoshea
+250,זלטופולסקי הלל,Zlatopolsky Hillel
 303,כהן הרמן,Cohen Herman
+379,אוליפנט,Oliphant
+402,אליקום,Elyakum
 406,המלך ג'ורג',King George
+415,צמח דוד,Tsemach David
 428,יריד המזרח,Levant Fair
+497,על פרשת דרכים,Al Parashat Drachim
+507,סנהדרין,Sanhedrin
+540,גוש עציון,Gush Etsyon
+541,רמברנדט,Rembrandt
 553,הילדסהיימר,Hildesheimer
+568,המדינה,Kikar HaMedina
 582,מתתיהו כהן גדול,Matityahu Cohen Gadol
+588,הנשיאים,HaNesiim
 632,וייל סימון,Veil Simone
 642,ווג'ווד,Wedgwood
+688,אלעזר החורני,Elazar HaHorani
+700,נחלת יצחק,Nahalat Yitzhak
+744,הטייסים,Derech HaTayasim
 773,הניצנים,HaNitzanim
 794,השלושה,HaShlosha
 816,קפריסין,Kafrisin
+850,קהילת סלוניקי,Kehilat Saloniki
+945,אפקים,Ofakim
+955,קוממיות,Komemiyut
 1040,גינצבורג,Ginzburg
 1062,יעוד ודרך,Yiud VeDerech
 1117,כהנשטם,Kohnstamm
 1167,אליאב בנימין (לובוצקי),Eliav Binyamin (Lubotzky)
+1257,קרן קיימת לישראל,Keren Kayemet LeIsrael
 1306,פקלמן הניה,Pekelman Henya
 1311,דורי יעקב (רב אלוף),Yaakov Dori
 1321,השוטר,HaShoter
 1342,גריפל יגאל,Griffel Yigal
 1346,איכילוב,Ichilov
 1377,הדמוקרטיה,Democracy Square
+2018,הברון הירש,HaBaron Hirsch
 2031,משמר הירדן,Mishmar HaYarden
+2054,פרויד,Freud
 2129,שורר חיים,Shorer Haim
 2129,שורר חיים,-SHORASHIM
 2150,טאגור,Tagore
 2212,מרסל ינקו,Marcel Janco
 2226,נתיבי איילון,Ayalon
 2226,נתיבי איילון,Netivei Ayalon
+2230,שינדלר אוסקר,Schindler Oskar
 2247,ארסטידס דה סוזה מנדס,Aristides de Sousa Mendes
+2258,אבידן דויד,Avidan David
+2292,זינגר בשביס יצחק,Singer Bashevis Isaac
 2317,אולגה,Olga
+2334,פינקל שמעון,Finkel Shimon
 2336,סוניה,Sonia
 2339,פרלשטיין יצחק אדר,Perlstein Yitzhak
+2345,מרידור יעקב,Meridor Yaakov
 2357,דוש (קריאל גרדוש),Dosh (Kariel Gardosh)
 2369,דונביץ' נתן,Donevitz Natan
 2396,ספיר פנחס,Sapir Pinchas
@@ -45,17 +71,30 @@ code,he,en
 2433,ילן שטקליס מרים,Yalan-Shteklis Miriam
 2435,לביטוב זהרה,Levitov Zohara
 3001,ירושלים,Jerusalem
+3041,אנדרומדה,Andromeda
+3076,העוגן,HaOgen
 3117,מנדס פרנס,Mendes France
 3130,זיקים,Zikim
+3212,ליב בן שרה,Leib Ben Sara
 3294,עמיקם אליהו (קשאק),Amikam Eliyahu (Kashak)
 3307,פראנצויז,Franzos
+3327,המלך חירם,HaMelech Chiram
 3360,קומפרט,Kompert
+3433,"חידושי הרי""ם",Hidushei HaRim
 3440,"חב""ד",Chabad
 3479,לוע הארי,Loa HaAri
+3552,רבי מאיר בעל הנס,Rabbi Meir Baal HaNes
+3571,מסילת וולפסון,Mesilat Wolfson
 3572,לסקר,Lasker
+3578,בית חדש,Bayit Chadash
+3590,כוכבי יצחק,Kochvei Yitzchak
+3605,שלושת החיצים,Shloshet HaChitsim
 3636,מאירבר,Meyerbeer
 3701,ישרש,Yashresh
+3725,היינה היינריך,Heine Heinrich
 3727,הגיחון,HaGihon
+3730,העליה השניה,HaAliya HaShniya
+3736,פסטלוצי,Pestalozzi
 3780,ניניו מרסל,Ninio Marcelle
 3789,שמשי ציונה,Shimshi Siona
 3813,3813 וולובלסקי 2,Volovelski 2
@@ -64,6 +103,7 @@ code,he,en
 3920,טראב יעקב הרב,Trab Yaakov HaRav
 3924,נרדי נחום,Nardi Nahum
 3942,התחנה מנשיה,HaTachana Manshiye
+4008,דעואל,Deuel
 4061,לבלוב,Livluv
 4865,עדה (מימון),Ada Maimon
 4901,ההגנה-נשרי צבי,HaHagana Nishri
