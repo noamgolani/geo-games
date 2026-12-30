@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { separateBoxes } from './play';
 
 const mapDrawn = (page: Page) =>
 	expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
@@ -48,6 +49,7 @@ test('a start script that keeps failing reloads the page once and then says so',
 	await expect(notice).toContainText('המשחק לא נטען', { timeout: 15_000 });
 	expect(loads).toHaveLength(2);
 	await page.evaluate(() => document.fonts.ready);
+	await separateBoxes(page);
 	await expect(page).toHaveScreenshot('not-loaded.png');
 	await page.unroute('**/entry/start.*.js');
 	await notice.getByRole('button', { name: 'לטעון שוב' }).click();

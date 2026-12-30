@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { matchesPicture } from './play';
 
 const settled = async (page: Page) => {
 	await page.evaluate(async () => {
@@ -51,5 +52,5 @@ test('every landmark mark, drawn in pencil and in ink', async ({ page }) => {
 	await page.getByRole('textbox').press('Enter');
 	await page.waitForTimeout(2500);
 	await settled(page);
-	await expect(page).toHaveScreenshot('landmark-marks.png');
+	await matchesPicture(page, 'landmark-marks.png');
 });
