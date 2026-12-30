@@ -23,7 +23,7 @@
 	import { firstUse, mover, type Words } from '#lib/moving.svelte.ts';
 	import { fetchStreets } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
-	import StreetMap, { startMapLibrary } from '#lib/StreetMap.svelte';
+	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
 	import { beaconTokens, countingMisses, missesNote, startCounting } from '#lib/visits.ts';
 
@@ -52,6 +52,7 @@
 	let pannedBy = $state(0);
 	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
 	let border: [number, number][][] | undefined = $state.raw();
+	let areas: Awaited<ReturnType<typeof fetchAreas>> = $state.raw();
 
 	const namedStreets = $derived(progress.named);
 	const beaches = $derived(progress.beaches);
@@ -253,6 +254,11 @@
 		return moving.question ? undefined : shown;
 	};
 
+	const openList = async () => {
+		(await openFree())?.list();
+		areas ??= await fetchAreas();
+	};
+
 	const ask = () => {
 		if (moving.question) void openPanel();
 	};
@@ -401,7 +407,7 @@
 						class="reached"
 						aria-label={t().reached}
 						aria-haspopup="dialog"
-						onclick={async () => (await openFree())?.list()}
+						onclick={openList}
 					>
 						<svg viewBox="0 0 24 24" aria-hidden="true">
 							<path d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h6" />
@@ -512,6 +518,11 @@
 		{reached}
 		beaches={beaches.length}
 		shore={allBeaches.length}
+		{areas}
+		visit={(points) => {
+			moment = undefined;
+			focus = { streets: [], beaches: [], stamps: points };
+		}}
 	/>
 {/if}
 
@@ -678,8 +689,7 @@
 	}
 
 	form p {
-		min-block-size: var(--space-6);
-		box-sizing: border-box;
+		min-block-size: var(--space-5);
 		margin: 0;
 		padding-block: var(--space-1);
 	}
@@ -853,7 +863,6 @@
 		}
 
 		:global(.typing form p) {
-			min-block-size: var(--space-5);
 			padding-block: 0;
 		}
 
@@ -1067,24 +1076,30 @@
 	}
 
 	:global(li) {
-		position: relative;
+		display: grid;
+		border-block-end: 1px solid var(--street-unnamed);
+	}
+
+	:global(li button) {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
 		gap: var(--space-4);
-		padding-block: var(--space-3) var(--space-2);
-		border-block-end: 1px solid var(--street-unnamed);
+		margin-inline: calc(-1 * var(--space-2));
+		padding: var(--space-3) var(--space-2) var(--space-2);
+		scroll-margin-block-start: 64px;
+		background: none;
+		color: inherit;
+		border: 0;
 		font: var(--type-title);
+		text-align: start;
 	}
 
 	:global(li::after) {
 		content: '';
-		position: absolute;
-		inset-block-end: -2px;
-		inset-inline-start: 0;
 		inline-size: var(--share);
-		block-size: 3px;
-		background: var(--ink);
+		margin-block-end: -1px;
+		border-block-end: 3px solid var(--ink);
 	}
 
 	:global(.partial) {
@@ -1094,6 +1109,21 @@
 	:global(.count) {
 		flex: none;
 		font: var(--type-status);
+	}
+
+	:global(.count::after) {
+		content: '';
+		display: inline-block;
+		margin-inline: 4px 2px;
+		padding: 3px;
+		border: solid;
+		border-width: 2px 2px 0 0;
+		translate: 0 -1.5px;
+		rotate: 45deg;
+	}
+
+	:global(:root:lang(he) .count::after) {
+		rotate: -135deg;
 	}
 
 	@keyframes moment {

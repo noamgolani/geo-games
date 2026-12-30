@@ -1,5 +1,6 @@
 <script module lang="ts">
 	export { startMapLibrary } from './map-library.ts';
+	export { fetchAreas } from './places';
 </script>
 
 <script lang="ts">
@@ -203,7 +204,8 @@
 		const { streets: codes, beaches: shore, added, stamps: stamped = [], quiet } = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
-		if (streets.length === 0 && sand.length === 0) return;
+		const guessed = streets.length + sand.length > 0;
+		if (!guessed && stamped.length === 0) return;
 		target.resize();
 		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds([...mainMatch(streets, sand, added), stamped]);
@@ -217,6 +219,7 @@
 		});
 		const view = target.getBounds();
 		const comfortable =
+			(guessed || quiet) &&
 			view.contains([west, south]) &&
 			view.contains([east, north]) &&
 			(top === 0 || target.project([west, north]).y >= top) &&
