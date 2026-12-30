@@ -1,25 +1,20 @@
 import { expect, test } from 'vitest';
-import { unpack } from './streets';
+import { lineReader, unpack } from './streets';
 
 const packed = {
 	totalKm: 1.5,
 	streetCount: 2,
-	codeSteps: [7, 3],
-	he: ['יפו', '2'],
-	heAlt: { 10: ['שתיים'] },
-	en: [['Jaffa'], []],
-	type: ['דרך', 'רחוב'],
-	km: [1, 0.5],
-	steps: [
-		[[34_767_410, 32_059_620, -1, 100]],
-		[
-			[-9, -9720, 100, 0],
-			[-67_500, 50_000, 0, 100_000]
-		]
-	]
+	codes: '1)',
+	he: 'יפו,2;שתיים',
+	en: 'Jaffa,',
+	metres: '~u.~u$',
+	lines: "%'",
+	points: "&''",
+	steps: "v~yxz`xx~vvZ#7$wz-7#}uz'~uu$#~uu.",
+	rest: '5545'
 };
 
-test('a packed file unpacks to its streets, with whole-number steps added up', () => {
+test('a packed file unpacks to its streets, with every point where it was', () => {
 	expect(unpack(packed)).toStrictEqual({
 		totalKm: 1.5,
 		streetCount: 2,
@@ -28,7 +23,6 @@ test('a packed file unpacks to its streets, with whole-number steps added up', (
 				code: 7,
 				he: 'יפו',
 				en: ['Jaffa'],
-				type: 'דרך',
 				km: 1,
 				lines: [
 					[
@@ -42,7 +36,6 @@ test('a packed file unpacks to its streets, with whole-number steps added up', (
 				he: '2',
 				heAlt: ['שתיים'],
 				en: [],
-				type: 'רחוב',
 				km: 0.5,
 				lines: [
 					[
@@ -57,4 +50,19 @@ test('a packed file unpacks to its streets, with whole-number steps added up', (
 			}
 		]
 	});
+});
+
+test('a line keeps the pace of its last step, and a drawn curve has a sixth decimal', () => {
+	const lineOf = lineReader('~uuuy`~uuuwZ~.##~.}B}.##', '5561');
+	expect([3, -2].map((count) => lineOf(count))).toStrictEqual([
+		[
+			[34.7, 32.1],
+			[34.701, 32.1],
+			[34.702, 32.101]
+		],
+		[
+			[34.7, 32.1],
+			[34.700_001, 32.099_996]
+		]
+	]);
 });

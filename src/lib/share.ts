@@ -3,8 +3,8 @@ import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-lati
 import plexLatin from '@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-600-normal.woff2?url';
 import type { Progress } from './engine.ts';
 import { en, he } from './later-strings.ts';
-import { fetchJson, type PlaceFile, shores } from './places.ts';
-import { type AreaFile, type Areas, areasOf } from './stamps.ts';
+import { fetchAreas, fetchPlaces, shores } from './places.ts';
+import { type Areas, areasOf } from './stamps.ts';
 import { altOf, type PlateText, sharePicture } from './share-picture.ts';
 import type { StreetFile } from './streets.ts';
 import { pictureTokens } from './tokens.ts';
@@ -63,10 +63,10 @@ export const picture = async (file: StreetFile, run: Progress, score: Shared) =>
 			face('Frank Ruhl Libre', 500, frankLatin, latin),
 			face('IBM Plex Sans Hebrew', 600, plexLatin, latin)
 		]),
-		fetchJson<PlaceFile>('places.json')
+		fetchPlaces()
 	]);
 	const tokens = pictureTokens(getComputedStyle(document.documentElement));
-	const areas = plate.neighbourhoods?.length ? await fetchJson<AreaFile>('areas.json') : undefined;
+	const areas = plate.neighbourhoods?.length ? await fetchAreas() : undefined;
 	const draw = (colours?: Areas) =>
 		sharePicture(file, run.named, plate, tokens, waters, fonts.join(''), colours);
 	const drawn = () => {

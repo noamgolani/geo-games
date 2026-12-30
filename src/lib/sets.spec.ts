@@ -53,7 +53,7 @@ const mostShared = (): number =>
 const small = (members: number[][], names: string[] = []) => {
 	const streets = members.map((_, index): Street => {
 		const he = names[index] ?? 'רחוב';
-		return { code: index + 100, he, en: [], type: 'רחוב', km: 1, lines: [] };
+		return { code: index + 100, he, en: [], km: 1, lines: [] };
 	});
 	const neighbourhoods = [...new Set(members.flat())]
 		.toSorted((a, b) => a - b)

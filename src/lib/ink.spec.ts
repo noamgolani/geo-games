@@ -6,8 +6,8 @@ import type {
 } from 'maplibre-gl';
 import { expect, test } from 'vitest';
 import { cubicBezier, drying, inkLayers, lines, mapStyle, penWidths, wetInk } from './ink';
-import { ground, type PlaceFile } from './places';
-import type { Street } from './streets';
+import { ground, type PlaceFile, unpackPlaces } from './places';
+import { type Street, unpack } from './streets';
 import { byZoom, mapTokens } from './tokens';
 
 const declared = new Map(
@@ -64,10 +64,10 @@ test('a street with only a number for a name shows it from zoom 15, and every ot
 		15,
 		['get', 'he']
 	]);
-	const { he } = JSON.parse(
-		readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8')
+	const { streets } = unpack(
+		JSON.parse(readFileSync(new URL('../../static/streets.json', import.meta.url), 'utf8'))
 	);
-	expect(he.filter((name: string) => Number(name) > 0)).toHaveLength(370);
+	expect(streets.filter(({ he }) => Number(he) > 0)).toHaveLength(370);
 });
 
 test('a landmark label is drawn under the ink and placed after the streets have claimed their room', () => {
@@ -102,8 +102,8 @@ const kinds = (places?: PlaceFile) =>
 	ground(places).features.map(({ properties }) => properties.kind);
 
 test('land, parks, water, coast and city share one source, and each layer picks its own shape', () => {
-	const cityPlaces: PlaceFile = JSON.parse(
-		readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
+	const cityPlaces = unpackPlaces(
+		JSON.parse(readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8'))
 	);
 	const { sources, layers } = mapStyle([], tokens);
 	expect(Object.keys(sources)).toEqual(['streets', 'named', 'pen', 'ground', 'beach', 'marks']);
@@ -158,7 +158,7 @@ const piece = (east: number, north: number): [number, number][] => [
 ];
 
 const street = (pieces: [number, number][][]) =>
-	({ code: 1, he: 'המדינה', en: [], type: 'street', km: 1, lines: pieces }) satisfies Street;
+	({ code: 1, he: 'המדינה', en: [], km: 1, lines: pieces }) satisfies Street;
 
 test('a short street in pieces carries its name once, on its longest piece on the ground', () => {
 	const across = piece(0.001, 0);

@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { coastline, land, type Landmark, marks, type PlaceFile, shores } from './places';
+import {
+	coastline,
+	land,
+	type Landmark,
+	marks,
+	type PlaceFile,
+	shores,
+	unpackPlaces
+} from './places';
 import { unpack } from './streets';
 
 const landmarks: Landmark[] = JSON.parse(
@@ -47,8 +55,8 @@ test('with no coast the land is plain paper everywhere', () => {
 });
 
 test('the coast line breaks at the mouth of the Yarkon, and one more piece of water closes the gap to the sea', () => {
-	const places: PlaceFile = JSON.parse(
-		readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
+	const places = unpackPlaces(
+		JSON.parse(readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8'))
 	);
 	const { coast, rivers } = shores(places);
 	expect(coast.map((line) => line.length > 1)).toEqual([true, true]);

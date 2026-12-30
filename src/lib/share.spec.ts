@@ -149,6 +149,10 @@ test('a browser that cannot make the png says so instead of sharing an empty fil
 	await expect(shared(undefined, false)).rejects.toThrow('The picture could not be drawn');
 });
 
+test('with a places file that cannot be read the picture is still shared', async () => {
+	expect((await shared(() => new Response('{"features":[{}]}'))).png.type).toBe('image/png');
+});
+
 test('with a broken shapes file the picture is still shared, only with no colours', async () => {
 	const { drawing } = await shared(undefined, true, run, { ...score, neighbourhoods: [16] });
 	expect(drawing).toContain(`>${plate.count}<`);
