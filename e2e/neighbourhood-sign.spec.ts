@@ -60,6 +60,12 @@ for (const { title, locale, codes, guess, says, left, picture } of [
 			const plaque = page.locator('.plaque');
 			await expect(plaque.locator('.plaque-name')).toHaveText(says);
 			const sign = await plaque.boundingBox();
+			const whole = plaque.locator('p:not(:has(bdi))');
+			const count = await whole.boundingBox();
+			expect((count?.y ?? NaN) + (count?.height ?? NaN)).toBeLessThanOrEqual(
+				(sign?.y ?? NaN) + (sign?.height ?? NaN)
+			);
+			expect(await whole.evaluate((p) => p.scrollWidth - p.clientWidth)).toBeLessThanOrEqual(0);
 			const map = await page.locator('.map').boundingBox();
 			const [, , , north] = bounds(streets.find(({ he }) => he === guess)?.lines ?? []);
 			expect((map?.y ?? NaN) + (await topOnMap(page, north))).toBeGreaterThan(

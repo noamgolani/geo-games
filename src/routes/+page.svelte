@@ -424,7 +424,7 @@
 				{#if moment?.complete[0]}
 					<div class="plaque">
 						{#if moment.complete.length === 1}
-							<p class="plaque-name">{nameOf(moment.complete[0])}</p>
+							<p class="plaque-name"><bdi>{nameOf(moment.complete[0])}</bdi></p>
 							<p>{t().all_streets(moment.complete[0].total)}</p>
 						{:else}
 							<p class="plaque-name">{t().neighbourhoods_complete(moment.complete.length)}</p>
@@ -786,7 +786,7 @@
 
 	:global(.typing .plaque) {
 		display: flex;
-		flex-wrap: wrap;
+		align-items: baseline;
 		justify-content: center;
 		column-gap: var(--space-2);
 		overflow: hidden;
@@ -801,8 +801,13 @@
 		white-space: nowrap;
 	}
 
+	:global(.typing .plaque p:not(:has(bdi))) {
+		flex: none;
+	}
+
 	:global(.typing .plaque .plaque-name) {
 		font-size: 19px;
+		line-height: var(--space-6);
 	}
 
 	.figure {
