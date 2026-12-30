@@ -132,7 +132,23 @@ export const beachLayers = (tokens: MapTokens): LayerSpecification[] => {
 	const edge: FilterSpecification = ['has', 'edge'];
 	const pencil = spreadWith(tokens.beachUnnamedWidth, 2, 1);
 	const joint = spreadWith(tokens.beachUnnamedWidth, 1.2, 0.4);
-	const ink = spreadWith(tokens.beachNamedWidth, 2, 1);
+	const ink: ExpressionSpecification = [
+		'interpolate',
+		['exponential', 1.5],
+		['zoom'],
+		...tokens.beachNamedWidth.flatMap(([zoom = 0, beach = 0], index) => {
+			const [port = 0, spread = 0] = [tokens.portNamedWidth, tokens.beachSpread].map(
+				(widths) => widths[index]?.[1]
+			);
+			const width: ExpressionSpecification = [
+				'case',
+				['==', ['get', 'edge'], 'beach'],
+				2 * beach + spread,
+				2 * port + spread
+			];
+			return [zoom, width];
+		})
+	];
 	return [
 		outline(tokens, 'beach-pencil', edge, tokens.unnamed, pencil, ifState('named', 0, 1)),
 		outline(tokens, 'beach-ink', edge, tokens.named, ink, ifState('named', 1, 0)),

@@ -134,7 +134,14 @@ test('a joint is a break in the paper colour, drawn only along the joints', () =
 	expect(jointsIn(missing).geometry.coordinates).toEqual([]);
 });
 
-test('at whole-city zoom the sand spreads 3 px inland, a named edge shows 1.8 px outside it, and close up both keep their true shape', () => {
+const edgeOf = (beach: number, port: number) => [
+	'case',
+	['==', ['get', 'edge'], 'beach'],
+	beach,
+	port
+];
+
+test('at whole-city zoom the sand spreads 3 px inland, a named edge shows 1.8 px outside a beach and 1.2 px outside a port, and close up both keep their true shape', () => {
 	expect(paint('beach-spread')?.['line-width' as never]).toEqual(
 		byZoom([
 			[11, 3],
@@ -156,14 +163,25 @@ test('at whole-city zoom the sand spreads 3 px inland, a named edge shows 1.8 px
 		17,
 		['literal', [0, 0]]
 	]);
-	expect(paint('beach-ink')?.['line-width' as never]).toEqual(
-		byZoom([
-			[11, 2 * 1.8 + 3],
-			[13, 2 * 1.8 + 1],
-			[15, 2 * 2.6],
-			[17, 2 * 4.2]
-		])
-	);
+	expect(paint('beach-ink')?.['line-width' as never]).toEqual([
+		'interpolate',
+		['exponential', 1.5],
+		['zoom'],
+		11,
+		edgeOf(2 * 1.8 + 3, 2 * 1.2 + 3),
+		13,
+		edgeOf(2 * 1.8 + 1, 2 * 1.8 + 1),
+		15,
+		edgeOf(2 * 2.6, 2 * 2.6),
+		17,
+		edgeOf(2 * 4.2, 2 * 4.2)
+	]);
+});
+
+test('at whole-city zoom the named edge of a port is thinner than a beach has, and heavier than its pencil', () => {
+	expect(tokens.portNamedWidth).toEqual([[11, 1.2], ...tokens.beachNamedWidth.slice(1)]);
+	expect(tokens.beachNamedWidth).toContainEqual([11, 1.8]);
+	expect(tokens.beachUnnamedWidth).toContainEqual([11, 0.7]);
 });
 
 const whole = sandsIn(cityPlaces);
