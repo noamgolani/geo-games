@@ -689,8 +689,7 @@
 	}
 
 	form p {
-		min-block-size: var(--space-6);
-		box-sizing: border-box;
+		min-block-size: var(--space-5);
 		margin: 0;
 		padding-block: var(--space-1);
 	}
@@ -864,7 +863,6 @@
 		}
 
 		:global(.typing form p) {
-			min-block-size: var(--space-5);
 			padding-block: 0;
 		}
 
@@ -1116,7 +1114,7 @@
 	:global(.count::after) {
 		content: '';
 		display: inline-block;
-		margin-inline: var(--space-1) 2px;
+		margin-inline: 4px 2px;
 		padding: 3px;
 		border: solid;
 		border-width: 2px 2px 0 0;
