@@ -23,7 +23,13 @@
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import { firstUse, mover, type Words } from '#lib/moving.svelte.ts';
-	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
+	import {
+		loadSets,
+		mapNames,
+		type Neighbourhood,
+		newsOf,
+		reachedBy
+	} from '#lib/reached.svelte.ts';
 	import StreetMap, { startMapLibrary } from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
 	import { beaconTokens, countingMisses, missesNote, startCounting } from '#lib/visits.ts';
@@ -65,7 +71,7 @@
 	const stamps = $derived(
 		complete.map((set) => ({
 			code: set.code,
-			name: nameOf(set),
+			name: word(mapNames.get(set.code)) ?? nameOf(set),
 			label: set.label,
 			total: set.total
 		}))

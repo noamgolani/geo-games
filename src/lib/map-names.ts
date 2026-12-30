@@ -1,0 +1,21 @@
+export const mapNames = new Map([
+	[9, { he: 'נוה אביבים', en: 'Neve Avivim' }],
+	[11, { he: 'האוניברסיטה', en: 'The University' }],
+	[22, { he: 'רמות צהלה', en: 'Ramot Tzahala' }],
+	[30, { he: 'הצפון הישן', en: 'Old North' }],
+	[31, { he: 'דרום הצפון הישן', en: 'Old North, south' }],
+	[33, { he: 'הצפון החדש', en: 'New North' }],
+	[34, { he: 'כיכר המדינה', en: 'Kikar HaMedina' }],
+	[35, { he: 'דרום הצפון החדש', en: 'New North, south' }],
+	[43, { he: 'גבעת הרצל', en: 'Givat Herzl' }],
+	[44, { he: 'יפו העתיקה', en: 'Old Jaffa' }],
+	[45, { he: "עג'מי", en: 'Ajami' }],
+	[46, { he: 'צהלון', en: 'Tzahalon' }],
+	[47, { he: "יפו ג'", en: 'Jaffa Gimel' }],
+	[48, { he: 'מכללת יפו', en: 'Jaffa College' }],
+	[49, { he: "יפו ד'", en: 'Jaffa Dalet' }],
+	[51, { he: 'צומת חולון', en: 'Holon Junction' }],
+	[58, { he: 'ביצרון', en: 'Bitzaron' }],
+	[68, { he: 'כפר שלם', en: 'Kfar Shalem' }],
+	[69, { he: 'נוה אליעזר', en: 'Neve Eliezer' }]
+]);

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { areasReady, awake, lookAt, redrawn, settled } from './map';
+import { areasReady, awake, lookAt, redrawn, settled, stampsOn } from './map';
 import { openWith, streets, streetsOf } from './neighbourhoods';
 import { mapMatches } from './play';
 
@@ -56,3 +56,19 @@ test.describe('mock-up: named boulevards with a green edge', () => {
 		await mapMatches(page, 'mockup-boulevards-woken.png', 'device');
 	});
 });
+
+const longNames = [30, 31, 33, 34, 35];
+
+for (const { locale, name, picture } of [
+	{ locale: 'he-IL', name: 'הצפון הישן', picture: 'mockup-short-names.png' },
+	{ locale: 'en-US', name: 'Old North', picture: 'mockup-short-names-english.png' }
+])
+	test.describe(`mock-up: short names on the map, ${locale}`, () => {
+		test.use({ locale, deviceScaleFactor: 3 });
+
+		test('the old and the new north, all five parts awake', async ({ page }) => {
+			await open(page, streetsOf(longNames), [34.762, 32.07, 34.802, 32.104], longNames);
+			await expect.poll(() => stampsOn(page)).toContain(name);
+			await mapMatches(page, picture, 'device');
+		});
+	});

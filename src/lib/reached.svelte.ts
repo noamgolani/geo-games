@@ -2,6 +2,7 @@ import { asset } from '$app/paths';
 import type { Neighbourhood, neighbourhoodSets, NeighbourhoodFile } from './sets.ts';
 import type { StreetFile } from './streets.ts';
 
+export { mapNames } from './map-names.ts';
 export type { Neighbourhood } from './sets.ts';
 
 let sets: ReturnType<typeof neighbourhoodSets> | undefined = $state.raw();
