@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { chromium, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { Result } from 'lighthouse';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
-import { measure, type Measured } from './measure.ts';
+import { cpuIndex, measure, type Measured } from './measure.ts';
 import { areasReady, awake, mapIdle, openKeyboard, pageIdle, settled, traced } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
@@ -210,7 +210,8 @@ for (const { guesses, names, enforced, complete, dot, keyboard } of [
 			atMost('Script time, mean (ms)', mean(scripts), 360, enforced),
 			shown('Script time, median (ms)', median(scripts)),
 			atMost('Longest task, median (ms)', median(tasks), 200, false),
-			...scripts.map((script, index) => shown(`Script time, guess ${index + 1} (ms)`, script))
+			...scripts.map((script, index) => shown(`Script time, guess ${index + 1} (ms)`, script)),
+			shown('Runner CPU index, 4x slower', await cpuIndex(page))
 		]);
 	});
 
