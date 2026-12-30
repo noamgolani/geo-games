@@ -5,7 +5,7 @@ import { chromium, expect, test, type Browser, type Page, type TestInfo } from '
 import type { Result } from 'lighthouse';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { measure, type Measured, startTiming } from './measure.ts';
-import { pageIdle, traced } from './page.ts';
+import { mapIdle, pageIdle, traced } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
@@ -48,18 +48,6 @@ const fresh = async (browser: Browser, testInfo: TestInfo) => {
 test.afterEach(async ({ browser }) => {
 	await Promise.all(browser.contexts().map((context) => context.close()));
 });
-
-const mapIdle = () =>
-	new Promise<void>((done) => {
-		const check = () => {
-			if (!document.querySelector('.map[aria-busy="false"]')) return;
-			observer.disconnect();
-			done();
-		};
-		const observer = new MutationObserver(check);
-		observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
-		check();
-	});
 
 const open = async (page: Page) => {
 	await page.goto('/');
