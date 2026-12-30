@@ -10,14 +10,32 @@ type Game = {
 
 export type { Words } from './run-move';
 
+const ownRun =
+	({ shown, other, saved }: Game) =>
+	(hard: boolean) =>
+		saved?.(hard) ?? (hard === shown.hard ? shown : other);
+
+const takeLink = () => {
+	const { hash, pathname, search } = location;
+	if (!hash.startsWith('#run=')) return '';
+	history.replaceState(history.state, '', pathname + search);
+	return hash;
+};
+
+const putBack = (link: string) => {
+	if (link !== '') history.replaceState(history.state, '', link);
+};
+
 export const mover = (game: () => Game, tell: Screen['say']) => {
 	let question: Question | undefined = $state.raw();
 	let link = '';
 
+	const ask = (asked?: Question) => {
+		question = asked;
+	};
+
 	const screen: Screen = {
-		ask: (asked) => {
-			question = asked;
-		},
+		ask,
 		say: (line, run) => {
 			question = undefined;
 			tell(line, run);
@@ -26,12 +44,16 @@ export const mover = (game: () => Game, tell: Screen['say']) => {
 
 	const open = async () => {
 		if (link === '' || !game().lookup) return;
-		const opened = link;
-		link = '';
-		const { arrive } = await import('./run-move.ts');
-		const { lookup, shown, other, saved } = game();
-		const own = (hard: boolean) => saved?.(hard) ?? (hard === shown.hard ? shown : other);
-		if (lookup) arrive(lookup, opened, own, screen);
+		try {
+			const { arrive } = await import('./run-move.ts');
+			const opened = link;
+			link = '';
+			const now = game();
+			if (now.lookup && opened) arrive(now.lookup, opened, ownRun(now), screen);
+		} catch (error) {
+			putBack(link);
+			throw error;
+		}
 	};
 
 	return {
@@ -39,11 +61,9 @@ export const mover = (game: () => Game, tell: Screen['say']) => {
 			return question;
 		},
 		open,
+		leave: (event: Event) => (question ? event.preventDefault() : putBack(link)),
 		take: () => {
-			const { hash, pathname, search } = location;
-			if (!hash.startsWith('#run=')) return;
-			link = hash;
-			history.replaceState(history.state, '', pathname + search);
+			link = takeLink() || link;
 			void open();
 		},
 		send: async () => {
@@ -51,8 +71,6 @@ export const mover = (game: () => Game, tell: Screen['say']) => {
 			const { lookup, shown } = game();
 			if (lookup) depart(lookup, shown, location.origin + location.pathname, screen);
 		},
-		close: () => {
-			question = undefined;
-		}
+		close: () => ask()
 	};
 };

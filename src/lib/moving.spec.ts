@@ -84,3 +84,37 @@ test('a link opened in an old tab asks when a newer run was saved since the tab 
 	expect(moving.question?.body.en).toContain('Here: 1 street.');
 	expect(tell).not.toHaveBeenCalled();
 });
+
+const leaving = () => new Event('recover', { cancelable: true });
+
+test('a page that reloads before the link was opened gets the link back in its address', () => {
+	const replaceState = visit(link);
+	const moving = mover(
+		() => ({ shown: newProgress(), other: newProgress(true) }),
+		vi.fn<Screen['say']>()
+	);
+	moving.take();
+	const event = leaving();
+	moving.leave(event);
+	expect(event.defaultPrevented).toBe(false);
+	expect(replaceState).toHaveBeenLastCalledWith({ kept: true }, '', link);
+});
+
+test('the page stays while the question is open, and an answered link does not come back', async () => {
+	const replaceState = visit(link);
+	const own = guess(lookup, newProgress(), 'אלנבי').progress;
+	const moving = mover(
+		() => ({ lookup, shown: own, other: newProgress(true) }),
+		vi.fn<Screen['say']>()
+	);
+	moving.take();
+	await vi.waitFor(() => expect(moving.question).toBeDefined());
+	const asked = leaving();
+	moving.leave(asked);
+	expect(asked.defaultPrevented).toBe(true);
+	moving.close();
+	const closed = leaving();
+	moving.leave(closed);
+	expect(closed.defaultPrevented).toBe(false);
+	expect(replaceState).toHaveBeenCalledOnce();
+});

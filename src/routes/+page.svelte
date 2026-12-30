@@ -116,6 +116,7 @@
 
 	onMount(async () => {
 		start();
+		addEventListener('recover', moving.leave);
 		moving.take();
 		const token = beaconTokens.get(location.hostname);
 		if (token) {
@@ -556,6 +557,10 @@
 	}
 
 	:global(:root:lang(he) .unloaded [lang='en'], :root:lang(en) .unloaded [lang='he']) {
+		display: none;
+	}
+
+	:global(body:has(.map:not([data-failed])) .unloaded) {
 		display: none;
 	}
 

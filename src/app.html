@@ -43,31 +43,40 @@
 					return answers.length > 0 && answers.every(({ ok }) => ok) ? page : '';
 				};
 
-				const recover = async (sign) => {
+				const starting = () => {
+					const map = document.querySelector('.map');
+					return !map || map.hasAttribute('data-failed');
+				};
+
+				const mayLeave = () => dispatchEvent(new Event('recover', { cancelable: true }));
+
+				const recover = async (later) => {
 					if (busy) return;
 					busy = true;
-					const broken = () => !document.querySelector(sign);
 					for (const pause of [500, 1500, 4000]) {
 						await new Promise((done) => setTimeout(done, pause));
 						try {
 							if (reloadedFrom().includes(version)) break;
 							const page = await servedPage();
-							if (page && (broken() || !page.includes(version))) {
+							if (page && (starting() || (later && !page.includes(version)))) {
+								if (!mayLeave()) break;
 								sessionStorage.setItem('reloaded', reloadedFrom() + version);
 								location.reload();
 								return;
 							}
 						} catch {}
 					}
-					notice.hidden = !broken();
+					notice.hidden = !starting();
 					busy = false;
 				};
 
 				addEventListener('unhandledrejection', () => {
-					if (!document.querySelector('.map')) recover('.map');
+					if (!document.querySelector('.map')) recover(false);
 				});
-				addEventListener('vite:preloadError', () => recover('.map canvas'));
-				notice.querySelector('button').addEventListener('click', () => location.reload());
+				addEventListener('vite:preloadError', () => recover(true));
+				notice.querySelector('button').addEventListener('click', () => {
+					if (mayLeave()) location.reload();
+				});
 			}
 		</script>
 		<script src="%sveltekit.assets%/language.js"></script>

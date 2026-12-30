@@ -8,7 +8,8 @@ const pageOf = (version: string) => `<link href="${appOf(version)}" rel="modulep
 
 type Visit = {
 	event?: string;
-	running?: string[];
+	map?: 'drawn' | 'failed';
+	stays?: boolean;
 	served?: string;
 	filesOk?: boolean;
 	offline?: boolean;
@@ -28,7 +29,8 @@ const network =
 
 const visit = async ({
 	event = 'unhandledrejection',
-	running = [],
+	map,
+	stays = false,
 	served = 'one',
 	filesOk = true,
 	offline = false,
@@ -42,18 +44,15 @@ const visit = async ({
 	const found = new Map<string, object>([
 		['.unloaded', notice],
 		['link[href*="/entry/app."]', link],
-		...running.map((selector): [string, object] => [selector, {}])
+		...(map ? [['.map', { hasAttribute: () => map === 'failed' }] as const] : [])
 	]);
 	let reloads = 0;
 	const context = {
 		document: { querySelector: (selector: string) => found.get(selector) ?? null },
-		location: {
-			href: 'https://game.test/',
-			reload: () => {
-				reloads += 1;
-			}
-		},
+		location: { href: 'https://game.test/', reload: () => (reloads += 1) },
 		AbortSignal,
+		Event,
+		dispatchEvent: () => !stays,
 		setTimeout: (done: () => void) => setTimeout(done, 0),
 		fetch: network({ served, filesOk, offline }),
 		addEventListener: (name: string, handler: () => void) => handlers.set(name, handler)
@@ -91,17 +90,31 @@ test('with storage blocked it cannot count reloads, so it only says so', async (
 });
 
 test('a rejected promise in a running game changes nothing', async () => {
-	expect(await visit({ running: ['.map'], served: 'two' })).toEqual({ reloads: 0, told: false });
+	expect(await visit({ map: 'drawn', served: 'two' })).toEqual({ reloads: 0, told: false });
 });
 
 test('a later script that fails reloads a running game only when a new version is out', async () => {
-	const running = ['.map', '.map canvas'];
 	const event = 'vite:preloadError';
-	expect(await visit({ event, running })).toEqual({ reloads: 0, told: false });
-	expect(await visit({ event, running, served: 'two' })).toEqual({ reloads: 1, told: false });
+	expect(await visit({ event, map: 'drawn' })).toEqual({ reloads: 0, told: false });
+	expect(await visit({ event, map: 'drawn', served: 'two' })).toEqual({ reloads: 1, told: false });
+});
+
+test('a later script that fails after the one reload does not say the game did not load', async () => {
+	const storage = new Map([['reloaded', appOf('one')]]);
+	const event = 'vite:preloadError';
+	expect(await visit({ event, map: 'drawn', storage })).toEqual({ reloads: 0, told: false });
 });
 
 test('a map library that fails to load reloads the page', async () => {
 	const event = 'vite:preloadError';
-	expect(await visit({ event, running: ['.map'] })).toEqual({ reloads: 1, told: false });
+	expect(await visit({ event, map: 'failed' })).toEqual({ reloads: 1, told: false });
+});
+
+test('the page does not reload while the game asks it to stay', async () => {
+	const storage = new Map<string, string>();
+	const event = 'vite:preloadError';
+	const late = { event, served: 'two', stays: true, storage };
+	expect(await visit({ ...late, map: 'drawn' })).toEqual({ reloads: 0, told: false });
+	expect(await visit({ ...late, map: 'failed' })).toEqual({ reloads: 0, told: true });
+	expect(storage.size).toBe(0);
 });

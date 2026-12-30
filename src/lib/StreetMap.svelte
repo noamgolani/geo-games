@@ -140,11 +140,21 @@
 		requestAnimationFrame(step);
 	};
 
+	const mapLibrary = async (container: HTMLElement) => {
+		try {
+			const { Map, setWorkerUrl } = await import('maplibre-gl');
+			return { Map, setWorkerUrl };
+		} catch (error) {
+			container.dataset.failed = '';
+			throw error;
+		}
+	};
+
 	const mount = (container: HTMLElement) => {
 		let created: Map | undefined;
 		let removed = false;
 		const load = async () => {
-			const { Map, setWorkerUrl } = await import('maplibre-gl');
+			const { Map, setWorkerUrl } = await mapLibrary(container);
 			if (removed) return;
 			setWorkerUrl(workerUrl);
 			const tokens = mapTokens(getComputedStyle(container));
