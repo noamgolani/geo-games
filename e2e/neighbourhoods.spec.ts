@@ -129,7 +129,7 @@ test('the moment a neighbourhood is complete', async ({ page }) => {
 	const { zoom } = await settledCamera(page);
 	expect(zoom).toBeGreaterThan(14);
 	expect(zoom).toBeLessThan(15);
-	await expect(page.locator('.plaque')).toContainText('כל 5 הרחובות נמצאו');
+	await expect(page.locator('.plaque')).toContainText('כל 5 נמצאו');
 	await expect.poll(() => stampsOn(page)).toContain('מעוז אביב');
 	expect(await awake(page, [maozAvivArea])).toEqual([maozAvivArea]);
 	await redrawn(page);

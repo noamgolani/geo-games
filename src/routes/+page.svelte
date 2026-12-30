@@ -322,6 +322,7 @@
 			<div class="field">
 				<input
 					id="guess"
+					name="search"
 					bind:this={box}
 					bind:value={text}
 					oninput={(event) => {
@@ -560,19 +561,24 @@
 	header,
 	footer {
 		padding-inline: max(var(--space-4), env(safe-area-inset-left), env(safe-area-inset-right));
+		position: relative;
 		background: var(--paper);
 	}
 
 	header {
-		position: relative;
 		padding-block-start: calc(var(--space-2) + env(safe-area-inset-top));
 		border-block-end: var(--border-control);
 	}
 
-	.title {
+	.title,
+	.mode,
+	:global(.sets-top) {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+	}
+
+	.title {
 		gap: var(--space-2);
 	}
 
@@ -581,7 +587,7 @@
 		font: var(--type-title);
 	}
 
-	:global(button) {
+	:global(button, .actions a) {
 		min-block-size: var(--target);
 		min-inline-size: var(--target);
 		padding-inline: var(--space-3);
@@ -609,7 +615,7 @@
 		text-underline-offset: 4px;
 	}
 
-	:global(button:focus-visible) {
+	:global(button:focus-visible, .actions a:focus-visible) {
 		outline: var(--focus-ring);
 		outline-offset: 2px;
 	}
@@ -731,8 +737,7 @@
 		outline-offset: -3px;
 	}
 
-	.reached svg,
-	.here svg {
+	header svg {
 		inline-size: 20px;
 		block-size: 20px;
 		fill: none;
@@ -752,11 +757,6 @@
 		inset-inline-end: max(var(--space-4), env(safe-area-inset-right));
 		display: grid;
 		place-items: center;
-	}
-
-	.here[aria-pressed='true'] {
-		background: var(--ink);
-		color: var(--sheet);
 	}
 
 	.moment {
@@ -813,7 +813,7 @@
 	}
 
 	:global(.typing .plaque .plaque-name) {
-		font-size: 19px;
+		font: var(--type-title);
 		line-height: var(--space-6);
 	}
 
@@ -827,7 +827,6 @@
 	}
 
 	footer {
-		position: relative;
 		margin-block-start: auto;
 		padding-block: var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
 		border-block-start: var(--border-control);
@@ -876,17 +875,13 @@
 			border-block-end: 0;
 		}
 
-		:global(.share::before) {
-			content: '';
-			block-size: 100%;
-		}
-
 		:global(.typing .share) {
 			flex: 1;
 			display: flex;
 			flex-wrap: wrap;
 			justify-content: flex-end;
 			overflow: hidden;
+			min-inline-size: min-content;
 			block-size: var(--space-5);
 		}
 	}
@@ -933,8 +928,6 @@
 	}
 
 	.mode {
-		display: flex;
-		align-items: center;
 		gap: var(--space-2);
 		min-block-size: var(--target);
 		margin-inline-start: auto;
@@ -945,15 +938,32 @@
 
 	.mode input {
 		flex: none;
+		display: grid;
+		place-items: center;
 		inline-size: var(--space-4);
 		block-size: var(--space-4);
 		margin: 0;
-		accent-color: var(--ink);
+		appearance: none;
+		background: var(--sheet);
+		color: inherit;
+		border: 1.5px solid;
+		border-radius: var(--radius);
+		outline: none;
 		cursor: inherit;
 	}
 
-	.mode input:focus-visible {
-		outline: none;
+	.mode input:checked {
+		background: currentcolor;
+	}
+
+	.mode input:checked::before {
+		content: '';
+		inline-size: 3px;
+		block-size: 7px;
+		border: solid var(--sheet);
+		border-width: 0 2px 2px 0;
+		translate: 0 -1px;
+		rotate: 45deg;
 	}
 
 	.mode:has(:focus-visible) {
@@ -966,6 +976,7 @@
 		cursor: default;
 	}
 
+	.here[aria-pressed='true'],
 	:global(.primary) {
 		background: var(--ink);
 		color: var(--sheet);
@@ -1043,9 +1054,6 @@
 		position: sticky;
 		z-index: 1;
 		inset-block-start: 0;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
 		padding-block: var(--space-3) var(--space-1);
 		background: var(--sheet);
 	}
@@ -1148,14 +1156,14 @@
 			border-inline-start: var(--border-control);
 		}
 
+		header,
 		footer {
 			position: static;
-			grid-row: 2;
-			border-block: 0 var(--border-control);
 		}
 
-		header {
-			position: static;
+		footer {
+			grid-row: 2;
+			border-block: 0 var(--border-control);
 		}
 
 		.here {
@@ -1211,18 +1219,7 @@
 	:global(.actions a) {
 		display: inline-flex;
 		align-items: center;
-		min-block-size: var(--target);
 		padding-inline: var(--space-4);
-		background: var(--sheet);
-		color: var(--ink);
-		border: var(--border-control);
-		border-radius: var(--radius);
-		font: var(--type-button);
 		text-decoration: none;
-	}
-
-	:global(.actions a:focus-visible) {
-		outline: var(--focus-ring);
-		outline-offset: 2px;
 	}
 </style>
