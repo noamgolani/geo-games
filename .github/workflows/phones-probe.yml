@@ -1,0 +1,56 @@
+name: Phones probe
+
+on:
+  push:
+    branches: [noa-131-phone-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe ${{ matrix.os }} ${{ matrix.ios }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26, ios: '26.5' }
+          - { os: macos-26, ios: '26.2' }
+          - { os: macos-15, ios: '18' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          mkdir -p out
+          printf '<!doctype html><meta name=viewport content="width=device-width"><body style="background:#dfd"><h1>plain</h1>' > build/plain.html
+          printf '<!doctype html><meta name=viewport content="width=device-width"><h1 id=t>webgl</h1><canvas id=c width=300 height=300></canvas><script>const g=c.getContext("webgl2");if(g){g.clearColor(0,1,0,1);g.clear(g.COLOR_BUFFER_BIT);const e=g.getExtension("WEBGL_debug_renderer_info");t.textContent=g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)}else t.textContent="no webgl2"</script>' > build/webgl.html
+          (cd build && nohup python3 -m http.server 4173 > /dev/null 2>&1 &)
+          xcrun simctl list devices available
+          id=$(xcrun simctl list devices available -j | jq -r --arg v "SimRuntime.iOS-$(echo '${{ matrix.ios }}' | tr . -)" '[.devices|to_entries[]|select(.key|contains($v))|.value[]|select(.name|startswith("iPhone"))]|last|.udid')
+          echo "$id"
+          time xcrun simctl bootstatus "$id" -b
+          for page in plain.html webgl.html ''; do
+            xcrun simctl openurl "$id" "http://localhost:4173/$page"
+            for wait in 15 30; do
+              sleep $wait
+              xcrun simctl io "$id" screenshot "out/${page:-game}-$wait.png"
+            done
+          done
+          ls -la ~/Library/Logs/DiagnosticReports || true
+          cp ~/Library/Logs/DiagnosticReports/*.ips out/ || true
+          xcrun simctl spawn "$id" log show --last 4m --style compact --predicate 'process CONTAINS "WebKit" AND messageType >= 16' > out/log.txt || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: probe-${{ matrix.os }}-${{ matrix.ios }}
+          path: out
+          retention-days: 3
