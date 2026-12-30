@@ -945,11 +945,33 @@
 
 	.mode input {
 		flex: none;
+		display: grid;
+		place-items: center;
+		box-sizing: border-box;
 		inline-size: var(--space-4);
 		block-size: var(--space-4);
 		margin: 0;
-		accent-color: var(--ink);
+		appearance: none;
+		background: var(--sheet);
+		color: inherit;
+		border: var(--border-control);
+		border-color: currentcolor;
+		border-radius: var(--radius);
 		cursor: inherit;
+	}
+
+	.mode input:checked {
+		background: currentcolor;
+	}
+
+	.mode input:checked::before {
+		content: '';
+		inline-size: 3px;
+		block-size: 7px;
+		border: solid var(--sheet);
+		border-width: 0 2px 2px 0;
+		translate: 0 -1px;
+		rotate: 45deg;
 	}
 
 	.mode input:focus-visible {
