@@ -48,10 +48,13 @@ export const coverWithKeyboard = async (page: Page, height: number, pageTop = 0)
 	await expect(page.locator('footer')).toBeHidden();
 };
 
-export const matchesPicture = async (page: Page, name: string) => {
-	await page.locator('.here, .note').evaluateAll((boxes) => {
+export const separateBoxes = (page: Page) =>
+	page.locator('.here, .note').evaluateAll((boxes) => {
 		for (const box of boxes) if (box instanceof HTMLElement) box.style.willChange = 'opacity';
 	});
+
+export const matchesPicture = async (page: Page, name: string) => {
+	await separateBoxes(page);
 	await settled(page);
 	const fonts = await page.evaluate(async () => {
 		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
