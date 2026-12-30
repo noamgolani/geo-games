@@ -34,7 +34,9 @@ test('hard mode names only touching streets and is kept after a reload', async (
 	await expect(score).toHaveText(oneStreet);
 	await page.reload();
 	await expect(score).toHaveText(oneStreet);
-	await expect(page.getByLabel('שם רחוב')).toHaveAccessibleDescription('הקלידו רחוב נוגע או חוף');
+	await expect(page.getByLabel('שם רחוב')).toHaveAccessibleDescription(
+		'הקלידו רחוב נוגע, חוף או נמל'
+	);
 	await guessStreet(page, 'פרישמן');
 	await expect(score).toContainText(' 2 מתוך ');
 });
