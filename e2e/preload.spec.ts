@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import type { Map } from 'maplibre-gl';
+import { areasReady } from './map';
 
 test('the places and landmarks are preloaded and downloaded once', async ({ page }) => {
 	const downloads: string[] = [];
@@ -28,4 +30,38 @@ test('the map library is asked for before the map is on the page', async ({ page
 		return { library: library?.startTime ?? Infinity, worker: worker?.startTime ?? 0 };
 	});
 	expect(asked.library).toBeLessThan(asked.worker);
+});
+
+test('the landmark drawings and the neighbourhood areas are asked for before the map first rests', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(HTMLElement.prototype, 'map', {
+			configurable: true,
+			get: () => null,
+			set(this: HTMLElement, map: Map) {
+				Object.defineProperty(this, 'map', { value: map });
+				map.once('load', () => {
+					performance.mark('map load', { detail: map.hasImage('mark-point-ink') });
+				});
+				map.once('idle', () => performance.mark('first idle'));
+			}
+		});
+	});
+	await page.goto('/');
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
+	await areasReady(page);
+	const seen = await page.evaluate(() => {
+		const load = performance.getEntriesByName('map load')[0];
+		const areas = performance
+			.getEntriesByType('resource')
+			.find(({ name }) => name.endsWith('/areas.json'));
+		return {
+			drawings: load instanceof PerformanceMark && load.detail,
+			areas: areas?.startTime ?? Infinity,
+			idle: performance.getEntriesByName('first idle')[0]?.startTime ?? 0
+		};
+	});
+	expect(seen.drawings).toBe(true);
+	expect(seen.areas).toBeLessThan(seen.idle);
 });
