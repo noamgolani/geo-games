@@ -1,12 +1,5 @@
 import type { Matcher, Progress } from './engine';
-import {
-	joined,
-	linkOf,
-	runIn,
-	type Unjoinable,
-	type Unreadable,
-	type Unsendable
-} from './run-link';
+import { joined, linkOf, runIn, type Unreadable } from './run-link';
 import { enFound, heFound } from './strings';
 
 export type Words = { he: string; en: string };
@@ -40,26 +33,14 @@ const unreadable: Record<Unreadable, Words> = {
 	}
 };
 
-const unsendable: Record<Unsendable, Words> = {
-	ended: {
-		he: 'המשחק הזה נגמר, ואפשר להעביר רק משחק שעוד לא נגמר.',
-		en: 'This game is over, and only a game still being played can move.'
-	},
-	apart: {
-		he: 'הרחובות במשחק הזה כבר לא נוגעים כולם זה בזה, ולכן אי אפשר להעביר אותו במצב קשה.',
-		en: 'The streets in this game no longer all touch, so it cannot move in hard mode.'
-	}
+const unsendable = {
+	he: 'הרחובות במשחק הזה כבר לא נוגעים כולם זה בזה, ולכן אי אפשר להעביר אותו במצב קשה.',
+	en: 'The streets in this game no longer all touch, so it cannot move in hard mode.'
 };
 
-const unjoinable: Record<Unjoinable, Words> = {
-	ended: {
-		he: 'המשחק שכאן נגמר, ולכן אי אפשר לחבר ביניהם. ',
-		en: 'The game here is over, so the two cannot be joined. '
-	},
-	apart: {
-		he: 'ביחד הרחובות לא יגעו כולם זה בזה, ולכן אי אפשר לחבר ביניהם במצב קשה. ',
-		en: 'Together their streets would not all touch, so hard mode cannot join them. '
-	}
+const unjoinable = {
+	he: 'ביחד הרחובות לא יגעו כולם זה בזה, ולכן אי אפשר לחבר ביניהם במצב קשה. ',
+	en: 'Together their streets would not all touch, so hard mode cannot join them. '
 };
 
 const loaded = { he: 'המשחק מהקישור נטען', en: 'The game from the link is loaded' };
@@ -91,7 +72,7 @@ const choosing = (
 	both: ReturnType<typeof joined>,
 	say: Screen['say']
 ): Question => {
-	const why = 'refused' in both ? unjoinable[both.refused] : { he: '', en: '' };
+	const why = 'refused' in both ? unjoinable : { he: '', en: '' };
 	const replace = {
 		label: { he: 'למחוק ולהחליף', en: 'Clear and replace' },
 		danger: true,
@@ -137,7 +118,7 @@ export const arrive = (
 		say(already);
 		return;
 	}
-	if (!own.ended && size(own) === 0) {
+	if (size(own) === 0) {
 		say(loaded, run);
 		return;
 	}
@@ -152,7 +133,7 @@ export const depart = (
 ) => {
 	const result = linkOf(lookup, run);
 	if ('refused' in result) {
-		ask({ title: move, body: unsendable[result.refused], choices: [], close });
+		ask({ title: move, body: unsendable, choices: [], close });
 		return;
 	}
 	const url = address + result.link;

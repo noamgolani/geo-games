@@ -36,7 +36,7 @@ const openWith = async (page: Page, named: number[], hard = false) => {
 				progress
 			);
 		},
-		[JSON.stringify({ named, beaches: [], ended: false }), hard ? 'hard' : 'normal'] as const
+		[JSON.stringify({ named, beaches: [] }), hard ? 'hard' : 'normal'] as const
 	);
 	await withNeighbourhoods(page, () => page.goto('/'));
 };

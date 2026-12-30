@@ -10,12 +10,6 @@ test('the score reads the same figures in both languages, rounded down to one de
 	expect(he.score(0.04, 0.04, 1, 2474)).toBe('0.04 ק״מ, 0.04% מהעיר, 1 מתוך 2,474 רחובות');
 });
 
-test('the question before a reveal reads one street as singular', () => {
-	expect(he.reveal_body(1)).toBe('המשחק ייגמר, והתוצאה תישאר רחוב אחד.');
-	expect(he.reveal_body(2)).toBe('המשחק ייגמר, והתוצאה תישאר 2 רחובות.');
-	expect(en.reveal_body(1)).toBe('This ends your game at 1 street.');
-});
-
 test('the line under the box gives a street the same kilometres as the score', () => {
 	expect(he.found(0, 0.17)).toBe(' · 0.1 ק״מ');
 	expect(he.score(0.17, 0, 1, 15)).toContain('0.1 ק״מ');

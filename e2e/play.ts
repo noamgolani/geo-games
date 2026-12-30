@@ -51,12 +51,6 @@ export const mapMatches = async (page: Page, name: string, scale: 'css' | 'devic
 	await expect(page.locator('.map')).toHaveScreenshot(name, { scale });
 };
 
-export const reveal = async (page: Page) => {
-	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
-	await page.getByRole('button', { name: 'להציג ולסיים' }).click();
-	await expect(page.locator('p.ended')).toBeFocused();
-};
-
 export const shareMatchesPicture = async (page: Page, name: string, picture: string) => {
 	await page.getByRole('button', { name }).click();
 	const dialog = page.getByRole('dialog');

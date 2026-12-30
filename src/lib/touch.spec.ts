@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { guess, matcher, newProgress, type Progress, reveal, score } from './engine';
+import { guess, matcher, newProgress, type Progress, score } from './engine';
 import { type Street, type StreetFile, unpack } from './streets';
 import { touchOf } from './touch';
 
@@ -44,7 +44,7 @@ test('a street that touches a named one is named', () => {
 	const result = guess(lookup, play('דיזנגוף'), 'פרישמן');
 	expect(result.added).toEqual([2]);
 	expect(result.apart).toEqual([]);
-	expect(result.progress).toEqual({ named: [1, 2], beaches: [], ended: false, hard: true });
+	expect(result.progress).toEqual({ named: [1, 2], beaches: [], hard: true });
 });
 
 test('a right name that does not touch is told apart from a wrong one and does not score', () => {
@@ -81,14 +81,9 @@ test('a street that no chain of streets joins to the named ones can always be na
 	expect(play('פרויד', 'דיזנגוף', 'אלנבי').named).toEqual([4, 1]);
 });
 
-test('normal mode and an ended run do not ask whether a street touches', () => {
+test('normal mode does not ask whether a street touches', () => {
 	const normal = guess(lookup, newProgress(), 'דיזנגוף').progress;
 	expect(guess(lookup, normal, 'אלנבי').added).toEqual([3]);
-	expect(guess(lookup, reveal(play('דיזנגוף')), 'אלנבי')).toMatchObject({
-		matched: [3],
-		added: [],
-		apart: []
-	});
 });
 
 const city = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));

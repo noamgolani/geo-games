@@ -135,19 +135,6 @@ test('a hard-mode link touches only the hard run', async ({ page }) => {
 	expect(await saved(page)).toEqual([normal, hard]);
 });
 
-test('a game that is over is not sent', async ({ page }) => {
-	await page.addInitScript(([key, run]) => localStorage.setItem(key, run), [
-		keys.normal,
-		'{"named":[],"beaches":[],"ended":true}'
-	] as const);
-	await visit(page);
-	const view = await sendingView(page);
-	await expect(view).toContainText('המשחק הזה נגמר');
-	await expect(view.getByRole('button')).toHaveCount(1);
-	await view.getByRole('button', { name: 'סגירה' }).click();
-	await expect(page.getByRole('button', { name: 'שיתוף' })).toBeFocused();
-});
-
 test('the sending view', async ({ page }) => {
 	await visit(page);
 	await guessStreet(page, 'דיזנגוף');
