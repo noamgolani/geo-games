@@ -77,7 +77,7 @@ export const en: typeof he = {
 	found: (more: number, km: number) => `${enMore(more)} · ${enDecimal.format(km)} km`,
 	name: englishName,
 	beach: ({ en: name, shore }: Beach, afterStreet = false) =>
-		`${name}${shore ? (afterStreet ? ' shore' : '') : ' beach'}`,
+		`${name}${shore ? (afterStreet ? ' on the shore' : '') : ' beach'}`,
 	also_beach: ' · and ',
 	more_beaches: enMore,
 	found_beach: (more: number, named: number, total: number) =>
