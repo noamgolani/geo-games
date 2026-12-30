@@ -245,6 +245,7 @@ def row(east: float, north: float, gate: str = "", respectful: str = "false") ->
         "source": "https://www.openstreetmap.org/node/1",
         "respectful": respectful,
         "gate": gate,
+        "neighbourhood": "",
     }
 
 
@@ -389,6 +390,25 @@ def test_gated_labels_wait_for_the_streets_they_name() -> None:
         "kikar-hamedina": ["המדינה"],
         "atarim-square": ["נמיר- אתרים"],
     }
+
+
+def test_a_landmark_named_like_a_neighbourhood_points_at_it_and_lies_100_m_below_its_name() -> None:
+    city_file = committed("neighbourhoods.json")
+    names = [city_file[column] for column in ("codes", "he", "en")]
+    places = dict(zip(city_file["codes"], city_file["label"], strict=True))
+    pairs = {}
+    for landmark in committed("landmarks.json"):
+        for code, he, en in zip(*names, strict=True):
+            drawn = city_file["map"].get(str(code), {"he": he, "en": en})
+            if landmark["he"] in (he, drawn["he"]) or landmark["en"] in (en, drawn["en"]):
+                assert landmark.get("area") == code
+        if "area" in landmark:
+            pairs[landmark["id"]] = landmark["area"]
+            spot = Point(TO_GRID.transform(landmark["lon"], landmark["lat"]))
+            east, north = TO_GRID.transform(*places[landmark["area"]])
+            assert abs(east - spot.x) < 10
+            assert north - spot.y == pytest.approx(100, abs=10)
+    assert pairs == {"kikar-hamedina": 34, "tel-aviv-university": 11}
 
 
 def test_every_landmark_source_is_an_https_address_kept_out_of_the_page() -> None:

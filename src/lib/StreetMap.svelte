@@ -263,7 +263,7 @@
 	$effect(() => {
 		if (!map) return;
 		const features = [
-			...marks(landmarks, new Set(named), t() === en),
+			...marks(landmarks, new Set(named), t() === en, stamps),
 			...beachLabels(sands, new Set(beaches), t() === en)
 		];
 		const latest = JSON.stringify(features);
@@ -281,11 +281,12 @@
 		placed = here?.at !== undefined;
 	});
 
+	let online = $state(0);
 	let stamping: Promise<ReturnType<typeof openStamps> | undefined> | undefined;
 
 	$effect(() => {
 		if (!map || !inked || !parks) return;
-		const [target, tokens, lawns, latest] = [map, inked, parks, stamps];
+		const [target, tokens, lawns, latest] = [map, inked, parks, stamps, online];
 		const open = async () => {
 			const [openAll, areas] = await Promise.all([
 				import('./stamps').then((module) => module.openStamps),
@@ -307,6 +308,8 @@
 	<link rel="preload" href={placesUrl} as="fetch" crossorigin="anonymous" />
 	<link rel="preload" href={landmarksUrl} as="fetch" crossorigin="anonymous" />
 </svelte:head>
+
+<svelte:window ononline={() => (online += 1)} />
 
 <div class="map" class:sea aria-busy={busy} {@attach mount}></div>
 

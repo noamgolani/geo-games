@@ -5,6 +5,7 @@ import {
 	beachLabels,
 	camera,
 	expectInside,
+	landmarkLabels,
 	lookAt,
 	redrawn,
 	settled as settledCamera,
@@ -25,6 +26,9 @@ const neveTzedek: Box = [34.752, 32.053, 34.776, 32.072];
 const oldNorthShore: Box = [34.76, 32.083, 34.782, 32.099];
 const maozAvivBox: Box = [34.8106, 32.1068, 34.8169, 32.1138];
 const bavli: Box = [34.788, 32.088, 34.812, 32.106];
+const kikarHaMedina: Box = [34.781, 32.0785, 34.799, 32.0965];
+const university: Box = [34.796, 32.105, 34.814, 32.123];
+const holonBusinessArea: Box = [34.764, 32.029, 34.782, 32.047];
 
 const listButton = (page: Page) => page.getByRole('button', { name: 'שכונות וקו החוף' });
 
@@ -170,6 +174,22 @@ test('a neighbourhood awake by a park, beside muted ones', async ({ page }) => {
 	await mapMatches(page, 'neighbourhood-awake-park.png');
 });
 
+test('Kikar HaMedina awake has its name once, above the mark of the square', async ({ page }) => {
+	await openAwake(page, [34], kikarHaMedina, 'כיכר המדינה');
+	expect(await landmarkLabels(page)).not.toContain('כיכר המדינה');
+	await mapMatches(page, 'neighbourhood-awake-kikar-hamedina.png');
+	await lookAt(page, [34.773, 32.071, 34.807, 32.105]);
+	expect((await settledCamera(page)).zoom).toBeLessThan(13.2);
+	await redrawn(page);
+	expect(await stampsOn(page)).toContain('כיכר המדינה');
+	expect(await landmarkLabels(page)).not.toContain('כיכר המדינה');
+});
+
+test('the Holon business area awake has its name on one line', async ({ page }) => {
+	await openAwake(page, [51], holonBusinessArea, 'אזור תעסוקה חולון');
+	await mapMatches(page, 'neighbourhood-awake-holon-business-area.png');
+});
+
 test('a port and a beach, both named, awake with their neighbourhood', async ({ page }) => {
 	await openAwake(page, [30], oldNorthShore, 'הצפון הישן – צפון');
 	await guessStreet(page, 'המרינה');
@@ -270,5 +290,11 @@ test.describe('an English browser', () => {
 	test('a neighbourhood awake has its English name', async ({ page }) => {
 		await openAwake(page, [39], neveTzedek, 'Neve Tzedek');
 		await mapMatches(page, 'neighbourhood-awake-english.png');
+	});
+
+	test('the university area awake has its name once, above the mark', async ({ page }) => {
+		await openAwake(page, [11], university, 'Tel Aviv University');
+		expect(await landmarkLabels(page)).not.toContain('Tel Aviv University');
+		await mapMatches(page, 'neighbourhood-awake-university-english.png');
 	});
 });
