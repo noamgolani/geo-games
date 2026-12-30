@@ -92,12 +92,14 @@ export const places = [
 	}
 ];
 
-export const labels: {
+export type LabelView = {
 	street: string;
 	center: [number, number];
 	zoom: number;
 	picture: string;
-}[] = [
+};
+
+export const labels: LabelView[] = [
 	{
 		street: 'גולומב',
 		center: [34.78298, 32.050732],
@@ -109,5 +111,18 @@ export const labels: {
 		center: [34.763664, 32.063481],
 		zoom: 16,
 		picture: 'label-hamered-zoom-16.png'
+	},
+	{
+		street: 'נמיר מרדכי,המדינה,דפנה,הא באייר',
+		center: [34.7919, 32.084848],
+		zoom: 15,
+		picture: 'labels-kikar-hamedina-zoom-15.png'
 	}
 ];
+
+export const northLabels: LabelView = {
+	street: 'עמרי,צה"ל,יפעת,הברזל',
+	center: [34.825056, 32.114257],
+	zoom: 14,
+	picture: 'labels-north-zoom-14.png'
+};

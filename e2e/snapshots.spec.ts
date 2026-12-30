@@ -1,5 +1,12 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { centreOn, dragBy, redrawn, settled as settledCamera, zoomAllTheWay } from './map';
+import {
+	centreOn,
+	dragBy,
+	redrawn,
+	settled as settledCamera,
+	streetLabels,
+	zoomAllTheWay
+} from './map';
 import {
 	guessStreet,
 	many,
@@ -10,7 +17,7 @@ import {
 	settled,
 	shareMatchesPicture
 } from './play';
-import { labels, places } from './views';
+import { labels, type LabelView, northLabels, places } from './views';
 
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
@@ -210,6 +217,17 @@ test.describe('the city and its border', () => {
 	});
 });
 
+const labelsMatch = async (page: Page, { street, center, zoom, picture }: LabelView) => {
+	const names = street.split(',');
+	await nameAll(page, street);
+	await expect(page.getByRole('status')).toContainText(` ${names.length} מתוך `);
+	await centreOn(page, center, zoom);
+	await redrawn(page);
+	await settledCamera(page);
+	await expect.poll(() => streetLabels(page)).toEqual(expect.arrayContaining(names));
+	await mapMatches(page, picture, 'device');
+};
+
 const noteDismissed = {
 	cookies: [],
 	origins: [
@@ -236,16 +254,19 @@ test.describe('the real city', () => {
 			await mapMatches(page, 'kikar-hamedina.png', 'device');
 		});
 
-		for (const { street, center, zoom, picture } of labels) {
-			test(`the name of ${street} at zoom ${zoom}`, async ({ page }) => {
-				await nameAll(page, street);
-				await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
-				await centreOn(page, center, zoom);
-				await redrawn(page);
-				await settledCamera(page);
-				await mapMatches(page, picture, 'device');
+		for (const view of labels) {
+			test(`the name of ${view.street} at zoom ${view.zoom}`, async ({ page }) => {
+				await labelsMatch(page, view);
 			});
 		}
+
+		test.describe('on a wider screen', () => {
+			test.use({ viewport: { width: 700, height: 1000 } });
+
+			test(`the names of ${northLabels.street} at zoom ${northLabels.zoom}`, async ({ page }) => {
+				await labelsMatch(page, northLabels);
+			});
+		});
 
 		for (const place of places) {
 			test(place.title, async ({ page }) => {
