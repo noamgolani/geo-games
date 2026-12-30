@@ -45,6 +45,7 @@
 	let sands: Sand[] = $state.raw([]);
 
 	const padding = 24;
+	const wakingZoom = 14.9;
 
 	const limit = (target: Map, city: Box, tokens: MapTokens) => {
 		const { clientWidth, clientHeight } = target.getContainer();
@@ -214,7 +215,8 @@
 		const edge = inset(48, box);
 		const top = underPlaque(box);
 		const camera = target.cameraForBounds([west, south, east, north], {
-			padding: { top: Math.max(edge, top), bottom: edge, left: edge, right: edge }
+			padding: { top: Math.max(edge, top), bottom: edge, left: edge, right: edge },
+			maxZoom: stamped.length > 0 ? wakingZoom : tokens.maxZoom
 		});
 		const view = target.getBounds();
 		const comfortable =
