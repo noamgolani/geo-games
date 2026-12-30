@@ -19,7 +19,7 @@ const enMore = (more: number) => (more > 0 ? ` and ${more} more` : '');
 
 export const he = {
 	title: 'תל אביב בעל פה',
-	street_name: 'שם רחוב או חוף',
+	street_name: 'שם רחוב, חוף או נמל',
 	street_placeholder: 'הקלידו שם של רחוב, חוף או נמל',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${heDecimal.format(km)} ק״מ, ${heDecimal.format(percent)}% מהעיר, ${heCount.format(named)} מתוך ${heCount.format(total)} רחובות`,
@@ -38,7 +38,7 @@ export const he = {
 		`${heMore(more)} · קו החוף ${named}/${total}`,
 	beach_apart: (more: number) => `${heMore(more)} · הרחוב עוד לא נוגע`,
 	again: 'כבר מצאתם את ',
-	missed: 'אין רחוב או חוף בשם הזה',
+	missed: 'אין רחוב, חוף או נמל בשם הזה',
 	hard_mode: 'מצב קשה',
 	hard_start: 'הרחוב הראשון חופשי, ואחריו רק רחובות נוגעים',
 	hard_placeholder: 'הקלידו רחוב נוגע או חוף',
@@ -65,7 +65,7 @@ export const he = {
 
 export const en: typeof he = {
 	title: 'Tel Aviv by heart',
-	street_name: 'Street or beach name',
+	street_name: 'Street, beach or port name',
 	street_placeholder: 'Type a street, beach or port',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${enDecimal.format(km)} km, ${enDecimal.format(percent)}% of the city, ${enCount.format(named)} of ${enCount.format(total)} streets`,
@@ -84,7 +84,7 @@ export const en: typeof he = {
 		`${enMore(more)} · shore ${named} of ${total}`,
 	beach_apart: (more: number) => `${enMore(more)} · the street does not touch yet`,
 	again: 'Already named: ',
-	missed: 'No street or beach by that name',
+	missed: 'No street, beach or port by that name',
 	hard_mode: 'Hard mode',
 	hard_start: 'Start anywhere, then only touching streets',
 	hard_placeholder: 'Type a touching street or a beach',
