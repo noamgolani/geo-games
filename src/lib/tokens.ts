@@ -44,6 +44,7 @@ export const mapTokens = (style: Declarations) => ({
 	unnamedWidth: stops(style, 'street-unnamed-width'),
 	namedWidth: stops(style, 'street-named-width'),
 	beachUnnamedWidth: stops(style, 'beach-unnamed-width'),
+	beachNamedWidth: stops(style, 'beach-named-width'),
 	beachSpread: stops(style, 'beach-spread'),
 	maxZoom: Number(read(style, 'zoom-max')),
 	ease: read(style, 'ease'),

@@ -94,7 +94,9 @@ test('the longest line, two streets and a beach, at 360 pixels', async ({ page }
 	await expect(page.locator('form p')).toHaveText(
 		'גורדון יהודה ליב ועוד 1 · 1.2 ק״מ · וגם חוף גורדון'
 	);
-	await settledCamera(page);
+	const { zoom, view } = await settledCamera(page);
+	expect(zoom).toBeGreaterThan(13);
+	expect(view[2]).toBeLessThan(34.82);
 	await matchesPicture(page, 'beach-longest-line.png');
 });
 
@@ -137,6 +139,14 @@ test.describe('the look of the beaches', () => {
 		await lookAt(page, [34.742, 32.034, 34.795, 32.148]);
 		await settledCamera(page);
 		await mapMatches(page, 'beaches-unnamed.png', 'device');
+	});
+
+	test('Gordon beach named on the whole coast, with a thin outline', async ({ page }) => {
+		await guessStreet(page, 'חוף גורדון');
+		await lookAt(page, [34.742, 32.034, 34.795, 32.148]);
+		await settledCamera(page);
+		await redrawn(page);
+		await mapMatches(page, 'beach-named-whole-coast.png', 'device');
 	});
 
 	test('Gordon beach named beside two that are not', async ({ page }) => {

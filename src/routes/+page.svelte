@@ -174,6 +174,7 @@
 		focus = {
 			streets: result.matched,
 			beaches: result.beaches.matched,
+			added: { streets: result.added, beaches: result.beaches.added },
 			stamps: moment?.complete.map((set) => set.label)
 		};
 	};

@@ -65,6 +65,7 @@ export const unpack = (packed: PackedStreets): StreetFile => {
 export type Focus = {
 	streets: number[];
 	beaches: number[];
+	added?: { streets: number[]; beaches: number[] };
 	stamps?: [number, number][];
 	quiet?: boolean;
 };

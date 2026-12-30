@@ -112,7 +112,7 @@ export const beachLayers = (tokens: MapTokens): LayerSpecification[] => {
 	const land: FilterSpecification = ['has', 'code'];
 	const pencil = spreadWith(tokens.beachUnnamedWidth, 2, 1);
 	const joint = spreadWith(tokens.beachUnnamedWidth, 1.2, 0.4);
-	const ink = spreadWith(tokens.namedWidth, 1, 0.5);
+	const ink = byZoom(tokens.beachNamedWidth);
 	return [
 		outline(tokens, 'beach-pencil', only('beach'), tokens.unnamed, pencil, ifState('named', 0, 1)),
 		{

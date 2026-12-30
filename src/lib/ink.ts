@@ -9,6 +9,7 @@ import type {
 } from 'maplibre-gl';
 import { beachLabelLayer, beachLayers } from './sand';
 import { keepClearLayer, labelFont, markLabelLayer, markLayers } from './marks';
+import { kmPerDegree } from './limits';
 import { ground } from './places';
 import type { Street } from './streets';
 import { byZoom, ifState, type MapTokens } from './tokens';
@@ -184,7 +185,6 @@ export const cubicBezier = (curve: string) => {
 	};
 };
 
-const kmPerDegree = 111.32;
 const ownLabelKm = 0.5;
 
 const km = (line: [number, number][]) =>
