@@ -17,7 +17,7 @@ const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { o
 test.beforeEach(async ({ page, sampleStreets }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	if (sampleStreets)
-		await page.route('**/streets.json', (route) =>
+		await page.route('**/streets.*.json', (route) =>
 			route.fulfill({ path: 'src/lib/sample-streets.json' })
 		);
 	await page.goto('/');
@@ -176,7 +176,7 @@ test.describe('places on the map', () => {
 	];
 
 	test.beforeEach(async ({ page }) => {
-		await page.route('**/landmarks.json', (route) => route.fulfill({ json: gated }));
+		await page.route('**/landmarks.*.json', (route) => route.fulfill({ json: gated }));
 		await page.reload();
 		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
@@ -192,7 +192,7 @@ test.describe('places on the map', () => {
 
 test.describe('the city and its border', () => {
 	test('the whole city: the city, the land outside it and the sea', async ({ page }) => {
-		await page.route('**/streets.json', (route) => route.continue());
+		await page.route('**/streets.*.json', (route) => route.continue());
 		await page.reload();
 		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
@@ -200,7 +200,7 @@ test.describe('the city and its border', () => {
 	});
 
 	test('the border where it leaves the coast at Tel Baruch', async ({ page }) => {
-		await page.route('**/streets.json', (route) =>
+		await page.route('**/streets.*.json', (route) =>
 			route.fulfill({ path: 'e2e/tel-baruch-streets.json' })
 		);
 		await page.reload();

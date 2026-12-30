@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { areasReady } from './map';
 import { separateBoxes } from './play';
 
 const mapDrawn = (page: Page) =>
@@ -80,7 +81,7 @@ test('a street file that arrives damaged reloads the page twice and then says so
 	page
 }) => {
 	const loads = countLoads(page);
-	await page.route('**/streets.json', async (route) => {
+	await page.route('**/streets.*.json', async (route) => {
 		const response = await route.fetch();
 		const packed = await response.json();
 		await route.fulfill({ json: { ...packed, steps: packed.steps.slice(0, 1000) } });
@@ -89,9 +90,44 @@ test('a street file that arrives damaged reloads the page twice and then says so
 	const notice = page.getByRole('alert');
 	await expect(notice).toContainText('המשחק לא נטען', { timeout: 20_000 });
 	expect(loads).toHaveLength(3);
-	await page.unroute('**/streets.json');
+	await page.unroute('**/streets.*.json');
 	await notice.getByRole('button', { name: 'לטעון שוב' }).click();
 	await mapDrawn(page);
+});
+
+test('a street file that is missing once is loaded again without the player', async ({ page }) => {
+	const loads = countLoads(page);
+	await page.route('**/streets.*.json', (route) =>
+		loads.length === 1 && route.request().resourceType() !== 'fetch'
+			? route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' })
+			: route.continue()
+	);
+	await page.goto('/');
+	await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
+	await mapDrawn(page);
+	await expect(page.getByRole('alert')).toBeHidden();
+});
+
+test('a running game whose data file is gone reloads when a new version is out', async ({
+	page
+}) => {
+	const loads = countLoads(page);
+	await page.route('**/areas.*.json', (route) =>
+		loads.length === 1
+			? route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' })
+			: route.continue()
+	);
+	await page.route('/', async (route) => {
+		if (route.request().isNavigationRequest()) return route.continue();
+		const response = await route.fetch();
+		const body = (await response.text()).replaceAll('/entry/app.', '/entry/./app.');
+		await route.fulfill({ response, body });
+	});
+	await page.goto('/');
+	await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
+	await mapDrawn(page);
+	await areasReady(page);
+	expect(loads).toHaveLength(2);
 });
 
 test('a run link whose script fails to load is back in the address, and opens after a reload', async ({

@@ -171,6 +171,7 @@ test('every landmark but Hostages Square, Kikar HaMedina and Atarim has its own 
 });
 
 const loaded = async (body: string, load: () => Promise<object | undefined>) => {
+	vi.stubGlobal('dispatchEvent', () => true);
 	vi.stubGlobal('fetch', () => Promise.resolve(new Response(body)));
 	const file = await load();
 	vi.unstubAllGlobals();

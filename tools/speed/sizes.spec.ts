@@ -14,14 +14,16 @@ it('puts every built file in one group and leaves later scripts out of the first
 		file('_app/immutable/chunks/share.js', 1000),
 		file('_app/immutable/assets/style.css', 2, '.maplibregl-canvas'),
 		file('_app/immutable/assets/hebrew.woff2', 20),
-		file('streets.json', 30),
-		file('places.json', 40),
-		file('areas.json', 50),
+		file('_app/immutable/assets/streets.4rNlPuHW.json', 30),
+		file('_app/immutable/assets/places.Cq9tVFAz.json', 40),
+		file('_app/immutable/assets/areas.VgnMKZMg.json', 50),
+		file('_app/immutable/assets/landmarks.Fo8zl5uN.json', 4),
+		file('streets.json', 6000),
 		file('_app/version.json', 5000)
 	]);
 	expect(Object.fromEntries(sizes)).toStrictEqual({
-		'First load, total': 453,
-		'Page, styles and the rest': 3,
+		'First load, total': 457,
+		'Page, styles and the rest': 7,
 		'App scripts': 10,
 		'Map library and worker': 300,
 		'Scripts loaded later': 1000,

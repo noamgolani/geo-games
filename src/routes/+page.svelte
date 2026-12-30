@@ -1,7 +1,6 @@
 <script lang="ts">
 	import '#lib/tokens.css';
 	import { onMount, tick } from 'svelte';
-	import { asset } from '$app/paths';
 	import {
 		answer,
 		type Beach,
@@ -27,6 +26,7 @@
 	import StreetMap, { startMapLibrary } from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
 	import { beaconTokens, countingMisses, missesNote, startCounting } from '#lib/visits.ts';
+	import streetsUrl from '#static/streets.json?url&no-inline';
 
 	type Panel = ReturnType<typeof import('#lib/Dialogs.svelte').default>;
 
@@ -115,7 +115,7 @@
 			document.body.append(beacon);
 		}
 		if (countingMisses) countMiss = startCounting(readSaved('note-misses') === 'dismissed');
-		const response = await fetch(asset('streets.json'));
+		const response = await fetch(streetsUrl);
 		const packed = await response.json();
 		startMapLibrary();
 		const loaded = unpack(packed);

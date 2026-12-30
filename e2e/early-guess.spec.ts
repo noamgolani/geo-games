@@ -4,7 +4,7 @@ test('a guess entered before the street file arrives is named when it arrives', 
 	page
 }) => {
 	const arrival = Promise.withResolvers<void>();
-	await page.route('**/streets.json', async (route) => {
+	await page.route('**/streets.*.json', async (route) => {
 		await arrival.promise;
 		await route.continue();
 	});

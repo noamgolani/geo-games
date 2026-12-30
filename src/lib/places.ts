@@ -1,8 +1,11 @@
-import { asset } from '$app/paths';
+import areasUrl from '#static/areas.json?url&no-inline';
+import landmarksUrl from '#static/landmarks.json?url&no-inline';
+import placesUrl from '#static/places.json?url&no-inline';
 import { drawings } from './marks';
 import type { AreaFile } from './stamps';
 import { linesOf, numbers } from './streets';
 
+export { landmarksUrl, placesUrl };
 export { addMarkImages } from './marks';
 export type { openStamps, Stamp } from './stamps';
 export { mainMatch } from './main-match';
@@ -64,16 +67,15 @@ export const unpackPlaces = ({ features, joints, steps }: PackedPlaces): PlaceFi
 	};
 };
 
-type DataFile = 'places.json' | 'landmarks.json' | 'areas.json';
-
 const fetchData = async <Packed, T>(
-	name: DataFile,
+	url: string,
 	open: (packed: Packed) => T
 ): Promise<T | undefined> => {
 	try {
-		const response = await fetch(asset(name));
-		return response.ok ? open(await response.json()) : undefined;
+		const response = await fetch(url);
+		return open(await response.json());
 	} catch {
+		dispatchEvent(new Event('vite:preloadError'));
 		return undefined;
 	}
 };
@@ -85,12 +87,11 @@ export const unpackAreas = ({ points, steps, ...areas }: PackedAreas): AreaFile 
 	edges: linesOf(points, numbers(steps))
 });
 
-export const fetchAreas = () => fetchData('areas.json', unpackAreas);
+export const fetchAreas = () => fetchData(areasUrl, unpackAreas);
 
-export const fetchPlaces = () => fetchData('places.json', unpackPlaces);
+export const fetchPlaces = () => fetchData(placesUrl, unpackPlaces);
 
-export const fetchLandmarks = () =>
-	fetchData('landmarks.json', (landmarks: Landmark[]) => landmarks);
+export const fetchLandmarks = () => fetchData(landmarksUrl, (landmarks: Landmark[]) => landmarks);
 
 type Point = [number, number];
 

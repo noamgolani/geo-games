@@ -48,11 +48,12 @@ const shared = async (
 ) => {
 	vi.stubGlobal('fetch', (url: string) =>
 		Promise.resolve(url).then((path) =>
-			path.endsWith('places.json')
+			path.includes('places.json')
 				? places()
-				: new Response(path.endsWith('areas.json') ? '{}' : `font ${path}`)
+				: new Response(path.includes('areas.json') ? '{}' : `font ${path}`)
 		)
 	);
+	vi.stubGlobal('dispatchEvent', vi.fn());
 	vi.stubGlobal('FileReader', Reader);
 	vi.stubGlobal('location', { host: 'geo-games.test', origin: 'https://geo-games.test' });
 	const image = {
@@ -152,6 +153,9 @@ test.each([
 	const { drawing } = await shared(places);
 	expect(drawing).toContain(`>${plate.count}<`);
 	expect(drawing).not.toContain(sea);
+	expect(vi.mocked(dispatchEvent).mock.calls.map(([{ type }]) => type)).toEqual([
+		'vite:preloadError'
+	]);
 });
 
 test('a browser that cannot make the png says so instead of sharing an empty file', async () => {
