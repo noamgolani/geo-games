@@ -16,7 +16,7 @@ export const sandsIn = (places: PlaceFile | undefined) =>
 
 export type Sand = ReturnType<typeof sandsIn>[number];
 
-export const outlines = (sands: Sand[]) =>
+export const outlines = (sands: Pick<Sand, 'geometry'>[]) =>
 	sands.flatMap(({ geometry }) =>
 		geometry.type === 'Polygon' ? geometry.coordinates : geometry.coordinates.flat()
 	);

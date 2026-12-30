@@ -1,8 +1,13 @@
+<script lang="ts" module>
+	export { locator } from './here.svelte.ts';
+</script>
+
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { asset } from '$app/paths';
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
+	import { drawHere } from './here.svelte.ts';
 	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
 	import {
 		addMarkImages,
@@ -16,9 +21,8 @@
 		shores,
 		type Stamp
 	} from './places';
-	import { t } from './language.svelte.ts';
+	import { en, t } from './language.svelte.ts';
 	import { bounds, limits, type Box } from './limits';
-	import { en } from './strings.ts';
 	import type { Focus, Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
@@ -27,9 +31,11 @@
 		file: StreetFile;
 		focus: Focus;
 		stamps: Stamp[];
+		here?: [number, number];
+		border?: [number, number][][];
 		onidle: () => void;
 	};
-	let { file, named, beaches, focus, stamps, onidle }: Props = $props();
+	let { file, named, beaches, focus, stamps, here, border = $bindable(), onidle }: Props = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
@@ -78,6 +84,7 @@
 		if (city) {
 			target.getSource<GeoJSONSource>('city')?.setData(city);
 			target.setPaintProperty('land', 'fill-color', tokens.outside);
+			if (city.geometry.type === 'Polygon') border = city.geometry.coordinates;
 		}
 		if (shore.land) {
 			target
@@ -267,6 +274,15 @@
 				...beachLabels(sands, new Set(beaches), t() === en)
 			]
 		});
+	});
+
+	let placed = false;
+
+	$effect(() => {
+		if (!map || !inked) return;
+		drawHere(map, inked, here);
+		if (here && !placed) map.flyTo({ center: here, zoom: 15, duration: inked.fly });
+		placed = here !== undefined;
 	});
 
 	let drawnStamps = '[]';

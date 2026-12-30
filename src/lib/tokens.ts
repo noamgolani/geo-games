@@ -25,6 +25,7 @@ export const mapTokens = (style: Declarations) => ({
 	water: read(style, 'sea-hatch'),
 	park: read(style, 'park'),
 	sand: read(style, 'sand'),
+	here: read(style, 'here'),
 	coast: read(style, 'coast'),
 	outside: read(style, 'outside'),
 	cityEdge: read(style, 'city-edge'),

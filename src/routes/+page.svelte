@@ -23,7 +23,7 @@
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import { mover, type Words } from '#lib/moving.svelte.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
-	import StreetMap from '#lib/StreetMap.svelte';
+	import StreetMap, { locator } from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
 	import { beaconTokens, countingMisses, startCounting } from '#lib/visits.ts';
 
@@ -47,6 +47,7 @@
 	let moved: Words | undefined = $state.raw();
 	let typing = $state(false);
 	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
+	let border: [number, number][][] | undefined = $state.raw();
 	let reachedList: HTMLDialogElement | undefined = $state.raw();
 
 	const namedStreets = $derived(progress.named);
@@ -217,6 +218,14 @@
 
 	const moving = mover(() => ({ lookup, shown: progress, other: otherMode, saved }), say);
 
+	const here = locator(
+		() => border ?? [],
+		(line) => {
+			if (line) say(line);
+			else if (said === 'moved') said = '';
+		}
+	);
+
 	$effect(() => {
 		if (!moving.question) moveQuestion?.close();
 		else if (!moveQuestion?.open) moveQuestion?.showModal();
@@ -292,6 +301,8 @@
 </svelte:head>
 
 <svelte:window onhashchange={moving.take} />
+
+<svelte:document onvisibilitychange={here.stop} />
 
 <main>
 	<header>
@@ -389,6 +400,21 @@
 				{/if}
 			</div>
 		{/if}
+		{#if border}
+			<button
+				type="button"
+				class="here"
+				dir="ltr"
+				aria-label={t().here}
+				aria-pressed={here.on}
+				onclick={here.toggle}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<circle cx="12" cy="12" r="6" />
+					<path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+				</svg>
+			</button>
+		{/if}
 		<div class="moment" aria-live="polite">
 			{#key moment}
 				{#if moment?.complete[0]}
@@ -420,6 +446,8 @@
 			{beaches}
 			{focus}
 			{stamps}
+			here={here.at}
+			bind:border
 			onidle={() => whenIdle(() => file && loadSets(file))}
 		/>
 	{/if}
@@ -725,17 +753,32 @@
 		outline-offset: -3px;
 	}
 
-	.reached svg {
+	.reached svg,
+	.here svg {
 		inline-size: 20px;
 		block-size: 20px;
 		fill: none;
-		stroke: var(--ink);
+		stroke: currentcolor;
 		stroke-width: 1.6;
 		stroke-linecap: round;
 	}
 
 	:global(:root:lang(he)) .reached svg {
 		transform: scaleX(-1);
+	}
+
+	.here {
+		position: absolute;
+		z-index: 1;
+		inset-block-start: calc(100% + var(--space-3));
+		inset-inline-end: max(var(--space-4), env(safe-area-inset-right));
+		display: grid;
+		place-items: center;
+	}
+
+	.here[aria-pressed='true'] {
+		background: var(--ink);
+		color: var(--sheet);
 	}
 
 	.moment {
@@ -745,6 +788,7 @@
 		inset-inline: var(--space-4);
 		display: flex;
 		justify-content: center;
+		padding-inline: calc(max(var(--space-4), env(safe-area-inset-right)) + 40px);
 		pointer-events: none;
 	}
 
@@ -1019,7 +1063,7 @@
 			box-shadow: inset 0 -3px var(--ink);
 		}
 
-		button:not(.confirm, .link, .reached, :disabled):hover {
+		button:not(.confirm, .link, .reached, [aria-pressed='true'], :disabled):hover {
 			background: var(--paper);
 		}
 
@@ -1050,6 +1094,14 @@
 
 		header {
 			position: static;
+		}
+
+		.here {
+			inset-block-start: var(--space-4);
+		}
+
+		:global(:root:lang(he)) .here {
+			inset-inline-end: calc(var(--panel) + var(--space-4));
 		}
 
 		.moment {

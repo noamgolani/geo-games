@@ -38,7 +38,7 @@ A pull request that changes pictures costs one retake and one full run when done
 - the first wrong guess on a fresh page, which builds the second lookup for doubled ו and י, takes over 360 ms of script time (NOA-90);
 - a language switch takes over 100 ms of script time.
 
-The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for five guesses that each complete a neighbourhood (NOA-86).
+The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for five guesses that each complete a neighbourhood (NOA-86). So are those for the usual five guesses with the location dot shown, from a faked position (NOA-110).
 
 The first guess that leaves out the article ה on a fresh page (`ירקון`), which builds that lookup too, is reported and has no limit yet (NOA-101).
 
