@@ -25,10 +25,10 @@ const onScreen = async (pattern: RegExp) => {
 	const found = pattern.exec(await shell('cat /sdcard/window.xml'));
 	if (!found) return null;
 	const [left, top, right, bottom] = found.slice(-4).map(Number);
-	return { text: found[1], tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
+	return { text: found[1], bottom, tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
 };
 
-const taps = new Map<string, string>();
+let pageTop: number | undefined;
 
 await playInBothLanguages({
 	name: 'android',
@@ -61,21 +61,19 @@ await playInBothLanguages({
 		});
 	},
 	tapButton: async (label) => {
-		const known = taps.get(label);
-		if (known) {
-			await shell(known);
-			return;
-		}
-		const { tap } = await until(`the button "${label}" is on the Android screen`, () =>
-			onScreen(
-				new RegExp(
-					`(?:text|content-desc)="(${label})"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`,
-					'u'
+		pageTop ??= (
+			await until('the toolbar of Chrome is on the Android screen', () =>
+				onScreen(
+					/resource-id="(com\.android\.chrome:id\/toolbar)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
 				)
 			)
-		);
-		taps.set(label, tap);
-		await shell(tap);
+		).bottom;
+		const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
+		if (!box) throw new Error(`The button "${label}" is not shown`);
+		const ratio = await page.evaluate(() => devicePixelRatio);
+		const x = Math.round((box.x + box.width / 2) * ratio);
+		const y = Math.round(pageTop + (box.y + box.height / 2) * ratio);
+		await shell(`input tap ${x} ${y}`);
 	},
 	locationQuestion: async () => {
 		const button = await onScreen(
