@@ -18,6 +18,10 @@ test('the line under the box gives a street the same kilometres as the score', (
 	expect(he.found(2, 3.48)).toBe(' ועוד 2 · 3.4 ק״מ');
 });
 
+test('the English title keeps a full space before Aviv, which the title font would tighten', () => {
+	expect(en.title).toBe('Tel\u{A0}Aviv by heart');
+});
+
 test('a street shorter than 100 m still reads more than zero', () => {
 	expect(en.found(0, 0.04)).toBe(' · 0.04 km');
 });

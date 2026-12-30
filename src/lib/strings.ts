@@ -64,7 +64,7 @@ export const he = {
 };
 
 export const en: typeof he = {
-	title: 'Tel Aviv by heart',
+	title: 'Tel\u{A0}Aviv by heart',
 	street_name: 'Street, beach or port name',
 	street_placeholder: 'Type a street, beach or port',
 	score: (km: number, percent: number, named: number, total: number) =>
