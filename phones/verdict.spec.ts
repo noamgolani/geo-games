@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { faults, mapInView } from './verdict.ts';
+import { faults, mapInView, wrongGuessFaults } from './verdict.ts';
 
 const typing = {
 	visible: 400,
@@ -37,5 +37,43 @@ test('a text box behind the keyboard and a page that jumps at the guess are faul
 		'the text box is not in full view above the keyboard',
 		'the text box jumped from 350 px to 390 px at the guess',
 		'the page scrolled from 0 px to 50 px at the guess'
+	]);
+});
+
+const miss = {
+	message: 'No such street, beach or port',
+	messageBox: { left: 16, right: 230, top: 326, bottom: 346 },
+	score: { left: 238, right: 374, top: 326, bottom: 346 },
+	figures: [
+		{ left: 290, right: 310, top: 326, bottom: 346 },
+		{ left: 310, right: 374, top: 326, bottom: 346 }
+	],
+	width: 390
+};
+
+test('a wrong guess with its message and the score in view has no faults', () => {
+	expect(wrongGuessFaults(typing, typing, miss, miss.message)).toEqual([]);
+});
+
+test('a wrong message, a message or a score out of view, and a jump are faults', () => {
+	const wrong = {
+		...miss,
+		message: '',
+		messageBox: { ...miss.messageBox, top: 390, bottom: 410 },
+		figures: [{ left: 310, right: 374, top: 346, bottom: 366 }]
+	};
+	expect(wrongGuessFaults(typing, { ...typing, scrolled: 20 }, wrong, miss.message)).toEqual([
+		'the wrong guess says "", not "No such street, beach or port"',
+		'the message of the wrong guess is not in full view',
+		'the score is not in full view after the wrong guess',
+		'the page scrolled from 0 px to 20 px at the guess'
+	]);
+});
+
+test('a score that is not shown is a fault', () => {
+	const none = { left: 0, right: 0, top: 0, bottom: 0 };
+	const hidden = { ...miss, score: none, figures: [none, none] };
+	expect(wrongGuessFaults(typing, typing, hidden, miss.message)).toEqual([
+		'the score is not in full view after the wrong guess'
 	]);
 });
