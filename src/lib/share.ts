@@ -53,8 +53,8 @@ export const picture = async (
 	};
 	const [fonts, waters] = await Promise.all([
 		Promise.all([
-			face('Frank Ruhl Libre', 500, frankHebrew, hebrew),
 			face('Frank Ruhl Libre', 500, frankLatin, latin),
+			face('Frank Ruhl Libre', 500, frankHebrew, hebrew),
 			face('IBM Plex Sans Hebrew', 600, plexLatin, latin)
 		]),
 		fetchPlaces()

@@ -44,7 +44,7 @@ const tapAndAnswer = async (
 	asked: string[],
 	messages: string[]
 ) => {
-	await phone.tapLocation(he.here);
+	await phone.tapButton(he.here);
 	await until(`the location answers with one of: ${messages.join(', ')}`, async () => {
 		const now = await phone.run(location);
 		if (now && messages.includes(now.message)) return true;
@@ -71,7 +71,7 @@ export const locate = async (phone: Phone) => {
 		const before = await settled(phone);
 		const inside = await answer([lines.found.he, lines.outside.he, lines.lost.he]);
 		await picture('inside');
-		await phone.tapLocation(he.here);
+		await phone.tapButton(he.here);
 		await until('the location turns off', async () => {
 			const now = await phone.run(location);
 			return now && !now.on && now.dots.length === 0;
