@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
+import type {
+	FillLayerSpecification,
+	LayerSpecification,
+	LineLayerSpecification
+} from 'maplibre-gl';
 import { expect, test } from 'vitest';
-import { cubicBezier, drying, inkLayers, lines, penWidths, wetInk } from './ink';
+import { cubicBezier, drying, inkLayers, lines, mapStyle, penWidths, wetInk } from './ink';
+import { ground, type PlaceFile } from './places';
 import type { Street } from './streets';
 import { byZoom, mapTokens } from './tokens';
 
@@ -60,6 +66,44 @@ test('a landmark label is drawn under the ink and placed after the streets have 
 	]);
 	const ids = inkLayers(tokens).map((layer) => layer.id);
 	expect(ids.indexOf('mark-labels')).toBeLessThan(ids.indexOf('ink'));
+});
+
+test('the room kept clear along named streets is claimed but never drawn, so it costs no frame time', () => {
+	const layer = inkLayers(tokens).find(({ id }) => id === 'keep-clear');
+	expect(layer?.layout).toMatchObject({
+		'icon-image': 'keep-clear',
+		'icon-overlap': 'always',
+		'symbol-spacing': 10
+	});
+	expect(layer?.paint).toEqual({ 'icon-opacity': 0 });
+});
+
+const fromGround = (
+	layer: LayerSpecification
+): layer is FillLayerSpecification | LineLayerSpecification =>
+	'source' in layer && layer.source === 'ground';
+
+const kinds = (places?: PlaceFile) =>
+	ground(places).features.map(({ properties }) => properties.kind);
+
+test('land, parks, water, coast and city share one source, and each layer picks its own shape', () => {
+	const cityPlaces: PlaceFile = JSON.parse(
+		readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
+	);
+	const { sources, layers } = mapStyle([], tokens);
+	expect(Object.keys(sources)).toEqual(['streets', 'named', 'pen', 'ground', 'beach', 'marks']);
+	expect(layers.filter((layer) => fromGround(layer)).map(({ id, filter }) => [id, filter])).toEqual(
+		[
+			['land', ['==', ['get', 'kind'], 'land']],
+			['city', ['==', ['get', 'kind'], 'city']],
+			['park', ['==', ['get', 'kind'], 'park']],
+			['city-edge', ['==', ['get', 'kind'], 'city']],
+			['river', ['==', ['get', 'kind'], 'water']],
+			['coast', ['==', ['get', 'kind'], 'coast']]
+		]
+	);
+	expect(kinds(cityPlaces)).toEqual(['land', 'park', 'water', 'coast', 'city']);
+	expect(kinds()).toEqual(['land', 'park', 'water', 'coast']);
 });
 
 test('the river is filled water above the city edge and under the coast and every street, with no bank line', () => {

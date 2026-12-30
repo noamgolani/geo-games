@@ -9,7 +9,7 @@ import type {
 } from 'maplibre-gl';
 import { beachLabelLayer, beachLayers } from './sand';
 import { keepClearLayer, labelFont, markLabelLayer, markLayers } from './marks';
-import { land } from './places';
+import { ground } from './places';
 import type { Street } from './streets';
 import { byZoom, ifState, type MapTokens } from './tokens';
 
@@ -51,10 +51,15 @@ export const labelFonts: FontFacesSpecification = {
 	]
 };
 
+const onGround = (kind: string) => ({
+	source: 'ground',
+	filter: ['==', ['get', 'kind'], kind] satisfies ExpressionSpecification
+});
+
 const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
-	{ id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': tokens.paper } },
-	{ id: 'city', type: 'fill', source: 'city', paint: { 'fill-color': tokens.paper } },
-	{ id: 'park', type: 'fill', source: 'park', paint: { 'fill-color': tokens.park } },
+	{ id: 'land', type: 'fill', ...onGround('land'), paint: { 'fill-color': tokens.paper } },
+	{ id: 'city', type: 'fill', ...onGround('city'), paint: { 'fill-color': tokens.paper } },
+	{ id: 'park', type: 'fill', ...onGround('park'), paint: { 'fill-color': tokens.park } },
 	{
 		id: 'casing',
 		type: 'line',
@@ -79,15 +84,15 @@ const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{
 		id: 'city-edge',
 		type: 'line',
-		source: 'city',
+		...onGround('city'),
 		paint: { 'line-color': tokens.cityEdge, 'line-width': 1, 'line-dasharray': [6, 2, 1, 2] }
 	},
-	{ id: 'river', type: 'fill', source: 'water', paint: { 'fill-color': tokens.water } },
+	{ id: 'river', type: 'fill', ...onGround('water'), paint: { 'fill-color': tokens.water } },
 	...beachLayers(tokens),
 	{
 		id: 'coast',
 		type: 'line',
-		source: 'coast',
+		...onGround('coast'),
 		layout: round,
 		paint: { 'line-color': tokens.coast, 'line-width': 1.1 }
 	}
@@ -240,16 +245,8 @@ export const mapStyle = (streets: Street[], tokens: MapTokens): StyleSpecificati
 			maxzoom: tokens.maxZoom,
 			tolerance
 		},
-		land: {
-			type: 'geojson',
-			data: { type: 'Feature', properties: {}, geometry: land([]).land },
-			maxzoom: tokens.maxZoom
-		},
-		park: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
-		water: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
+		ground: { type: 'geojson', data: ground(), maxzoom: tokens.maxZoom },
 		beach: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom, tolerance },
-		city: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
-		coast: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
 		marks: { type: 'geojson', data: nothing }
 	},
 	'font-faces': labelFonts,

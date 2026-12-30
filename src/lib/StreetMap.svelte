@@ -8,6 +8,7 @@
 		type AreaFile,
 		beachLabels,
 		fetchJson,
+		ground,
 		jointsIn,
 		type Landmark,
 		marks,
@@ -57,37 +58,17 @@
 		addMarkImages(target, tokens);
 		const places = await fetchJson<PlaceFile>('places.json');
 		const shore = shores(places);
-		target.getSource<GeoJSONSource>('park')?.setData({
-			type: 'Feature',
-			properties: {},
-			geometry: { type: 'MultiPolygon', coordinates: shore.parks }
-		});
-		target.getSource<GeoJSONSource>('water')?.setData({
-			type: 'Feature',
-			properties: {},
-			geometry: { type: 'MultiPolygon', coordinates: shore.rivers }
-		});
+		target.getSource<GeoJSONSource>('ground')?.setData(ground(places, shore));
 		sands = sandsIn(places);
 		target
 			.getSource<GeoJSONSource>('beach')
 			?.setData({ type: 'FeatureCollection', features: [...sands, jointsIn(places)] });
 		const city = places?.features.find((feature) => feature.properties.kind === 'city');
 		if (city) {
-			target.getSource<GeoJSONSource>('city')?.setData(city);
 			target.setPaintProperty('land', 'fill-color', tokens.outside);
 			if (city.geometry.type === 'Polygon') border = city.geometry.coordinates;
 		}
-		if (shore.land) {
-			target
-				.getSource<GeoJSONSource>('land')
-				?.setData({ type: 'Feature', properties: {}, geometry: shore.land });
-			target.getSource<GeoJSONSource>('coast')?.setData({
-				type: 'Feature',
-				properties: {},
-				geometry: { type: 'MultiLineString', coordinates: shore.coast }
-			});
-			sea = true;
-		}
+		sea = shore.land !== undefined;
 		landmarks = (await fetchJson<Landmark[]>('landmarks.json')) ?? [];
 		await target.once('idle');
 		parks = shore.parks;
@@ -112,10 +93,19 @@
 			target.setFeatureState({ source: 'named', id: street.code }, { pen: true });
 	};
 
+	let penDown = false;
+
+	const lift = (target: Map) => {
+		penDown = false;
+		hideInk(target, []);
+		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
+	};
+
 	const draw = (target: Map, tokens: MapTokens, streets: Street[], drawOn: boolean) => {
 		const own = pen;
 		const ease = cubicBezier(tokens.ease);
 		const drawing = drawOn ? tokens.draw : 0;
+		penDown = true;
 		hideInk(target, drawOn ? streets : []);
 		target.getSource<GeoJSONSource>('pen')?.setData(lines(streets));
 		drawPen(target, tokens, drawOn ? 0 : 1);
@@ -134,8 +124,7 @@
 				requestAnimationFrame(step);
 				return;
 			}
-			hideInk(target, []);
-			target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
+			lift(target);
 		};
 		requestAnimationFrame(step);
 	};
@@ -203,8 +192,7 @@
 		if (!map || !inked) return;
 		const [target, tokens] = [map, inked];
 		pen += 1;
-		hideInk(target, []);
-		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
+		if (penDown) lift(target);
 		const { streets: codes, beaches: shore, stamps: stamped = [] } = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
@@ -257,15 +245,18 @@
 			map.setFeatureState({ source: 'beach', id }, { named: beaches.includes(id) });
 	});
 
+	let labelled = '';
+
 	$effect(() => {
 		if (!map) return;
-		map.getSource<GeoJSONSource>('marks')?.setData({
-			type: 'FeatureCollection',
-			features: [
-				...marks(landmarks, new Set(named), t() === en),
-				...beachLabels(sands, new Set(beaches), t() === en)
-			]
-		});
+		const features = [
+			...marks(landmarks, new Set(named), t() === en),
+			...beachLabels(sands, new Set(beaches), t() === en)
+		];
+		const latest = JSON.stringify(features);
+		if (latest === labelled) return;
+		labelled = latest;
+		map.getSource<GeoJSONSource>('marks')?.setData({ type: 'FeatureCollection', features });
 	});
 
 	let placed = false;

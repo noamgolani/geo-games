@@ -141,6 +141,26 @@ export const shores = (places: PlaceFile | undefined) => {
 	return { parks, ...mouth(shore.coast, rivers), land: shore.land };
 };
 
+const piece = <Geometry>(kind: string, geometry: Geometry) => ({
+	type: 'Feature' as const,
+	properties: { kind },
+	geometry
+});
+
+export const ground = (places?: PlaceFile, shore = shores(places)) => {
+	const city = places?.features.find((feature) => feature.properties.kind === 'city');
+	return {
+		type: 'FeatureCollection' as const,
+		features: [
+			piece('land', shore.land ?? land([]).land),
+			piece('park', { type: 'MultiPolygon' as const, coordinates: shore.parks }),
+			piece('water', { type: 'MultiPolygon' as const, coordinates: shore.rivers }),
+			piece('coast', { type: 'MultiLineString' as const, coordinates: shore.coast }),
+			...(city ? [city] : [])
+		]
+	};
+};
+
 const crowding = 0.002;
 
 const labelIn = (landmark: Landmark, english: boolean) => (english ? landmark.en : landmark.he);
