@@ -33,7 +33,7 @@ export const verdict = async (title: string, rows: Row[]) => {
 	);
 	const lines = rows.map(
 		(row) =>
-			`| ${row.figure} | ${Math.round(row.value)} | ${row.limit} | ${row.limit && (row.enforced ? 'fails the build' : 'reported only')} | ${row.limit && (row.within ? 'within' : '**over**')} |`
+			`| ${row.figure} | ${row.value < 1 ? row.value.toFixed(3) : Math.round(row.value)} | ${row.limit} | ${row.limit && (row.enforced ? 'fails the build' : 'reported only')} | ${row.limit && (row.within ? 'within' : '**over**')} |`
 	);
 	await appendFile(
 		process.env.GITHUB_STEP_SUMMARY ?? '/dev/null',

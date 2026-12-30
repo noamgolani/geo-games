@@ -5,7 +5,7 @@ import { chromium, expect, test, type Browser, type Page, type TestInfo } from '
 import type { Result } from 'lighthouse';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { measure, type Measured } from './measure.ts';
-import { areasReady, awake, pageIdle, traced } from './page.ts';
+import { areasReady, awake, mapIdle, pageIdle, traced } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
@@ -18,7 +18,7 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 		'lighthouse',
 		baseURL ?? '',
 		`--port=${port}`,
-		'--only-categories=performance,accessibility,best-practices',
+		'--only-categories=performance,accessibility,best-practices,seo',
 		'--output=html',
 		'--output=json',
 		`--output-path=${output}`,
@@ -30,6 +30,7 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 	await verdict('Lighthouse at phone settings', [
 		atLeast('Accessibility score', score('accessibility'), 95, true),
 		atLeast('Best practices score', score('best-practices'), 95, true),
+		atLeast('SEO score', score('seo'), 95, true),
 		atMost('Largest contentful paint (ms)', audit('largest-contentful-paint'), 2500, true),
 		atLeast('Performance score', score('performance'), 90, false),
 		atMost('Total blocking time (ms)', audit('total-blocking-time'), 200, false),
@@ -48,18 +49,6 @@ const fresh = async (browser: Browser, testInfo: TestInfo) => {
 test.afterEach(async ({ browser }) => {
 	await Promise.all(browser.contexts().map((context) => context.close()));
 });
-
-const mapIdle = () =>
-	new Promise<void>((done) => {
-		const check = () => {
-			if (!document.querySelector('.map[aria-busy="false"]')) return;
-			observer.disconnect();
-			done();
-		};
-		const observer = new MutationObserver(check);
-		observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
-		check();
-	});
 
 const open = async (page: Page) => {
 	await page.goto('/');
