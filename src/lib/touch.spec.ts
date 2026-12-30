@@ -8,7 +8,6 @@ const street = (code: number, he: string, ...line: [number, number][]): Street =
 	code,
 	he,
 	en: [],
-	type: 'רחוב',
 	km: 1,
 	lines: [line]
 });

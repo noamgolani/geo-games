@@ -54,7 +54,6 @@ const smallSets = (members: number[][]) => {
 		code: index + 100,
 		he: 'רחוב',
 		en: [],
-		type: 'רחוב',
 		km: 1,
 		lines: []
 	}));

@@ -9,16 +9,16 @@
 	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
 	import {
 		addMarkImages,
-		type AreaFile,
 		beachLabels,
-		fetchJson,
+		fetchAreas,
+		fetchLandmarks,
+		fetchPlaces,
 		ground,
 		jointsIn,
 		type Landmark,
 		mainMatch,
 		marks,
 		type openStamps,
-		type PlaceFile,
 		type Sand,
 		sandsIn,
 		shores,
@@ -61,7 +61,7 @@
 
 	const drawPlaces = async (target: Map, tokens: MapTokens) => {
 		addMarkImages(target, tokens);
-		const places = await fetchJson<PlaceFile>('places.json');
+		const places = await fetchPlaces();
 		const shore = shores(places);
 		target.getSource<GeoJSONSource>('ground')?.setData(ground(places, shore));
 		sands = sandsIn(places);
@@ -75,7 +75,7 @@
 		}
 		sea = shore.land !== undefined;
 		parks = shore.parks;
-		landmarks = (await fetchJson<Landmark[]>('landmarks.json')) ?? [];
+		landmarks = (await fetchLandmarks()) ?? [];
 	};
 
 	let pen = 0;
@@ -283,7 +283,7 @@
 		const open = async () => {
 			const [openAll, areas] = await Promise.all([
 				import('./stamps').then((module) => module.openStamps),
-				fetchJson<AreaFile>('areas.json')
+				fetchAreas()
 			]);
 			return areas && openAll(target, tokens, areas, lawns);
 		};

@@ -9,7 +9,6 @@ const street = (code: number, he: string, en: string[]): Street => ({
 	code,
 	he,
 	en,
-	type: 'רחוב',
 	km: 1,
 	lines: []
 });

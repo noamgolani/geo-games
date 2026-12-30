@@ -83,7 +83,7 @@ def city_streets() -> dict:
     return unpack(json.loads(OUT.read_text(encoding="utf-8")))
 
 
-def test_the_packed_file_holds_whole_number_steps_and_unpacks_to_the_same_streets() -> None:
+def test_the_packed_file_holds_short_texts_and_unpacks_to_the_same_streets() -> None:
     street_file = {
         "totalKm": 1.5,
         "streetCount": 2,
@@ -92,7 +92,6 @@ def test_the_packed_file_holds_whole_number_steps_and_unpacks_to_the_same_street
                 "code": 7,
                 "he": "יפו",
                 "en": ["Jaffa"],
-                "type": "דרך",
                 "km": 1,
                 "lines": [[[34.76741, 32.05962], [34.767409, 32.05972]]],
             },
@@ -100,7 +99,6 @@ def test_the_packed_file_holds_whole_number_steps_and_unpacks_to_the_same_street
                 "code": 10,
                 "he": "2",
                 "en": [],
-                "type": "רחוב",
                 "km": 0.5,
                 "lines": [[[34.7674, 32.05], [34.7675, 32.05]], [[34.7, 32.1], [34.7, 32.2]]],
                 "heAlt": ["שתיים"],
@@ -111,16 +109,14 @@ def test_the_packed_file_holds_whole_number_steps_and_unpacks_to_the_same_street
     assert packed == {
         "totalKm": 1.5,
         "streetCount": 2,
-        "codeSteps": [7, 3],
-        "he": ["יפו", "2"],
-        "heAlt": {"10": ["שתיים"]},
-        "en": [["Jaffa"], []],
-        "type": ["דרך", "רחוב"],
-        "km": [1, 0.5],
-        "steps": [
-            [[34767410, 32059620, -1, 100]],
-            [[-9, -9720, 100, 0], [-67500, 50000, 0, 100000]],
-        ],
+        "codes": "1)7",
+        "he": "יפו,2;שתיים",
+        "en": "Jaffa,",
+        "metres": "~u.~u$~u8",
+        "lines": "%')",
+        "points": "&'''",
+        "steps": "v~yxz`xx~vvZ#7$wz-7#}uz'~uu$#~uu.~uuu}x'",
+        "rest": "5545",
     }
     assert unpack(packed) == street_file
 
@@ -128,7 +124,17 @@ def test_the_packed_file_holds_whole_number_steps_and_unpacks_to_the_same_street
 def test_packing_loses_nothing_that_the_data_step_builds() -> None:
     bend = [(x, 40 * math.sin(x / 40)) for x in range(0, 400, 7)]
     built = run(segment(1, "אלנבי", bend, "ALLENBY"), segment(5, "הרצל", [(0, 90), (300, 95)]))
-    assert unpack(pack(built)) == built
+    without_types = [
+        {field: value for field, value in street.items() if field != "type"}
+        for street in built["streets"]
+    ]
+    assert unpack(pack(built)) == {**built, "streets": without_types}
+
+
+def test_a_name_that_would_split_in_two_is_refused() -> None:
+    built = run(segment(1, "אלנבי", [(0, 0), (90, 0)], "ALLENBY, SOUTH"))
+    with pytest.raises(ValueError, match="comma"):
+        pack(built)
 
 
 def test_the_city_file_packs_to_itself() -> None:
@@ -626,10 +632,12 @@ def test_drawing_never_changes_the_kilometres_of_the_real_city() -> None:
         SCORING,
         union_all([Polygon(ring) for ring in rings]),
     )
-    figures = [[street["code"], street["km"]] for street in street_file["streets"]]
-    figures += [street_file["totalKm"], street_file["streetCount"]]
-    digest = hashlib.sha256(json.dumps(figures, separators=(",", ":")).encode()).hexdigest()
-    assert digest == "3e05d4a9d61c7abb78389c1d68bf3aa8c8e2ab437fc8a1f58ef4d6b5d50d8802"
+    assert not any(unnameable(street, SCORING) for street in street_file["streets"])
+    for streets in (street_file, city_streets()):
+        figures = [[street["code"], street["km"]] for street in streets["streets"]]
+        figures += [streets["totalKm"], streets["streetCount"]]
+        digest = hashlib.sha256(json.dumps(figures, separators=(",", ":")).encode()).hexdigest()
+        assert digest == "3e05d4a9d61c7abb78389c1d68bf3aa8c8e2ab437fc8a1f58ef4d6b5d50d8802"
 
 
 def polygon(radius: float, sides: int) -> list[tuple[float, float]]:
@@ -831,12 +839,12 @@ def test_every_line_in_the_city_file_belongs_to_a_street_a_player_can_name() -> 
     assert [
         (street["code"], street["he"])
         for street in streets
-        if unnameable(street, SCORING)
+        if unnameable({**street, "type": ""}, SCORING)
         or rail_foot_or_ramp.search(street["he"])
         or not re.search("[א-ת]{2}|^[0-9]+$", street["he"].replace('"', ""))
     ] == []
     assert sum(street["he"].isdigit() for street in streets) == 370
-    keys = {"code", "he", "en", "type", "km", "lines"}
+    keys = {"code", "he", "en", "km", "lines"}
     assert all(set(street) - {"heAlt"} == keys and street["km"] > 0 for street in streets)
     assert [street_file["totalKm"], street_file["streetCount"], len(streets)] == [
         732.229,
