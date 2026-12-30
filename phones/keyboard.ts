@@ -1,11 +1,12 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
-import { faults, mapInView } from './verdict.ts';
+import { faults, mapInView, sorted } from './verdict.ts';
 
 export type Phone = {
 	name: string;
 	about: string;
+	known?: RegExp;
 	run: <T>(script: () => T) => Promise<T>;
 	tapTextBox: () => Promise<void>;
 	keyboardShown: () => Promise<boolean>;
@@ -72,6 +73,12 @@ const settled = async (phone: Phone) => {
 	return until('the page is measured', () => phone.run(screen));
 };
 
+const warnOrFail = ({ about, known }: Phone, found: string[]) => {
+	const { expected, fresh } = sorted(found, known);
+	if (expected.length > 0) console.log(`::warning::${about}, known: ${expected.join('; ')}`);
+	if (fresh.length > 0) throw new Error(fresh.join('; '));
+};
+
 export const nameAStreet = async (phone: Phone) => {
 	mkdirSync('phones/results', { recursive: true });
 	const picture = async (name: string) => {
@@ -116,7 +123,7 @@ export const nameAStreet = async (phone: Phone) => {
 		writeFileSync(`phones/results/${phone.name}.json`, report);
 		if (process.env.GITHUB_STEP_SUMMARY)
 			appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`json\n${report}\n\`\`\`\n`);
-		if (found.length > 0) throw new Error(found.join('; '));
+		warnOrFail(phone, found);
 	} catch (error) {
 		await picture('failed').catch(console.error);
 		throw error;

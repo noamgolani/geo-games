@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { faults, mapInView } from './verdict.ts';
+import { faults, mapInView, sorted } from './verdict.ts';
 
 const loaded = { visible: 700, textBox: 60, scrolled: 0, mapTop: 200, mapBottom: 600 };
 const typing = { visible: 400, textBox: 60, scrolled: 0, mapTop: 200, mapBottom: 400 };
@@ -24,4 +24,10 @@ test('a page that scrolls and a text box that jumps are faults', () => {
 		'the page scrolled 50 px',
 		'the text box moved from 60 px to 60 px, then 10 px'
 	]);
+});
+
+test('a known fault is set apart from a new one, and nothing is known by default', () => {
+	const found = ['the street is hidden', 'the page scrolled 50 px'];
+	expect(sorted(found, /hidden$/u)).toEqual({ expected: [found[0]], fresh: [found[1]] });
+	expect(sorted(found)).toEqual({ expected: [], fresh: found });
 });

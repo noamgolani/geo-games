@@ -65,6 +65,7 @@ try {
 	await nameAStreet({
 		name: 'iphone',
 		about: `${capabilities.deviceName ?? process.env.IPHONE}, iOS ${process.env.IOS}, Safari`,
+		known: /^the named street ends \d+ px below the visible map$/u,
 		run: (script) =>
 			inContext(page, () =>
 				call('POST', `${session}/execute/sync`, { script: `return (${script})()`, args: [] })

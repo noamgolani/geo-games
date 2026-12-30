@@ -25,3 +25,8 @@ export const faults = (before: Screen, typing: Screen, named: Screen, street: Bo
 			`the text box moved from ${before.textBox} px to ${typing.textBox} px, then ${named.textBox} px`
 	].filter((fault) => fault !== false);
 };
+
+export const sorted = (found: string[], known?: RegExp) => ({
+	expected: found.filter((fault) => known?.test(fault)),
+	fresh: found.filter((fault) => !known?.test(fault))
+});
