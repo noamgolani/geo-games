@@ -150,6 +150,13 @@ for (const { guesses, names, enforced, complete, dot } of [
 		dot: false
 	},
 	{
+		guesses: '5 guesses that each name a street and a new shore place',
+		names: ['גאולה', 'טרומפלדור', 'נמל יפו', 'נמל תל אביב', 'רדינג'],
+		enforced: false,
+		complete: [],
+		dot: false
+	},
+	{
 		guesses: '5 guesses that each complete a neighbourhood and wake its area',
 		names: ['קדש ברנע', 'רמבה אייזיק', 'סנה משה', 'ארצי יצחק', 'פלומר'],
 		enforced: true,
@@ -176,7 +183,7 @@ for (const { guesses, names, enforced, complete, dot } of [
 		}
 		await open(page);
 		if (complete.length > 0) {
-			await expect(page.getByRole('button', { name: 'שכונות וחופים' })).toBeVisible();
+			await expect(page.getByRole('button', { name: 'שכונות וקו החוף' })).toBeVisible();
 			await areasReady(page);
 			await pageIdle(page);
 			expect(await awake(page, complete)).toEqual([]);

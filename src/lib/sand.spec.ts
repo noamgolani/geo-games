@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { inkLayers } from './ink';
 import type { PlaceFile } from './places';
-import { beachLabels, sandsIn } from './sand';
+import { beachLabels, jointsIn, sandsIn } from './sand';
 import { byZoom, mapTokens } from './tokens';
 
 const declared = new Map(
@@ -13,7 +13,15 @@ const declared = new Map(
 	].map(([, name, value]) => [name, value])
 );
 const tokens = mapTokens({ getPropertyValue: (name: string) => declared.get(name) ?? '' });
-const paint = (id: string) => inkLayers(tokens).find((layer) => layer.id === id)?.paint;
+const cityPlaces: PlaceFile = JSON.parse(
+	readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
+);
+const layerOf = (id: string) => inkLayers(tokens).find((layer) => layer.id === id);
+const paint = (id: string) => layerOf(id)?.paint;
+const filterOf = (id: string) => {
+	const layer = layerOf(id);
+	return layer && 'filter' in layer ? layer.filter : undefined;
+};
 
 test('a beach lies above the parks and the water, under the coast, the streets and the labels', () => {
 	const ids = inkLayers(tokens).map((layer) => layer.id);
@@ -22,34 +30,87 @@ test('a beach lies above the parks and the water, under the coast, the streets a
 		'beach-pencil',
 		'beach',
 		'beach-spread',
+		'beach-joint',
 		'beach-ink',
 		'coast'
 	]);
 	expect(ids.indexOf('coast')).toBeLessThan(ids.indexOf('pencil'));
 });
 
-test('a beach gets its sand back with its neighbourhood, by feature state, which reloads no tiles', () => {
-	const sand = [
-		'case',
-		['boolean', ['feature-state', 'awake'], false],
-		tokens.awakeSand,
-		tokens.sand
-	];
-	expect(paint('beach')).toEqual({ 'fill-color': sand });
-	expect(paint('beach-spread')?.['line-color' as never]).toEqual(sand);
-});
+type Shown = boolean | number | string | Shown[];
 
-const ifNamed = (named: number, unnamed: number) => [
+const when = (state: string, on: Shown, off: Shown): Shown[] => [
 	'case',
-	['boolean', ['feature-state', 'named'], false],
-	named,
-	unnamed
+	['boolean', ['feature-state', state], false],
+	on,
+	off
 ];
 
 test('naming a beach swaps pencil for ink by feature state, which reloads no tiles', () => {
-	expect(paint('beach-pencil')?.['line-opacity' as never]).toEqual(ifNamed(0, 1));
-	expect(paint('beach-ink')?.['line-opacity' as never]).toEqual(ifNamed(1, 0));
+	expect(paint('beach-pencil')?.['line-opacity' as never]).toEqual(when('named', 0, 1));
+	expect(paint('beach-ink')?.['line-opacity' as never]).toEqual(when('named', 1, 0));
 	expect(paint('beach-ink')?.['line-color' as never]).toBe(tokens.named);
+});
+
+test('a beach and a port get their colour back with their neighbourhood, by feature state, and a port is never outlined', () => {
+	const ground = [
+		'case',
+		['==', ['get', 'kind'], 'beach'],
+		when('awake', tokens.awakeSand, tokens.sand),
+		when(
+			'named',
+			when('awake', tokens.awakeShoreNamed, tokens.shoreNamed),
+			when('awake', tokens.awakeShore, tokens.shore)
+		)
+	];
+	expect(paint('beach')).toEqual({ 'fill-color': ground });
+	expect(paint('beach-spread')?.['line-color' as never]).toEqual(ground);
+	expect(['beach-pencil', 'beach-ink'].map((id) => filterOf(id))).toEqual([
+		['==', ['get', 'kind'], 'beach'],
+		['==', ['get', 'kind'], 'beach']
+	]);
+});
+
+const luminance = (color: string) => {
+	const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
+		const share = Number.parseInt(color.slice(at, at + 2), 16) / 255;
+		return share <= 0.04 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+
+const contrast = (one: string, other: string) => {
+	const [light = 0, dark = 0] = [luminance(one), luminance(other)].toSorted((a, b) => b - a);
+	return (light + 0.05) / (dark + 0.05);
+};
+
+test.each([
+	['muted', tokens.paper, tokens.shore, tokens.shoreNamed],
+	['awake', tokens.awake, tokens.awakeShore, tokens.awakeShoreNamed]
+])(
+	'on %s land an unnamed port is fainter than a pencil street, and a named one stands out but is lighter than ink',
+	(_, land, unnamed, named) => {
+		expect(contrast(unnamed, land)).toBeLessThan(contrast(tokens.unnamed, land) / 1.5);
+		expect(contrast(named, land)).toBeGreaterThan(3);
+		expect(contrast(named, unnamed)).toBeGreaterThan(2);
+		expect(contrast(named, land)).toBeLessThan(contrast(tokens.named, land) / 3);
+	}
+);
+
+test('a joint is a break in the paper colour, drawn only along the joints', () => {
+	expect(filterOf('beach-joint')).toEqual(['!', ['has', 'code']]);
+	expect(paint('beach-joint')?.['line-color' as never]).toBe(tokens.paper);
+	expect(paint('beach-joint')?.['line-width' as never]).toEqual(
+		byZoom([
+			[11, 1.2 * 0.7 + 0.4 * 3],
+			[13, 1.2 + 0.4],
+			[15, 1.2 * 1.6],
+			[17, 1.2 * 3]
+		])
+	);
+	expect(jointsIn(cityPlaces).geometry.coordinates).toHaveLength(26);
+	const [missing]: PlaceFile[] = [];
+	expect(jointsIn(missing).geometry.coordinates).toEqual([]);
 });
 
 test('at whole-city zoom the sand spreads 3 px inland, and close up it keeps its true outline', () => {
@@ -84,30 +145,29 @@ test('at whole-city zoom the sand spreads 3 px inland, and close up it keeps its
 	);
 });
 
-const cityPlaces: PlaceFile = JSON.parse(
-	readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
-);
-const thirteen = sandsIn(cityPlaces);
+const whole = sandsIn(cityPlaces);
 
-test('the 13 beaches are read with their code as the feature id, and none from a file without them', () => {
-	expect(thirteen.map(({ id }) => id).toSorted((a, b) => a - b)).toEqual(
-		Array.from({ length: 13 }, (_, index) => index + 1)
+test('the 27 shore places are read with their code as the feature id, and none from a file without them', () => {
+	expect(whole.map(({ id }) => id).toSorted((a, b) => a - b)).toEqual(
+		Array.from({ length: 27 }, (_, index) => index + 1)
 	);
 	expect(sandsIn({ ...cityPlaces, features: [] })).toEqual([]);
 });
 
 const labels = (named: number[], english: boolean) =>
-	beachLabels(thirteen, new Set(named), english).map(({ properties }) => properties);
+	beachLabels(whole, new Set(named), english).map(({ properties }) => properties);
 
 test('a beach carries its label only once it is named, in the language on screen', () => {
 	expect(labels([], false)).toEqual([]);
 	expect(labels([4], false)).toEqual([{ beach: 'גורדון' }]);
 	expect(labels([4], true)).toEqual([{ beach: 'Gordon' }]);
+	expect(labels([24], false)).toEqual([{ beach: 'נמל תל אביב' }]);
 });
 
 test('a beach label hangs from the sea side of its sand, halfway along it', () => {
 	const sands = sandsIn({
 		type: 'FeatureCollection',
+		joints: [],
 		features: [
 			{
 				type: 'Feature',

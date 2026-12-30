@@ -119,16 +119,34 @@ const sand = (
 	codes: number[],
 	ink: number,
 	awake: number[]
-) =>
-	[
-		`<path d="${trace(outlines(sands), project)}" fill="${escape(tokens.sand)}"/>`,
-		`<path d="${trace(outlines(sands.filter(({ id }) => awake.includes(id))), project)}" fill="${escape(tokens.awakeSand)}"/>`,
+) => {
+	const beaches = sands.filter(({ properties }) => properties.kind === 'beach');
+	const fill = (some: Sand[], color: string) =>
+		some.length > 0 ? `<path d="${trace(outlines(some), project)}" fill="${escape(color)}"/>` : '';
+	const ports = (isNamed: boolean, isAwake: boolean) =>
+		sands.filter(
+			({ id, properties }) =>
+				properties.kind === 'shore' &&
+				codes.includes(id) === isNamed &&
+				awake.includes(id) === isAwake
+		);
+	return [
+		fill(beaches, tokens.sand),
+		fill(
+			beaches.filter(({ id }) => awake.includes(id)),
+			tokens.awakeSand
+		),
+		fill(ports(false, false), tokens.shore),
+		fill(ports(false, true), tokens.awakeShore),
+		fill(ports(true, false), tokens.shoreNamed),
+		fill(ports(true, true), tokens.awakeShoreNamed),
 		stroke(
-			trace(outlines(sands.filter(({ id }) => codes.includes(id))), project),
+			trace(outlines(beaches.filter(({ id }) => codes.includes(id))), project),
 			tokens.named,
 			ink
 		)
 	].join('');
+};
 
 const sea = (
 	waters: PlaceFile | undefined,
@@ -167,11 +185,29 @@ const sea = (
 	].join('');
 };
 
-const beachLine = ({ beaches, english, dir }: PlateText, tokens: PictureTokens) => {
-	if (!beaches?.named) return '';
+const beachCount = ({ beaches, english }: PlateText) =>
+	beaches?.named ? (english ? en : he).share_beaches(beaches.named, beaches.total) : '';
+
+const neighbourhoodCount = ({ neighbourhoods, english }: PlateText) =>
+	neighbourhoods?.length ? (english ? en : he).share_neighbourhoods(neighbourhoods.length) : '';
+
+export const altOf = (plate: PlateText) =>
+	[
+		`${plate.count} ${plate.unit}`,
+		plate.km,
+		plate.percent,
+		neighbourhoodCount(plate),
+		beachCount(plate)
+	]
+		.filter(Boolean)
+		.join(' · ');
+
+const beachLine = (plate: PlateText, tokens: PictureTokens) => {
+	const count = beachCount(plate);
+	if (!count) return '';
+	const { english, dir } = plate;
 	const { inset, size, y } = look.caption.beaches;
 	const x = english ? look.width - inset : inset;
-	const count = (english ? en : he).share_beaches(beaches.named, beaches.total);
 	return `<text direction="${dir}" text-anchor="end" x="${x}" y="${y}" font-size="${size}" font-family="${escape(tokens.display)}" font-weight="500" fill="${escape(tokens.ink)}">${count}</text>`;
 };
 
@@ -188,7 +224,7 @@ const caption = (plate: PlateText, tokens: PictureTokens) => {
 		text(plate.unit, score.inset, unit, plate, tokens.display),
 		plate.neighbourhoods?.length
 			? text(
-					(plate.english ? en : he).share_neighbourhoods(plate.neighbourhoods.length),
+					neighbourhoodCount(plate),
 					score.inset,
 					scoreAboveNeighbourhoods.neighbourhoods,
 					plate,

@@ -1,10 +1,12 @@
 import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-500-normal.woff2?url';
 import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
 import plexLatin from '@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-600-normal.woff2?url';
+import type { Progress } from './engine.ts';
 import { fetchJson, type PlaceFile, shores } from './places.ts';
 import { type AreaFile, type Areas, areasOf } from './stamps.ts';
-import { type PlateText, sharePicture } from './share-picture.ts';
+import { altOf, type PlateText, sharePicture } from './share-picture.ts';
 import type { StreetFile } from './streets.ts';
+import { en, he } from './strings.ts';
 import { pictureTokens } from './tokens.ts';
 
 const hebrew = 'U+0590-05FF, U+FB1D-FB4F';
@@ -25,7 +27,36 @@ const inline = async (url: string) => {
 const face = async (family: string, weight: number, url: string, range: string) =>
 	`@font-face{font-family:'${family}';font-weight:${weight};src:url(${await inline(url)}) format('woff2');unicode-range:${range}}`;
 
-export const picture = async (file: StreetFile, named: number[], plate: PlateText) => {
+type Shared = {
+	km: number;
+	percent: number;
+	named: number;
+	shore: number;
+	neighbourhoods: number[];
+	english: boolean;
+};
+
+const plateOf = (
+	{ beaches, hard }: Progress,
+	{ km, percent, named, shore, neighbourhoods, english }: Shared
+): PlateText => {
+	const words = english ? en : he;
+	return {
+		title: words.title,
+		...words.share_picture(km, percent, named, hard),
+		beaches: { named: beaches.length, total: shore, codes: beaches },
+		neighbourhoods,
+		address: location.host,
+		dir: english ? 'ltr' : 'rtl',
+		english
+	};
+};
+
+const messageOf = ({ beaches, hard }: Progress, { km, percent, named, english }: Shared) =>
+	(english ? en : he).share_text(km, percent, named, location.origin, hard, beaches.length);
+
+export const picture = async (file: StreetFile, run: Progress, score: Shared) => {
+	const plate = plateOf(run, score);
 	const [fonts, waters] = await Promise.all([
 		Promise.all([
 			face('Frank Ruhl Libre', 500, frankHebrew, hebrew),
@@ -37,7 +68,7 @@ export const picture = async (file: StreetFile, named: number[], plate: PlateTex
 	const tokens = pictureTokens(getComputedStyle(document.documentElement));
 	const areas = plate.neighbourhoods?.length ? await fetchJson<AreaFile>('areas.json') : undefined;
 	const draw = (colours?: Areas) =>
-		sharePicture(file, named, plate, tokens, waters, fonts.join(''), colours);
+		sharePicture(file, run.named, plate, tokens, waters, fonts.join(''), colours);
 	const drawn = () => {
 		try {
 			return draw(areas && areasOf(areas, shores(waters).parks, tokens));
@@ -57,5 +88,10 @@ export const picture = async (file: StreetFile, named: number[], plate: PlateTex
 		canvas.toBlob(resolve, 'image/png');
 	});
 	if (!blob) throw new Error('The picture could not be drawn');
-	return { svg, png: new File([blob], 'tel-aviv.png', { type: 'image/png' }) };
+	return {
+		svg,
+		png: new File([blob], 'tel-aviv.png', { type: 'image/png' }),
+		alt: altOf(plate),
+		message: messageOf(run, score)
+	};
 };

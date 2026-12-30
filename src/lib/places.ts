@@ -3,7 +3,7 @@ import { drawings } from './marks';
 
 export { addMarkImages } from './marks';
 export type { AreaFile, openStamps, Stamp } from './stamps';
-export { beachLabels, outlines, type Sand, sandsIn } from './sand';
+export { beachLabels, jointsIn, outlines, type Sand, sandsIn } from './sand';
 
 export type Landmark = {
 	id: string;
@@ -22,11 +22,12 @@ export type PlaceFile = {
 		type: 'Feature';
 		properties:
 			| { kind: 'sea' | 'water' | 'city' | 'park' }
-			| { kind: 'beach'; code: number; he: string; en: string };
+			| { kind: 'beach' | 'shore'; code: number; he: string; en: string };
 		geometry:
 			| { type: 'Polygon'; coordinates: [number, number][][] }
 			| { type: 'MultiPolygon'; coordinates: [number, number][][][] };
 	}[];
+	joints: [number, number][][];
 };
 
 type DataFile = 'places.json' | 'landmarks.json' | 'areas.json';

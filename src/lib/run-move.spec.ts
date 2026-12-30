@@ -58,10 +58,10 @@ test('a device with a run is asked, and each answer does only what it says', () 
 	expect(said).toEqual([]);
 	expect(labels(asked[0])).toEqual(['Join both games', 'Clear and replace']);
 	expect(asked[0]?.body.en).toBe(
-		'Here: 1 street. In the link: 1 street and 1 beach. Replacing clears the game that is here.'
+		'Here: 1 street. In the link: 1 street and 1 shore place. Replacing clears the game that is here.'
 	);
 	expect(asked[0]?.body.he).toBe(
-		'כאן: רחוב אחד. בקישור: רחוב אחד וחוף אחד. החלפה תמחק את המשחק שכאן.'
+		'כאן: רחוב אחד. בקישור: רחוב אחד ומקום אחד בחוף. החלפה תמחק את המשחק שכאן.'
 	);
 	asked[0]?.choices.forEach(({ act }) => act());
 	expect(said.map(({ run }) => run)).toEqual([

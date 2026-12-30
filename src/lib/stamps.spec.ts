@@ -89,7 +89,7 @@ test('every ring in the city file closes, and every park and beach has a neighbo
 	expect(
 		[...cityAreas.parks, ...beaches.map(([, area]) => area)].every((id) => known.has(id))
 	).toBe(true);
-	expect(beaches).toHaveLength(13);
+	expect(beaches).toHaveLength(27);
 });
 
 const opened = () => {
@@ -130,15 +130,34 @@ test('the colour goes under the city edge, the water and the streets, with no ou
 test('a completed neighbourhood wakes with its beaches, and sleeps again after starting over', () => {
 	const { draw, awake } = opened();
 	draw([neveTzedek]);
-	expect(Object.fromEntries(awake)).toEqual({ 'areas 39': true, 'beach 11': true });
+	expect(Object.fromEntries(awake)).toEqual({
+		'areas 39': true,
+		'beach 11': true,
+		'beach 18': true
+	});
 	draw([maozAviv]);
 	expect(Object.fromEntries(awake)).toEqual({
 		'areas 39': false,
 		'beach 11': false,
+		'beach 18': false,
 		'areas 16': true
 	});
 	draw([]);
 	expect([...awake.values()]).not.toContain(true);
+});
+
+test('a port wakes with its neighbourhood, beside its beaches', () => {
+	const { draw, awake } = opened();
+	draw([{ ...neveTzedek, code: 30 }]);
+	expect([...awake.keys()].toSorted()).toEqual([
+		'areas 30',
+		'beach 21',
+		'beach 22',
+		'beach 23',
+		'beach 5',
+		'beach 8',
+		'beach 9'
+	]);
 });
 
 test('a guess that completes nothing leaves the map alone', () => {
@@ -146,6 +165,6 @@ test('a guess that completes nothing leaves the map alone', () => {
 	draw([neveTzedek]);
 	const before = { ...calls };
 	draw([neveTzedek]);
-	expect(before).toEqual({ state: 2, names: 1 });
+	expect(before).toEqual({ state: 3, names: 1 });
 	expect(calls).toEqual(before);
 });

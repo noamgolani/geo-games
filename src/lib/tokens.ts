@@ -19,7 +19,11 @@ export const milliseconds = (time: string) =>
 const awakeTokens = (style: Declarations) => ({
 	awake: read(style, 'awake'),
 	awakePark: read(style, 'awake-park'),
-	awakeSand: read(style, 'awake-sand')
+	awakeSand: read(style, 'awake-sand'),
+	shore: read(style, 'shore'),
+	shoreNamed: read(style, 'shore-named'),
+	awakeShore: read(style, 'awake-shore'),
+	awakeShoreNamed: read(style, 'awake-shore-named')
 });
 
 export const mapTokens = (style: Declarations) => ({
@@ -67,7 +71,7 @@ export const pictureTokens = (style: Declarations) => ({
 
 export type PictureTokens = ReturnType<typeof pictureTokens>;
 
-export const ifState = <T extends number | string>(
+export const ifState = <T extends number | string | ExpressionSpecification>(
 	state: 'pen' | 'named' | 'awake',
 	on: T,
 	off: T

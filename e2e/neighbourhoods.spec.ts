@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, type Response, test } from '@playwright/test';
 import type { NeighbourhoodFile } from '../src/lib/sets';
 import { unpack } from '../src/lib/streets';
-import { areasReady, awake, lookAt, redrawn, settled as settledCamera, stampsOn } from './map';
+import {
+	areasReady,
+	awake,
+	beachLabels,
+	lookAt,
+	redrawn,
+	settled as settledCamera,
+	stampsOn
+} from './map';
 import { guessStreet, mapMatches, matchesPicture, settled, shareMatchesPicture } from './play';
 
 const { streets } = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
@@ -17,6 +25,7 @@ const many = [
 ];
 type Box = Parameters<typeof lookAt>[1];
 const neveTzedek: Box = [34.752, 32.053, 34.776, 32.072];
+const oldNorthShore: Box = [34.76, 32.083, 34.782, 32.099];
 const bavli: Box = [34.788, 32.088, 34.812, 32.106];
 
 const streetsOf = (codes: number[]) =>
@@ -48,7 +57,7 @@ const openWith = async (page: Page, named: number[], hard = false) => {
 	await withNeighbourhoods(page, () => page.goto('/'));
 };
 
-const listButton = (page: Page) => page.getByRole('button', { name: 'שכונות וחופים' });
+const listButton = (page: Page) => page.getByRole('button', { name: 'שכונות וקו החוף' });
 
 test('no list before anything is reached, and progress below half stays hidden', async ({
 	page
@@ -59,7 +68,7 @@ test('no list before anything is reached, and progress below half stays hidden',
 	expect(await stampsOn(page)).toEqual([]);
 	await guessStreet(page, 'חוף גורדון');
 	await listButton(page).click();
-	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([/חופים\s*1 מתוך 13/u]);
+	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([/קו החוף\s*1 מתוך 27/u]);
 });
 
 test('the list opens and closes from the keyboard and gives the focus back', async ({ page }) => {
@@ -67,9 +76,9 @@ test('the list opens and closes from the keyboard and gives the focus back', asy
 	await expect(listButton(page)).toBeVisible();
 	await listButton(page).focus();
 	await page.keyboard.press('Enter');
-	const list = page.getByRole('dialog', { name: 'שכונות וחופים' });
+	const list = page.getByRole('dialog', { name: 'שכונות וקו החוף' });
 	await expect(list.getByRole('button', { name: 'סגירה' })).toBeFocused();
-	await expect(list.getByRole('listitem').first()).toContainText('חופים');
+	await expect(list.getByRole('listitem').first()).toContainText('קו החוף');
 	await expect(list.getByRole('listitem').filter({ hasText: 'מעוז אביב' })).toContainText(
 		'5 מתוך 5'
 	);
@@ -78,7 +87,7 @@ test('the list opens and closes from the keyboard and gives the focus back', asy
 	await expect(listButton(page)).toBeFocused();
 });
 
-test('the list of neighbourhoods and beaches', async ({ page }) => {
+test('the list of neighbourhoods and the shore', async ({ page }) => {
 	await openWith(page, [...streetsOf(small), ...streetsOf([3]).slice(0, 5)]);
 	await listButton(page).click();
 	await expect(page.getByRole('dialog').getByRole('listitem').nth(4)).toBeVisible();
@@ -112,6 +121,17 @@ test('a neighbourhood awake by the sea, beside muted ones', async ({ page }) => 
 test('a neighbourhood awake by a park, beside muted ones', async ({ page }) => {
 	await openAwake(page, [13, 32], bavli, 'בבלי');
 	await mapMatches(page, 'neighbourhood-awake-park.png');
+});
+
+test('a port and a beach, both named, awake with their neighbourhood', async ({ page }) => {
+	await openAwake(page, [30], oldNorthShore, 'הצפון הישן - החלק הצפוני');
+	await guessStreet(page, 'המרינה');
+	await guessStreet(page, 'חוף נורדאו');
+	await lookAt(page, oldNorthShore);
+	await settledCamera(page);
+	await expect.poll(() => beachLabels(page)).toContain('המרינה');
+	await redrawn(page);
+	await mapMatches(page, 'neighbourhood-awake-port.png');
 });
 
 test('many neighbourhoods awake, on the map and in the share picture', async ({ page }) => {
@@ -175,7 +195,7 @@ test.describe('an English browser', () => {
 
 	test('the list and the stamps are in English and change with the language', async ({ page }) => {
 		await openWith(page, maozAviv);
-		await page.getByRole('button', { name: 'Neighbourhoods and beaches' }).click();
+		await page.getByRole('button', { name: 'Neighbourhoods and shore' }).click();
 		const list = page.getByRole('dialog');
 		await expect(list.getByRole('listitem').filter({ hasText: 'Maoz Aviv' })).toContainText(
 			'5 of 5'

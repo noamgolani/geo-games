@@ -70,6 +70,6 @@ test('the map goes to a named beach, or to a street and its beach together', () 
 	const { streets } = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 	const beach = outlines(sandsIn(places).filter(({ properties }) => properties.en === 'Frishman'));
 	const street = streets.filter(({ he }) => he === 'פרישמן').flatMap(({ lines }) => lines);
-	expect(boxAround(beach)).toEqual([34.765_84, 32.079_06, 34.767_53, 32.081_18]);
-	expect(boxAround([...street, ...beach])).toEqual([34.765_84, 32.079_06, 34.779_97, 32.081_18]);
+	expect(boxAround(beach)).toEqual([34.7658, 32.078_92, 34.767_53, 32.081_48]);
+	expect(boxAround([...street, ...beach])).toEqual([34.7658, 32.078_92, 34.779_97, 32.081_48]);
 });

@@ -44,19 +44,19 @@ test('the picture and the share text say a hard-mode run was hard mode', () => {
 
 test('the share text counts the beaches once one is named', () => {
 	expect(he.share_text(96.39, 13.07, 30, 'u', false, 3)).toContain(
-		'מצאתי 30 רחובות ו-3 חופים בתל אביב-יפו, 96.3 ק״מ'
+		'מצאתי 30 רחובות ו-3 מקומות בחוף בתל אביב-יפו, 96.3 ק״מ'
 	);
 	expect(he.share_text(96.39, 13.07, 30, 'u', true, 1)).toContain(
-		'מצאתי 30 רחובות וחוף אחד בתל אביב-יפו במצב קשה'
+		'מצאתי 30 רחובות ומקום אחד בחוף בתל אביב-יפו במצב קשה'
 	);
 	expect(en.share_text(96.39, 13.07, 30, 'u', false, 3)).toContain(
-		'I named 30 streets and 3 beaches in Tel Aviv-Yafo, 96.3 km'
+		'I named 30 streets and 3 shore places in Tel Aviv-Yafo, 96.3 km'
 	);
-	expect(en.share_text(96.39, 13.07, 1, 'u', false, 1)).toContain('1 street and 1 beach in');
-	expect(en.share_text(96.39, 13.07, 30, 'u')).not.toContain('beach');
+	expect(en.share_text(96.39, 13.07, 1, 'u', false, 1)).toContain('1 street and 1 shore place in');
+	expect(en.share_text(96.39, 13.07, 30, 'u')).not.toContain('shore');
 });
 
 test('the picture counts the beaches in one line', () => {
-	expect(he.share_beaches(3, 13)).toBe('3 מתוך 13 חופים');
-	expect(en.share_beaches(3, 13)).toBe('3 of 13 beaches');
+	expect(he.share_beaches(3, 27)).toBe('קו החוף: 3 מתוך 27');
+	expect(en.share_beaches(3, 27)).toBe('Shore: 3 of 27');
 });

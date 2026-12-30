@@ -39,7 +39,7 @@ A pull request that changes pictures costs one retake and one full run when done
 - the first wrong guess on a fresh page, which builds the second lookup for doubled ו and י, takes over 360 ms of script time (NOA-90);
 - a language switch takes over 100 ms of script time.
 
-The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for the usual five guesses with the location dot shown, from a faked position (NOA-110).
+The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for five that each name a street and one of the shore places added later (NOA-109). So are those for the usual five guesses with the location dot shown, from a faked position (NOA-110).
 
 The first guess that leaves out the article ה on a fresh page (`ירקון`), which builds that lookup too, is reported and has no limit yet (NOA-101).
 
@@ -105,9 +105,12 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 - Other Hebrew spellings: edit `data/hebrew_alternatives.csv` (street code, stored Hebrew name, other name, where it was checked). A guess must match the whole other name. Then run `uv run python clean.py`, and `places.py` after it.
 - The article ה: a guess may leave it out of a name (`ירקון` for הירקון). A new Hebrew word that starts with ה fails `src/lib/articles.spec.ts` until someone judges it: if the ה belongs to the word itself, as in הרצל, add the word to `notArticles` in `src/lib/articles.ts`; then update the count in the test.
 - `static/streets.json` is packed: one list per field, and codes and points stored as whole-number steps from the one before (points in millionths of a degree). `pack` in `data/clean.py` writes it; `unpack` in `src/lib/streets.ts` and in `data/clean.py` reads it. The two sample street files for tests have the same form; to edit one, unpack it, change it and pack it again.
-- Beaches: names, codes and extents come from the municipal beach layer (`data/raw/beaches.json`, saved by `download_places.py`). English names are in `data/beach_english.csv` (beach code, Hebrew name, English name), one line for each beach. Then run `uv run python places.py`.
+- The shore: 21 beaches and 6 other places in one line, built only from municipal layers (579 beaches, 968 beach activities, 573 nature sites, 597 place names, 420 sea sports, saved in `data/raw/` by `download_places.py`).
+  - `data/shore.csv` has one line for each place: code, `beach` or `shore`, Hebrew name, English name, other accepted Hebrew spellings (separated by `|`), and the layer and record the Hebrew name comes from. Codes are kept in saved games and run links, so never change or reuse one.
+  - `data/shore_cuts.csv` has one line for each joint, from south to north: the codes on both sides, the cut in Israeli grid metres, and the municipal shape whose edge it follows. An empty `edge_of` means the cut is our own estimate.
+  - Then run `uv run python places.py`.
 - Neighbourhoods: `uv run python download_neighbourhoods.py` fetches the municipal polygons. Names shown in the game are in `data/neighbourhood_names.csv` (code, municipal name, Hebrew name, English name, why the English is unsure). Then run `uv run python clean.py`, which writes `static/neighbourhoods.json`: the neighbourhoods, and for each street, in the order of `streets.json`, the codes it belongs to. A street that runs along a boundary counts for both sides; `BOUNDARY_METRES = 0` in `clean.py` turns that off.
-- Neighbourhood areas: `uv run python places.py` also writes `static/areas.json` from the same polygons: the shapes that get their colour back when a neighbourhood is complete, simplified to 8 m, cut at the coast, with each shared edge stored once. It also says which neighbourhood each park piece and beach belongs to. The game reads it in `src/lib/stamps.ts`, after the map is first idle.
+- Neighbourhood areas: `uv run python places.py` also writes `static/areas.json` from the same polygons: the shapes that get their colour back when a neighbourhood is complete, simplified to 8 m, cut at the coast, with each shared edge stored once. It also says which neighbourhood each park piece and shore place belongs to (the one that holds most of it). The game reads it in `src/lib/stamps.ts`, after the map is first idle.
 - Commit the rebuilt files in `static/` with the change.
 
 ## Deploy and the page

@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
-from shapely import MultiPolygon, Point, Polygon, box, get_parts, union_all
+from shapely import LineString, MultiPolygon, Point, Polygon, box, get_parts, union_all
 
 from clean import RETURN_METRES, TOLERANCE_METRES, clean_name, unpack
 from places import (
@@ -13,6 +13,8 @@ from places import (
     COAST_METRES,
     DATA,
     DRAIN_METRES,
+    ISLAND_SQUARE_METRES,
+    LAWN_METRES,
     PARK_SQUARE_METRES,
     SIMPLIFY_METRES,
     STATIC,
@@ -20,15 +22,17 @@ from places import (
     TO_WGS84,
     area,
     area_shapes,
-    beaches,
     build,
     circles,
+    cut_line,
     cut_parks,
     encode,
     landmarks,
     pack_areas,
     parks,
     places,
+    rows,
+    shore,
     street_lines,
     without_drains,
     without_slivers,
@@ -261,25 +265,39 @@ def test_parks_join_over_paths_and_leave_out_small_lawns_strips_and_water() -> N
     assert park.symmetric_difference(box(EAST, NORTH, EAST + 200, NORTH + 80)).area < 500
 
 
-def test_a_beach_runs_from_the_coast_to_its_promenade_and_keeps_off_lawns() -> None:
+def test_the_shore_is_cut_into_touching_places_and_keeps_off_large_lawns() -> None:
     sea, land = box(EAST - 900, NORTH, EAST, NORTH + 900), box(EAST, NORTH, EAST + 900, NORTH + 900)
-    lawn = box(EAST, NORTH + 180, EAST + 80, NORTH + 200)
-    record = {
-        "attributes": {"beach_code": "9", "beach_name": "חוף נורדאו נפרד"},
-        "geometry": {"rings": [shell(EAST + 20, NORTH + 100, EAST + 150, NORTH + 200)]},
-    }
+    lawn = box(EAST, NORTH + 100, EAST + 80, NORTH + 200)
+    record = {"geometry": {"rings": [shell(EAST + 20, NORTH + 200, EAST + 150, NORTH + 400)]}}
     roads = [
-        street(1, "טיילת", [(66, 0), (66, 900)]),
-        street(2, "ללא מוצא", [(66, 150), (40, 150)]),
+        street(1, "טיילת", [(90, 0), (90, 900)]),
+        street(2, "ללא מוצא", [(90, 300), (70, 300)]),
     ]
-    shapes = {"sea": sea, "water": Polygon(), "city": land}
-    [beach] = beaches({"features": [record]}, {9: ["Nordau"]}, roads, shapes, lawn)
+    shapes = {"sea": sea, "water": Polygon(), "city": land, "park": lawn}
+    names = {
+        9: {"kind": "beach", "he": "נורדאו", "en": "Nordau", "other": ""},
+        14: {"kind": "shore", "he": "נמל", "en": "Port", "other": "מעגן|רציף"},
+    }
+    line = f"{EAST - 50} {NORTH + 500}|{EAST + 200} {NORTH + 500}"
+    cuts = [{"south": "9", "north": "14", "line": line}]
+    [beach, port], joints = shore({"features": [record]}, names, cuts, roads, shapes)
     assert beach["properties"] == {"kind": "beach", "code": 9, "he": "נורדאו", "en": "Nordau"}
-    [sand] = to_grid(beach)
-    west, south, east, north = sand.bounds
-    assert (west, east) == pytest.approx((EAST, EAST + 60), abs=1.5)
-    assert (south, north) == pytest.approx((NORTH + 100, NORTH + 180), abs=11)
-    assert sand.intersection(lawn.buffer(-1)).is_empty
+    assert port["properties"] == {
+        "kind": "shore",
+        "code": 14,
+        "he": "נמל",
+        "en": "Port",
+        "other": ["מעגן", "רציף"],
+    }
+    [sand], [quay] = to_grid(beach), to_grid(port)
+    assert sand.bounds == pytest.approx((EAST, NORTH, EAST + 84, NORTH + 500), abs=1.5)
+    assert quay.bounds == pytest.approx((EAST, NORTH + 500, EAST + 40, NORTH + 900), abs=1.5)
+    assert sand.intersection(lawn.buffer(-1)).bounds[2] == pytest.approx(
+        EAST + LAWN_METRES, abs=1.5
+    )
+    [[west, east]] = joints
+    assert TO_GRID.transform(*west) == pytest.approx((EAST, NORTH + 500), abs=1.5)
+    assert TO_GRID.transform(*east) == pytest.approx((EAST + 60, NORTH + 500), abs=1.5)
 
 
 NEAR_STREETS = [
@@ -401,48 +419,123 @@ def test_the_committed_parks_are_large_and_stay_in_the_city_and_off_the_water() 
     assert whole.contains(Point(TO_GRID.transform(34.81, 32.1)))
 
 
-def committed_beaches() -> list[dict]:
-    return [
-        feature
+def committed_shore() -> dict[int, dict]:
+    return {
+        feature["properties"]["code"]: feature
         for feature in committed("places.json")["features"]
-        if feature["properties"]["kind"] == "beach"
-    ]
+        if "code" in feature["properties"]
+    }
 
 
-def test_every_beach_outline_is_one_a_player_can_name() -> None:
-    names = [beach["properties"] for beach in committed_beaches()]
-    assert len(names) == 13
+def test_the_shore_has_21_beaches_and_6_other_places_a_player_can_name() -> None:
+    names = [place["properties"] for place in committed_shore().values()]
+    kinds = [name["kind"] for name in names]
+    assert (kinds.count("beach"), kinds.count("shore"), len(kinds)) == (21, 6, 27)
     for name in names:
-        assert list(name) == ["kind", "code", "he", "en"]
         assert re.fullmatch(r"[א-ת' ]+", name["he"])
         assert re.fullmatch(r"[A-Za-z ]+", name["en"])
         assert "חוף" not in name["he"]
         assert "beach" not in name["en"].lower()
-    for key in ("code", "he", "en"):
+    for key in ("he", "en"):
         assert len({name[key] for name in names}) == len(names)
 
 
-def test_the_english_beach_names_match_the_hebrew_ones_beside_them() -> None:
-    with (DATA / "beach_english.csv").open(encoding="utf-8", newline="") as file:
-        rows = {(int(row["code"]), row["he"], row["en"]) for row in csv.DictReader(file)}
-    assert rows == {
-        (beach["properties"]["code"], beach["properties"]["he"], beach["properties"]["en"])
-        for beach in committed_beaches()
+def test_the_first_13_codes_keep_their_beaches() -> None:
+    names = {code: place["properties"]["en"] for code, place in committed_shore().items()}
+    assert {code: name for code, name in names.items() if code <= 13} == {
+        1: "Aviv",
+        2: "Bograshov",
+        3: "Givat Aliya",
+        4: "Gordon",
+        5: "Hilton",
+        6: "HaTzuk North",
+        7: "Jerusalem",
+        8: "Metzitzim",
+        9: "Nordau",
+        10: "Frishman",
+        11: "Charles Clore",
+        12: "Tel Baruch",
+        13: "HaTzuk South",
     }
 
 
-def test_every_beach_lies_on_the_coast_and_overlaps_nothing() -> None:
-    sea, water, city, park, *_ = [
-        union_all(to_grid(feature)) for feature in committed("places.json")["features"]
+def official() -> dict[str, dict]:
+    return {
+        f"{layer}:{record['attributes'][key]}": record
+        for layer, key, name in (
+            (579, "beach_code", "beaches.json"),
+            (968, "oid_hof", "beach_activities.json"),
+            (573, "OBJECTID", "nature_sites.json"),
+            (597, "oid_makom", "place_names.json"),
+            (420, "oid", "sea_sports.json"),
+        )
+        for record in json.loads((DATA / "raw" / name).read_text(encoding="utf-8"))["features"]
+    }
+
+
+def test_every_hebrew_shore_name_is_in_the_municipal_record_it_cites() -> None:
+    records = official()
+    cited = {
+        row["he"]: records[row["name_source"]]["attributes"] for row in rows(DATA / "shore.csv")
+    }
+    assert len(cited) == 27
+    for name, record in cited.items():
+        written = next(
+            record[key]
+            for key in ("beach_name", "shem_hof", "name", "shem", "facility_name")
+            if key in record
+        )
+        spellings = {name, name.replace("הדרומי", "דרום"), name.removeprefix("ה")}
+        assert any(spelling in clean_name(written) for spelling in spellings), name
+
+
+def test_the_dolphinarium_beach_is_at_the_municipal_point_of_that_name() -> None:
+    [record] = [
+        record
+        for key, record in official().items()
+        if key.startswith("420:") and record["attributes"]["facility_name"] == "דולפינריום"
     ]
-    sands = [union_all(to_grid(beach)) for beach in committed_beaches()]
-    for sand in sands:
-        assert sand.is_valid
-        assert sand.buffer(2).boundary.intersection(sea).length > 100
-        assert sand.difference(city.buffer(1)).area < 1
-        assert sand.difference(sea.buffer(BEACH_DEPTH_METRES + 1)).area < 1
-        assert sand.intersection(union_all([sea, water, park]).buffer(-1)).area < 1
-    assert union_all(sands).area == pytest.approx(sum(sand.area for sand in sands), abs=0.01)
+    beach = union_all(to_grid(committed_shore()[18]))
+    assert beach.distance(Point(record["geometry"]["x"], record["geometry"]["y"])) < 100
+
+
+def test_every_official_cut_lies_on_the_municipal_shape_it_cites() -> None:
+    records = official()
+    cited = [row for row in rows(DATA / "shore_cuts.csv") if row["edge_of"]]
+    assert len(cited) == 17
+    for row in cited:
+        edge = area(records[row["edge_of"]]["geometry"]["rings"]).boundary
+        assert cut_line(row).distance(edge) < 25, row
+
+
+def test_every_shore_place_lies_on_the_coast_and_overlaps_only_small_lawns() -> None:
+    sea, water, city, park, *_ = [
+        union_all(to_grid(feature)) for feature in committed("places.json")["features"][:4]
+    ]
+    shapes = [union_all(to_grid(place)) for place in committed_shore().values()]
+    for shape in shapes:
+        assert shape.is_valid
+        assert shape.buffer(2).boundary.intersection(sea).length > 100
+        assert shape.difference(city.buffer(1)).area < 1
+        assert shape.difference(sea.buffer(BEACH_DEPTH_METRES + 1)).area < 1
+        assert shape.intersection(union_all([sea, water]).buffer(-1)).area < 1
+        lawns = shape.intersection(park).difference(sea.buffer(LAWN_METRES + 2))
+        assert all(lawn.area < ISLAND_SQUARE_METRES for lawn in get_parts(lawns))
+    assert union_all(shapes).area == pytest.approx(sum(shape.area for shape in shapes), abs=1)
+
+
+def test_the_shore_is_one_line_with_a_joint_wherever_two_places_touch() -> None:
+    shapes = {code: union_all(to_grid(place)) for code, place in committed_shore().items()}
+    cuts = rows(DATA / "shore_cuts.csv")
+    assert [cut["north"] for cut in cuts[:-1]] == [cut["south"] for cut in cuts[1:]]
+    lines = committed("places.json")["joints"]
+    assert len(lines) == len(cuts) == 26
+    for cut, line in zip(cuts, lines, strict=True):
+        south, north = shapes[int(cut["south"])], shapes[int(cut["north"])]
+        drawn = LineString([TO_GRID.transform(*point) for point in line])
+        assert south.distance(north) < 2, cut
+        assert drawn.length > 15, cut
+        assert drawn.difference(union_all([south, north]).buffer(2)).length < 1, cut
 
 
 def neighbourhood(code: int, *corners: int) -> dict:
@@ -521,7 +614,7 @@ def test_the_committed_areas_fill_the_city_once_and_stay_out_of_the_sea() -> Non
     assert whole.intersection(sea.buffer(-1)).area < 1
 
 
-def test_the_committed_areas_hold_their_own_name_label_parks_and_beaches() -> None:
+def test_the_committed_areas_hold_their_own_name_label_parks_and_shore_places() -> None:
     found = {code: union_all(parts) for code, parts in committed_areas().items()}
     for place in committed("neighbourhoods.json")["neighbourhoods"]:
         label = Point(TO_GRID.transform(*place["label"]))
@@ -530,11 +623,12 @@ def test_the_committed_areas_hold_their_own_name_label_parks_and_beaches() -> No
     green = to_grid(committed("places.json")["features"][3])
     for park, owner in zip(green, packed["parks"], strict=True):
         assert park.intersection(found[owner]).area > 0.94 * park.area
-    assert [code for code, _ in packed["beaches"]] == [
-        beach["properties"]["code"] for beach in committed_beaches()
-    ]
-    for (_, owner), beach in zip(packed["beaches"], committed_beaches(), strict=True):
-        assert union_all(to_grid(beach)).distance(found[owner]) == 0
+    shore = committed_shore()
+    assert [code for code, _ in packed["beaches"]] == list(shore)
+    for code, owner in packed["beaches"]:
+        place = union_all(to_grid(shore[code]))
+        shares = {area: place.intersection(shape).area for area, shape in found.items()}
+        assert shares[owner] == max(shares.values()) > 0, code
 
 
 def test_streets_stay_in_the_city() -> None:

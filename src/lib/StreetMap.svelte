@@ -14,6 +14,7 @@
 		type AreaFile,
 		beachLabels,
 		fetchJson,
+		jointsIn,
 		type Landmark,
 		marks,
 		type openStamps,
@@ -74,7 +75,7 @@
 		sands = sandsIn(places);
 		target
 			.getSource<GeoJSONSource>('beach')
-			?.setData({ type: 'FeatureCollection', features: sands });
+			?.setData({ type: 'FeatureCollection', features: [...sands, jointsIn(places)] });
 		const city = places?.features.find((feature) => feature.properties.kind === 'city');
 		if (city) {
 			target.getSource<GeoJSONSource>('city')?.setData(city);
