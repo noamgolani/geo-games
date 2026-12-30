@@ -53,10 +53,13 @@
 				const recover = async (later) => {
 					if (busy) return;
 					busy = true;
-					for (const pause of [500, 1500, 4000]) {
+					let pauses = [];
+					try {
+						pauses = [[1000, 2000, 5000], [6000]][reloadedFrom().split(version).length - 1] ?? [];
+					} catch {}
+					for (const pause of pauses) {
 						await new Promise((done) => setTimeout(done, pause));
 						try {
-							if (reloadedFrom().includes(version)) break;
 							const page = await servedPage();
 							if (page && (starting() || (later && !page.includes(version)))) {
 								if (!mayLeave()) break;

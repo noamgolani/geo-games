@@ -37,7 +37,26 @@ test('a start script that fails once is loaded again without the player', async 
 	await expect(page.getByRole('alert')).toBeHidden();
 });
 
-test('a start script that keeps failing reloads the page once and then says so', async ({
+test('a start script missing for 6 seconds after a deploy loads without the player', async ({
+	page
+}) => {
+	const loads = countLoads(page);
+	let firstAsked = 0;
+	await page.route('**/entry/app.*.js', (route) => {
+		firstAsked ||= Date.now();
+		return Date.now() - firstAsked < 6000
+			? route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' })
+			: route.continue();
+	});
+	await page.goto('/');
+	await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
+	expect(Date.now() - firstAsked).toBeGreaterThanOrEqual(6000);
+	await mapDrawn(page);
+	await expect(page.getByRole('alert')).toBeHidden();
+	expect(loads).toHaveLength(2);
+});
+
+test('a start script that keeps failing reloads the page twice and then says so', async ({
 	page
 }) => {
 	const loads = countLoads(page);
@@ -46,18 +65,18 @@ test('a start script that keeps failing reloads the page once and then says so',
 	);
 	await page.goto('/');
 	const notice = page.getByRole('alert');
-	await expect(notice).toContainText('המשחק לא נטען', { timeout: 15_000 });
-	expect(loads).toHaveLength(2);
+	await expect(notice).toContainText('המשחק לא נטען', { timeout: 20_000 });
+	expect(loads).toHaveLength(3);
 	await page.evaluate(() => document.fonts.ready);
 	await separateBoxes(page);
 	await expect(page).toHaveScreenshot('not-loaded.png');
 	await page.unroute('**/entry/start.*.js');
 	await notice.getByRole('button', { name: 'לטעון שוב' }).click();
 	await mapDrawn(page);
-	expect(loads).toHaveLength(3);
+	expect(loads).toHaveLength(4);
 });
 
-test('a street file that arrives damaged reloads the page once and then says so', async ({
+test('a street file that arrives damaged reloads the page twice and then says so', async ({
 	page
 }) => {
 	const loads = countLoads(page);
@@ -68,8 +87,8 @@ test('a street file that arrives damaged reloads the page once and then says so'
 	});
 	await page.goto('/');
 	const notice = page.getByRole('alert');
-	await expect(notice).toContainText('המשחק לא נטען', { timeout: 15_000 });
-	expect(loads).toHaveLength(2);
+	await expect(notice).toContainText('המשחק לא נטען', { timeout: 20_000 });
+	expect(loads).toHaveLength(3);
 	await page.unroute('**/streets.json');
 	await notice.getByRole('button', { name: 'לטעון שוב' }).click();
 	await mapDrawn(page);
