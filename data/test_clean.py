@@ -13,6 +13,7 @@ from clean import (
     ALTERNATIVES,
     ARC_THIN_METRES,
     CHAIKIN_METRES,
+    LABEL_NUDGES,
     NEIGHBOURHOOD_NAMES,
     NEIGHBOURHOODS,
     NEIGHBOURHOODS_OUT,
@@ -28,6 +29,7 @@ from clean import (
     fit_circle,
     members,
     neighbourhoods,
+    nudge,
     pack,
     read_overrides,
     simplified,
@@ -44,6 +46,7 @@ NO_RULES = {
     "kept_gaps": [],
 }
 
+NUDGE_METRES = 0.25
 EAST = 180000
 NORTH = 665000
 CITY = box(EAST - 9000, NORTH - 9000, EAST + 9000, NORTH + 9000)
@@ -1005,3 +1008,62 @@ def test_the_city_file_puts_every_street_in_a_neighbourhood_and_names_and_places
         label = Point(TO_GRID.transform(*place))
         assert city.contains(label)
         assert areas[code].buffer(-50).contains(label)
+
+
+def test_a_nudge_moves_one_inner_point_and_a_stale_one_stops_the_build() -> None:
+    street = {"code": 7, "lines": [[[34.7, 32.0], [34.8, 32.1], [34.9, 32.2]]]}
+    row = {
+        "code": "7",
+        "he": "יפו",
+        "from_lng": "34.8",
+        "from_lat": "32.1",
+        "to_lng": "34.80001",
+        "to_lat": "32.10001",
+    }
+    nudge([street], [row])
+    assert street["lines"] == [[[34.7, 32.0], [34.80001, 32.10001], [34.9, 32.2]]]
+    with pytest.raises(ValueError, match="does not match the drawn street"):
+        nudge([street], [row])
+    end = {**row, "from_lng": "34.7", "from_lat": "32.0"}
+    with pytest.raises(ValueError, match="does not match the drawn street"):
+        nudge([street], [end])
+
+
+def test_a_nudged_point_belongs_to_one_street_and_hardly_moves_the_drawn_line() -> None:
+    streets = unpack(json.loads(OUT.read_text(encoding="utf-8")))["streets"]
+    lines = {street["code"]: street["lines"] for street in streets}
+    everywhere = [
+        (round(lng, 5), round(lat, 5))
+        for street in streets
+        for line in street["lines"]
+        for lng, lat in line
+    ]
+    with LABEL_NUDGES.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert rows
+    for row in rows:
+        start = [float(row["from_lng"]), float(row["from_lat"])]
+        end = [float(row["to_lng"]), float(row["to_lat"])]
+        assert (round(start[0], 5), round(start[1], 5)) not in everywhere, row["he"]
+        assert everywhere.count((round(end[0], 5), round(end[1], 5))) == 1, row["he"]
+        [(line, at)] = [(line, line.index(end)) for line in lines[int(row["code"])] if end in line]
+        after = LineString([TO_GRID.transform(*point) for point in line[at - 1 : at + 2]])
+        before = LineString(
+            [TO_GRID.transform(*point) for point in (line[at - 1], start, line[at + 1])]
+        )
+        assert before.hausdorff_distance(after) < NUDGE_METRES, row["he"]
+
+
+def test_the_name_of_vakhtangov_is_not_anchored_almost_on_a_point_of_the_street() -> None:
+    streets = unpack(json.loads(OUT.read_text(encoding="utf-8")))["streets"]
+    [[line]] = [street["lines"] for street in streets if street["he"] == "וכטנגוב"]
+    units = 2**14 * 8192
+    drawn = [
+        Point(
+            units * (lng + 180) / 360,
+            units * (0.5 - math.asinh(math.tan(math.radians(lat))) / math.tau),
+        )
+        for lng, lat in line
+    ]
+    middle = LineString(drawn).interpolate(0.5, normalized=True)
+    assert min(middle.distance(point) for point in drawn) > 4
