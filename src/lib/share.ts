@@ -1,6 +1,6 @@
 import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-500-normal.woff2?url';
-import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
-import plexLatin from '@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-600-normal.woff2?url';
+import frankLatin from './fonts/frank-ruhl-libre-latin-500.woff2?url';
+import plexLatin from './fonts/ibm-plex-sans-hebrew-latin-600.woff2?url';
 import type { Progress } from './engine.ts';
 import { en, he } from './later-strings.ts';
 import { fetchAreas, fetchPlaces, shores } from './places.ts';

@@ -56,6 +56,10 @@ Total blocking time, time to interactive and longest task are reported but never
 - It compresses with brotli quality 4, which gives a first load within 1% of what Cloudflare sends. Fonts count uncompressed, as they are served.
 - `npm test -- --coverage`, which the Unit tests job runs, fails when coverage of `src/` falls below the thresholds in `vite.config.ts`. Raise them when coverage rises.
 
+## Fonts
+
+The three Latin files in `src/lib/fonts/` are the `@fontsource` files cut to the characters of an English keyboard, the no-break space, `·`, curly quotes, dashes and `…` (NOA-160). Kerning, ligatures, equal-width digits and hinting are kept. An accented letter such as `é` is drawn in the fallback font. `tools/fonts/subset.spec.ts` fails when the code or a file in `static/` holds a character the files lack: add it to `characters` in `tools/fonts/subset.ts` and run `node tools/fonts/subset.ts`, which needs `uv`. Run it also after an upgrade of a `@fontsource` package. The Hebrew files come from the packages unchanged.
+
 ## Speed budget measurement
 
 `speed/budget.spec.ts` measures what a player feels and sets no limits. A full run takes about 8 minutes, so it is run by hand. It is skipped unless `BUDGET_SITE` holds the address to measure, so the Speed check does not run it:
