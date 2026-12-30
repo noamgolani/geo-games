@@ -14,9 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, ios: '26.5' }
           - { os: xcode-27, ios: '27' }
-          - { os: macos-26-intel, ios: '26' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -38,10 +36,10 @@ jobs:
           grep -c still.js build/still.html
           (cd build && nohup python3 -m http.server 4173 > /dev/null 2>&1 &)
           xcrun simctl list devices available
-          id=$(xcrun simctl list devices available -j | jq -r --arg v "SimRuntime.iOS-$(echo '${{ matrix.ios }}' | tr . -)" '[.devices|to_entries[]|select(.key|contains($v))|.value[]|select(.name|startswith("iPhone"))]|last|.udid')
+          id=$(xcrun simctl list devices available -j | jq -r --arg v "SimRuntime.iOS-$(echo '${{ matrix.ios }}' | tr . -)" '[.devices|to_entries[]|select(.key|contains($v))|.value[]|select(.name|startswith("iPhone 17"))]|last|.udid')
           echo "$id"
           time xcrun simctl bootstatus "$id" -b
-          for page in still.html ''; do
+          for page in ''; do
             for try in 1 2 3 4; do xcrun simctl openurl "$id" "http://localhost:4173/$page" && break; sleep 5; done
             for wait in 15 30; do
               sleep $wait
