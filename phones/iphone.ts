@@ -60,24 +60,13 @@ const find = async (using: string, value: string) => {
 	return `${session}/element/${Object.values(found)[0]}`;
 };
 
+const textBox = [
+	'-ios class chain',
+	'**/XCUIElementTypeWebView/**/XCUIElementTypeTextField'
+] as const;
+
 const tap = async (using: string, value: string) => {
 	await call('POST', `${await find(using, value)}/click`, {});
-};
-
-const command = <T>(script: string, args: { [key: string]: Json } = {}) =>
-	call<T>('POST', `${session}/execute/sync`, { script: `mobile: ${script}`, args: [args] });
-
-type Rect = { x: number; y: number; width: number; height: number };
-
-let goKey: Rect | undefined;
-
-const tapGo = async () => {
-	goKey ??= await call<Rect>(
-		'GET',
-		`${await find('-ios predicate string', 'type == "XCUIElementTypeButton" AND name ==[c] "go"')}/rect`
-	);
-	const { x, y, width, height } = goKey;
-	await command('tap', { x: x + width / 2, y: y + height / 2 });
 };
 
 try {
@@ -88,25 +77,22 @@ try {
 			inContext(page, () =>
 				call('POST', `${session}/execute/sync`, { script: `return (${script})()`, args: [] })
 			),
-		openInHebrew: async () => {
-			await native(() =>
-				command('configureLocalization', { keyboard: { name: 'he_IL', layout: 'Hebrew' } })
-			);
-			await inContext(page, () => call('POST', `${session}/url`, { url: game }));
-		},
-		tapTextBox: () =>
+		openInHebrew: () => inContext(page, () => call('POST', `${session}/url`, { url: game })),
+		tapTextBox: () => native(() => tap(...textBox)),
+		keyboardShown: () =>
 			native(() =>
-				tap('-ios class chain', '**/XCUIElementTypeWebView/**/XCUIElementTypeTextField')
+				call('POST', `${session}/execute/sync`, { script: 'mobile: isKeyboardShown', args: [] })
 			),
-		keyboardShown: () => native(() => command('isKeyboardShown')),
 		type: (name) =>
 			native(async () => {
-				for (const letter of name)
-					await tap(
-						'-ios predicate string',
-						`type == "XCUIElementTypeKey" AND name == "${letter}"`
-					);
-				await tapGo();
+				if (/^[a-z]+$/u.test(name))
+					for (const letter of name)
+						await tap(
+							'-ios predicate string',
+							`type == "XCUIElementTypeKey" AND name == "${letter}"`
+						);
+				else await call('POST', `${await find(...textBox)}/value`, { text: name });
+				await tap('-ios predicate string', 'type == "XCUIElementTypeButton" AND name ==[c] "go"');
 			}),
 		screenshot: () =>
 			native(async () => Buffer.from(await call<string>('GET', `${session}/screenshot`), 'base64'))
