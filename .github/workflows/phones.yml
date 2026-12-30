@@ -1,6 +1,12 @@
 name: Phones
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - 'data/**'
+      - 'docs/**'
+      - '**/*.md'
   push:
     branches: [main]
   workflow_dispatch:
@@ -15,6 +21,7 @@ permissions:
 jobs:
   android:
     name: Android
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -80,6 +87,7 @@ jobs:
 
   iphone:
     name: iPhone
+    if: github.event_name != 'pull_request'
     runs-on: xcode-27
     timeout-minutes: 25
     env:
@@ -121,14 +129,15 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath "$WDA"
           ARCHS=arm64 CODE_SIGNING_ALLOWED=NO RUN_CLANG_STATIC_ANALYZER=NO COMPILER_INDEX_STORE_ENABLE=NO
-      - run: xcrun simctl bootstatus "$UDID" -b
-      - name: Name a street with the keyboard open
-        timeout-minutes: 15
+      - name: Start the servers before the simulator slows the runner
         run: |
           nohup npm run preview > preview.log 2>&1 &
           (cd phones && nohup npx appium --address 127.0.0.1 --log-timestamp --log-no-colors > ../appium.log 2>&1 &)
-          curl --retry 60 --retry-delay 1 --retry-all-errors -sSfo /dev/null http://localhost:4173 http://127.0.0.1:4723/status
-          node phones/iphone.ts
+          curl --fail-early --retry 60 --retry-delay 1 --retry-all-errors -sSfo /dev/null http://localhost:4173 http://127.0.0.1:4723/status
+      - run: xcrun simctl bootstatus "$UDID" -b
+      - name: Name a street with the keyboard open
+        timeout-minutes: 15
+        run: node phones/iphone.ts
       - if: always()
         run: |
           mkdir -p phones/results

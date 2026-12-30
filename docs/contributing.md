@@ -93,7 +93,7 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 
 ## Phones
 
-`.github/workflows/phones.yml` plays the built game in Chrome on an Android 16 emulator and in Safari on the iOS 27.2 Simulator, each with its own on-screen keyboard. It runs on `main` and by hand (`gh workflow run phones.yml --ref "$(git branch --show-current)"`), and is not a required check.
+`.github/workflows/phones.yml` plays the built game in Chrome on an Android 16 emulator and in Safari on the iOS 27.2 Simulator, each with its own on-screen keyboard. Both run on `main` and by hand (`gh workflow run phones.yml --ref "$(git branch --show-current)"`). Android also runs on a pull request that is not a draft and changes more than `data/`, `docs/` or Markdown, as End-to-end does. Neither is a required check.
 
 - It taps the text box, waits for the keyboard, names Dizengoff, and measures where the street, the text box and the map are. The figures are in the job summary; the pictures are in the `android` and `iphone` artifacts.
 - A run fails when the keyboard does not open, the street is not named, the street is not fully in the map above the keyboard, the text box is not in full view, or the page or the text box jumps at the guess. The text box moving down onto the keyboard when it opens is the design (NOA-124) and is not a fault.
