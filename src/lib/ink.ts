@@ -7,6 +7,7 @@ import type {
 	LayerSpecification,
 	StyleSpecification
 } from 'maplibre-gl';
+import { boulevards } from './boulevards';
 import { beachLabelLayer, beachLayers } from './sand';
 import { keepClearLayer, labelFont, markLabelLayer, markLayers } from './marks';
 import { kmPerDegree } from './limits';
@@ -108,6 +109,18 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 		paint: {
 			'line-color': tokens.unnamed,
 			'line-width': byZoom(tokens.unnamedWidth)
+		}
+	},
+	{
+		id: 'boulevard',
+		type: 'line',
+		source: 'named',
+		filter: ['in', ['id'], ['literal', boulevards]],
+		layout: round,
+		paint: {
+			'line-color': tokens.boulevard,
+			'line-width': byZoom(tokens.boulevardWidth),
+			'line-opacity': unlessUnderPen
 		}
 	}
 ];

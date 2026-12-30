@@ -5,6 +5,7 @@ import type {
 	LineLayerSpecification
 } from 'maplibre-gl';
 import { expect, test } from 'vitest';
+import { boulevards } from './boulevards';
 import { cubicBezier, drying, inkLayers, lines, mapStyle, penWidths, wetInk } from './ink';
 import { ground, type PlaceFile, unpackPlaces } from './places';
 import { type Street, unpack } from './streets';
@@ -91,6 +92,22 @@ test('the room kept clear along named streets is claimed but never drawn, so it 
 		'symbol-spacing': 10
 	});
 	expect(layer?.paint).toEqual({ 'icon-opacity': 0 });
+});
+
+test('only a named boulevard gets a green edge, under its ink and hidden while the pen draws', () => {
+	const drawn = inkLayers(tokens);
+	const layer = drawn.find(({ id }) => id === 'boulevard');
+	expect(layer).toMatchObject({
+		source: 'named',
+		filter: ['in', ['id'], ['literal', boulevards]],
+		paint: {
+			'line-color': tokens.boulevard,
+			'line-opacity': paint('ink')?.['line-opacity' as never]
+		}
+	});
+	const ids = drawn.map(({ id }) => id);
+	expect(ids.indexOf('boulevard')).toBeGreaterThan(ids.indexOf('pencil'));
+	expect(ids.indexOf('boulevard')).toBeLessThan(ids.indexOf('ink'));
 });
 
 const fromGround = (
