@@ -1051,6 +1051,15 @@ def test_a_short_map_name_is_unique_shorter_and_belongs_to_a_neighbourhood() -> 
             assert len(name[language]) <= len(full[code])
 
 
+def test_the_name_of_the_holon_business_area_hides_the_end_of_the_street_behind_it() -> None:
+    city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
+    label = city_file["label"][city_file["codes"].index(51)]
+    [[line]] = [street["lines"] for street in city_streets()["streets"] if street["code"] == 3948]
+    x, y = (a - b for a, b in zip(grid([line[0]])[0], grid([label])[0], strict=True))
+    assert 0 < x < 200
+    assert abs(y) < 10
+
+
 def test_a_nudge_moves_one_inner_point_and_a_stale_one_stops_the_build() -> None:
     street = {"code": 7, "lines": [[[34.7, 32.0], [34.8, 32.1], [34.9, 32.2]]]}
     row = {

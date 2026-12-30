@@ -20,7 +20,7 @@
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
-	import { firstUse, mover, type Words } from '#lib/moving.svelte.ts';
+	import { firstUse, mover, unloaded, type Words } from '#lib/moving.svelte.ts';
 	import { fetchStreets } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
@@ -49,6 +49,7 @@
 		$state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let moved: Words | undefined = $state.raw();
+	let again: (() => void) | undefined = $state.raw();
 	let typing = $state(0);
 	let pannedBy = $state(0);
 	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
@@ -195,7 +196,7 @@
 		prepareHardMode();
 	};
 
-	const say = (words: Words, run?: typeof progress) => {
+	const say = (words: Words, run?: typeof progress, retry?: () => void) => {
 		if (run) {
 			if (run.hard !== progress.hard) switchMode();
 			progress = run;
@@ -204,6 +205,7 @@
 			save();
 		}
 		moved = words;
+		again = retry;
 		said = 'moved';
 	};
 
@@ -212,9 +214,7 @@
 
 	const moving = mover(() => ({ lookup, shown: progress, other: otherMode, saved }), say);
 
-	const notLoaded = () => {
-		say({ he: 'הטעינה נכשלה. נסו שוב', en: 'That did not load. Try again' });
-	};
+	const notLoaded = () => say(unloaded);
 
 	const dialogs = firstUse(() => import('#lib/Dialogs.svelte'), notLoaded);
 
@@ -377,6 +377,17 @@
 						/>{#if sand[0]}<Text of={(s) => s.also_beach} /><bdi>
 								{t().beach(sand[0], true)}
 							</bdi><Text of={(s) => s.more_beaches(sand.length - 1)} />{/if}
+					{:else if said === 'moved' && again}
+						<button
+							type="button"
+							class="link"
+							onclick={() => {
+								said = '';
+								again?.();
+							}}
+						>
+							{word(moved)}
+						</button>
 					{:else if said === 'moved'}
 						{word(moved)}
 					{:else if progress.hard && unstarted}

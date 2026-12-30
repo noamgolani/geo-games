@@ -41,6 +41,7 @@ NEIGHBOURHOODS = Path(__file__).parent / "raw" / "neighbourhoods.json"
 NEIGHBOURHOOD_NAMES = Path(__file__).parent / "neighbourhood_names.csv"
 LANDMARKS = Path(__file__).parent / "landmarks.csv"
 ABOVE_LANDMARK_METRES = 100
+NAME_LOWERED_METRES = {51: 50}
 MEMBER_METRES = 100
 MEMBER_SHARE = 0.25
 BOUNDARY_METRES = 15
@@ -707,6 +708,7 @@ def neighbourhoods(
         if landmark := same_name.get(row["code"]):
             x, y = TO_GRID.transform(float(landmark["lon"]), float(landmark["lat"]))
             y += ABOVE_LANDMARK_METRES
+        y -= NAME_LOWERED_METRES.get(int(row["code"]), 0)
         lon, lat = TO_WGS84.transform(x, y)
         labels.append([round(lon, LABEL_DECIMALS), round(lat, LABEL_DECIMALS)])
     belongs = []
