@@ -1,3 +1,5 @@
+import { milliseconds } from './tokens.ts';
+
 export const keyboardWatch = () => {
 	let width = 0;
 	let tallest = 0;
@@ -7,4 +9,25 @@ export const keyboardWatch = () => {
 		tallest = Math.max(tallest, viewport.height);
 		return viewport.height < tallest * 0.75;
 	};
+};
+
+export const watchKeyboard = (tell: (open: boolean) => void) => {
+	const viewport = visualViewport;
+	if (!viewport) return;
+	const keyboardOpen = keyboardWatch();
+	const measure = () => tell(keyboardOpen(viewport));
+	measure();
+	viewport.addEventListener('resize', measure);
+	return () => viewport.removeEventListener('resize', measure);
+};
+
+export const shake = (box: HTMLElement | undefined, done: () => void) => {
+	if (!box) return;
+	const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const tokens = getComputedStyle(box);
+	const motion = box.animate(still ? [] : { translate: ['0', '6px', '-6px', '6px', '0'] }, {
+		duration: milliseconds(tokens.getPropertyValue('--duration-shake')),
+		easing: tokens.getPropertyValue('--ease-shake')
+	});
+	motion.onfinish = done;
 };

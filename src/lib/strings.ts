@@ -16,6 +16,10 @@ const enCount = new Intl.NumberFormat('en');
 const heStreets = (named: number) => (named === 1 ? 'רחוב אחד' : `${heCount.format(named)} רחובות`);
 
 const heBeaches = (named: number) => (named === 1 ? 'חוף אחד' : `-${heCount.format(named)} חופים`);
+export const heFound = (named: number, beaches: number) =>
+	`${heStreets(named)}${beaches > 0 ? ` ו${heBeaches(beaches)}` : ''}`;
+export const enFound = (named: number, beaches: number) =>
+	`${enCount.format(named)} ${named === 1 ? 'street' : 'streets'}${beaches > 0 ? ` and ${enCount.format(beaches)} ${beaches === 1 ? 'beach' : 'beaches'}` : ''}`;
 const heMore = (more: number) => (more > 0 ? ` ועוד ${more}` : '');
 const enMore = (more: number) => (more > 0 ? ` and ${more} more` : '');
 
@@ -79,7 +83,7 @@ export const he = {
 		hard = false,
 		beaches = 0
 	) =>
-		`מצאתי ${heStreets(named)}${beaches > 0 ? ` ו${heBeaches(beaches)}` : ''} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+		`מצאתי ${heFound(named, beaches)} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
 	share_beaches: (named: number, total: number) => `${named} מתוך ${total} חופים`,
 	share_neighbourhoods: (count: number) =>
 		count === 1 ? 'שכונה שלמה אחת' : `${count} שכונות שלמות`,
@@ -92,6 +96,7 @@ export const he = {
 	save_picture: 'שמירת התמונה',
 	copy_text: 'העתקת הטקסט',
 	copied: 'הטקסט הועתק',
+	move: 'העברה למכשיר אחר',
 	close: 'סגירה'
 };
 
@@ -156,7 +161,7 @@ export const en: typeof he = {
 		hard = false,
 		beaches = 0
 	) =>
-		`I named ${enCount.format(named)} ${named === 1 ? 'street' : 'streets'} ${beaches > 0 ? `and ${enCount.format(beaches)} ${beaches === 1 ? 'beach' : 'beaches'} ` : ''}in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
+		`I named ${enFound(named, beaches)} in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
 	share_beaches: (named: number, total: number) => `${named} of ${total} beaches`,
 	share_neighbourhoods: (count: number) =>
 		`${count} whole ${count === 1 ? 'neighbourhood' : 'neighbourhoods'}`,
@@ -169,5 +174,6 @@ export const en: typeof he = {
 	save_picture: 'Save picture',
 	copy_text: 'Copy text',
 	copied: 'Text copied',
+	move: 'Move to another device',
 	close: 'Close'
 };

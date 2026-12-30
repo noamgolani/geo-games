@@ -20,12 +20,12 @@
 		type StreetFile,
 		unpack
 	} from '#lib/engine.ts';
-	import { keyboardWatch } from '#lib/keyboard.ts';
+	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
+	import { mover, type Words } from '#lib/moving.svelte.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
-	import { milliseconds } from '#lib/tokens.ts';
 	import { beaconTokens, countingMisses, startCounting } from '#lib/visits.ts';
 
 	let { data }: { data: { beaches: Beach[] } } = $props();
@@ -34,7 +34,7 @@
 	let progress = $state.raw(newProgress());
 	let otherMode = newProgress(true);
 	let text = $state('');
-	let said: '' | ReturnType<typeof answer> = $state('');
+	let said: '' | 'moved' | ReturnType<typeof answer> = $state('');
 	let found: Street[] = $state.raw([]);
 	let sand: Beach[] = $state.raw([]);
 	let apart = $state(false);
@@ -45,6 +45,8 @@
 		$state.raw();
 	let revealQuestion: HTMLDialogElement | undefined = $state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
+	let moveQuestion: HTMLDialogElement | undefined = $state.raw();
+	let moved: Words | undefined = $state.raw();
 	let endedLine: HTMLElement | undefined = $state.raw();
 	let typing = $state(false);
 	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
@@ -89,6 +91,8 @@
 			...(beaches.length > 0 ? [t().share_beaches(beaches.length, data.beaches.length)] : [])
 		].join(' · ');
 
+	const word = (words: Words | undefined) => (t() === en ? words?.en : words?.he);
+
 	const readSaved = (key: string) => {
 		try {
 			return localStorage.getItem(key);
@@ -107,20 +111,15 @@
 		if (progress.hard) whenIdle(() => lookup?.touch());
 	};
 
-	onMount(() => {
-		const viewport = visualViewport;
-		if (!viewport) return;
-		const keyboardOpen = keyboardWatch();
-		const measure = () => {
-			typing = keyboardOpen(viewport);
-		};
-		measure();
-		viewport.addEventListener('resize', measure);
-		return () => viewport.removeEventListener('resize', measure);
-	});
+	onMount(() =>
+		watchKeyboard((open) => {
+			typing = open;
+		})
+	);
 
 	onMount(async () => {
 		start();
+		moving.take();
 		const token = beaconTokens.get(location.hostname);
 		if (token) {
 			const beacon = document.createElement('script');
@@ -131,29 +130,15 @@
 		if (countingMisses) countMiss = startCounting(readSaved('note-misses') === 'dismissed');
 		const response = await fetch(asset('streets.json'));
 		const loaded = unpack(await response.json());
-		const saved = (hard: boolean) =>
-			loadProgress(loaded, readSaved(progressKey(hard)), hard, data.beaches);
-		const hard = readSaved('mode') === 'hard';
-		progress = saved(hard);
-		otherMode = saved(!hard);
-		lookup = matcher(loaded, data.beaches);
 		file = loaded;
+		const hard = readSaved('mode') === 'hard';
+		progress = saved(hard) ?? newProgress(hard);
+		otherMode = saved(!hard) ?? newProgress(!hard);
+		lookup = matcher(loaded, data.beaches);
 		if (early) apply();
 		prepareHardMode();
+		void moving.open();
 	});
-
-	const shake = () => {
-		if (!box) return;
-		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		const tokens = getComputedStyle(box);
-		const motion = box.animate(still ? [] : { translate: ['0', '6px', '-6px', '6px', '0'] }, {
-			duration: milliseconds(tokens.getPropertyValue('--duration-shake')),
-			easing: tokens.getPropertyValue('--ease-shake')
-		});
-		motion.onfinish = () => {
-			if (said === 'missed') text = '';
-		};
-	};
 
 	let early = false;
 
@@ -176,7 +161,9 @@
 			return;
 		}
 		if (said === 'missed') {
-			shake();
+			shake(box, () => {
+				if (said === 'missed') text = '';
+			});
 			if (countMiss) {
 				const typed = text;
 				whenIdle(() =>
@@ -226,20 +213,33 @@
 		prepareHardMode();
 	};
 
+	const say = (words: Words, run?: typeof progress) => {
+		if (run) {
+			if (run.hard !== progress.hard) switchMode();
+			progress = run;
+			moment = undefined;
+			focus = { streets: [], beaches: [] };
+			save();
+		}
+		moved = words;
+		said = 'moved';
+	};
+
+	const saved = (hard: boolean, kept = readSaved(progressKey(hard))) =>
+		file && kept !== null ? loadProgress(file, kept, hard, data.beaches) : undefined;
+
+	const moving = mover(() => ({ lookup, shown: progress, other: otherMode, saved }), say);
+
+	$effect(() => {
+		if (!moving.question) moveQuestion?.close();
+		else if (!moveQuestion?.open) moveQuestion?.showModal();
+	});
+
 	const dismiss = () => {
 		document.documentElement.dataset.note = 'dismissed';
 		remember('note', 'dismissed');
 		if (countMiss) remember('note-misses', 'dismissed');
 		box?.focus();
-	};
-
-	const sent = async (png: File, message: string) => {
-		try {
-			await navigator.share({ files: [png], text: message });
-			return true;
-		} catch (error) {
-			return error instanceof DOMException && error.name === 'AbortError';
-		}
 	};
 
 	const share = async () => {
@@ -268,7 +268,6 @@
 			};
 			const { svg, png } = await picture(file, progress.named, plate);
 			const native = 'canShare' in navigator && navigator.canShare({ files: [png] });
-			if (native && (await sent(png, message))) return;
 			sharing = { preview: svg, download: URL.createObjectURL(png), text: message, png, native };
 			copied = false;
 			await tick();
@@ -278,8 +277,12 @@
 		}
 	};
 
-	const shareAgain = async () => {
-		if (sharing && (await sent(sharing.png, sharing.text))) dialog?.close();
+	const sendPicture = async () => {
+		if (!sharing) return;
+		try {
+			await navigator.share({ files: [sharing.png], text: sharing.text });
+			dialog?.close();
+		} catch {}
 	};
 
 	const copy = async () => {
@@ -300,6 +303,8 @@
 <svelte:head>
 	<title>{t().title}</title>
 </svelte:head>
+
+<svelte:window onhashchange={moving.take} />
 
 <main>
 	<header>
@@ -365,6 +370,8 @@
 					/>{#if sand[0]}<Text of={(s) => s.also_beach} /><bdi>{t().beach(sand[0])}</bdi><Text
 							of={(s) => s.more_beaches(sand.length - 1)}
 						/>{/if}
+				{:else if said === 'moved'}
+					{word(moved)}
 				{:else if progress.hard && unstarted}
 					<Text of={(s) => s.hard_start} />
 				{/if}
@@ -495,6 +502,22 @@
 	</button>
 </dialog>
 
+<dialog
+	bind:this={moveQuestion}
+	onclose={moving.close}
+	aria-labelledby="move-title"
+	aria-describedby="move-body"
+>
+	<h2 id="move-title">{word(moving.question?.title)}</h2>
+	<p id="move-body" aria-live="polite">{word(moving.question?.body)}</p>
+	{#each moving.question?.choices ?? [] as { label, danger, act } (label.en)}
+		<button type="button" class:confirm={danger} onclick={act}>{word(label)}</button>
+	{/each}
+	<button type="button" autofocus onclick={moving.close}>
+		{word(moving.question?.close)}
+	</button>
+</dialog>
+
 <dialog class="sets" bind:this={reachedList} aria-labelledby="reached-title">
 	<div class="sets-top">
 		<h2 id="reached-title">{t().reached}</h2>
@@ -525,12 +548,22 @@
 		<p class="copied" aria-live="polite">{copied ? t().copied : ''}</p>
 		<div class="actions">
 			{#if sharing.native}
-				<button type="button" onclick={shareAgain}>{t().share}</button>
+				<button type="button" onclick={sendPicture}>{t().share}</button>
 			{/if}
 			<a href={sharing.download} download="tel-aviv.png">{t().save_picture}</a>
 			<button type="button" onclick={copy}>{t().copy_text}</button>
 			<button type="button" onclick={() => dialog?.close()}>{t().close}</button>
 		</div>
+		<button
+			type="button"
+			class="link move"
+			onclick={() => {
+				dialog?.close();
+				void moving.send();
+			}}
+		>
+			{t().move}
+		</button>
 	{/if}
 </dialog>
 
@@ -824,6 +857,10 @@
 		gap: var(--space-2);
 	}
 
+	dialog .actions {
+		flex-wrap: wrap;
+	}
+
 	.actions button {
 		flex: 1 1 auto;
 	}
@@ -903,7 +940,8 @@
 		gap: 0 var(--space-2);
 	}
 
-	dialog > :not(button) {
+	dialog > :not(button),
+	dialog > button:first-of-type:nth-last-of-type(odd) {
 		grid-column: 1 / -1;
 	}
 
@@ -1086,6 +1124,11 @@
 		min-block-size: var(--space-5);
 		margin: 0;
 		font: var(--type-status);
+	}
+
+	.move {
+		justify-self: center;
+		margin: var(--space-2) 0 0;
 	}
 
 	.actions a {
