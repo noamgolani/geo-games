@@ -240,7 +240,7 @@ const caption = (plate: PlateText, tokens: PictureTokens) => {
 		text(`${plate.km} · ${plate.percent}`, column.inset, column.row, plate, tokens.display),
 		'</g>',
 		...column.rules.map(
-			(y) => `<path d="M${from} ${y + 0.5}H${to}" stroke="${escape(tokens.ink)}" stroke-width="1"/>`
+			(y) => `<path d="M${from} ${y + 0.5}H${to}" stroke="${escape(tokens.ink)}"/>`
 		),
 		`<g direction="ltr" text-anchor="${plate.dir === 'rtl' ? 'end' : 'start'}" fill="${escape(tokens.ink)}" font-weight="600">`,
 		text(plate.address, column.inset, column.address, plate, tokens.text),
@@ -291,8 +291,8 @@ export const sharePicture = (
 			inkWidth(ink.length)
 		),
 		'</g>',
-		`<rect x="${frame + 0.5}" y="${frame + 0.5}" width="${width - 2 * frame - 1}" height="${height - 2 * frame - 1}" fill="none" stroke="${escape(tokens.ink)}" stroke-width="1"/>`,
-		`<path d="M${frame} ${mapBottom + 0.5}H${width - frame}" stroke="${escape(tokens.ink)}" stroke-width="1"/>`,
+		`<rect x="${frame + 0.5}" y="${frame + 0.5}" width="${width - 2 * frame - 1}" height="${height - 2 * frame - 1}" fill="none" stroke="${escape(tokens.ink)}"/>`,
+		`<path d="M${frame} ${mapBottom + 0.5}H${width - frame}" stroke="${escape(tokens.ink)}"/>`,
 		caption(plate, tokens),
 		'</svg>'
 	].join('');

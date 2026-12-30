@@ -7,7 +7,7 @@ const heBeaches = (named: number) =>
 export const heFound = (named: number, beaches: number) =>
 	`${heStreets(named)}${beaches > 0 ? ` ו${heBeaches(beaches)}` : ''}`;
 export const enFound = (named: number, beaches: number) =>
-	`${enCount.format(named)} ${named === 1 ? 'street' : 'streets'}${beaches > 0 ? ` and ${enCount.format(beaches)} shore ${beaches === 1 ? 'place' : 'places'}` : ''}`;
+	`${enCount.format(named)} street${named === 1 ? '' : 's'}${beaches > 0 ? ` and ${enCount.format(beaches)} shore place${beaches === 1 ? '' : 's'}` : ''}`;
 
 export const he = {
 	title: firstHe.title,
@@ -34,7 +34,8 @@ export const he = {
 	copied: 'הטקסט הועתק',
 	move: 'העברה למכשיר אחר',
 	close: 'סגירה',
-	reached_rule: 'שכונה נכנסת לרשימה כשמצאתם חצי מהרחובות שלה. רחובות ממוספרים לא נספרים כאן.',
+	reached_rule:
+		'שכונה נכנסת לרשימה כשמצאתם חצי מהרחובות שלה. רחובות שהם רק מספר, כמו 355, לא נדרשים להשלמה.',
 	reached_count: (named: number, total: number) => `${named} מתוך ${total}`,
 	shore_count: (named: number, total: number) => `${named} מתוך ${total} מקומות`
 };
@@ -51,11 +52,10 @@ export const en: typeof he = {
 	) =>
 		`I named ${enFound(named, beaches)} in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
 	share_beaches: (named: number, total: number) => `Shore: ${named} of ${total}`,
-	share_neighbourhoods: (count: number) =>
-		`${count} whole ${count === 1 ? 'neighbourhood' : 'neighbourhoods'}`,
+	share_neighbourhoods: (count: number) => `${count} whole neighbourhood${count === 1 ? '' : 's'}`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: enCount.format(named),
-		unit: `${named === 1 ? 'street' : 'streets'}${hard ? ' in hard mode' : ''}`,
+		unit: `street${named === 1 ? '' : 's'}${hard ? ' in hard mode' : ''}`,
 		km: `${enDecimal.format(km)} km`,
 		percent: `${enDecimal.format(percent)}% of the city`
 	}),
@@ -65,7 +65,7 @@ export const en: typeof he = {
 	move: 'Move to another device',
 	close: 'Close',
 	reached_rule:
-		'A neighbourhood joins the list once you have named half its streets. Numbered streets do not count here.',
+		'A neighbourhood joins the list once you have named half its streets. Streets that only have a number, like 355, are not needed to complete a neighbourhood.',
 	reached_count: (named: number, total: number) => `${named} of ${total}`,
 	shore_count: (named: number, total: number) => `${named} of ${total} places`
 };
