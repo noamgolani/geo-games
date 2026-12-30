@@ -49,9 +49,8 @@ export const landmarkNames = (page: Page) =>
 	page.locator('.map').evaluate(async (element) => {
 		const { map } = element as HTMLElement & { map: Map };
 		const data = await map.getSource<GeoJSONSource>('marks')?.getData();
-		return data?.type === 'FeatureCollection'
-			? data.features.map(({ properties }) => String(properties?.['label']))
-			: [];
+		const { features } = data as { features: { properties: { label?: string } }[] };
+		return features.map(({ properties }) => properties.label);
 	});
 
 export const stampsOn = (page: Page) =>
