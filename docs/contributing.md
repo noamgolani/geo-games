@@ -34,19 +34,20 @@ A pull request that changes pictures costs one retake and one full run when done
 
 `npm run test:speed` fails when:
 
-- Lighthouse, at phone settings, scores accessibility, best practices or SEO below 100, or performance below 67, or its layout shift is above 0.02, or largest contentful paint is above 1.8 s (NOA-133), or total blocking time is above 10 s as on a runner with CPU index 2000 (NOA-134). That last figure is the blocking time multiplied by the runner's CPU index and divided by 2000: over 21 runs of 2026-12-30 before the map was drawn in one round the adjusted time went from 9.2 to 14.2 s, and over the 5 runs since from 6.4 to 8.1 s. The performance floor is 3 points under the 70 measured in those 5 runs, because that score moves with the runner. Without a GPU, blocking time scores 0 there, so 70 is about the most it can reach. Floors only go up;
-- everything that moves while a fresh page loads adds up to a layout shift above 0.1, in Hebrew or English, with the how to play note shown or dismissed (NOA-126). The street file is held back until the first paint, so a fast runner cannot hide a shift;
-- with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or a mean over 360 ms of script time;
-- five guesses that each complete a neighbourhood, so that its area changes colour, go over the same limits (NOA-111). Such a guess flies in no closer than zoom 14.9 (`wakingZoom`): from 15 the map loads one more level of tiles (NOA-139);
-- the usual five guesses with the phone keyboard open, so that the typing layout shows, go over the same limits (NOA-124);
-- the first wrong guess on a fresh page, which builds the second lookup for doubled ו and י, takes over 360 ms of script time (NOA-90);
-- a language switch takes over 100 ms of script time.
+- Lighthouse, at phone settings, scores accessibility, best practices or SEO below 100, or performance below 67, or its layout shift is above 0.01, or largest contentful paint is above 730 ms (NOA-133), or total blocking time is above 10 s as on a runner with CPU index 2000 (NOA-134). That last figure is the blocking time multiplied by the runner's CPU index and divided by 2000: over 21 runs of 2026-12-30 before the map was drawn in one round the adjusted time went from 9.2 to 14.2 s, and over the 74 runs since from 5.7 to 9.6 s. The performance floor is 3 points under the 70 most of those runs measured, because that score moves with the runner. Without a GPU, blocking time scores 0 there, so 70 is about the most it can reach. Floors only go up;
+- everything that moves while a fresh page loads adds up to a layout shift above 0.01, in Hebrew or English, with the how to play note shown or dismissed (NOA-126). The street file is held back until the first paint, so a fast runner cannot hide a shift;
+- with the processor slowed 4x, five guesses in a row take a median over 50 ms from Enter to the new score, or a mean over 340 ms of script time;
+- five guesses that each complete a neighbourhood, so that its area changes colour, take a median over 50 ms to the new score, or a mean over 360 ms of script time (NOA-111). Such a guess flies in no closer than zoom 14.9 (`wakingZoom`): from 15 the map loads one more level of tiles (NOA-139);
+- the usual five guesses with the phone keyboard open, so that the typing layout shows, take a median over 50 ms to the new score, or a mean over 330 ms of script time (NOA-124);
+- two guesses with 2,000 streets already named take a mean over 680 ms of script time (NOA-92);
+- the first wrong guess on a fresh page, which builds the second lookup for doubled ו and י, takes over 140 ms of script time (NOA-90);
+- a language switch takes over 30 ms of script time.
 
-The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for five that each name a street and one of the shore places added later (NOA-109). So are those for the usual five guesses with the location dot shown, from a faked position (NOA-110).
+The layout shift, paint and guess limits follow one rule (NOA-146): the highest reading on GitHub's runner since the last change that moved the figure, plus 10%, rounded up to 10 ms, or to 0.01 for layout shift. A result that is not below the old limit changes nothing. The paint limit comes from 18 runs of 2026-12-30, 605 to 658 ms. Until then the first script was a file of its own, and about a third of the runs painted at 1.26 to 1.43 s; a paint above 730 ms can mean that something again holds the page back. The other limits come from 89 runs of the same day. If one fails with no speed change, run it again once and record both numbers on NOA-146.
+
+The same guess figures for five names that each name a street and a beach are reported beside limits of their own, and never fail (NOA-85). So are those for five that each name a street and one of the shore places added later (NOA-109). So are those for the usual five guesses with the location dot shown, from a faked position (NOA-110).
 
 The first guess that leaves out the article ה on a fresh page (`ירקון`), which builds that lookup too, is reported and has no limit yet (NOA-101).
-
-Two guesses with 2,000 streets already named are reported and have no limit yet: the limit is set once five runner measurements exist.
 
 Total blocking time, time to interactive and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`. Each case of five guesses also records the runner's CPU index, measured after the guesses with the slowdown still on; it never changes the result.
 
