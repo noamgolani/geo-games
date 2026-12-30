@@ -5,7 +5,7 @@ import type {
 	LineLayerSpecification
 } from 'maplibre-gl';
 import { expect, test } from 'vitest';
-import { boulevards } from './boulevards';
+import { trees } from './boulevards';
 import { cubicBezier, drying, inkLayers, lines, mapStyle, penWidths, wetInk } from './ink';
 import { ground, type PlaceFile, unpackPlaces } from './places';
 import { type Street, unpack } from './streets';
@@ -74,7 +74,6 @@ test('a street with only a number for a name shows it from zoom 15, and every ot
 test('a landmark label is drawn under the ink and placed after the streets have claimed their room', () => {
 	const symbols = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
 	expect(symbols.map((layer) => [layer.id, layer.source])).toEqual([
-		['boulevard-trees', 'named'],
 		['mark-labels', 'marks'],
 		['beach-labels', 'marks'],
 		['keep-clear', 'named'],
@@ -95,17 +94,6 @@ test('the room kept clear along named streets is claimed but never drawn, so it 
 	expect(layer?.paint).toEqual({ 'icon-opacity': 0 });
 });
 
-test('only a named boulevard gets trees, beside its ink, and none while the pen draws', () => {
-	const drawn = inkLayers(tokens);
-	expect(drawn.find(({ id }) => id === 'boulevard-trees')).toMatchObject({
-		source: 'named',
-		filter: ['in', ['id'], ['literal', boulevards]],
-		paint: { 'icon-opacity': paint('ink')?.['line-opacity' as never] }
-	});
-	const ids = drawn.map(({ id }) => id);
-	expect(ids.indexOf('boulevard-trees')).toBeLessThan(ids.indexOf('ink'));
-});
-
 const fromGround = (
 	layer: LayerSpecification
 ): layer is FillLayerSpecification | LineLayerSpecification =>
@@ -119,7 +107,15 @@ test('land, parks, water, coast and city share one source, and each layer picks 
 		JSON.parse(readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8'))
 	);
 	const { sources, layers } = mapStyle([], tokens);
-	expect(Object.keys(sources)).toEqual(['streets', 'named', 'pen', 'ground', 'beach', 'marks']);
+	expect(Object.keys(sources)).toEqual([
+		'streets',
+		'named',
+		'pen',
+		'trees',
+		'ground',
+		'beach',
+		'marks'
+	]);
 	expect(layers.filter((layer) => fromGround(layer)).map(({ id, filter }) => [id, filter])).toEqual(
 		[
 			['land', ['==', ['get', 'kind'], 'land']],
@@ -232,4 +228,28 @@ test('a street that is not named carries no name, and all its pieces are one fea
 			}
 		]
 	});
+});
+
+test('only a named boulevard gets trees, the same ones every time and none on a cross street', () => {
+	const across = (code: number, east: number): Street => ({
+		...street([
+			[
+				[34.78 + east, 32.07],
+				[34.78 + east, 32.09]
+			]
+		]),
+		code
+	});
+	const nordau = { ...street([piece(0.01, 0)]), code: 197 };
+	const all = [nordau, across(1, 0.003), across(2, 0.006)];
+	const { features } = trees(all, all);
+	expect(new Set(features.map(({ id }) => id))).toEqual(new Set([197]));
+	expect(trees(all, all).features).toEqual(features);
+	const gaps = features.flatMap(({ geometry: { coordinates } }) =>
+		[0.003, 0.006].map((east) => Math.abs(coordinates[0] - 34.78 - east))
+	);
+	expect(Math.min(...gaps)).toBeGreaterThan(0.00003);
+	expect(trees([across(1, 0)], all).features).toEqual([]);
+	const ids = inkLayers(tokens).map(({ id }) => id);
+	expect(ids.indexOf('boulevard-trees')).toBeLessThan(ids.indexOf('ink'));
 });

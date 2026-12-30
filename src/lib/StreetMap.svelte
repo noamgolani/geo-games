@@ -5,6 +5,7 @@
 
 <script lang="ts">
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
+	import { trees } from './boulevards';
 	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
 	import {
@@ -96,9 +97,11 @@
 	};
 
 	const hideInk = (target: Map, underPen: Street[]) => {
-		target.removeFeatureState({ source: 'named' });
-		for (const street of underPen)
-			target.setFeatureState({ source: 'named', id: street.code }, { pen: true });
+		for (const source of ['named', 'trees']) {
+			target.removeFeatureState({ source });
+			for (const street of underPen)
+				target.setFeatureState({ source, id: street.code }, { pen: true });
+		}
 	};
 
 	let penDown = false;
@@ -243,12 +246,9 @@
 	$effect(() => {
 		if (!map || !inked) return;
 		const now = new Set(named);
-		map.getSource<GeoJSONSource>('named')?.setData(
-			lines(
-				file.streets.filter((street) => now.has(street.code)),
-				true
-			)
-		);
+		const inkedStreets = file.streets.filter((street) => now.has(street.code));
+		map.getSource<GeoJSONSource>('named')?.setData(lines(inkedStreets, true));
+		map.getSource<GeoJSONSource>('trees')?.setData(trees(inkedStreets, file.streets));
 		shown = now;
 	});
 

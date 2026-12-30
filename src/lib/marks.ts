@@ -44,18 +44,6 @@ const markIcon = (drawing: string, ink: string, paper: string) => {
 	return context.getImageData(0, 0, 48, 48);
 };
 
-const treePair = (green: string) => {
-	const context = new OffscreenCanvas(16, 56).getContext('2d');
-	if (!context) return;
-	context.fillStyle = green;
-	for (const middle of [8, 48]) {
-		context.beginPath();
-		context.arc(8, middle, 6.8, 0, 2 * Math.PI);
-		context.fill();
-	}
-	return context.getImageData(0, 0, 16, 56);
-};
-
 export const addMarkImages = (target: Map, tokens: MapTokens) => {
 	for (const [name, drawing] of [['point', point], ...Object.entries(drawings)])
 		for (const [tone, ink] of [
@@ -65,8 +53,6 @@ export const addMarkImages = (target: Map, tokens: MapTokens) => {
 			const icon = markIcon(drawing, ink, tokens.paper);
 			if (icon) target.addImage(`mark-${name}-${tone}`, icon, { pixelRatio: 2 });
 		}
-	const trees = treePair(tokens.tree);
-	if (trees) target.addImage('trees', trees, { pixelRatio: 4 });
 	target.addImage('keep-clear', { width: 6, height: 6, data: new Uint8Array(6 * 6 * 4) });
 };
 

@@ -7,7 +7,6 @@ import type {
 	LayerSpecification,
 	StyleSpecification
 } from 'maplibre-gl';
-import { boulevards } from './boulevards';
 import { beachLabelLayer, beachLayers } from './sand';
 import { keepClearLayer, labelFont, markLabelLayer, markLayers } from './marks';
 import { kmPerDegree } from './limits';
@@ -113,19 +112,23 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 	},
 	{
 		id: 'boulevard-trees',
-		type: 'symbol',
-		source: 'named',
+		type: 'circle',
+		source: 'trees',
 		minzoom: 13,
-		filter: ['in', ['id'], ['literal', boulevards]],
-		layout: {
-			'symbol-placement': 'line',
-			'symbol-spacing': 8,
-			'icon-image': 'trees',
-			'icon-size': ['interpolate', ['linear'], ['zoom'], 13, 0.8, 14, 1, 16, 1.4],
-			'icon-overlap': 'always',
-			'icon-ignore-placement': true
-		},
-		paint: { 'icon-opacity': unlessUnderPen }
+		filter: ['==', ['get', 'zoom'], ['zoom']],
+		paint: {
+			'circle-color': tokens.tree,
+			'circle-radius': [
+				'interpolate',
+				['linear'],
+				['zoom'],
+				13,
+				['*', 1.6, ['get', 'size']],
+				16,
+				['*', 2.6, ['get', 'size']]
+			],
+			'circle-opacity': unlessUnderPen
+		}
 	}
 ];
 
@@ -268,6 +271,7 @@ export const mapStyle = (streets: Street[], tokens: MapTokens): StyleSpecificati
 			maxzoom: tokens.maxZoom,
 			tolerance
 		},
+		trees: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom },
 		ground: { type: 'geojson', data: ground(), maxzoom: tokens.maxZoom },
 		beach: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom, tolerance },
 		marks: { type: 'geojson', data: nothing }
