@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import itertools
 import json
 import math
 import re
@@ -33,6 +34,7 @@ from clean import (
     pack,
     read_overrides,
     simplified,
+    to_wgs84,
     unnameable,
     unpack,
 )
@@ -1024,34 +1026,51 @@ def test_a_nudge_moves_one_inner_point_and_a_stale_one_stops_the_build() -> None
     assert street["lines"] == [[[34.7, 32.0], [34.80001, 32.10001], [34.9, 32.2]]]
     with pytest.raises(ValueError, match="does not match the drawn street"):
         nudge([street], [row])
+    crossing = {"code": 8, "lines": [[[34.8, 32.1], [34.8, 32.2]]]}
+    nudge([{"code": 7, "lines": [[[34.7, 32.0], [34.8, 32.1], [34.9, 32.2]]]}, crossing], [row])
+    assert crossing["lines"] == [[[34.80001, 32.10001], [34.8, 32.2]]]
     end = {**row, "from_lng": "34.7", "from_lat": "32.0"}
     with pytest.raises(ValueError, match="does not match the drawn street"):
         nudge([street], [end])
 
 
-def test_a_nudged_point_belongs_to_one_street_and_hardly_moves_the_drawn_line() -> None:
-    streets = unpack(json.loads(OUT.read_text(encoding="utf-8")))["streets"]
-    lines = {street["code"]: street["lines"] for street in streets}
-    everywhere = [
-        (round(lng, 5), round(lat, 5))
-        for street in streets
-        for line in street["lines"]
-        for lng, lat in line
-    ]
+def meetings(streets: list[dict]) -> set[tuple[int, int]]:
+    here = {}
+    for street in streets:
+        for line in street["lines"]:
+            for lng, lat in line:
+                here.setdefault((round(lng * 1e5), round(lat * 1e5)), set()).add(street["code"])
+    return {pair for codes in here.values() for pair in itertools.combinations(sorted(codes), 2)}
+
+
+def test_the_nudges_keep_which_streets_meet_and_hardly_move_the_drawn_lines() -> None:
+    after, before = city_streets()["streets"], city_streets()["streets"]
     with LABEL_NUDGES.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     assert rows
-    for row in rows:
-        start = [float(row["from_lng"]), float(row["from_lat"])]
-        end = [float(row["to_lng"]), float(row["to_lat"])]
-        assert (round(start[0], 5), round(start[1], 5)) not in everywhere, row["he"]
-        assert everywhere.count((round(end[0], 5), round(end[1], 5))) == 1, row["he"]
-        [(line, at)] = [(line, line.index(end)) for line in lines[int(row["code"])] if end in line]
-        after = LineString([TO_GRID.transform(*point) for point in line[at - 1 : at + 2]])
-        before = LineString(
-            [TO_GRID.transform(*point) for point in (line[at - 1], start, line[at + 1])]
-        )
-        assert before.hausdorff_distance(after) < NUDGE_METRES, row["he"]
+    back = {"from_lng": "to_lng", "from_lat": "to_lat", "to_lng": "from_lng", "to_lat": "from_lat"}
+    nudge(before, [{**row, **{key: row[other] for key, other in back.items()}} for row in rows])
+    moved = set()
+    for old, new in zip(before, after, strict=True):
+        for was, now in zip(old["lines"], new["lines"], strict=True):
+            if was == now:
+                continue
+            moved.add(new["code"])
+            drawn = [
+                LineString([TO_GRID.transform(*point) for point in line]) for line in (was, now)
+            ]
+            assert drawn[0].hausdorff_distance(drawn[1]) < NUDGE_METRES, new["he"]
+    assert moved == {int(row["code"]) for row in rows} | {41, 635}
+    assert meetings(after) == meetings(before)
+
+
+def test_no_drawn_line_has_the_same_point_twice_in_a_row() -> None:
+    line = [(EAST, NORTH), (EAST + 50, NORTH), (EAST + 50.001, NORTH), (EAST + 100, NORTH)]
+    first, second, _, last = [to_wgs84([point], set())[0] for point in line]
+    assert to_wgs84(line, set()) == [first, second, last]
+    lines = [line for street in city_streets()["streets"] for line in street["lines"]]
+    assert min(map(len, lines)) >= 2
+    assert [a for line in lines for a, b in itertools.pairwise(line) if a == b] == []
 
 
 def test_the_name_of_vakhtangov_is_not_anchored_almost_on_a_point_of_the_street() -> None:

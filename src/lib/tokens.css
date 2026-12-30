@@ -11,8 +11,7 @@
 	font-family: 'Frank Ruhl Libre';
 	font-weight: 500;
 	font-display: swap;
-	src: url('@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2')
-		format('woff2');
+	src: url('./fonts/frank-ruhl-libre-latin-500.woff2') format('woff2');
 	unicode-range: U+0000-00FF, U+2000-206F;
 }
 
@@ -26,11 +25,10 @@
 }
 
 @font-face {
-	font-family: 'IBM Plex Sans Hebrew';
+	font-family: 'Rehov Sans';
 	font-weight: 400;
 	font-display: swap;
-	src: url('@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-400-normal.woff2')
-		format('woff2');
+	src: url('./fonts/rehov-sans-latin-400.woff2') format('woff2');
 	unicode-range: U+0000-00FF, U+2000-206F;
 }
 
@@ -44,11 +42,10 @@
 }
 
 @font-face {
-	font-family: 'IBM Plex Sans Hebrew';
+	font-family: 'Rehov Sans';
 	font-weight: 600;
 	font-display: swap;
-	src: url('@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-600-normal.woff2')
-		format('woff2');
+	src: url('./fonts/rehov-sans-latin-600.woff2') format('woff2');
 	unicode-range: U+0000-00FF, U+2000-206F;
 }
 
@@ -94,7 +91,7 @@
 	--zoom-max: 16;
 
 	--font-display: 'Frank Ruhl Libre', georgia, serif;
-	--font-text: 'IBM Plex Sans Hebrew', system-ui, sans-serif;
+	--font-text: 'Rehov Sans', 'IBM Plex Sans Hebrew', system-ui, sans-serif;
 	--type-title: 500 19px/1.2 var(--font-display);
 	--type-field: 400 18px/1.2 var(--font-text);
 	--type-status: 400 14px/1.4 var(--font-text);

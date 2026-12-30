@@ -13,7 +13,7 @@ export const streetsOf = (codes: number[]) =>
 		.map((street) => street.code);
 
 export const withNeighbourhoods = async (page: Page, load: () => Promise<Response | null>) => {
-	const loaded = page.waitForResponse('**/neighbourhoods.json');
+	const loaded = page.waitForResponse('**/neighbourhoods.*.json');
 	await load();
 	await loaded;
 	await settled(page);

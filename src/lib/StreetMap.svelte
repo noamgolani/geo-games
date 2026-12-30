@@ -1,9 +1,9 @@
 <script module lang="ts">
 	export { startMapLibrary } from './map-library.ts';
+	export { fetchAreas } from './places';
 </script>
 
 <script lang="ts">
-	import { asset } from '$app/paths';
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
 	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
@@ -16,9 +16,11 @@
 		fetchPlaces,
 		ground,
 		jointsIn,
+		landmarksUrl,
 		type Landmark,
 		mainMatch,
 		marks,
+		placesUrl,
 		type openStamps,
 		type Sand,
 		sandsIn,
@@ -202,7 +204,8 @@
 		const { streets: codes, beaches: shore, added, stamps: stamped = [], quiet } = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
-		if (streets.length === 0 && sand.length === 0) return;
+		const guessed = streets.length + sand.length > 0;
+		if (!guessed && stamped.length === 0) return;
 		target.resize();
 		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds([...mainMatch(streets, sand, added), stamped]);
@@ -216,6 +219,7 @@
 		});
 		const view = target.getBounds();
 		const comfortable =
+			(guessed || quiet) &&
 			view.contains([west, south]) &&
 			view.contains([east, north]) &&
 			(top === 0 || target.project([west, north]).y >= top) &&
@@ -300,8 +304,8 @@
 
 <svelte:head>
 	<link rel="preload" href={workerUrl} as="fetch" crossorigin="anonymous" />
-	<link rel="preload" href={asset('places.json')} as="fetch" crossorigin="anonymous" />
-	<link rel="preload" href={asset('landmarks.json')} as="fetch" crossorigin="anonymous" />
+	<link rel="preload" href={placesUrl} as="fetch" crossorigin="anonymous" />
+	<link rel="preload" href={landmarksUrl} as="fetch" crossorigin="anonymous" />
 </svelte:head>
 
 <div class="map" class:sea aria-busy={busy} {@attach mount}></div>

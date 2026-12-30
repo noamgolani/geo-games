@@ -8,7 +8,8 @@ const hashed = [
 	'/_app/immutable/chunks/2ycl7A5q.js',
 	'/_app/immutable/nodes/2.CURvFde9.js',
 	'/_app/immutable/workers/maplibre-gl-worker-jh4wzPN8.js',
-	'/_app/immutable/assets/ibm-plex-sans-hebrew-hebrew-600-normal.C_LU4WLU.woff2'
+	'/_app/immutable/assets/ibm-plex-sans-hebrew-hebrew-600-normal.C_LU4WLU.woff2',
+	'/_app/immutable/assets/streets.4rNlPuHW.json'
 ];
 
 const unhashed = [

@@ -223,8 +223,8 @@ test('where there is a share sheet, the dialog offers it, and a refusal leaves t
 test('the map works and names streets when the place files are missing', async ({ page }) => {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
-	await page.route('**/places.json', (route) => route.fulfill({ status: 404 }));
-	await page.route('**/landmarks.json', (route) => route.fulfill({ status: 404 }));
+	await page.route('**/places.*.json', (route) => route.fulfill({ status: 404 }));
+	await page.route('**/landmarks.*.json', (route) => route.fulfill({ status: 404 }));
 	await page.goto('/');
 	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	await expect(page.locator('.map')).not.toHaveClass(/sea/u);

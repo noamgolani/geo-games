@@ -1,5 +1,5 @@
 import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-500-normal.woff2?url';
-import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
+import frankLatin from './fonts/frank-ruhl-libre-latin-500.woff2?url';
 import type {
 	ExpressionSpecification,
 	FontFacesSpecification,

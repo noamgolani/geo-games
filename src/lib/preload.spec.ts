@@ -16,7 +16,7 @@ test('the page asks for the map worker, the places and the landmarks before the 
 	const preloaded = [...head.matchAll(/<link rel="preload" href="([^"]+)" as="fetch"/gu)];
 	expect(preloaded.map(([, href]) => href)).toEqual([
 		expect.stringContaining('maplibre-gl-worker'),
-		expect.stringMatching(/\/places\.json$/u),
-		expect.stringMatching(/\/landmarks\.json$/u)
+		expect.stringMatching(/\/places\.json/u),
+		expect.stringMatching(/\/landmarks\.json/u)
 	]);
 });

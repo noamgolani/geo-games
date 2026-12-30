@@ -4,7 +4,9 @@ import { expect, test } from 'vitest';
 
 const script = /<script>(.*?)<\/script>/su.exec(readFileSync('src/app.html', 'utf8'))?.[1] ?? '';
 const appOf = (version: string) => `./_app/immutable/entry/app.${version}.js`;
-const pageOf = (version: string) => `<link href="${appOf(version)}" rel="modulepreload">`;
+const streets = '/_app/immutable/assets/streets.4rNlPuHW.json';
+const pageOf = (version: string) =>
+	`<link rel="preload" href="${streets}" as="fetch"><link href="${appOf(version)}" rel="modulepreload">`;
 
 type Visit = {
 	event?: string;
@@ -13,6 +15,7 @@ type Visit = {
 	stays?: boolean;
 	served?: string;
 	filesOk?: boolean;
+	missing?: string;
 	missingFor?: number;
 	waits?: number[];
 	offline?: boolean;
@@ -21,12 +24,17 @@ type Visit = {
 };
 
 const network =
-	({ served, filesOk, offline }: Pick<Visit, 'served' | 'filesOk' | 'offline'>) =>
+	({
+		served,
+		filesOk,
+		missing,
+		offline
+	}: Pick<Visit, 'served' | 'filesOk' | 'missing' | 'offline'>) =>
 	(url: string) =>
 		offline
 			? Promise.reject(new TypeError('Failed to fetch'))
 			: Promise.resolve({
-					ok: url === 'https://game.test/' || filesOk,
+					ok: url === 'https://game.test/' || (filesOk && url !== missing),
 					text: () => Promise.resolve(pageOf(served ?? ''))
 				});
 
@@ -46,6 +54,7 @@ const visit = async ({
 	stays = false,
 	served = 'one',
 	filesOk = true,
+	missing,
 	missingFor = 0,
 	waits = [],
 	offline = false,
@@ -69,7 +78,7 @@ const visit = async ({
 		dispatchEvent: () => !stays,
 		setTimeout: timer(waits),
 		fetch: (url: string) =>
-			network({ served, filesOk: filesOk && total(waits) >= missingFor, offline })(url),
+			network({ served, filesOk: filesOk && total(waits) >= missingFor, missing, offline })(url),
 		addEventListener: (name: string, handler: () => void) => handlers.set(name, handler)
 	};
 	Object.defineProperty(context, 'sessionStorage', {
@@ -110,6 +119,8 @@ test('a page with no app script link also stops after two reloads', async () => 
 
 test('it does not reload into a page whose files are missing, or with no network', async () => {
 	expect(await visit({ filesOk: false })).toEqual({ reloads: 0, told: true });
+	expect(await visit({ missing: appOf('one') })).toEqual({ reloads: 0, told: true });
+	expect(await visit({ missing: streets })).toEqual({ reloads: 0, told: true });
 	expect(await visit({ offline: true })).toEqual({ reloads: 0, told: true });
 });
 

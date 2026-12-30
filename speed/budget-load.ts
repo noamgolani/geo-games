@@ -64,7 +64,7 @@ const watchMap = () => {
 				performance.mark('map idle');
 				const landmarks = performance
 					.getEntriesByType('resource')
-					.some((entry) => entry.name.endsWith('landmarks.json'));
+					.some((entry) => entry.name.includes('/landmarks.'));
 				if (this.classList.contains('sea') && landmarks) performance.mark('all drawn');
 			});
 		}

@@ -2,9 +2,11 @@ import { expect, test } from '@playwright/test';
 import type { Map } from 'maplibre-gl';
 import { areasReady } from './map';
 
-test('the places and landmarks are preloaded and downloaded once', async ({ page }) => {
+test('each data file is asked for once, by the hashed name the page was built with', async ({
+	page
+}) => {
 	const downloads: string[] = [];
-	await page.route(/\/(?:places|landmarks)\.json$/u, async (route) => {
+	await page.route(/\.json$/u, async (route) => {
 		downloads.push(new URL(route.request().url()).pathname);
 		await route.continue();
 	});
@@ -13,7 +15,13 @@ test('the places and landmarks are preloaded and downloaded once', async ({ page
 	await expect(map).toHaveClass(/sea/u, { timeout: 15_000 });
 	await expect(map).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	await expect(page.locator('link[rel="preload"][as="fetch"]')).toHaveCount(4);
-	expect(downloads.toSorted()).toEqual(['/landmarks.json', '/places.json']);
+	await areasReady(page);
+	await expect.poll(() => downloads.length).toBe(5);
+	expect(downloads.toSorted()).toEqual(
+		['areas', 'landmarks', 'neighbourhoods', 'places', 'streets'].map((name) =>
+			expect.stringMatching(new RegExp(`^/_app/immutable/assets/${name}\\.[\\w-]{8}\\.json$`, 'u'))
+		)
+	);
 });
 
 test('the map library is asked for before the map is on the page', async ({ page }) => {
@@ -55,7 +63,7 @@ test('the landmark drawings and the neighbourhood areas are asked for before the
 		const load = performance.getEntriesByName('map load')[0];
 		const areas = performance
 			.getEntriesByType('resource')
-			.find(({ name }) => name.endsWith('/areas.json'));
+			.find(({ name }) => name.includes('/areas.'));
 		return {
 			drawings: load instanceof PerformanceMark && load.detail,
 			areas: areas?.startTime ?? Infinity,

@@ -13,7 +13,7 @@
 		<link rel="canonical" href="https://rehov.app/" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
-		<link rel="preload" href="%sveltekit.assets%/streets.json" as="fetch" crossorigin="anonymous" />
+		<link rel="preload" href="%streets%" as="fetch" crossorigin="anonymous" />
 		%sveltekit.head%
 	</head>
 	<body dir="rtl">
@@ -38,7 +38,8 @@
 				const servedPage = async () => {
 					const options = { cache: 'reload', signal: AbortSignal.timeout(10000) };
 					const page = await (await fetch(location.href, options)).text();
-					const files = page.match(/[^"]+\/immutable\/[^"]+\.js(?=" rel="modulepreload")/g) ?? [];
+					const files =
+						page.match(/[^"]+\/immutable\/[^"]+\.js(?:on(?=")|(?=" rel="modulepreload"))/g) ?? [];
 					const answers = await Promise.all(files.map((file) => fetch(file, options)));
 					return answers.length > 0 && answers.every(({ ok }) => ok) ? page : '';
 				};

@@ -2,11 +2,21 @@ export type BuiltFile = { path: string; text: string; bytes: number };
 
 const total = 'First load, total';
 const later = 'Scripts loaded later';
-const dataFiles = new Set(['streets.json', 'places.json', 'areas.json']);
-const notDownloaded = new Set(['_headers', '_app/version.json', 'apple-touch-icon.png']);
+const dataFile = /\/assets\/(streets|places|areas)\.[\w-]{8}\.json$/u;
+const notDownloaded = new Set([
+	'_headers',
+	'_app/version.json',
+	'apple-touch-icon.png',
+	'streets.json',
+	'places.json',
+	'areas.json',
+	'neighbourhoods.json',
+	'landmarks.json'
+]);
 
 const groupOf = ({ path, text }: BuiltFile, page: string) => {
-	if (dataFiles.has(path)) return path;
+	const data = dataFile.exec(path)?.[1];
+	if (data) return `${data}.json`;
 	if (path.endsWith('.woff2')) return 'Fonts';
 	if (!path.startsWith('_app/') || !path.endsWith('.js')) return 'Page, styles and the rest';
 	if (path.includes('/workers/') || text.includes('maplibregl')) return 'Map library and worker';

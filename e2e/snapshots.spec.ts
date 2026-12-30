@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { dragBy, settled as settledCamera, zoomAllTheWay } from './map';
+import { centreOn, dragBy, redrawn, settled as settledCamera, zoomAllTheWay } from './map';
 import {
 	guessStreet,
 	many,
@@ -10,14 +10,14 @@ import {
 	settled,
 	shareMatchesPicture
 } from './play';
-import { places } from './views';
+import { labels, places } from './views';
 
 const test = base.extend<{ sampleStreets: boolean }>({ sampleStreets: [true, { option: true }] });
 
 test.beforeEach(async ({ page, sampleStreets }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	if (sampleStreets)
-		await page.route('**/streets.json', (route) =>
+		await page.route('**/streets.*.json', (route) =>
 			route.fulfill({ path: 'src/lib/sample-streets.json' })
 		);
 	await page.goto('/');
@@ -176,7 +176,7 @@ test.describe('places on the map', () => {
 	];
 
 	test.beforeEach(async ({ page }) => {
-		await page.route('**/landmarks.json', (route) => route.fulfill({ json: gated }));
+		await page.route('**/landmarks.*.json', (route) => route.fulfill({ json: gated }));
 		await page.reload();
 		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
@@ -192,7 +192,7 @@ test.describe('places on the map', () => {
 
 test.describe('the city and its border', () => {
 	test('the whole city: the city, the land outside it and the sea', async ({ page }) => {
-		await page.route('**/streets.json', (route) => route.continue());
+		await page.route('**/streets.*.json', (route) => route.continue());
 		await page.reload();
 		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 		await page.getByRole('button', { name: 'הבנתי' }).click();
@@ -200,7 +200,7 @@ test.describe('the city and its border', () => {
 	});
 
 	test('the border where it leaves the coast at Tel Baruch', async ({ page }) => {
-		await page.route('**/streets.json', (route) =>
+		await page.route('**/streets.*.json', (route) =>
 			route.fulfill({ path: 'e2e/tel-baruch-streets.json' })
 		);
 		await page.reload();
@@ -235,6 +235,17 @@ test.describe('the real city', () => {
 			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
 			await mapMatches(page, 'kikar-hamedina.png', 'device');
 		});
+
+		for (const { street, center, zoom, picture } of labels) {
+			test(`the name of ${street} at zoom ${zoom}`, async ({ page }) => {
+				await nameAll(page, street);
+				await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+				await centreOn(page, center, zoom);
+				await redrawn(page);
+				await settledCamera(page);
+				await mapMatches(page, picture, 'device');
+			});
+		}
 
 		for (const place of places) {
 			test(place.title, async ({ page }) => {
