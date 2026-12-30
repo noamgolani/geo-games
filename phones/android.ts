@@ -8,6 +8,7 @@ const shell = async (command: string) => String(await device.shell(command)).tri
 const versionOf = async (app: string) =>
 	/versionName=(\S+)/u.exec(await shell(`dumpsys package ${app}`))?.[1] ?? 'unknown';
 
+await shell('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS');
 const browser = await device.launchBrowser();
 const page = await browser.newPage();
 await page.goto('http://localhost:4173');

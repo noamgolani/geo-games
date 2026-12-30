@@ -1,6 +1,7 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
+import { faults, mapInView } from './verdict.ts';
 
 export type Phone = {
 	name: string;
@@ -73,8 +74,10 @@ const settled = async (phone: Phone) => {
 
 export const nameAStreet = async (phone: Phone) => {
 	mkdirSync('phones/results', { recursive: true });
-	const picture = async (name: string) =>
+	const picture = async (name: string) => {
+		console.log(new Date().toISOString(), name);
 		writeFileSync(`phones/results/${phone.name}-${name}.png`, await phone.screenshot());
+	};
 	try {
 		const before = await settled(phone);
 		const unnamed = await phone.run(score);
@@ -93,16 +96,27 @@ export const nameAStreet = async (phone: Phone) => {
 		const street = await until('the named street is on the map', () => phone.run(namedStreet));
 		await picture('3-street-named');
 		if (!(await phone.keyboardShown())) throw new Error('The keyboard closed after the guess');
+		const found = faults(before, typing, named, street);
 		const result = {
 			about: phone.about,
 			score: await phone.run(score),
+			mapInView: {
+				before: mapInView(before),
+				typing: mapInView(typing),
+				named: mapInView(named)
+			},
+			faults: found,
 			before,
 			typing,
 			named,
 			street
 		};
-		writeFileSync(`phones/results/${phone.name}.json`, JSON.stringify(result, null, '\t'));
-		console.log(result);
+		const report = JSON.stringify(result, null, '\t');
+		console.log(report);
+		writeFileSync(`phones/results/${phone.name}.json`, report);
+		if (process.env.GITHUB_STEP_SUMMARY)
+			appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`json\n${report}\n\`\`\`\n`);
+		if (found.length > 0) throw new Error(found.join('; '));
 	} catch (error) {
 		await picture('failed').catch(console.error);
 		throw error;

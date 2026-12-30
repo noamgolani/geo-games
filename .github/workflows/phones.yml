@@ -95,12 +95,12 @@ jobs:
         run: |
           xcodebuild -version
           xcrun simctl list devices available "iOS $IOS"
-          xcrun simctl boot "$IPHONE"
           echo "WDA=$RUNNER_TEMP/wda" >> "$GITHUB_ENV"
           echo "XCODE=$(xcodebuild -version | tr -d '\n ')" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm ci --ignore-scripts --prefix phones
       - run: npm run build
+      - run: xcrun simctl boot "$IPHONE"
       - id: wda
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
