@@ -25,7 +25,7 @@ await nameAStreet({
 	tapTextBox: async () => {
 		const box = await until('the text box is on the Android screen', async () => {
 			await shell('uiautomator dump /sdcard/window.xml');
-			return /resource-id="guess"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u.exec(
+			return /resource-id="" class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u.exec(
 				await shell('cat /sdcard/window.xml')
 			);
 		});

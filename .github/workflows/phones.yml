@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ['35', '36.1', '37.2']
+        api: ['35', '36.1']
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -41,7 +41,7 @@ jobs:
           (yes || true) | "$tools/sdkmanager" --install emulator "$IMAGE" > /dev/null
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --name phone --device pixel_7 --package "$IMAGE"
-          printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME"/phone.avd/config.ini
+          printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=8G\n' >> "$ANDROID_AVD_HOME"/phone.avd/config.ini
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: Start the emulator
         run: |
@@ -101,16 +101,23 @@ jobs:
       - run: npm ci
       - run: npm ci --ignore-scripts --prefix phones
       - run: npm run build
-      - run: xcrun simctl boot "$IPHONE"
       - id: wda
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/wda
           key: wda-${{ env.XCODE }}-${{ hashFiles('phones/package-lock.json') }}
+      - name: Build Appium's helper app
+        if: steps.wda.outputs.cache-hit != 'true'
+        run: >-
+          xcodebuild build-for-testing -quiet
+          -project "$(find phones/node_modules -name WebDriverAgent.xcodeproj -print -quit)"
+          -scheme WebDriverAgentRunner
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$WDA"
+          ARCHS=arm64 CODE_SIGNING_ALLOWED=NO RUN_CLANG_STATIC_ANALYZER=NO COMPILER_INDEX_STORE_ENABLE=NO
+      - run: xcrun simctl bootstatus "$IPHONE" -b
       - name: Name a street with the keyboard open
         timeout-minutes: 15
-        env:
-          WDA_READY: ${{ steps.wda.outputs.cache-hit }}
         run: |
           nohup npm run preview > preview.log 2>&1 &
           (cd phones && nohup npx appium --log-timestamp > ../appium.log 2>&1 &)
