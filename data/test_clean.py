@@ -970,13 +970,17 @@ def test_a_street_along_a_boundary_belongs_to_both_sides_but_one_that_meets_it_d
     assert members(MultiLineString([street]), street.length, areas) == belongs
 
 
+def street_neighbourhoods(city_file: dict) -> list[list[int]]:
+    return [[*map(int, codes.split(","))] for codes in city_file["streets"].split(";")]
+
+
 def test_hacarmel_and_ben_gurion_count_for_the_neighbourhoods_on_both_sides() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
     names = dict(zip(city_file["codes"], city_file["he"], strict=True))
     streets = city_streets()["streets"]
     belongs = {
         street["code"]: {names[code] for code in codes}
-        for street, codes in zip(streets, city_file["streets"], strict=True)
+        for street, codes in zip(streets, street_neighbourhoods(city_file), strict=True)
     }
     assert belongs[9] == {"לב תל-אביב", "נוה צדק", "כרם התימנים"}
     assert belongs[204] == {"הצפון הישן - החלק הצפוני", "הצפון הישן - החלק הדרומי"}
@@ -994,9 +998,9 @@ def test_the_city_file_puts_every_street_in_a_neighbourhood_and_names_and_places
     raw = json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8"))
     with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
         assert city_file == neighbourhoods(streets, raw, list(csv.DictReader(file)))
-    assert len(city_file["streets"]) == len(streets)
-    assert all(city_file["streets"])
-    assert set(city_file["codes"]) == {code for street in city_file["streets"] for code in street}
+    belongs = street_neighbourhoods(city_file)
+    assert len(belongs) == len(streets)
+    assert set(city_file["codes"]) == {code for codes in belongs for code in codes}
     areas = {
         feature["attributes"]["ms_shchuna"]: Polygon(feature["geometry"]["rings"][0])
         for feature in raw["features"]
@@ -1010,6 +1014,21 @@ def test_the_city_file_puts_every_street_in_a_neighbourhood_and_names_and_places
         label = Point(TO_GRID.transform(*place))
         assert city.contains(label)
         assert areas[code].buffer(-50).contains(label)
+
+
+def test_a_short_map_name_is_unique_shorter_and_belongs_to_a_neighbourhood() -> None:
+    city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
+    codes = [str(code) for code in city_file["codes"]]
+    short = city_file["map"]
+    assert len(short) == 18
+    assert set(short) <= set(codes)
+    for language, letters in (("he", "[א-ת' –]+"), ("en", "[A-Za-z' –]+")):
+        full = dict(zip(codes, city_file[language], strict=True))
+        drawn = [short[code][language] if code in short else full[code] for code in codes]
+        assert len(set(drawn)) == len(codes)
+        for code, name in short.items():
+            assert re.fullmatch(letters, name[language])
+            assert len(name[language]) <= len(full[code])
 
 
 def test_a_nudge_moves_one_inner_point_and_a_stale_one_stops_the_build() -> None:

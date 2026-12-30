@@ -18,7 +18,17 @@ const rowsPressable = (areas?: AreaFile) => {
 		props: {
 			moving,
 			reached: [
-				{ code: 7, named: 1, total: 2, half: true, complete: false, he: '', en: '', label: [0, 0] }
+				{
+					code: 7,
+					named: 1,
+					total: 2,
+					half: true,
+					complete: false,
+					he: '',
+					en: '',
+					map: { he: '', en: '' },
+					label: [0, 0]
+				}
 			],
 			beaches: 1,
 			shore: 27,

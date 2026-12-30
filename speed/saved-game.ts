@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { APIRequestContext } from '@playwright/test';
-import type { NeighbourhoodFile } from '../src/lib/sets.ts';
+import { codesByStreet, type NeighbourhoodFile } from '../src/lib/sets.ts';
 import { unpack } from '../src/lib/streets.ts';
 
 export const guesses = ['דיזנגוף', 'אלנבי', 'רוטשילד', 'הירקון', 'אבן גבירול'];
@@ -21,10 +21,11 @@ const readJson = async (path: string) => JSON.parse(await readFile(path, 'utf8')
 export const allBut = async (codes: number[], names: string[]) => {
 	const { streets } = unpack(await readJson('static/streets.json'));
 	const places: NeighbourhoodFile = await readJson('static/neighbourhoods.json');
+	const belongs = codesByStreet(places);
 	return streets
 		.filter(
 			(street, index) =>
-				!names.includes(street.he) && places.streets[index]?.some((code) => codes.includes(code))
+				!names.includes(street.he) && belongs[index]?.some((code) => codes.includes(code))
 		)
 		.map((street) => street.code);
 };
