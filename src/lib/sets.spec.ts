@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { guess, loadProgress, matcher, newProgress, reveal, saveProgress } from './engine';
+import { loadProgress, saveProgress } from './engine';
 import {
 	lazySets,
 	neighbourhoodSets,
@@ -143,7 +143,6 @@ test('a saved game loads with its sets, and they do not fire again', () => {
 	const saved = saveProgress({
 		named: membersOf(city, maoz),
 		beaches: [],
-		ended: false,
 		hard: false
 	});
 	const state = setsState(city, loadProgress(file, saved).named);
@@ -153,19 +152,6 @@ test('a saved game loads with its sets, and they do not fire again', () => {
 	expect(results.flatMap(({ half, complete }) => codes([...half, ...complete]))).not.toContain(
 		maoz
 	);
-});
-
-test('after the reveal a guess changes nothing', () => {
-	const lookup = matcher(file);
-	const { added, progress } = guess(lookup, reveal(newProgress()), 'דיזנגוף');
-	const state = setsState(city, progress.named);
-	expect(setsAfterGuess(city, state, added)).toEqual({
-		changed: [],
-		half: [],
-		complete: [],
-		mention: undefined
-	});
-	expect(setsSummary(state)).toEqual({ half: 0, complete: 0 });
 });
 
 test('a guess reads only the neighbourhoods of its own street', () => {

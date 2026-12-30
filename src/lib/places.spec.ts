@@ -143,13 +143,6 @@ test('the English label of the clock tower no longer names Jaffa', () => {
 	expect(tower.map((mark) => mark.properties.label)).toEqual(['Clock tower']);
 });
 
-test('after the reveal every label shows, gated ones included', () => {
-	const medina = landmarks.filter((landmark) => landmark.id === 'kikar-hamedina');
-	expect(marks(medina, new Set(), false, true).map((mark) => mark.properties.label)).toEqual([
-		'כיכר המדינה'
-	]);
-});
-
 test('only the spoon, 114 m from the hanging orange tree, holds its label back', () => {
 	const crowded = marks(landmarks, new Set(), false)
 		.map((mark, index) => [landmarks[index]?.id, mark.properties.crowded])

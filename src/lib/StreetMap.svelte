@@ -27,10 +27,9 @@
 		file: StreetFile;
 		focus: Focus;
 		stamps: Stamp[];
-		ended: boolean;
 		onidle: () => void;
 	};
-	let { file, named, beaches, focus, stamps, ended, onidle }: Props = $props();
+	let { file, named, beaches, focus, stamps, onidle }: Props = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
@@ -255,14 +254,6 @@
 
 	$effect(() => {
 		if (!map) return;
-		map.setLayoutProperty('revealed', 'visibility', ended ? 'visible' : 'none');
-		map.setLayoutProperty('pencil', 'visibility', ended ? 'none' : 'visible');
-		map.setLayoutProperty('beach-revealed', 'visibility', ended ? 'visible' : 'none');
-		map.setLayoutProperty('beach-pencil', 'visibility', ended ? 'none' : 'visible');
-	});
-
-	$effect(() => {
-		if (!map) return;
 		map.removeFeatureState({ source: 'beach' });
 		for (const id of beaches) map.setFeatureState({ source: 'beach', id }, { named: true });
 	});
@@ -272,8 +263,8 @@
 		map.getSource<GeoJSONSource>('marks')?.setData({
 			type: 'FeatureCollection',
 			features: [
-				...marks(landmarks, new Set(named), t() === en, ended),
-				...beachLabels(sands, new Set(beaches), t() === en, ended)
+				...marks(landmarks, new Set(named), t() === en),
+				...beachLabels(sands, new Set(beaches), t() === en)
 			]
 		});
 	});

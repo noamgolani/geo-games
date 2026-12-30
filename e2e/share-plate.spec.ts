@@ -16,7 +16,7 @@ for (const { count, picture } of [
 			.map((street) => street.code);
 		await page.evaluate(
 			(run) => localStorage.setItem('geo-games:progress', run),
-			JSON.stringify({ named, ended: false })
+			JSON.stringify({ named })
 		);
 		await page.reload();
 		await settled(page);

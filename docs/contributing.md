@@ -37,15 +37,13 @@ A pull request that changes pictures costs one retake and one full run when done
 - everything that moves while a fresh page loads adds up to a layout shift above 0.1, in Hebrew or English, with the how to play note shown or dismissed (NOA-126). The street file is held back until the first paint, so a fast runner cannot hide a shift;
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or a mean over 360 ms of script time;
 - the first wrong guess on a fresh page, which builds the second lookup for doubled ו and י, takes over 360 ms of script time (NOA-90);
-- the first reveal on a fresh page takes over 350 ms of script time, or a language switch over 100 ms.
+- a language switch takes over 100 ms of script time.
 
 The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for five guesses that each complete a neighbourhood (NOA-86).
 
 The first guess that leaves out the article ה on a fresh page (`ירקון`), which builds that lookup too, is reported and has no limit yet (NOA-101).
 
 Two guesses with 2,000 streets already named are reported and have no limit yet: the limit is set once five runner measurements exist.
-
-The median script time of five reveals in a row, with a start-over between them, is reported beside these and has no limit (NOA-71).
 
 The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`.
 
@@ -85,7 +83,6 @@ Figures after an action count from the key press or the click:
 - **Enter to the map idle again**, **script time**: as in the Speed check.
 - **Frames over 50 ms, longest frame**: gaps between `requestAnimationFrame` calls until the goal.
 - **Hard mode, time inside the guess call**: the guess is sent from the page in the same task that switches the mode on, so the first guess builds the touching relation inside the call. Later guesses reuse it.
-- **Show all streets**: click to the frame after the first map frame drawn once the `streets` source has reloaded with the revealed layer on.
 - **Share picture**: click to the frame after the picture in the share dialog has loaded.
 - **Drag, zoom step**: a mouse drag of 170 px in 12 steps, or one wheel step, from the first event until the map is idle. Script time per frame is the script time divided by the frames.
 

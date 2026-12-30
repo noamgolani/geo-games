@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { beachesIn } from './beaches';
-import { guess, loadProgress, matcher, newProgress, type Progress, reveal } from './engine';
+import { guess, loadProgress, matcher, newProgress, type Progress } from './engine';
 import { joined, linkOf, runIn } from './run-link';
 import { type Street, unpack } from './streets';
 
@@ -17,7 +17,6 @@ const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678-
 const run = (named: number[], sand: number[] = [], hard = false): Progress => ({
 	named,
 	beaches: sand,
-	ended: false,
 	hard
 });
 
@@ -119,10 +118,6 @@ test('streets apart that one first guess names together are a hard-mode run', ()
 const [dizengoff = 0] = play(newProgress(), 'דיזנגוף').named;
 const [sheinkin = 0] = play(newProgress(), 'שינקין').named;
 
-test('a run that has ended is not sent', () => {
-	expect(linkOf(lookup, reveal(run([dizengoff])))).toEqual({ refused: 'ended' });
-});
-
 test('a hard-mode run the rule does not allow is neither sent nor read', () => {
 	const apart = run([dizengoff, sheinkin], [], true);
 	expect(linkOf(lookup, apart)).toEqual({ refused: 'apart' });
@@ -219,10 +214,6 @@ test('joining keeps the device’s order, adds what the link has more, and chang
 	expect(joined(lookup, own, newProgress())).toEqual({ run: own });
 	expect(own).toEqual(run([sheinkin, dizengoff], [3]));
 	expect(linked).toEqual(run([dizengoff, 1], [2, 3]));
-});
-
-test('nothing is joined to a run that has ended', () => {
-	expect(joined(lookup, reveal(run([dizengoff])), run([sheinkin]))).toEqual({ refused: 'ended' });
 });
 
 test('two hard-mode runs join only into a run the rule allows', () => {

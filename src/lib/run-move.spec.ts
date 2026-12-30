@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { beachesIn } from './beaches';
-import { guess, matcher, newProgress, type Progress, reveal } from './engine';
+import { guess, matcher, newProgress, type Progress } from './engine';
 import { linkOf } from './run-link';
 import { arrive, depart, type Question, type Words } from './run-move';
 import { unpack } from './streets';
@@ -88,13 +88,6 @@ test('a link that adds nothing says so and loads nothing', () => {
 		}
 });
 
-test('an ended run on the device can only be replaced', () => {
-	const { asked, said } = opened(linkFor(dizengoff), reveal(newProgress()));
-	expect(said).toEqual([]);
-	expect(labels(asked[0])).toEqual(['Clear and replace']);
-	expect(asked[0]?.body.en).toContain('The game here is over');
-});
-
 test('a hard-mode link looks only at the hard run, and says why it cannot be joined', () => {
 	const own = play(true, 'דיזנגוף');
 	const { asked } = opened(linkFor(play(true, 'אלנבי')), newProgress(), own);
@@ -121,12 +114,13 @@ test('a refused link says one line that holds none of its text, and loads nothin
 	}
 });
 
-test('a run that has ended is not sent, and the view only closes', () => {
+test('a hard-mode run whose streets no longer all touch is not sent, and the view only closes', () => {
 	const shown = screen();
-	depart(lookup, reveal(dizengoff), 'https://game.test/', shown);
+	const apart = { ...dizengoff, named: [...dizengoff.named, ...allenby.named], hard: true };
+	depart(lookup, apart, 'https://game.test/', shown);
 	expect(shown.asked).toHaveLength(1);
 	expect(labels(shown.asked[0])).toEqual([]);
-	expect(shown.asked[0]?.body.en).toContain('This game is over');
+	expect(shown.asked[0]?.body.en).toContain('no longer all touch');
 });
 
 test('the link is copied whole, never shown, and a refused copy is said', async () => {

@@ -6,7 +6,7 @@ import { take } from './budget-figures.ts';
 import { scriptUntil } from './budget-load.ts';
 import { traced } from './page.ts';
 
-type Goal = 'ink done' | 'revealed' | 'picture' | 'moved';
+type Goal = 'ink done' | 'picture' | 'moved';
 
 const armStart = (limitMs: number) => {
 	performance.clearMarks();
@@ -64,30 +64,6 @@ const armInk = () => {
 	};
 };
 
-const armRevealed = () => {
-	const map = document.querySelector<HTMLElement & { map: CityMap }>('.map')?.map;
-	if (!map || Object.hasOwn(map, 'setLayoutProperty')) return;
-	const lay = map.setLayoutProperty;
-	const whenDrawn = () => {
-		let loading = false;
-		const shown = () => {
-			loading ||= !map.isSourceLoaded('streets');
-			if (!loading || !map.isSourceLoaded('streets')) return;
-			map.off('render', shown);
-			performance.mark('revealed seen');
-			requestAnimationFrame(() => {
-				performance.mark('revealed');
-			});
-		};
-		map.on('render', shown);
-	};
-	map.setLayoutProperty = (...call) => {
-		const [layer, name, value] = call;
-		if (layer === 'revealed' && name === 'visibility' && value === 'visible') whenDrawn();
-		return lay.call(map, ...call);
-	};
-};
-
 const armPicture = () => {
 	const showing = new MutationObserver(async () => {
 		const picture = document.querySelector<HTMLImageElement>('dialog[open] img');
@@ -131,7 +107,6 @@ const arm = async (page: Page, goal: Goal, limitMs: number) => {
 	await page.evaluate(armStart, limitMs);
 	if (goal === 'ink done') await page.evaluate(armScore);
 	if (goal === 'ink done') await page.evaluate(armInk);
-	if (goal === 'revealed') await page.evaluate(armRevealed);
 	if (goal === 'picture') await page.evaluate(armPicture);
 	await page.evaluate(armEnd, goal);
 };
@@ -226,9 +201,8 @@ export const takeGuess = (title: string, run: Outcome) => {
 	take(`${title}: longest frame until full ink (ms)`, run.longestFrame);
 };
 
-export const takeClick = (title: string, goal: 'revealed' | 'picture', run: Outcome) => {
-	const what = goal === 'picture' ? 'the picture shown' : 'all streets drawn';
-	take(`${title}: click to ${what} (ms)`, run.since(goal));
+export const takeClick = (title: string, run: Outcome) => {
+	take(`${title}: click to the picture shown (ms)`, run.since('picture'));
 	take(`${title}: click to done (ms)`, run.since('interaction end'));
 	take(`${title}: script time (ms)`, run.scriptMs);
 	take(`${title}: frames over 50 ms`, run.longFrames);

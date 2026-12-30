@@ -8,7 +8,6 @@ import {
 	newProgress,
 	type Progress,
 	progressKey,
-	reveal,
 	saveProgress,
 	score
 } from './engine';
@@ -147,13 +146,6 @@ test('in hard mode a beach is always free, unlocks nothing and keeps the first s
 	expect(named('פרישמן', result.progress)).toEqual({ streets: [], beaches: [] });
 });
 
-test('after the reveal no beach can be named', () => {
-	const ended = reveal(play(false, 'חוף הילטון'));
-	const result = guess(lookup, ended, 'חוף פרישמן');
-	expect(result.progress).toEqual(ended);
-	expect(result.beaches).toEqual({ matched: [beachCode('פרישמן')], added: [] });
-});
-
 test('each mode saves its own beaches, apart from streets with the same code', () => {
 	const saved = new Map<string, string>();
 	const keep = (progress: Progress) =>
@@ -176,7 +168,7 @@ test('an old save loads with its streets and no beaches', () => {
 	const { named: streets } = play(false, 'דיזנגוף', 'אלנבי');
 	expect(
 		loadProgress(file, JSON.stringify({ named: streets, ended: true }), false, beaches)
-	).toEqual({ named: streets, beaches: [], ended: true, hard: false });
+	).toEqual({ named: streets, beaches: [], hard: false });
 });
 
 const withoutHilton = beaches.filter((beach) => beach.code !== beachCode('הילטון'));

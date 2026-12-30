@@ -13,7 +13,6 @@
 		type Matcher,
 		newProgress,
 		progressKey,
-		reveal,
 		saveProgress,
 		score,
 		type Street,
@@ -43,19 +42,17 @@
 	let lookup: Matcher | undefined;
 	let countMiss: ((typed: string, language: string, mode: string) => void) | undefined =
 		$state.raw();
-	let revealQuestion: HTMLDialogElement | undefined = $state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let moveQuestion: HTMLDialogElement | undefined = $state.raw();
 	let moved: Words | undefined = $state.raw();
-	let endedLine: HTMLElement | undefined = $state.raw();
 	let typing = $state(false);
 	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
 	let reachedList: HTMLDialogElement | undefined = $state.raw();
 
 	const namedStreets = $derived(progress.named);
 	const beaches = $derived(progress.beaches);
-	const unstarted = $derived(progress.named.length === 0 && !progress.ended);
-	const growing = $derived(progress.hard && progress.named.length > 0 && !progress.ended);
+	const unstarted = $derived(progress.named.length === 0);
+	const growing = $derived(progress.hard && !unstarted);
 
 	const reached = $derived(reachedBy(namedStreets));
 	const complete = $derived(reached.filter((set) => set.complete).length);
@@ -179,21 +176,11 @@
 		found = file.streets.filter((street) => result.matched.includes(street.code));
 		const shore = isNew ? result.beaches.added : result.beaches.matched;
 		sand = data.beaches.filter((beach) => shore.includes(beach.code));
-		if (!progress.ended)
-			focus = {
-				streets: result.matched,
-				beaches: result.beaches.matched,
-				stamps: moment?.complete.map((set) => set.label)
-			};
-	};
-
-	const revealAll = async () => {
-		revealQuestion?.close();
-		progress = reveal(progress);
-		moment = undefined;
-		save();
-		await tick();
-		endedLine?.focus();
+		focus = {
+			streets: result.matched,
+			beaches: result.beaches.matched,
+			stamps: moment?.complete.map((set) => set.label)
+		};
 	};
 
 	const startOver = () => {
@@ -347,8 +334,6 @@
 					<Text of={(s) => s.missed} />
 				{:else if said === 'apart'}
 					<Text of={(s) => s.apart} />
-				{:else if said === 'over'}
-					<Text of={(s) => s.over} />
 				{:else if said === 'again'}
 					<Text of={(s) => s.again} /><bdi>
 						{found[0] ? t().name(found[0]) : t().beach(sand[0])}
@@ -435,7 +420,6 @@
 			{beaches}
 			{focus}
 			{stamps}
-			ended={progress.ended}
 			onidle={() => whenIdle(() => file && loadSets(file))}
 		/>
 	{/if}
@@ -449,15 +433,7 @@
 				<Text of={(s) => s.how_to_play_dismiss} />
 			</button>
 		</aside>
-		{#if progress.ended}
-			<p class="ended" tabindex="-1" bind:this={endedLine}><Text of={(s) => s.ended} /></p>
-		{/if}
 		<div class="actions">
-			{#if !progress.ended}
-				<button type="button" disabled={!file} onclick={() => revealQuestion?.showModal()}>
-					<Text of={(s) => s.reveal} />
-				</button>
-			{/if}
 			<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
 				<Text of={(s) => s.start_over} />
 			</button>
@@ -475,17 +451,6 @@
 		<small><Text of={(s) => s.data_credit} /></small>
 	</footer>
 </main>
-
-<dialog bind:this={revealQuestion} aria-labelledby="reveal-title" aria-describedby="reveal-body">
-	<h2 id="reveal-title"><Text of={(s) => s.reveal_question} /></h2>
-	<p id="reveal-body"><Text of={(s) => s.reveal_body(tally?.named ?? 0)} /></p>
-	<button type="button" class="confirm" onclick={revealAll}>
-		<Text of={(s) => s.reveal_yes} />
-	</button>
-	<button type="button" autofocus onclick={() => revealQuestion?.close()}>
-		<Text of={(s) => s.cancel} />
-	</button>
-</dialog>
 
 <dialog
 	bind:this={startOverQuestion}
@@ -641,8 +606,7 @@
 		text-underline-offset: 4px;
 	}
 
-	button:focus-visible,
-	.ended:focus-visible {
+	button:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: 2px;
 	}
@@ -802,7 +766,7 @@
 
 	.plaque .plaque-name {
 		color: var(--ink);
-		font: var(--type-ended);
+		font: var(--type-plaque);
 	}
 
 	.figure {
@@ -848,11 +812,6 @@
 		margin-inline-start: auto;
 	}
 
-	.ended {
-		margin: 0 0 var(--space-3);
-		font: var(--type-ended);
-	}
-
 	.actions {
 		display: flex;
 		gap: var(--space-2);
@@ -867,7 +826,7 @@
 	}
 
 	footer .actions button {
-		padding-inline: var(--space-2);
+		flex-basis: 0;
 	}
 
 	.mode {

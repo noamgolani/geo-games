@@ -56,17 +56,11 @@ const game = async (browser: Browser, testInfo: TestInfo, saved: string) => {
 
 const share = async (page: Page, title: string) => {
 	const button = page.getByRole('button', { name: 'שיתוף', exact: true });
-	takeClick(title, 'picture', await measure(page, 'picture', 20_000, () => button.click()));
+	takeClick(title, await measure(page, 'picture', 20_000, () => button.click()));
 	await page.keyboard.press('Escape');
 };
 
-const showAll = async (page: Page, title: string) => {
-	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
-	const confirm = page.getByRole('button', { name: 'להציג ולסיים' });
-	takeClick(title, 'revealed', await measure(page, 'revealed', 20_000, () => confirm.click()));
-};
-
-test('a saved game of 2,000 streets: load, share picture and show all streets', async ({
+test('a saved game of 2,000 streets: load and share picture', async ({
 	browser,
 	request
 }, testInfo) => {
@@ -79,7 +73,6 @@ test('a saved game of 2,000 streets: load, share picture and show all streets', 
 			takeLoad('Load with 2,000 streets named, 4x slower processor', load, true);
 			await pageIdle(page);
 			await tried('share', () => share(page, 'Share picture with 2,000 streets named'));
-			await tried('show all', () => showAll(page, 'Show all streets with 2,000 named'));
 			await context.close();
 		});
 });

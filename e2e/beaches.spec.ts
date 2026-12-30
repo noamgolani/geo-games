@@ -7,7 +7,7 @@ import {
 	redrawn,
 	settled as settledCamera
 } from './map';
-import { guessStreet, mapMatches, matchesPicture, reveal, settled } from './play';
+import { guessStreet, mapMatches, matchesPicture, settled } from './play';
 
 const nothing = '0 ק״מ, 0% מהעיר, 0 מתוך 2,445 רחובות';
 
@@ -57,17 +57,6 @@ test('in hard mode a beach is named while its street does not touch yet', async 
 	await guessStreet(page, 'פרישמן');
 	await expect(page.locator('form p')).toHaveText('חוף פרישמן · הרחוב עוד לא נוגע');
 	await expect(page.getByRole('status')).toContainText(' 1 מתוך 2,445 ');
-});
-
-test('after showing all streets no beach can be named', async ({ page }) => {
-	await open(page);
-	await guessStreet(page, 'חוף הילטון');
-	const before = await savedBeaches(page);
-	expect(before).toHaveLength(1);
-	await reveal(page);
-	await guessStreet(page, 'חוף פרישמן');
-	await expect(page.locator('form p')).toHaveText('המשחק נגמר. אפשר להתחיל מחדש');
-	expect(await savedBeaches(page)).toEqual(before);
 });
 
 test('naming a beach moves the map to it, and a street with it brings both into view', async ({
@@ -126,18 +115,12 @@ test.describe('the look of the beaches', () => {
 		await mapMatches(page, 'beaches-unnamed.png', 'device');
 	});
 
-	test('Gordon beach named beside two that are not, then the reveal', async ({ page }) => {
-		const beside: [number, number, number, number] = [34.759, 32.0765, 34.771, 32.0845];
+	test('Gordon beach named beside two that are not', async ({ page }) => {
 		await guessStreet(page, 'חוף גורדון');
-		await lookAt(page, beside);
+		await lookAt(page, [34.759, 32.0765, 34.771, 32.0845]);
 		await settledCamera(page);
 		await expect.poll(() => beachLabels(page)).toContain('גורדון');
 		await redrawn(page);
 		await mapMatches(page, 'beach-named.png', 'device');
-		await reveal(page);
-		await lookAt(page, beside);
-		await settledCamera(page);
-		await expect.poll(() => beachLabels(page)).toContain('פרישמן');
-		await mapMatches(page, 'beaches-revealed.png', 'device');
 	});
 });

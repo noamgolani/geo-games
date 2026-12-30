@@ -62,15 +62,6 @@ test('a landmark label is drawn under the ink and placed after the streets have 
 	expect(ids.indexOf('mark-labels')).toBeLessThan(ids.indexOf('ink'));
 });
 
-test('after the reveal the missed streets recede at whole-city zoom so the named ink stays darkest', () => {
-	expect(paint('revealed')?.['line-opacity' as never]).toEqual(
-		byZoom([
-			[11, 0.45],
-			[13.5, 1]
-		])
-	);
-});
-
 test('the river is filled water above the city edge and under the coast and every street, with no bank line', () => {
 	const ids = inkLayers(tokens).map((layer) => layer.id);
 	expect(ids.indexOf('river')).toBeGreaterThan(ids.indexOf('city-edge'));
