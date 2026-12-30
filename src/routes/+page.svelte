@@ -780,6 +780,7 @@
 
 	footer {
 		position: relative;
+		margin-block-start: auto;
 		padding-block: var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
 		border-block-start: var(--border-control);
 	}
