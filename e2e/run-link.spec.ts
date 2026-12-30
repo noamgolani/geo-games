@@ -118,6 +118,29 @@ test('a damaged link opened in a running game shows its line and changes nothing
 	await expect(page).toHaveURL('http://localhost:4173/');
 });
 
+test('a link whose script did not load says so, and a tap on the line opens it', async ({
+	page
+}) => {
+	await visit(page);
+	await guessStreet(page, 'אבן גבירול');
+	const before = await saved(page);
+	const scripts = '**/_app/immutable/**/*.js';
+	await page.route(scripts, (route) => route.abort());
+	await openHash(page, new URL(dizengoffLink).hash);
+	const line = page.getByRole('button', { name: 'הטעינה נכשלה. נסו שוב' });
+	await expect(line).toBeVisible();
+	await expect(page).toHaveURL(dizengoffLink);
+	expect(await saved(page)).toEqual(before);
+	await line.click();
+	await expect(line).toBeVisible();
+	await page.unroute(scripts);
+	await line.click();
+	await expect(question(page)).toBeVisible();
+	await expect(line).toBeHidden();
+	await expect(page).toHaveURL('http://localhost:4173/');
+	expect(await saved(page)).toEqual(before);
+});
+
 test('a hard-mode link touches only the hard run', async ({ page }) => {
 	const link = await linkWith(page, 'דיזנגוף', true);
 	await visit(page);
