@@ -45,6 +45,15 @@ test('a name is ink with no frame, at every zoom, and gives way to a larger neig
 	const { layout, paint, minzoom } = stampLayer(tokens);
 	expect(paint?.['text-color']).toBe(tokens.named);
 	expect(minzoom).toBeUndefined();
+	expect(paint?.['text-halo-width']).toEqual([
+		'interpolate',
+		['linear'],
+		['zoom'],
+		11,
+		2.5,
+		15,
+		4.5
+	]);
 	expect(layout).not.toHaveProperty('icon-image');
 	expect(layout).not.toHaveProperty('text-allow-overlap');
 	expect(layout?.['symbol-sort-key']).toEqual(['-', ['get', 'total']]);

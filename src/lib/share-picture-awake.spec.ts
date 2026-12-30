@@ -38,7 +38,7 @@ const areas = areasOf(
 	tokens
 );
 
-const drawn = (neighbourhoods: number[]) =>
+const drawn = (neighbourhoods: number[], codes = [10, 24]) =>
 	sharePicture(
 		unpack(sample),
 		[101],
@@ -52,7 +52,7 @@ const drawn = (neighbourhoods: number[]) =>
 			dir: 'ltr',
 			english: true,
 			neighbourhoods,
-			beaches: { named: 2, total: 27, codes: [10, 24] }
+			beaches: { named: codes.length, total: 27, codes }
 		},
 		tokens,
 		waters,
@@ -77,4 +77,10 @@ test('a beach, a port and a named port wake with their neighbourhood, and with n
 	expect(shore.map((color) => fills(drawn([20]), color))).toEqual([0, 0, 0]);
 	expect(fills(drawn([16]), tokens.shoreNamed)).toBe(0);
 	expect(fills(drawn([20]), tokens.shoreNamed)).toBe(1);
+});
+
+test('an awake neighbourhood shows the shore before any beach is named', () => {
+	expect(fills(drawn([16], []), tokens.awakeSand)).toBe(1);
+	expect(fills(drawn([16], []), tokens.shore)).toBe(1);
+	expect(fills(drawn([], []), tokens.sand)).toBe(0);
 });
