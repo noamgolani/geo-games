@@ -33,15 +33,23 @@ const mapStill = () => {
 	return Boolean(element?.map) && element?.ariaBusy === 'false' && !element.map?.isMoving();
 };
 
-type Lines = { features: { geometry: { coordinates: [number, number][][] } }[] };
+type Lines = {
+	features: {
+		geometry:
+			| { type: 'MultiLineString'; coordinates: [number, number][][] }
+			| { type: 'LineString' | 'Point' };
+	}[];
+};
 
-const namedStreet = () => {
+export const namedStreet = () => {
 	const element = document.querySelector<HTMLElement & { map: Map }>('.map');
 	const named: Lines | undefined = element?.map.getSource<GeoJSONSource>('named')?.serialize().data;
 	if (!element || !named || named.features.length === 0) return null;
 	const frame = element.getBoundingClientRect();
 	const points = named.features
-		.flatMap(({ geometry }) => geometry.coordinates.flat())
+		.flatMap(({ geometry }) =>
+			geometry.type === 'MultiLineString' ? geometry.coordinates.flat() : []
+		)
 		.map((point) => element.map.project(point));
 	const across = points.map(({ x }) => x + frame.left);
 	const down = points.map(({ y }) => y + frame.top - (visualViewport?.offsetTop ?? 0));

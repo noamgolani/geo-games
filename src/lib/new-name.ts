@@ -1,3 +1,5 @@
+import type { LngLatLike, Map } from 'maplibre-gl';
+import type { Landmark } from './places';
 import type { Street } from './streets';
 
 type Point = [number, number];
@@ -50,26 +52,77 @@ const runsBetweenCorners = (piece: Point[], near: number) => {
 	return [...runs, run];
 };
 
+const between = ([lng, lat]: Point, [toLng, toLat]: Point, share: number): Point => [
+	lng + (toLng - lng) * share,
+	lat + (toLat - lat) * share
+];
+
 const halfway = (run: Point[]): Point => {
 	let left = km(run) / 2;
 	for (const [index, from] of run.entries()) {
 		const to = run[index + 1] ?? from;
 		const step = km([from, to]);
-		if (step > left)
-			return [
-				from[0] + ((to[0] - from[0]) * left) / step,
-				from[1] + ((to[1] - from[1]) * left) / step
-			];
+		if (step > left) return between(from, to, left / step);
 		left -= step;
 	}
 	return run.at(-1) ?? [0, 0];
 };
 
-const letter = 0.6;
+const clearStretches = (piece: Point[], step: number, clear: (place: Point) => boolean) => {
+	const stretches: Point[][] = [[]];
+	for (const [index, from] of piece.entries()) {
+		const to = piece[index + 1] ?? from;
+		const steps = Math.ceil(km([from, to]) / step) || 1;
+		for (let count = 0; count < steps; count += 1) {
+			const place = between(from, to, count / steps);
+			if (clear(place)) stretches.at(-1)?.push(place);
+			else stretches.push([]);
+		}
+	}
+	return stretches.filter((stretch) => stretch.length > 1);
+};
 
-export const newName = ({ code, he, lines: pieces }: Street, zoom: number) => {
-	const size = 14 * kmPerPixel(Math.floor(zoom), pieces[0]?.[0]?.[1] ?? 0);
-	const run = pieces
+const letterSize = (zoom: number) => Math.min(14, Math.max(11, zoom - 1));
+
+const away = (
+	[x, y]: readonly [number, number],
+	{ left, right, top, bottom }: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>
+) => Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+
+export const clearAt = (target: Map, center: LngLatLike, zoom: number, landmarks: Landmark[]) => {
+	const view = target.getContainer().getBoundingClientRect();
+	const near = 2.5 * letterSize(zoom);
+	const [middle, scale] = [target.project(center), 2 ** (zoom - target.getZoom())];
+	const onScreen = (place: Point) => {
+		const { x, y } = target.project(place);
+		return [
+			(x - middle.x) * scale + (view.left + view.right) / 2,
+			(y - middle.y) * scale + (view.top + view.bottom) / 2
+		] as const;
+	};
+	const covers = [
+		...landmarks.map(({ lon, lat }) => {
+			const [x, y] = onScreen([lon, lat]);
+			return { left: x, right: x, top: y, bottom: y };
+		}),
+		...[...document.querySelectorAll('.note, .here')].map((cover) => cover.getBoundingClientRect())
+	];
+	return (place: Point) => {
+		const spot = onScreen(place);
+		return away(spot, view) === 0 && covers.every((cover) => away(spot, cover) > near);
+	};
+};
+
+const letter = 0.5;
+
+export const newName = (
+	{ code, he, lines }: Street,
+	zoom: number,
+	clear: (place: Point) => boolean = () => true
+) => {
+	const size = letterSize(zoom) * kmPerPixel(zoom, lines[0]?.[0]?.[1] ?? 0);
+	const stretches = lines.flatMap((piece) => clearStretches(piece, size, clear));
+	const run = (stretches.length > 0 ? stretches : lines)
 		.flatMap((piece) => runsBetweenCorners(piece, letter * size))
 		.reduce((best, other) => (km(other) > km(best) ? other : best), []);
 	const fits = km(run) > (he.length * letter + 1) * size;

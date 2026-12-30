@@ -4,13 +4,14 @@
 
 <script lang="ts">
 	import { asset } from '$app/paths';
-	import type { GeoJSONSource, Map } from 'maplibre-gl';
+	import type { GeoJSONSource, LngLatLike, Map } from 'maplibre-gl';
 	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
 	import {
 		addMarkImages,
 		type AreaFile,
 		beachLabels,
+		clearAt,
 		fetchJson,
 		ground,
 		jointsIn,
@@ -189,7 +190,7 @@
 	let inked: MapTokens | undefined;
 	let shown = new Set<number>();
 	let newCodes: number[] = [];
-	let newZoom = 0;
+	let [newZoom, newCenter]: [number, LngLatLike] = [0, [0, 0]];
 
 	$effect(() => {
 		map?.getCanvas().setAttribute('aria-label', t().map_label);
@@ -214,9 +215,10 @@
 		]);
 		const box = target.getContainer();
 		const edge = inset(48, box);
+		const bottom = inset(document.querySelector('.typing .here') ? 72 : 48, box);
 		const top = stamped.length > 0 ? underPlaque(box) : 0;
 		const camera = target.cameraForBounds([west, south, east, north], {
-			padding: { top: Math.max(edge, top), bottom: edge, left: edge, right: edge },
+			padding: { top: Math.max(edge, top), bottom, left: edge, right: edge },
 			maxZoom: stamped.length > 0 ? wakingZoom : tokens.maxZoom
 		});
 		const view = target.getBounds();
@@ -226,6 +228,7 @@
 			(top === 0 || target.project([west, north]).y >= top) &&
 			target.getZoom() > (camera?.zoom ?? 0) - 1;
 		newZoom = (comfortable ? undefined : camera?.zoom) ?? target.getZoom();
+		newCenter = (comfortable ? undefined : camera?.center) ?? target.getCenter();
 		if (still()) {
 			if (camera && !comfortable) target.jumpTo(camera);
 			return;
@@ -246,7 +249,8 @@
 		if (!map || !inked) return;
 		const now = new Set(named);
 		const drawn = file.streets.filter((street) => now.has(street.code));
-		map.getSource<GeoJSONSource>('named')?.setData(lines(drawn, true, newCodes, newZoom));
+		const clear = newCodes.length > 0 ? clearAt(map, newCenter, newZoom, landmarks) : undefined;
+		map.getSource<GeoJSONSource>('named')?.setData(lines(drawn, true, newCodes, newZoom, clear));
 		shown = now;
 	});
 

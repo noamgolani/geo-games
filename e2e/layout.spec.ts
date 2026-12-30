@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { bounds } from '../src/lib/limits';
 import { unpack } from '../src/lib/streets';
-import { camera, expectInside, settled as settledCamera } from './map';
+import {
+	camera,
+	expectInside,
+	newNameBottom,
+	newNamesOn,
+	redrawn,
+	settled as settledCamera,
+	topOnMap
+} from './map';
 import {
 	coverWithKeyboard,
 	guessStreet,
@@ -36,6 +44,9 @@ test('while the keyboard is open', async ({ page }) => {
 	await openKeyboard(page);
 	await settledCamera(page);
 	await allInView(page, 'דיזנגוף');
+	const { streets } = unpack(JSON.parse(readFileSync('src/lib/sample-streets.json', 'utf8')));
+	const [, south] = bounds(streets.find(({ he }) => he === 'דיזנגוף')?.lines ?? []);
+	expect(await topOnMap(page, south)).toBeLessThan((await boxOf(page, '.here')).top);
 	await matchesPicture(page, 'keyboard-open.png');
 });
 
@@ -140,6 +151,9 @@ test.describe('a landscape phone', () => {
 	test('after a few correct guesses in landscape', async ({ page }) => {
 		await nameAll(page, few);
 		await expect(page.getByRole('status')).toContainText('3 מתוך 15 רחובות');
+		await redrawn(page);
+		expect([...new Set(await newNamesOn(page))]).toEqual(['רוטשילד']);
+		expect(await newNameBottom(page)).toBeLessThan((await boxOf(page, '.note')).top);
 		await matchesPicture(page, 'landscape-few-named.png');
 	});
 });

@@ -66,7 +66,9 @@ export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
 		'text-field': ['get', 'name'],
 		'text-font': [labelFont],
 		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 19],
-		'text-max-width': 8
+		'text-max-width': 8,
+		'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
+		'text-radial-offset': 1
 	},
 	paint: {
 		'text-color': tokens.named,

@@ -169,11 +169,16 @@ const nameLayer = (
 
 const newNameLayers = (tokens: MapTokens) => [
 	nameLayer(tokens, 'new-names-level', ['has', 'anchor'], {
-		'text-anchor': ['get', 'anchor'],
-		'text-radial-offset': 0.8
+		'text-variable-anchor-offset': [
+			'case',
+			['==', ['get', 'anchor'], 'top'],
+			['literal', ['top', [0, 0.8], 'bottom', [0, -0.8]]],
+			['literal', ['left', [0.8, 0], 'right', [-0.8, 0]]]
+		]
 	}),
 	nameLayer(tokens, 'new-names', ['all', ['has', 'fresh'], ['!', ['has', 'anchor']]], {
 		'symbol-placement': 'line-center',
+		'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 15, 14, 17, 14, 18, 5],
 		'text-offset': [0, 1]
 	})
 ];
@@ -193,8 +198,8 @@ export const inkLayers = (tokens: MapTokens) => [
 		'symbol-spacing': 300,
 		'text-offset': [0, 1]
 	}),
-	...markLayers(),
-	...newNameLayers(tokens)
+	...newNameLayers(tokens),
+	...markLayers()
 ];
 
 export const cubicBezier = (curve: string) => {
@@ -237,7 +242,8 @@ export const lines = (
 	streets: Street[],
 	labelled = false,
 	fresh: number[] = [],
-	zoom = 0
+	zoom = 0,
+	clear?: Parameters<typeof newName>[2]
 ): GeoJSONSourceSpecification['data'] => ({
 	type: 'FeatureCollection',
 	features: streets.flatMap((street) => {
@@ -250,7 +256,7 @@ export const lines = (
 				{},
 				street.lines.filter((piece) => !named(piece))
 			),
-			...(isNew ? [newName(street, zoom)] : [])
+			...(isNew ? [newName(street, zoom, clear)] : [])
 		];
 	})
 });

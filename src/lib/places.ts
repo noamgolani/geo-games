@@ -2,6 +2,7 @@ import { asset } from '$app/paths';
 import { drawings } from './marks';
 
 export { addMarkImages } from './marks';
+export { clearAt } from './new-name';
 export type { AreaFile, openStamps, Stamp } from './stamps';
 export { beachLabels, jointsIn, outlines, type Sand, sandsIn } from './sand';
 

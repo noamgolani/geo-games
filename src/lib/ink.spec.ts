@@ -63,9 +63,9 @@ test('a landmark label is drawn under the ink and placed after the streets have 
 		['beach-labels', 'marks'],
 		['keep-clear', 'named'],
 		['labels', 'named'],
-		['marks', 'marks'],
 		['new-names-level', 'named'],
-		['new-names', 'named']
+		['new-names', 'named'],
+		['marks', 'marks']
 	]);
 	const ids = inkLayers(tokens).map((layer) => layer.id);
 	expect(ids.indexOf('mark-labels')).toBeLessThan(ids.indexOf('ink'));
@@ -209,12 +209,12 @@ test('a street that is not named carries no name, and all its pieces are one fea
 	});
 });
 
-test('the street just named is written before every other name, and once', () => {
+test('the street just named is written before every other name but gives way to the landmarks, and once', () => {
 	expect(
 		inkLayers(tokens)
 			.map(({ id }) => id)
-			.slice(-2)
-	).toEqual(['new-names-level', 'new-names']);
+			.slice(-4)
+	).toEqual(['labels', 'new-names-level', 'new-names', 'marks']);
 	const long = street([
 		[
 			[34.77, 32.05],

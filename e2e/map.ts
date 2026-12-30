@@ -23,6 +23,30 @@ export const newNamesOn = (page: Page) =>
 			.map(({ properties }) => String(properties.he));
 	});
 
+export const landmarksOn = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return map
+			.queryRenderedFeatures({ layers: ['marks'] })
+			.flatMap(({ geometry }) =>
+				geometry.type === 'Point'
+					? [[geometry.coordinates[0] ?? 0, geometry.coordinates[1] ?? 0]]
+					: []
+			);
+	});
+
+export const newNameBottom = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		const { bottom } = element.getBoundingClientRect();
+		const height = element.clientHeight;
+		const lowest = map
+			.queryRenderedFeatures({ layers: ['new-names'] })
+			.flatMap(({ geometry }) => (geometry.type === 'LineString' ? geometry.coordinates : []))
+			.map(([lng = 0, lat = 0]) => map.project([lng, lat]).y);
+		return bottom - height + Math.max(...lowest);
+	});
+
 export const topOnMap = (page: Page, latitude: number) =>
 	page.locator('.map').evaluate((element, north) => {
 		const { map } = element as HTMLElement & { map: Map };
