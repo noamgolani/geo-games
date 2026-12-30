@@ -13,7 +13,7 @@ const moving: ReturnType<typeof mover> = {
 	close: () => {}
 };
 
-const rowsPressable = (areas?: AreaFile) => {
+const rowsPressable = (areas?: AreaFile | null) => {
 	const { body } = render(Dialogs, {
 		props: {
 			moving,
@@ -41,8 +41,9 @@ const rowsPressable = (areas?: AreaFile) => {
 	);
 };
 
-test('the shore row can be pressed only once the areas file is there, a neighbourhood always', () => {
+test('the shore row can be pressed only once the areas file is there or has failed, a neighbourhood always', () => {
 	expect(rowsPressable()).toEqual([false, true]);
+	expect(rowsPressable(null)).toEqual([true, true]);
 	expect(rowsPressable({ codes: [], edges: [], areas: [], parks: [], beaches: [] })).toEqual([
 		true,
 		true

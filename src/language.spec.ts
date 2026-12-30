@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { expect, test } from 'vitest';
 
-const script = readFileSync('src/language.js', 'utf8');
+const current = readFileSync('src/language.js', 'utf8');
 
-const firstPaint = (languages: string[], stored?: Map<string, string>) => {
+const firstPaint = (languages: string[], stored?: Map<string, string>, script = current) => {
 	const document = {
 		documentElement: { lang: 'he', dataset: { note: 'open' } },
 		body: { dir: 'rtl' }
@@ -56,4 +56,9 @@ test('the how to play note stays closed only when storage says dismissed', () =>
 	expect(firstPaint(['he'], new Map([['note', 'dismissed']]))).toEqual(['he', 'rtl', 'dismissed']);
 	expect(firstPaint(['he'], new Map([['note', 'true']]))).toEqual(['he', 'rtl', 'open']);
 	expect(firstPaint(['he'])).toEqual(['he', 'rtl', 'open']);
+});
+
+test('a page from before 30 December 2026 that asks for /language.js still gets its language', () => {
+	const old = readFileSync('static/language.js', 'utf8');
+	expect(firstPaint(['en-US'], new Map(), old)).toEqual(['en', 'ltr', 'open']);
 });
