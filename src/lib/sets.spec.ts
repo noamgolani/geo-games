@@ -2,15 +2,14 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { loadProgress, saveProgress } from './engine';
 import {
+	halfNamed,
 	lazySets,
 	neighbourhoodSets,
 	type NeighbourhoodFile,
 	type Sets,
 	setsAfterGuess,
-	setsList,
 	type SetsState,
-	setsState,
-	setsSummary
+	setsState
 } from './sets';
 import { type Street, unpack } from './streets';
 
@@ -20,13 +19,13 @@ const file = unpack(
 const places: NeighbourhoodFile = JSON.parse(
 	readFileSync(new URL('../../static/neighbourhoods.json', import.meta.url), 'utf8')
 );
-const city = lazySets(file, places, true)();
+const city = lazySets(file, places)();
 const everyStreet = file.streets.map((street) => street.code);
 
 const codeOf = (name: string): number => {
-	const found = places.neighbourhoods.find((place) => place.en === name);
-	if (!found) throw new Error(`no neighbourhood ${name}`);
-	return found.code;
+	const found = places.codes[places.en.indexOf(name)];
+	if (found === undefined) throw new Error(`no neighbourhood ${name}`);
+	return found;
 };
 
 const membersOf = (sets: Sets, code: number): number[] => sets.neighbourhoods.get(code) ?? [];
@@ -50,23 +49,20 @@ const mostShared = (): number =>
 		neighbourhoodsOf(street).length > neighbourhoodsOf(most).length ? street : most
 	);
 
-const small = (members: number[][], names: string[] = []) => {
-	const streets = members.map((_, index): Street => {
-		const he = names[index] ?? 'רחוב';
-		return { code: index + 100, he, en: [], type: 'רחוב', km: 1, lines: [] };
-	});
-	const neighbourhoods = [...new Set(members.flat())]
-		.toSorted((a, b) => a - b)
-		.map((code) => ({ code, he: '', en: '', label: [0, 0] as [number, number] }));
-	return {
-		file: { totalKm: streets.length, streetCount: streets.length, streets },
-		places: { neighbourhoods, streets: members }
-	};
-};
-
 const smallSets = (members: number[][]) => {
-	const input = small(members);
-	return lazySets(input.file, input.places)();
+	const streets = members.map((_, index): Street => ({
+		code: index + 100,
+		he: 'רחוב',
+		en: [],
+		type: 'רחוב',
+		km: 1,
+		lines: []
+	}));
+	const all = [...new Set(members.flat())].toSorted((a, b) => a - b);
+	return lazySets(
+		{ totalKm: streets.length, streetCount: streets.length, streets },
+		{ codes: all, he: [], en: [], label: [], streets: members }
+	)();
 };
 
 test('the totals of the real neighbourhoods are the ones the data step reported', () => {
@@ -107,11 +103,10 @@ test('Maoz Aviv reaches half at its third street and completes at its fifth', ()
 test('over a whole game half and complete fire once per neighbourhood, and the state is that of a fresh load', () => {
 	const state = setsState(city, []);
 	const results = everyStreet.map((street) => play(city, state, [street]));
-	const all = places.neighbourhoods.map(({ code }) => code);
-	expect(inOrder(results.flatMap(({ half }) => codes(half)))).toEqual(all);
-	expect(inOrder(results.flatMap(({ complete }) => codes(complete)))).toEqual(all);
+	expect(inOrder(results.flatMap(({ half }) => codes(half)))).toEqual(places.codes);
+	expect(inOrder(results.flatMap(({ complete }) => codes(complete)))).toEqual(places.codes);
 	expect(state).toEqual(setsState(city, everyStreet));
-	expect(setsSummary(state)).toEqual({ half: 0, complete: 71 });
+	expect([...state.values()].filter((set) => set.complete)).toHaveLength(71);
 });
 
 test('one street can complete many neighbourhoods, the largest first', () => {
@@ -119,13 +114,12 @@ test('one street can complete many neighbourhoods, the largest first', () => {
 	const its = neighbourhoodsOf(last);
 	expect(its).toHaveLength(17);
 	const rest = everyStreet.filter((street) => street !== last);
-	const { complete, half, mention } = setsAfterGuess(city, setsState(city, rest), [last]);
+	const { complete, half } = setsAfterGuess(city, setsState(city, rest), [last]);
 	expect(inOrder(codes(complete))).toEqual(inOrder(its));
 	expect(complete.map((set) => set.total)).toEqual(
 		complete.map((set) => set.total).toSorted((a, b) => b - a)
 	);
 	expect(half).toEqual([]);
-	expect(mention).toEqual(complete[0]);
 });
 
 test('a guess that goes from below half to all of a neighbourhood only completes it', () => {
@@ -165,58 +159,21 @@ test('a guess reads only the neighbourhoods of its own street', () => {
 	);
 });
 
-test('nothing is mentioned below half, then the set with the fewest left, then the smaller one', () => {
-	const sets = smallSets([[1, 2, 3], [1, 2, 3], [1, 2], [1, 2], [1], [1], [2, 3], [3], [3], [3]]);
-	const state = setsState(sets, []);
-	expect(play(sets, state, [100]).mention).toBeUndefined();
-	expect(play(sets, state, [102]).mention).toBeUndefined();
-	expect(play(sets, state, [103]).mention).toMatchObject({ code: 2, named: 3, total: 5 });
-	expect(play(sets, state, [101]).mention).toMatchObject({ code: 2, named: 4, total: 5 });
+test('the changed sets run from the fewest streets left, then the smaller one', () => {
 	const tied = smallSets([[1, 2], [1], [1], [1, 2], [2]]);
-	expect(setsAfterGuess(tied, setsState(tied, [101, 102]), [100]).mention).toMatchObject({
-		code: 1,
-		named: 3,
-		total: 4
-	});
+	expect(codes(setsAfterGuess(tied, setsState(tied, [101, 102]), [100]).changed)).toEqual([1, 2]);
 	const equal = smallSets([[1, 2], [1, 2], [1], [1], [2]]);
-	expect(setsAfterGuess(equal, setsState(equal, [101, 102]), [100]).mention).toMatchObject({
-		code: 2,
-		named: 2,
-		total: 3
-	});
+	expect(codes(setsAfterGuess(equal, setsState(equal, [101, 102]), [100]).changed)).toEqual([2, 1]);
 });
 
-test('a completion is mentioned before any progress', () => {
-	const sets = smallSets([[1, 2], [1], [1]]);
-	expect(setsAfterGuess(sets, setsState(sets, [101]), [100]).mention).toMatchObject({
-		code: 2,
-		complete: true
-	});
-});
-
-test('the list runs from the closest to completion to the untouched, which keep the municipal order', () => {
-	const sets = smallSets([[5], [5], [4], [4], [3], [3], [3], [2], [1]]);
-	expect(setsList(setsState(sets, [100, 102, 104, 105]))).toEqual([
+test('the list holds the half named and complete ones, from the closest to completion', () => {
+	const sets = smallSets([[5], [5], [4], [4], [3], [3], [3], [2], [1], [6], [6], [6]]);
+	expect(halfNamed(setsState(sets, [100, 102, 104, 105, 107, 109]))).toEqual([
+		{ code: 2, named: 1, total: 1, half: true, complete: true },
 		{ code: 3, named: 2, total: 3, half: true, complete: false },
 		{ code: 4, named: 1, total: 2, half: true, complete: false },
-		{ code: 5, named: 1, total: 2, half: true, complete: false },
-		{ code: 1, named: 0, total: 1, half: false, complete: false },
-		{ code: 2, named: 0, total: 1, half: false, complete: false }
+		{ code: 5, named: 1, total: 2, half: true, complete: false }
 	]);
-	expect(setsSummary(setsState(sets, [100, 107]))).toEqual({ half: 1, complete: 1 });
-});
-
-test('with numbered streets off they are neither required nor counted', () => {
-	const input = small([[1], [1], [1], [2]], ['דיזנגוף', '3813 וולובלסקי 2', '1234', '5678']);
-	const on = lazySets(input.file, input.places, true)();
-	const off = lazySets(input.file, input.places, false)();
-	expect(setsState(on, [100, 101]).get(1)).toMatchObject({ named: 2, total: 3, complete: false });
-	expect(setsState(off, [100, 101]).get(1)).toMatchObject({ named: 2, total: 2, complete: true });
-	expect(setsState(off, []).has(2)).toBe(false);
-	expect(setsAfterGuess(off, setsState(off, [100]), [102]).changed).toEqual([]);
-	const real = lazySets(file, places, false)();
-	expect(membersOf(real, codeOf('Lev Tel Aviv'))).toHaveLength(139);
-	expect(real.streets.size).toBe(everyStreet.length - 370);
 });
 
 test('the page gets each reached neighbourhood with its name and place, and the news of one guess', () => {
@@ -241,9 +198,8 @@ test('the page gets each reached neighbourhood with its name and place, and the 
 test('files of different lengths give no sets and no crash', () => {
 	const none = lazySets(file, { ...places, streets: places.streets.slice(1) })();
 	const state = setsState(none, everyStreet);
-	expect(setsList(state)).toEqual([]);
-	expect(setsSummary(state)).toEqual({ half: 0, complete: 0 });
-	expect(setsAfterGuess(none, state, everyStreet).mention).toBeUndefined();
+	expect(halfNamed(state)).toEqual([]);
+	expect(setsAfterGuess(none, state, everyStreet).changed).toEqual([]);
 });
 
 test('the index of the real files is built once, in under 5 ms', () => {

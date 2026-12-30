@@ -959,7 +959,7 @@ def test_a_street_along_a_boundary_belongs_to_both_sides_but_one_that_meets_it_d
 
 def test_hacarmel_and_ben_gurion_count_for_the_neighbourhoods_on_both_sides() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
-    names = {found["code"]: found["he"] for found in city_file["neighbourhoods"]}
+    names = dict(zip(city_file["codes"], city_file["he"], strict=True))
     streets = city_streets()["streets"]
     belongs = {
         street["code"]: {names[code] for code in codes}
@@ -983,17 +983,17 @@ def test_the_city_file_puts_every_street_in_a_neighbourhood_and_names_and_places
         assert city_file == neighbourhoods(streets, raw, list(csv.DictReader(file)))
     assert len(city_file["streets"]) == len(streets)
     assert all(city_file["streets"])
-    codes = [found["code"] for found in city_file["neighbourhoods"]]
-    assert set(codes) == {code for street in city_file["streets"] for code in street}
+    assert set(city_file["codes"]) == {code for street in city_file["streets"] for code in street}
     areas = {
         feature["attributes"]["ms_shchuna"]: Polygon(feature["geometry"]["rings"][0])
         for feature in raw["features"]
     }
     rings = json.loads(CITY_FILE.read_text(encoding="utf-8"))["features"][0]["geometry"]["rings"]
     city = union_all([Polygon(ring) for ring in rings])
-    for found in city_file["neighbourhoods"]:
-        assert re.search("[א-ת]", found["he"])
-        assert re.fullmatch("[A-Z][A-Za-z', ()-]+", found["en"])
-        label = Point(TO_GRID.transform(*found["label"]))
+    columns = (city_file[column] for column in ("codes", "he", "en", "label"))
+    for code, he, en, place in zip(*columns, strict=True):
+        assert re.search("[א-ת]", he)
+        assert re.fullmatch("[A-Z][A-Za-z', ()-]+", en)
+        label = Point(TO_GRID.transform(*place))
         assert city.contains(label)
-        assert areas[found["code"]].buffer(-50).contains(label)
+        assert areas[code].buffer(-50).contains(label)

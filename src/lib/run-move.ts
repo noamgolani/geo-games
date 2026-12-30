@@ -75,10 +75,10 @@ const choosing = (
 	const both = joined(lookup, ownRun(), run);
 	const join = () => {
 		const now = joined(lookup, ownRun(), run);
-		if ('run' in now) say(together, now.run);
+		if (now) say(together, now);
 		else ask(choosing(lookup, run, ownRun, { ask, say }));
 	};
-	const why = 'refused' in both ? unjoinable : { he: '', en: '' };
+	const why = both ? { he: '', en: '' } : unjoinable;
 	const replace = {
 		label: { he: 'למחוק ולהחליף', en: 'Clear and replace' },
 		danger: true,
@@ -95,17 +95,16 @@ const choosing = (
 				en: `Here: ${enFound(named.length, beaches.length)}. In the link: ${enFound(run.named.length, run.beaches.length)}. ${why.en}Replacing clears the game that is here.`
 			};
 		},
-		choices:
-			'run' in both
-				? [
-						{
-							label: { he: 'לחבר את שני המשחקים', en: 'Join both games' },
-							primary: true,
-							act: join
-						},
-						replace
-					]
-				: [replace],
+		choices: both
+			? [
+					{
+						label: { he: 'לחבר את שני המשחקים', en: 'Join both games' },
+						primary: true,
+						act: join
+					},
+					replace
+				]
+			: [replace],
 		close: cancel
 	};
 };
@@ -124,7 +123,7 @@ export const arrive = (
 	const { run } = read;
 	const own = ownRun(run.hard);
 	const both = joined(lookup, own, run);
-	if ('run' in both && size(both.run) === size(own)) {
+	if (both && size(both) === size(own)) {
 		say(already);
 		return;
 	}
@@ -141,12 +140,12 @@ export const depart = (
 	address: string,
 	{ ask }: Pick<Screen, 'ask'>
 ) => {
-	const result = linkOf(lookup, run);
-	if ('refused' in result) {
+	const link = linkOf(lookup, run);
+	if (!link) {
 		ask({ title: move, body: unsendable, choices: [], close });
 		return;
 	}
-	const url = address + result.link;
+	const url = address + link;
 	const copy = async () => {
 		try {
 			await navigator.clipboard.writeText(url);

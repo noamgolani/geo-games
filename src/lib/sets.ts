@@ -1,7 +1,10 @@
 import type { StreetFile } from './streets';
 
 export type NeighbourhoodFile = {
-	neighbourhoods: { code: number; he: string; en: string; label: [number, number] }[];
+	codes: number[];
+	he: string[];
+	en: string[];
+	label: [number, number][];
 	streets: number[][];
 };
 
@@ -24,21 +27,15 @@ export type SetsGuess = {
 	changed: SetProgress[];
 	half: SetProgress[];
 	complete: SetProgress[];
-	mention: SetProgress | undefined;
 };
-
-export type SetsSummary = { half: number; complete: number };
-
-export const numberedStreetsCount = true;
 
 export const halfShare = 0.5;
 
-const setsOf = (file: StreetFile, places: NeighbourhoodFile, numbered: boolean): Sets => {
+const setsOf = (file: StreetFile, places: NeighbourhoodFile): Sets => {
 	const sets: Sets = { neighbourhoods: new Map(), streets: new Map() };
 	if (file.streets.length !== places.streets.length) return sets;
-	const members = new Map(places.neighbourhoods.map(({ code }) => [code, [] as number[]]));
+	const members = new Map(places.codes.map((code) => [code, [] as number[]]));
 	for (const [index, street] of file.streets.entries()) {
-		if (!numbered && /^\d+$/u.test(street.he)) continue;
 		const codes = (places.streets[index] ?? []).filter((code) => members.has(code));
 		sets.streets.set(street.code, codes);
 		for (const code of codes) members.get(code)?.push(street.code);
@@ -48,13 +45,9 @@ const setsOf = (file: StreetFile, places: NeighbourhoodFile, numbered: boolean):
 	return sets;
 };
 
-export const lazySets = (
-	file: StreetFile,
-	places: NeighbourhoodFile,
-	numbered = numberedStreetsCount
-): (() => Sets) => {
+export const lazySets = (file: StreetFile, places: NeighbourhoodFile): (() => Sets) => {
 	let built: Sets | undefined;
-	return () => (built ??= setsOf(file, places, numbered));
+	return () => (built ??= setsOf(file, places));
 };
 
 const progressOf = (code: number, named: number, total: number): SetProgress => ({
@@ -78,14 +71,12 @@ export const setsAfterGuess = (sets: Sets, before: SetsState, added: number[]): 
 			return was ? [progressOf(code, was.named + more, was.total)] : [];
 		})
 		.toSorted((a, b) => left(a) - left(b) || a.total - b.total || a.code - b.code);
-	const complete = changed
-		.filter((set) => set.complete)
-		.toSorted((a, b) => b.total - a.total || a.code - b.code);
 	return {
 		changed,
 		half: changed.filter((set) => set.half && !set.complete && !before.get(set.code)?.half),
-		complete,
-		mention: complete[0] ?? changed.find((set) => set.half)
+		complete: changed
+			.filter((set) => set.complete)
+			.toSorted((a, b) => b.total - a.total || a.code - b.code)
 	};
 };
 
@@ -97,37 +88,27 @@ export const setsState = (sets: Sets, named: number[]): SetsState => {
 	return state;
 };
 
-export const setsList = (state: SetsState): SetProgress[] => {
-	const all = [...state.values()];
-	return [
-		...all
-			.filter((set) => set.named > 0)
-			.toSorted((a, b) => left(a) - left(b) || b.named / b.total - a.named / a.total),
-		...all.filter((set) => set.named === 0)
-	];
-};
+export const halfNamed = (state: SetsState): SetProgress[] =>
+	[...state.values()]
+		.filter((set) => set.half)
+		.toSorted((a, b) => left(a) - left(b) || b.named / b.total - a.named / a.total);
 
-export const setsSummary = (state: SetsState): SetsSummary => {
-	const all = [...state.values()];
-	return {
-		half: all.filter((set) => set.half && !set.complete).length,
-		complete: all.filter((set) => set.complete).length
-	};
-};
-
-export type Neighbourhood = SetProgress & NeighbourhoodFile['neighbourhoods'][number];
+export type Neighbourhood = SetProgress & { he: string; en: string; label: [number, number] };
 
 export const neighbourhoodSets = (file: StreetFile, places: NeighbourhoodFile) => {
 	const sets = lazySets(file, places);
-	const byCode = new Map(places.neighbourhoods.map((place) => [place.code, place]));
 	const placed = (list: SetProgress[]): Neighbourhood[] =>
-		list.flatMap((set) => {
-			const place = byCode.get(set.code);
-			return place ? [{ ...place, ...set }] : [];
+		list.map((set) => {
+			const at = places.codes.indexOf(set.code);
+			return {
+				...set,
+				he: places.he[at] ?? '',
+				en: places.en[at] ?? '',
+				label: places.label[at] ?? [0, 0]
+			};
 		});
 	return {
-		reached: (named: number[]) =>
-			placed(setsList(setsState(sets(), named)).filter((set) => set.half)),
+		reached: (named: number[]) => placed(halfNamed(setsState(sets(), named))),
 		news: (named: number[], added: number[]) => {
 			const { half, complete } = setsAfterGuess(sets(), setsState(sets(), named), added);
 			return { half: placed(half), complete: placed(complete) };

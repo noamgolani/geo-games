@@ -281,11 +281,11 @@
 		if (!map || !inked || !parks) return;
 		const [target, tokens, lawns, latest] = [map, inked, parks, stamps];
 		const open = async () => {
-			const [opened, areas] = await Promise.all([
-				import('./stamps'),
+			const [openAll, areas] = await Promise.all([
+				import('./stamps').then((module) => module.openStamps),
 				fetchJson<AreaFile>('areas.json')
 			]);
-			return areas && opened.openStamps(target, tokens, areas, lawns);
+			return areas && openAll(target, tokens, areas, lawns);
 		};
 		const stamp = async () => {
 			const drawStamps = await (stamping ??= open()).catch(() => null);
