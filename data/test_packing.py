@@ -1,3 +1,5 @@
+import pytest
+
 from packing import pack_lines, pack_numbers, unpack_lines, unpack_numbers
 
 
@@ -8,6 +10,12 @@ def test_numbers_of_any_size_and_sign_come_back_from_text_json_need_not_escape()
     assert text.isascii()
     assert text.isprintable()
     assert not set(text) & {'"', "\\"}
+
+
+def test_a_text_that_was_cut_is_refused() -> None:
+    text = pack_numbers([*range(1, 100)])
+    with pytest.raises(ValueError, match="do not add up"):
+        unpack_numbers(text[:50])
 
 
 def test_only_a_line_with_a_sixth_decimal_stores_that_decimal() -> None:

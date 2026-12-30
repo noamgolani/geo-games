@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
 	coastline,
 	land,
@@ -7,7 +7,9 @@ import {
 	marks,
 	type PlaceFile,
 	shores,
-	unpackPlaces
+	unpackPlaces,
+	fetchAreas,
+	fetchPlaces
 } from './places';
 import { unpack } from './streets';
 
@@ -166,4 +168,36 @@ test('every landmark but Hostages Square, Kikar HaMedina and Atarim has its own 
 		.filter(([, drawing]) => drawing === 'point')
 		.map(([id]) => id);
 	expect(plain.toSorted()).toEqual(['atarim-square', 'hostages-square', 'kikar-hamedina']);
+});
+
+const loaded = async (body: string, load: () => Promise<object | undefined>) => {
+	vi.stubGlobal('fetch', () => Promise.resolve(new Response(body)));
+	const file = await load();
+	vi.unstubAllGlobals();
+	return file;
+};
+
+const damages: [string, (text: string) => string][] = [
+	['is empty', () => ''],
+	['is cut in the middle', (text) => text.slice(0, text.length / 2)],
+	['has a wrong step', (text) => text.replace('"steps":"', '"steps":"#')],
+	[
+		'has too large a count',
+		(text) => text.replace(/("points":\[+)\d+/u, (_, start) => `${start}1000000000`)
+	],
+	[
+		'has an endless count',
+		(text) => text.replace(/("points":\[+)\d+/u, (_, start) => `${start}1e999`)
+	]
+];
+
+test.each(damages)('a places or areas file that %s counts as not loaded', async (_, damage) => {
+	const places = readFileSync('static/places.json', 'utf8');
+	const areas = readFileSync('static/areas.json', 'utf8');
+	expect(damage(places)).not.toBe(places);
+	expect(damage(areas)).not.toBe(areas);
+	expect(await loaded(places, fetchPlaces)).toBeDefined();
+	expect(await loaded(areas, fetchAreas)).toBeDefined();
+	expect(await loaded(damage(places), fetchPlaces)).toBeUndefined();
+	expect(await loaded(damage(areas), fetchAreas)).toBeUndefined();
 });

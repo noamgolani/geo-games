@@ -1,7 +1,7 @@
 import { asset } from '$app/paths';
 import { drawings } from './marks';
 import type { AreaFile } from './stamps';
-import { lineReader } from './streets';
+import { linesOf, numbers } from './streets';
 
 export { addMarkImages } from './marks';
 export type { openStamps, Stamp } from './stamps';
@@ -44,11 +44,13 @@ export type PackedPlaces = {
 };
 
 export const unpackPlaces = ({ features, joints, steps }: PackedPlaces): PlaceFile => {
-	const lineOf = lineReader(steps);
+	const counts = [...features.flatMap(({ points }) => points.flat()), ...joints];
+	const lines = linesOf(counts, numbers(steps)).values();
+	const line = () => lines.next().value ?? [];
 	return {
 		type: 'FeatureCollection',
 		features: features.map(({ properties, type, points }) => {
-			const polygons = points.map((rings) => rings.map((count) => lineOf(count)));
+			const polygons = points.map((rings) => rings.map(() => line()));
 			return {
 				type: 'Feature',
 				properties,
@@ -58,7 +60,7 @@ export const unpackPlaces = ({ features, joints, steps }: PackedPlaces): PlaceFi
 						: { type, coordinates: polygons }
 			};
 		}),
-		joints: joints.map((count) => lineOf(count))
+		joints: [...lines]
 	};
 };
 
@@ -80,7 +82,7 @@ export type PackedAreas = Omit<AreaFile, 'edges'> & { points: number[]; steps: s
 
 export const unpackAreas = ({ points, steps, ...areas }: PackedAreas): AreaFile => ({
 	...areas,
-	edges: points.map(lineReader(steps))
+	edges: linesOf(points, numbers(steps))
 });
 
 export const fetchAreas = () => fetchData('areas.json', unpackAreas);

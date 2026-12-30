@@ -1,12 +1,12 @@
 {
 	"totalKm": 17.8,
 	"streetCount": 15,
-	"codes": "v/%%%%'%%%%%'%%%",
+	"codes": "v/%%%%'%%%%%'%%%x2",
 	"he": "דיזנגוף,בן יהודה,אבן גבירול,אלנבי,רוטשילד,355,ז'בוטינסקי,רמב\"ם,בגין מנחם,שטרן אברהם (יאיר),נתיבי איילון,קהילת ונציה,בן גוריון דוד,דוד המלך,ילין דוד",
 	"en": "Dizengoff,Ben Yehuda,Ibn Gabirol,Allenby,Rothschild,355,Jabotinsky,Rambam,Begin Menachem,Stern Avraham (Yair),Netivei Ayalon,Kehilat Venezia,Ben Gurion David,David Hamelech,Yellin David",
-	"metres": "~uH~uH~uT~u8~u6~V~u2~k~u.~k~u8~V~u2~u*~V",
-	"lines": "%'%%'%%%%%%%%%%",
-	"points": "))'))))''')))''''",
-	"steps": "~w}yz`~{uzvZt~u.~0~(}u(}uE~8~u/~.}$}F}{+t~&~{.}{7~(~u47#}u<}uK~k}u#~$}B}u##~u#~L#~u#}{+}y-~u#~L#~u#~}/~{g~D~0}w@}wH~u2}(}w;}{>~P~0~u4}_~N~y%7~(}uA~wD~u,~2#s~L}ub~(~y56s}{%~y1~D~@}};}{@~{(}:~.}k~y%}(}}*}{0~J~@",
+	"metres": "~uH~uH~uT~u8~u6~V~u2~k~u.~k~u8~V~u2~u*~V~u{=",
+	"lines": "%'%%'%%%%%%%%%%E",
+	"points": "))'))))''')))''''z#",
+	"steps": "~w}yz`~{uzvZt~u.~0~(}u(}uE~8~u/~.}$}F}{+t~&~{.}{7~(~u47#}u<}uK~k}u#~$}B}u##~u#~L#~u#}{+}y-~u#~L#~u#~}/~{g~D~0}w@}wH~u2}(}w;}{>~P~0~u4}_~N~y%7~(}uA~wD~u,~2#s~L}ub~(~y56s}{%~y1~D~@}};}{@~{(}:~.}k~y%}(}}*}{0~J~@~{|xzx'",
 	"rest": ""
 }

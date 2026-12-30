@@ -106,13 +106,13 @@ def test_the_packed_file_holds_short_texts_and_unpacks_to_the_same_streets() -> 
     assert packed == {
         "totalKm": 1.5,
         "streetCount": 2,
-        "codes": "1)",
+        "codes": "1)7",
         "he": "יפו,2;שתיים",
         "en": "Jaffa,",
-        "metres": "~u.~u$",
-        "lines": "%'",
-        "points": "&''",
-        "steps": "v~yxz`xx~vvZ#7$wz-7#}uz'~uu$#~uu.",
+        "metres": "~u.~u$~u8",
+        "lines": "%')",
+        "points": "&'''",
+        "steps": "v~yxz`xx~vvZ#7$wz-7#}uz'~uu$#~uu.~uuu}x'",
         "rest": "5545",
     }
     assert unpack(packed) == street_file

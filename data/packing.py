@@ -10,7 +10,7 @@ BACKSLASH = ord("\\")
 
 def pack_numbers(numbers: list[int]) -> str:
     text = []
-    for number in numbers:
+    for number in [*numbers, sum(numbers)]:
         value = -2 * number - 1 if number < 0 else 2 * number
         digits = []
         while value >= LAST_DIGITS:
@@ -30,6 +30,10 @@ def unpack_numbers(text: str) -> list[int]:
         if digit < LAST_DIGITS:
             numbers.append(-(value + 1) // 2 if value % 2 else value // 2)
             value, scale = 0, 1
+    *numbers, total = numbers
+    if sum(numbers) != total:
+        message = "the numbers do not add up to the sum at the end"
+        raise ValueError(message)
     return numbers
 
 
