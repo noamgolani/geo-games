@@ -322,6 +322,7 @@
 			<div class="field">
 				<input
 					id="guess"
+					name="search"
 					bind:this={box}
 					bind:value={text}
 					oninput={(event) => {

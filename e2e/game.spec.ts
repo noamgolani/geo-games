@@ -56,7 +56,7 @@ test('switching language keeps the count, flips the direction and is remembered'
 	await expect(page.locator('body')).toHaveAttribute('dir', 'ltr');
 	await page.reload();
 	await expect(html).toHaveAttribute('lang', 'en');
-	await expect(page.getByLabel('Street, beach or port name')).toBeVisible();
+	await expect(page.getByLabel('Street, beach or port')).toBeVisible();
 });
 
 test('the how to play note closes with its button and stays closed after a reload', async ({

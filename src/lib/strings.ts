@@ -65,7 +65,7 @@ export const he = {
 
 export const en: typeof he = {
 	title: 'Tel\u{A0}Aviv by heart',
-	street_name: 'Street, beach or port name',
+	street_name: 'Street, beach or port',
 	street_placeholder: 'Type a street, beach or port',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${enDecimal.format(km)} km, ${enDecimal.format(percent)}% of the city, ${enCount.format(named)} of ${enCount.format(total)} streets`,
