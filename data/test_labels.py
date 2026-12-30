@@ -3,6 +3,7 @@ import json
 import math
 import re
 from collections.abc import Iterator
+from functools import cache
 from itertools import accumulate, pairwise
 from pathlib import Path
 
@@ -95,13 +96,13 @@ def cut(line: list[XY], axis: int, low: float, high: float) -> list[list[XY]]:
         if not run and not low <= start[axis] <= high:
             continue
         enter, leave = max(0, shares[0]), min(1, shares[1])
-        if enter >= leave:
+        touches_low_edge = enter == leave and min(start[axis], end[axis]) < low
+        if enter >= leave and not touches_low_edge:
             continue
         points = [
-            point
-            if share in (0, 1)
-            else tuple(a + (b - a) * share for a, b in zip(start, end, strict=True))
-            for share, point in ((enter, start), (leave, end))
+            {0: start, 1: end}.get(share)
+            or tuple(a + (b - a) * share for a, b in zip(start, end, strict=True))
+            for share in (enter, leave)
         ]
         if pieces and pieces[LAST][LAST] == points[0]:
             pieces[LAST].append(points[1])
@@ -178,7 +179,7 @@ def moved(point: XY, normal: XY) -> XY:
 
 def normal_of(start: XY, end: XY, offset: float) -> XY:
     dx, dy = end[0] - start[0], end[1] - start[1]
-    length = math.hypot(dx, dy) or 1
+    length = math.hypot(dx, dy) or math.nan
     return -dy / length * offset, dx / length * offset
 
 
@@ -195,7 +196,9 @@ def offset_path(points: list[XY], anchor: XY, offset: float) -> Iterator[tuple[X
     before, begin = anchor, None
     for at, point in enumerate(points):
         after = points[at + 1] if at + 1 < len(points) else None
-        start, end = (before, point) if before != point else (point, after or point)
+        if before == point and not after:
+            return
+        start, end = (before, point) if before != point else (point, after)
         normal = normal_of(start, end, offset)
         begin = begin or moved(before, normal)
         finish = moved(point, normal)
@@ -209,7 +212,7 @@ def offset_path(points: list[XY], anchor: XY, offset: float) -> Iterator[tuple[X
 def placed(path: list[tuple[XY, XY]], distance: float) -> XY | None:
     for begin, finish in path:
         length = math.dist(begin, finish)
-        if length > distance:
+        if not length <= distance:
             share = distance / length
             return tuple(a + (b - a) * share for a, b in zip(begin, finish, strict=True))
         distance -= length
@@ -233,6 +236,8 @@ def crowding(line: list[XY], anchor: XY, segment: int, centres: list[float], zoo
         letters = place(-1)
     if None in letters:
         return 0
+    if any(math.isnan(x) for x, _ in letters):
+        return math.inf
     gaps = zip(pairwise(letters), pairwise(wanted), strict=True)
     return max((b - a - math.dist(one, two) for (one, two), (a, b) in gaps), default=0)
 
@@ -268,27 +273,46 @@ def label_places(street: dict, level: int) -> Iterator[tuple[list[XY], XY, int, 
                         yield part, anchor, segment, (corner[0] / units, corner[1] / units)
 
 
-def worst(street: dict) -> tuple[float, str]:
+def nearest(street: dict, at: XY) -> list[float]:
+    points = [point for part in street["lines"] for point in part]
+    return min(points, key=lambda point: math.dist(world(point), at))
+
+
+def problems(street: dict) -> tuple[float, str, str]:
     left_to_right = re.sub(r"[0-9]+", lambda number: number[0][::-1], street["he"][::-1])
     widths = [WIDTHS[letter] / 1000 for letter in left_to_right]
     centres = [
         end - width / 2 - sum(widths) / 2
         for width, end in zip(widths, accumulate(widths), strict=True)
     ]
-    found = (0.0, "")
+    worst, crowded, missing = 0.0, "", ""
     for level in LEVELS:
+        units = 2**level * EXTENT
         for line, anchor, segment, at in label_places(street, level):
             zooms = [level] if level == CLOSEST else [level + share for share in SHARES]
             close = max(crowding(line, anchor, segment, centres, zoom) for zoom in zooms)
-            if close > found[0]:
-                points = [point for part in street["lines"] for point in part]
-                lng, lat = min(points, key=lambda point: math.dist(world(point), at))
-                away = math.dist(world([lng, lat]), at) * 2**level * EXTENT
-                found = (
-                    close,
-                    f"level {level}, point {lng},{lat} is {away:.1f} units from the anchor",
+            if close == math.inf:
+                twice = min(
+                    (a for a, b in pairwise(line) if a == b), key=lambda a: math.dist(a, anchor)
                 )
-    return found
+                there = tuple(
+                    whole_map + (tile - label) / units
+                    for whole_map, tile, label in zip(at, twice, anchor, strict=True)
+                )
+                lng, lat = nearest(street, there)
+                missing = f"level {level}, point {lng},{lat}"
+            elif close > worst:
+                lng, lat = nearest(street, at)
+                away = math.dist(world([lng, lat]), at) * units
+                worst = close
+                crowded = f"level {level}, point {lng},{lat} is {away:.1f} units from the anchor"
+    return worst, crowded, missing
+
+
+@cache
+def all_problems() -> list[tuple[dict, float, str, str]]:
+    streets = unpack(json.loads(OUT.read_text(encoding="utf-8")))["streets"]
+    return [(street, *problems(street)) for street in streets]
 
 
 def codes(path: Path) -> set[int]:
@@ -304,14 +328,26 @@ def test_the_label_settings_these_tests_assume_are_the_ones_the_map_uses() -> No
     )
 
 
+def test_every_street_name_has_a_place_for_each_letter() -> None:
+    missing = [
+        f"{street['code']} {street['he']}: {gone}" for street, _, _, gone in all_problems() if gone
+    ]
+    assert missing == [], (
+        "The map leaves out the whole name of these streets, because the line has this point twice "
+        "once it is rounded to the map tile:\n"
+        + "\n".join(missing)
+        + "\nAdd a line to label_nudges.csv that moves the point about 10 cm, and run clean.py. "
+        "Every street that shares the point moves with it."
+    )
+
+
 def test_no_street_name_gets_letters_on_top_of_each_other() -> None:
-    streets = unpack(json.loads(OUT.read_text(encoding="utf-8")))["streets"]
     nudged, known = codes(LABEL_NUDGES), codes(CROWDED)
-    crowded = {}
-    for street in streets:
-        close, where = worst(street)
-        if close >= TOO_CLOSE_PX:
-            crowded[street["code"]] = f"{street['code']} {street['he']}: {close:.1f} px, {where}"
+    crowded = {
+        street["code"]: f"{street['code']} {street['he']}: {close:.1f} px, {where}"
+        for street, close, where, _ in all_problems()
+        if close >= TOO_CLOSE_PX
+    }
     assert nudged & known == set()
     new = [line for code, line in crowded.items() if code not in known]
     assert new == [], (
