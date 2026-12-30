@@ -84,7 +84,7 @@ export const en: typeof he = {
 		`${enMore(more)} · shore ${named} of ${total}`,
 	beach_apart: (more: number) => `${enMore(more)} · the street does not touch yet`,
 	again: 'Already named: ',
-	missed: 'No street, beach or port by that name',
+	missed: 'No such street, beach or port',
 	hard_mode: 'Hard mode',
 	hard_start: 'Start anywhere, then only touching streets',
 	hard_placeholder: 'Type a touching street or a beach',

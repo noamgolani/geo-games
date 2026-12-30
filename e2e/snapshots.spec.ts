@@ -142,7 +142,7 @@ test.describe('an English browser at play', () => {
 
 	test('after a wrong guess in English', async ({ page }) => {
 		await guessStreet(page, 'Via Dolorosa');
-		await expect(page.getByText('No street, beach or port by that name')).toBeVisible();
+		await expect(page.getByText('No such street, beach or port')).toBeVisible();
 		await expect(page.getByLabel('Street, beach or port name')).toHaveValue('');
 		await matchesPicture(page, 'wrong-guess-english.png');
 	});
