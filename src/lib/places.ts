@@ -73,7 +73,7 @@ const missing = new Set<string>();
 
 export const recoverOnce = (url: string) => {
 	if (missing.has(url)) return;
-	missing.add(url);
+	if (navigator.onLine) missing.add(url);
 	dispatchEvent(new Event('vite:preloadError'));
 };
 

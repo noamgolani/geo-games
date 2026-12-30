@@ -130,12 +130,13 @@ test('a link whose script did not load says so, and a tap on the line opens it',
 	const before = await saved(page);
 	await page.route(scripts, (route) => route.abort());
 	await openHash(page, new URL(dizengoffLink).hash);
-	const line = failedLine(page);
+	const line = page.getByRole('button', { name: 'לא הצלחנו לפתוח את הקישור. נסו שוב.' });
 	await expect(line).toBeVisible();
 	await expect(page).toHaveURL(dizengoffLink);
 	expect(await saved(page)).toEqual(before);
 	await matchesPicture(page, 'move-not-loaded.png');
-	await line.click();
+	await line.press('Enter');
+	await expect(page.getByLabel('שם רחוב')).toBeFocused();
 	await expect(line).toBeVisible();
 	await page.unroute(scripts);
 	await line.click();
@@ -143,6 +144,19 @@ test('a link whose script did not load says so, and a tap on the line opens it',
 	await expect(line).toBeHidden();
 	await expect(page).toHaveURL('http://localhost:4173/');
 	expect(await saved(page)).toEqual(before);
+});
+
+test.describe('a small phone in English', () => {
+	test.use({ locale: 'en-US', viewport: { width: 360, height: 640 } });
+
+	test('the line for a link that did not open', async ({ page }) => {
+		await visit(page);
+		await page.route(scripts, (route) => route.abort());
+		await openHash(page, new URL(dizengoffLink).hash);
+		const line = page.getByRole('button', { name: 'We could not open the link. Try again.' });
+		await expect(line).toBeVisible();
+		await matchesPicture(page, 'move-not-loaded-english.png');
+	});
 });
 
 test('moving to another device says so when its script did not load, and a tap tries again', async ({

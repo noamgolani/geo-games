@@ -155,7 +155,7 @@ test('a run link whose script fails to load is back in the address, and opens af
 	await page.evaluate(() => {
 		location.hash = '#run=1broken';
 	});
-	await expect(page.getByRole('button', { name: 'הטעינה נכשלה. נסו שוב' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'לא הצלחנו לפתוח את הקישור' })).toBeVisible();
 	await expect(page).toHaveURL('/#run=1broken');
 	await page.unroute('**/_app/immutable/**/*.js');
 	await page.reload();
