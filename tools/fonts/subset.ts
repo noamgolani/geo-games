@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { copyFileSync } from 'node:fs';
 
 const characters = 'U+20-7E,U+A0,U+B7,U+2010-2015,U+2018-201E,U+2026';
 const features = 'ccmp,kern,liga,locl,mark,mkmk,tnum';
@@ -7,7 +8,8 @@ for (const [family, weight] of [
 	['frank-ruhl-libre', 500],
 	['ibm-plex-sans-hebrew', 400],
 	['ibm-plex-sans-hebrew', 600]
-])
+]) {
+	copyFileSync(`node_modules/@fontsource/${family}/LICENSE`, `src/lib/fonts/${family}-OFL.txt`);
 	execFileSync(
 		'uv',
 		[
@@ -26,3 +28,4 @@ for (const [family, weight] of [
 		],
 		{ stdio: 'inherit' }
 	);
+}

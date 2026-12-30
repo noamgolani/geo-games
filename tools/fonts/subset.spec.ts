@@ -91,3 +91,12 @@ test('the map, the share picture and the page all use the cut Latin files', () =
 	for (const path of users)
 		expect(readFileSync(path, 'utf8')).not.toMatch(/@fontsource\S+-latin-\d/u);
 });
+
+test.each(['frank-ruhl-libre', 'ibm-plex-sans-hebrew'])(
+	'the licence of %s lies beside its cut files, unchanged',
+	(family) => {
+		expect(readFileSync(`src/lib/fonts/${family}-OFL.txt`, 'utf8')).toBe(
+			readFileSync(`node_modules/@fontsource/${family}/LICENSE`, 'utf8')
+		);
+	}
+);
