@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { en, he } from '../src/lib/strings.ts';
 
@@ -7,4 +7,17 @@ test('the built page holds the how to play note in both languages before any scr
 	const note = /<aside class="note.*?<\/aside>/su.exec(page)?.[0];
 	expect(note).toContain(he.how_to_play);
 	expect(note).toContain(en.how_to_play);
+});
+
+test('search engines get a description, one address and a valid robots.txt', () => {
+	const page = readFileSync('build/index.html', 'utf8');
+	expect(page).toMatch(/<meta\s+name="description"\s+content="[^"]{50,160}"/u);
+	expect(page.match(/<link rel="canonical"[^>]*>/gu)).toEqual([
+		'<link rel="canonical" href="https://rehov.app/" />'
+	]);
+	expect(readFileSync('build/robots.txt', 'utf8')).toBe('User-agent: *\nAllow: /\n');
+});
+
+test('an unknown address gets the not found page, because 404.html is at the top of the site', () => {
+	expect(existsSync('build/404.html')).toBe(true);
 });
