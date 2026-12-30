@@ -63,7 +63,13 @@ export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
 	source: 'stamps',
 	layout: {
 		'symbol-sort-key': ['-', ['get', 'total']],
-		'text-field': ['get', 'name'],
+		'text-field': [
+			'step',
+			['zoom'],
+			['case', ['get', 'crowded'], '', ['get', 'name']],
+			12,
+			['get', 'name']
+		],
 		'text-font': [labelFont],
 		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 19],
 		'text-max-width': 8
@@ -75,14 +81,32 @@ export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
 	}
 });
 
-export const stampFeatures = (stamps: Stamp[]) => ({
-	type: 'FeatureCollection' as const,
-	features: stamps.map(({ label, name, total }) => ({
-		type: 'Feature' as const,
-		properties: { name, total },
-		geometry: { type: 'Point' as const, coordinates: label }
-	}))
-});
+const crowding = [0.022, 0.01] as const;
+
+const withRoom = (stamps: Stamp[]) => {
+	const kept: Stamp[] = [];
+	for (const stamp of stamps.toSorted((a, b) => b.total - a.total)) {
+		const [lng, lat] = stamp.label;
+		const crowded = kept.some(
+			({ label }) =>
+				Math.abs(label[0] - lng) < crowding[0] && Math.abs(label[1] - lat) < crowding[1]
+		);
+		if (!crowded) kept.push(stamp);
+	}
+	return new Set(kept.map(({ code }) => code));
+};
+
+export const stampFeatures = (stamps: Stamp[]) => {
+	const roomy = withRoom(stamps);
+	return {
+		type: 'FeatureCollection' as const,
+		features: stamps.map(({ code, label, name, total }) => ({
+			type: 'Feature' as const,
+			properties: { name, total, crowded: !roomy.has(code) },
+			geometry: { type: 'Point' as const, coordinates: label }
+		}))
+	};
+};
 
 export const openStamps = (target: Map, tokens: MapTokens, file: AreaFile, parks: Polygon[]) => {
 	const { features, beaches } = areasOf(file, parks, tokens);

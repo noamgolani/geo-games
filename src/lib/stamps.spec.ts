@@ -35,7 +35,7 @@ test('a name stands on the label point of its neighbourhood', () => {
 	expect(stampFeatures([maozAviv]).features).toEqual([
 		{
 			type: 'Feature',
-			properties: { name: 'מעוז אביב', total: 5 },
+			properties: { name: 'מעוז אביב', total: 5, crowded: false },
 			geometry: { type: 'Point', coordinates: [34.8139, 32.1114] }
 		}
 	]);
@@ -57,6 +57,24 @@ test('a name is ink with no frame, at every zoom, and gives way to a larger neig
 	expect(layout).not.toHaveProperty('icon-image');
 	expect(layout).not.toHaveProperty('text-allow-overlap');
 	expect(layout?.['symbol-sort-key']).toEqual(['-', ['get', 'total']]);
+});
+
+test('at city view a name gives way to a larger neighbourhood close to it, and shows from zoom 12', () => {
+	const beside: Stamp = { code: 38, name: 'קטנה', label: [34.775, 32.065], total: 20 };
+	const further: Stamp = { code: 40, name: 'רחוקה', label: [34.79, 32.065], total: 10 };
+	const { features } = stampFeatures([beside, further, neveTzedek]);
+	expect(features.map(({ properties }) => [properties.name, properties.crowded])).toEqual([
+		['קטנה', true],
+		['רחוקה', false],
+		['נוה צדק', false]
+	]);
+	expect(stampLayer(tokens).layout?.['text-field']).toEqual([
+		'step',
+		['zoom'],
+		['case', ['get', 'crowded'], '', ['get', 'name']],
+		12,
+		['get', 'name']
+	]);
 });
 
 test('an edge shared by two areas is stored once and read backwards for the second', () => {
