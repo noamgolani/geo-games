@@ -28,3 +28,28 @@ export const answerFault = ({ status, type }: Answer, wanted: string) =>
 
 export const brokenAtEnd = (polls: string[][], last = 5) =>
 	polls.length < last || polls.slice(-last).every((faults) => faults.length > 0);
+
+export const namedIn = (html: string) =>
+	(html.match(/_app\/immutable\/[\w./-]+/gu) ?? []).join(' ');
+
+const commitIn = (marker: string | undefined) =>
+	/^\{"version":"([\da-f]{40})"\}$/u.exec(marker ?? '')?.[1];
+
+export const placeOf = (markers: string[], here: string[], main: string[]) => {
+	const commit = commitIn(markers[0]);
+	if (!commit || markers.some((marker) => marker !== markers[0])) return { place: 'unknown' };
+	if (here.includes(commit)) return { commit, place: 'here' };
+	return main.includes(commit) ? { commit, place: 'newer' } : { place: 'unknown' };
+};
+
+export const settles = async (
+	round: () => Promise<string[]>,
+	wanted: number,
+	until: number,
+	clean = 0
+): Promise<boolean> => {
+	if (clean === wanted) return true;
+	if (Date.now() > until) return false;
+	const faults = await round();
+	return settles(round, wanted, until, faults.length > 0 ? 0 : clean + 1);
+};
