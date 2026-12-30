@@ -2,7 +2,7 @@ name: Phones
 
 on:
   push:
-    branches: [main, noa-131-phone-ci]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
