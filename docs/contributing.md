@@ -40,6 +40,8 @@ A pull request that changes pictures costs one retake and one full run when done
 
 The same guess figures for five names that each name a street and a beach are reported with the same limits, and never fail (NOA-85). So are those for five guesses that each complete a neighbourhood (NOA-86).
 
+The first guess that leaves out the article ה on a fresh page (`ירקון`), which builds that lookup too, is reported and has no limit yet (NOA-101).
+
 Two guesses with 2,000 streets already named are reported and have no limit yet: the limit is set once five runner measurements exist.
 
 The median script time of five reveals in a row, with a start-over between them, is reported beside these and has no limit (NOA-71).
@@ -103,6 +105,7 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 - Landmarks: edit `data/landmarks.csv` (id, Hebrew and English label, latitude, longitude, the `https` source it was checked against, `true` for a place of grief that is never part of the game, and the gate: Hebrew street names, separated by `|`, whose naming shows the label). Then run `uv run python places.py`.
 - English names: edit `data/english_overrides.csv` (street code, Hebrew name, English name). Each line adds a name; one starting with `-` drops that municipal English name. Then run `uv run python clean.py`, and `places.py` after it.
 - Other Hebrew spellings: edit `data/hebrew_alternatives.csv` (street code, stored Hebrew name, other name, where it was checked). A guess must match the whole other name. Then run `uv run python clean.py`, and `places.py` after it.
+- The article ה: a guess may leave it out of a name (`ירקון` for הירקון). A new Hebrew word that starts with ה fails `src/lib/articles.spec.ts` until someone judges it: if the ה belongs to the word itself, as in הרצל, add the word to `notArticles` in `src/lib/articles.ts`; then update the count in the test.
 - `static/streets.json` is packed: one list per field, and codes and points stored as whole-number steps from the one before (points in millionths of a degree). `pack` in `data/clean.py` writes it; `unpack` in `src/lib/streets.ts` and in `data/clean.py` reads it. The two sample street files for tests have the same form; to edit one, unpack it, change it and pack it again.
 - Beaches: names, codes and extents come from the municipal beach layer (`data/raw/beaches.json`, saved by `download_places.py`). English names are in `data/beach_english.csv` (beach code, Hebrew name, English name), one line for each beach. Then run `uv run python places.py`.
 - Neighbourhoods: `uv run python download_neighbourhoods.py` fetches the municipal polygons. Names shown in the game are in `data/neighbourhood_names.csv` (code, municipal name, Hebrew name, English name, why the English is unsure). Then run `uv run python clean.py`, which writes `static/neighbourhoods.json`: the neighbourhoods, and for each street, in the order of `streets.json`, the codes it belongs to. A street that runs along a boundary counts for both sides; `BOUNDARY_METRES = 0` in `clean.py` turns that off.

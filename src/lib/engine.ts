@@ -1,3 +1,4 @@
+import { type Articles, articlesIn, withArticles } from './articles';
 import { type Beach, beachGuess, beachNames, type BeachNames } from './beaches';
 import { consonantNames, guessKeys, hasLatin, secondCheck, spellingGap } from './english';
 import {
@@ -30,6 +31,7 @@ export type Matcher = {
 	streets: Street[];
 	beaches: BeachNames;
 	single: () => Matcher;
+	articles: () => Articles;
 };
 
 export type GuessResult = {
@@ -43,6 +45,8 @@ export type GuessResult = {
 const longestSaved = 100_000;
 
 const readsDoubledLetters = true;
+
+const readsDroppedArticle = true;
 
 const singled = (text: string): string => text.replaceAll(/([וי])\1+/gu, '$1');
 
@@ -70,6 +74,7 @@ export const matcher = (file: StreetFile, beaches: Beach[] = []): Matcher => {
 	let built: Names | undefined;
 	let touch: Touch | undefined;
 	let single: Matcher | undefined;
+	let articles: Articles | undefined;
 	for (const street of file.streets) {
 		const { words, optional } = hebrew(street.he);
 		addName(lookup, street.code, true, words, [...optional, String(street.code)]);
@@ -95,6 +100,14 @@ export const matcher = (file: StreetFile, beaches: Beach[] = []): Matcher => {
 					}))
 				},
 				beaches.map((beach) => ({ ...beach, he: singled(beach.he) }))
+			)),
+		articles: () =>
+			(articles ??= articlesIn(
+				[
+					...file.streets.flatMap(({ he, heAlt = [] }) => [he, ...heAlt]),
+					...beaches.map(({ he }) => he)
+				],
+				lookup
 			))
 	};
 };
@@ -139,12 +152,18 @@ const heard = (lookup: Matcher, text: string): Heard => {
 	};
 };
 
+const namesNothing = ({ matched, shore }: Heard): boolean =>
+	matched.length === 0 && shore.length === 0;
+
 const heardAnyway = (lookup: Matcher, text: string): Heard => {
 	const said = heard(lookup, text);
-	const missed = said.matched.length === 0 && said.shore.length === 0;
-	return readsDoubledLetters && missed && !hasLatin(text)
+	if (!namesNothing(said) || hasLatin(text)) return said;
+	const undoubled = readsDoubledLetters
 		? heard(lookup.single(), singled(clean(text).join(' ')))
 		: said;
+	if (!namesNothing(undoubled) || !readsDroppedArticle) return undoubled;
+	const whole = withArticles(lookup.articles(), text);
+	return whole === undefined ? undoubled : heard(lookup, whole);
 };
 
 export const guess = (lookup: Matcher, progress: Progress, text: string): GuessResult => {

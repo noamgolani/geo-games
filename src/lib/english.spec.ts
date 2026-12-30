@@ -144,12 +144,9 @@ test.each([
 	expect(named(text)).toEqual([]);
 });
 
-test.each(['הרזל', 'רוטשילדד', 'הגנה'])(
-	'the Hebrew guess %s keeps the exact-letter rule',
-	(text) => {
-		expect(named(text)).toEqual([]);
-	}
-);
+test.each(['הרזל', 'רוטשילדד'])('the Hebrew guess %s keeps the exact-letter rule', (text) => {
+	expect(named(text)).toEqual([]);
+});
 
 test('spelling variants share one consonant key, and so do some different names', () => {
 	expect(guessKeys('Rothschild Blvd')).toEqual(guessKeys('rotshild'));
