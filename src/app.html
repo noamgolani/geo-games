@@ -17,6 +17,68 @@
 		%sveltekit.head%
 	</head>
 	<body dir="rtl">
+		<div class="unloaded" role="alert" hidden>
+			<p>
+				<span lang="he">המשחק לא נטען</span>
+				<span lang="en">The game did not load</span>
+			</p>
+			<button type="button">
+				<span lang="he">לטעון שוב</span>
+				<span lang="en">Load again</span>
+			</button>
+		</div>
+		<script>
+			{
+				const notice = document.querySelector('.unloaded');
+				const version = document.querySelector('link[href*="/entry/app."]')?.getAttribute('href');
+				let busy = false;
+
+				const reloadedFrom = () => sessionStorage.getItem('reloaded') ?? '';
+
+				const servedPage = async () => {
+					const options = { cache: 'reload', signal: AbortSignal.timeout(10000) };
+					const page = await (await fetch(location.href, options)).text();
+					const files = page.match(/[^"]+\/immutable\/[^"]+\.js(?=" rel="modulepreload")/g) ?? [];
+					const answers = await Promise.all(files.map((file) => fetch(file, options)));
+					return answers.length > 0 && answers.every(({ ok }) => ok) ? page : '';
+				};
+
+				const starting = () => {
+					const map = document.querySelector('.map');
+					return !map || map.hasAttribute('data-failed');
+				};
+
+				const mayLeave = () => dispatchEvent(new Event('recover', { cancelable: true }));
+
+				const recover = async (later) => {
+					if (busy) return;
+					busy = true;
+					for (const pause of [500, 1500, 4000]) {
+						await new Promise((done) => setTimeout(done, pause));
+						try {
+							if (reloadedFrom().includes(version)) break;
+							const page = await servedPage();
+							if (page && (starting() || (later && !page.includes(version)))) {
+								if (!mayLeave()) break;
+								sessionStorage.setItem('reloaded', reloadedFrom() + version);
+								location.reload();
+								return;
+							}
+						} catch {}
+					}
+					notice.hidden = !starting();
+					busy = false;
+				};
+
+				addEventListener('unhandledrejection', () => {
+					if (!document.querySelector('.map')) recover(false);
+				});
+				addEventListener('vite:preloadError', () => recover(true));
+				notice.querySelector('button').addEventListener('click', () => {
+					if (mayLeave()) location.reload();
+				});
+			}
+		</script>
 		<script src="%sveltekit.assets%/language.js"></script>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>

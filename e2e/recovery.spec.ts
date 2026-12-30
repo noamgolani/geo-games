@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const mapDrawn = (page: Page) =>
+	expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
+
+const countLoads = (page: Page) => {
+	const loads: string[] = [];
+	page.on('request', (request) => {
+		if (request.isNavigationRequest()) loads.push(request.url());
+	});
+	return loads;
+};
+
+test('the page keeps its styles when no stylesheet can be loaded', async ({ page }) => {
+	const asked: string[] = [];
+	await page.route('**/*.css', (route) => {
+		asked.push(route.request().url());
+		return route.abort();
+	});
+	await page.goto('/');
+	await mapDrawn(page);
+	await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(235, 228, 211)');
+	expect(asked).toEqual([]);
+});
+
+test('a start script that fails once is loaded again without the player', async ({ page }) => {
+	const loads = countLoads(page);
+	await page.route('**/entry/start.*.js', (route) =>
+		loads.length === 1 && route.request().resourceType() !== 'fetch'
+			? route.abort()
+			: route.continue()
+	);
+	await page.goto('/');
+	await mapDrawn(page);
+	expect(loads).toHaveLength(2);
+	await expect(page.getByRole('alert')).toBeHidden();
+});
+
+test('a start script that keeps failing reloads the page once and then says so', async ({
+	page
+}) => {
+	const loads = countLoads(page);
+	await page.route('**/entry/start.*.js', (route) =>
+		route.request().resourceType() === 'fetch' ? route.continue() : route.abort()
+	);
+	await page.goto('/');
+	const notice = page.getByRole('alert');
+	await expect(notice).toContainText('המשחק לא נטען', { timeout: 15_000 });
+	expect(loads).toHaveLength(2);
+	await page.evaluate(() => document.fonts.ready);
+	await expect(page).toHaveScreenshot('not-loaded.png');
+	await page.unroute('**/entry/start.*.js');
+	await notice.getByRole('button', { name: 'לטעון שוב' }).click();
+	await mapDrawn(page);
+	expect(loads).toHaveLength(3);
+});
+
+test('a run link whose script fails to load is back in the address, and opens after a reload', async ({
+	page
+}) => {
+	await page.goto('/');
+	await mapDrawn(page);
+	await page.route('**/_app/immutable/**/*.js', (route) => route.abort());
+	const failed = page.waitForEvent('pageerror');
+	await page.evaluate(() => {
+		location.hash = '#run=1broken';
+	});
+	await failed;
+	await expect(page).toHaveURL('/#run=1broken');
+	await page.unroute('**/_app/immutable/**/*.js');
+	await page.reload();
+	await expect(page.getByText('הקישור פגום או חלקי')).toBeVisible({ timeout: 15_000 });
+	await expect(page).toHaveURL('/');
+});
+
+test('the notice is hidden once the map is there, and shown when the map failed', async ({
+	page
+}) => {
+	await page.goto('/');
+	await mapDrawn(page);
+	const notice = page.locator('.unloaded');
+	await notice.evaluate((element) => element.removeAttribute('hidden'));
+	await expect(notice).toBeHidden();
+	await page.locator('.map').evaluate((element) => element.toggleAttribute('data-failed', true));
+	await expect(notice).toBeVisible();
+});
+
+test('a map library that fails once is loaded again without the player', async ({ page }) => {
+	const loads = countLoads(page);
+	await page.route('**/_app/immutable/chunks/*.js', async (route) => {
+		if (loads.length > 1 || route.request().resourceType() === 'fetch') return route.continue();
+		const response = await route.fetch();
+		return (await response.text()).includes('maplibregl-canvas')
+			? route.abort()
+			: route.fulfill({ response });
+	});
+	await page.goto('/');
+	await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
+	await mapDrawn(page);
+});

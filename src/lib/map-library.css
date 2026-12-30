@@ -1,0 +1,55 @@
+.maplibregl-map {
+	position: relative;
+	overflow: hidden;
+	-webkit-tap-highlight-color: transparent;
+	-webkit-touch-callout: none;
+}
+
+.maplibregl-canvas {
+	position: absolute;
+	inset: 0 auto auto 0;
+}
+
+.maplibregl-canvas-container.maplibregl-interactive {
+	cursor: grab;
+	user-select: none;
+}
+
+.maplibregl-canvas-container.maplibregl-interactive.maplibregl-track-pointer {
+	cursor: pointer;
+}
+
+.maplibregl-canvas-container.maplibregl-interactive:active {
+	cursor: grabbing;
+}
+
+.maplibregl-canvas-container.maplibregl-touch-zoom-rotate,
+.maplibregl-canvas-container.maplibregl-touch-zoom-rotate .maplibregl-canvas {
+	touch-action: pan-x pan-y;
+}
+
+.maplibregl-canvas-container.maplibregl-touch-drag-pan,
+.maplibregl-canvas-container.maplibregl-touch-drag-pan .maplibregl-canvas {
+	touch-action: pinch-zoom;
+}
+
+.maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan,
+.maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan
+	.maplibregl-canvas {
+	touch-action: none;
+}
+
+.maplibregl-crosshair .maplibregl-interactive,
+.maplibregl-crosshair .maplibregl-interactive:active {
+	cursor: crosshair;
+}
+
+.maplibregl-boxzoom {
+	position: absolute;
+	inset: 0 auto auto 0;
+	inline-size: 0;
+	block-size: 0;
+	background: #fff;
+	border: 2px dotted #202020;
+	opacity: 0.5;
+}

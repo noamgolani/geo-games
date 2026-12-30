@@ -17,7 +17,8 @@ export const groupSizes = (files: BuiltFile[]) => {
 	const page = files.find(({ path }) => path === 'index.html')?.text ?? '';
 	const sizes = new Map([[total, 0]]);
 	for (const file of files) {
-		if (notDownloaded.has(file.path)) continue;
+		if (notDownloaded.has(file.path) || page.includes(`${file.path}" rel="stylesheet" disabled`))
+			continue;
 		const group = groupOf(file, page);
 		sizes.set(group, (sizes.get(group) ?? 0) + file.bytes);
 		if (group !== later) sizes.set(total, (sizes.get(total) ?? 0) + file.bytes);

@@ -1,6 +1,12 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
+
+const [, recovery = ''] =
+	/<script>(.*?)<\/script>/su.exec(readFileSync('src/app.html', 'utf8')) ?? [];
+const recoveryHash = createHash('sha256').update(recovery).digest('base64');
 
 export default defineConfig({
 	plugins: [
@@ -10,6 +16,7 @@ export default defineConfig({
 					filename.split(/[/\\]/u).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
+			inlineStyleThreshold: Infinity,
 			csp: {
 				mode: 'hash',
 				directives: {
@@ -17,7 +24,8 @@ export default defineConfig({
 					'script-src': [
 						'self',
 						'https://static.cloudflareinsights.com/beacon.min.js',
-						'https://static.cloudflareinsights.com/beacon.min.js/'
+						'https://static.cloudflareinsights.com/beacon.min.js/',
+						`sha256-${recoveryHash}`
 					],
 					'connect-src': ['self', 'https://cloudflareinsights.com'],
 					'img-src': ['self', 'data:'],
