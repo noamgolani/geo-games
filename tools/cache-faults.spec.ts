@@ -14,7 +14,7 @@ const hashed = [
 
 const unhashed = [
 	'/',
-	'/language.js',
+	'/favicon.svg',
 	'/streets.json',
 	'/places.json',
 	'/landmarks.json',
