@@ -3,6 +3,8 @@ import { guessStreet, matchesPicture, settled } from './play';
 
 const sample = 'src/lib/sample-streets.json';
 
+const dizengoffLink = 'http://localhost:4173/#run=1J9WA';
+
 const keys = { normal: 'geo-games:progress', hard: 'geo-games:hard-progress' };
 
 const saved = (page: Page) =>
@@ -56,8 +58,8 @@ test('a link opened on a clean device loads the run and leaves the address bar',
 	page
 }) => {
 	const link = await linkWith(page, 'דיזנגוף');
-	expect(link).toMatch(/^http:\/\/localhost:4173\/#run=1[\w-]+$/u);
-	await visit(page, link);
+	expect(link).toBe(dizengoffLink);
+	await visit(page, dizengoffLink);
 	await expect(page.getByText('המשחק מהקישור נטען')).toBeVisible();
 	await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
 	await expect(page).toHaveURL('http://localhost:4173/');
@@ -72,12 +74,11 @@ for (const { answer, streets, line } of [
 	{ answer: 'ביטול', streets: ' 1 מתוך ', line: '' }
 ])
 	test(`a device with a run is asked first: ${answer}`, async ({ page }) => {
-		const link = await linkWith(page, 'דיזנגוף');
 		await visit(page);
 		await guessStreet(page, 'אבן גבירול');
 		const before = await saved(page);
 		await page.goto('about:blank');
-		await visit(page, link);
+		await visit(page, dizengoffLink);
 		await expect(question(page)).toBeVisible();
 		await expect(question(page).getByRole('button', { name: 'ביטול' })).toBeFocused();
 		await expect(page).toHaveURL('http://localhost:4173/');
@@ -100,7 +101,6 @@ for (const { answer, streets, line } of [
 test('a damaged link opened in a running game shows its line and changes nothing', async ({
 	page
 }) => {
-	const link = await linkWith(page, 'דיזנגוף');
 	await visit(page);
 	await guessStreet(page, 'אבן גבירול');
 	const before = await saved(page);
@@ -110,10 +110,10 @@ test('a damaged link opened in a running game shows its line and changes nothing
 		await expect(page).toHaveURL('http://localhost:4173/');
 		expect(await saved(page)).toEqual(before);
 	};
-	await refused(`${new URL(link).hash}AAAA`, 'הקישור פגום או חלקי. העתיקו אותו שוב');
+	await refused(`${new URL(dizengoffLink).hash}AAAA`, 'הקישור פגום או חלקי. העתיקו אותו שוב');
 	await refused('#run=9AAAA', 'הקישור נוצר למפה ישנה יותר');
 	await expect(page.getByRole('dialog')).toBeHidden();
-	await openHash(page, new URL(link).hash);
+	await openHash(page, new URL(dizengoffLink).hash);
 	await expect(question(page)).toBeVisible();
 	await expect(page).toHaveURL('http://localhost:4173/');
 });
@@ -143,11 +143,10 @@ test('the sending view', async ({ page }) => {
 });
 
 test('the question when the device already has a run', async ({ page }) => {
-	const link = await linkWith(page, 'דיזנגוף');
 	await visit(page);
 	await guessStreet(page, 'אבן גבירול');
 	await page.goto('about:blank');
-	await visit(page, link);
+	await visit(page, dizengoffLink);
 	await expect(question(page)).toBeVisible();
 	await matchesPicture(page, 'move-question.png');
 });
