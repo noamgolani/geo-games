@@ -13,6 +13,7 @@ const look = {
 	pencil: 0.6,
 	ink: { one: 9, tenfold: 2 },
 	coast: 1.5,
+	joint: 5,
 	hatch: { gap: 10, line: 1.5 },
 	score: { inset: 60, count: { size: 144, y: 1214 }, unit: { size: 38, y: 1278 } },
 	scoreAboveNeighbourhoods: {
@@ -114,6 +115,7 @@ const text = (
 
 const sand = (
 	sands: Sand[],
+	joints: Point[][],
 	project: Project,
 	tokens: PictureTokens,
 	codes: number[],
@@ -135,7 +137,8 @@ const sand = (
 		fill(places('beach', false), tokens.sand),
 		fill(places('beach', true), tokens.awakeSand),
 		fill(places('shore', false), tokens.shore),
-		fill(places('shore', true), tokens.awakeShore)
+		fill(places('shore', true), tokens.awakeShore),
+		stroke(trace(joints, project), tokens.paper, look.joint)
 	].join('');
 };
 
@@ -163,6 +166,7 @@ const sea = (
 		beaches && (beaches.named > 0 || neighbourhoods.length > 0)
 			? sand(
 					sandsIn(waters),
+					waters?.joints ?? [],
 					project,
 					tokens,
 					beaches.codes,

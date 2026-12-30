@@ -255,6 +255,18 @@ test('a plate shows a port in light grey, and keeps the grey inside the same ink
 	expect([unnamed, both].map((svg) => inkedPlaces(svg))).toEqual([1, 2]);
 });
 
+test('a plate breaks the shore in the paper colour wherever two places touch, over the ink and under the coast', () => {
+	const svg = withBeaches([4]);
+	const breaks = [
+		...svg.matchAll(/<path d="([^"]*)" fill="none" stroke="#ebe4d3" stroke-width="5"/gu)
+	];
+	expect(breaks.map(([, d = '']) => d.split('M').length - 1)).toEqual([26]);
+	const at = svg.indexOf('stroke="#ebe4d3"');
+	expect(at).toBeGreaterThan(svg.indexOf('stroke="#1d1c19" stroke-width="9"'));
+	expect(at).toBeGreaterThan(svg.indexOf('fill="#c4beb2"'));
+	expect(at).toBeLessThan(svg.indexOf('stroke="#1d1c19" stroke-width="1.5"'));
+});
+
 test('a plate with no named beach is the plate as it was', () => {
 	const plain = sharePicture(file, [101], hebrew, tokens, waters, '');
 	const none = { ...hebrew, beaches: { named: 0, total: 27, codes: [] } };

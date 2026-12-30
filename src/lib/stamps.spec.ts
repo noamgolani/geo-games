@@ -2,16 +2,9 @@ import { readFileSync } from 'node:fs';
 import type { Map as MapLibre } from 'maplibre-gl';
 import { expect, test } from 'vitest';
 import { inkLayers } from './ink';
+import { stampLayer } from './marks';
 import { type PlaceFile, shores } from './places';
-import {
-	type AreaFile,
-	areaLayer,
-	areasOf,
-	openStamps,
-	type Stamp,
-	stampFeatures,
-	stampLayer
-} from './stamps';
+import { type AreaFile, areaLayer, areasOf, openStamps, type Stamp, stampFeatures } from './stamps';
 import { mapTokens } from './tokens';
 
 const declared = new Map(

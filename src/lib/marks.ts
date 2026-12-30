@@ -1,4 +1,9 @@
-import type { ExpressionSpecification, LayerSpecification, Map } from 'maplibre-gl';
+import type {
+	ExpressionSpecification,
+	LayerSpecification,
+	Map,
+	SymbolLayerSpecification
+} from 'maplibre-gl';
 import type { MapTokens } from './tokens';
 
 export const point =
@@ -103,6 +108,32 @@ export const markLabelLayer = (tokens: MapTokens): LayerSpecification => ({
 		'text-color': ['case', ['get', 'known'], tokens.named, tokens.inkMuted],
 		'text-halo-color': tokens.halo,
 		'text-halo-width': 2
+	}
+});
+
+export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
+	id: 'stamps',
+	type: 'symbol',
+	source: 'stamps',
+	layout: {
+		'symbol-sort-key': ['-', ['get', 'total']],
+		'text-field': [
+			'step',
+			['zoom'],
+			['case', ['get', 'crowded'], '', ['get', 'name']],
+			12,
+			['get', 'name']
+		],
+		'text-font': [labelFont],
+		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 19],
+		'text-max-width': 8,
+		'text-variable-anchor': ['center', 'top', 'bottom'],
+		'text-radial-offset': 0.5
+	},
+	paint: {
+		'text-color': tokens.named,
+		'text-halo-color': tokens.awake,
+		'text-halo-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 4.5]
 	}
 });
 

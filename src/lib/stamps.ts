@@ -1,5 +1,5 @@
-import type { GeoJSONSource, LayerSpecification, Map, SymbolLayerSpecification } from 'maplibre-gl';
-import { labelFont } from './marks';
+import type { GeoJSONSource, LayerSpecification, Map } from 'maplibre-gl';
+import { stampLayer } from './marks';
 import { lineReader } from './streets';
 import { ifState, type MapTokens } from './tokens';
 
@@ -56,32 +56,6 @@ export const areaLayer: LayerSpecification = {
 		'fill-opacity': ifState('awake', 1, 0)
 	}
 };
-
-export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
-	id: 'stamps',
-	type: 'symbol',
-	source: 'stamps',
-	layout: {
-		'symbol-sort-key': ['-', ['get', 'total']],
-		'text-field': [
-			'step',
-			['zoom'],
-			['case', ['get', 'crowded'], '', ['get', 'name']],
-			12,
-			['get', 'name']
-		],
-		'text-font': [labelFont],
-		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 19],
-		'text-max-width': 8,
-		'text-variable-anchor': ['center', 'top', 'bottom'],
-		'text-radial-offset': 0.5
-	},
-	paint: {
-		'text-color': tokens.named,
-		'text-halo-color': tokens.awake,
-		'text-halo-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 4.5]
-	}
-});
 
 export const stampFeatures = (stamps: Stamp[]) => {
 	const kept: Stamp['label'][] = [];
