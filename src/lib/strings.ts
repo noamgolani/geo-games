@@ -48,7 +48,7 @@ export const he = {
 	reached: 'שכונות וקו החוף',
 	reached_beaches: 'קו החוף',
 	reached_streets: (named: number, total: number) => `${named} מתוך ${total} רחובות`,
-	all_streets: (total: number) => `כל ${total} נמצאו`,
+	all_streets: (total: number) => `כל ${total} השמות נמצאו`,
 	neighbourhoods_complete: (count: number) => `${count} שכונות הושלמו`,
 	other_language: 'English',
 	how_to_play:
@@ -94,7 +94,7 @@ export const en: typeof he = {
 	reached: 'Neighbourhoods and shore',
 	reached_beaches: 'Shore',
 	reached_streets: (named: number, total: number) => `${named} of ${total} streets`,
-	all_streets: (total: number) => `All ${total} named`,
+	all_streets: (total: number) => `All ${total} names found`,
 	neighbourhoods_complete: (count: number) => `${count} neighbourhoods complete`,
 	other_language: 'עברית',
 	how_to_play:
