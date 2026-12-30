@@ -121,3 +121,14 @@ test('deploys to the live site wait for each other and are never cut off', () =>
   group: checks-\${{ github.ref }}
   cancel-in-progress: \${{ github.ref != 'refs/heads/main' }}`);
 });
+
+test('main is fetched again before the live commit is looked up, and a tag never deploys', () => {
+	const workflow = readFileSync('.github/workflows/checks.yml', 'utf8');
+	const looks = workflow.split('node tools/live/live.ts').slice(0, -1);
+	expect(looks).toHaveLength(2);
+	for (const before of looks)
+		expect(
+			before.endsWith('git fetch origin +refs/heads/main:refs/remotes/origin/main\n          ')
+		).toBe(true);
+	expect(workflow).toContain("github.head_ref != 'main' && !startsWith(github.ref, 'refs/tags/')");
+});

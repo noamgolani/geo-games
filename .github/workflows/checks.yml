@@ -245,7 +245,9 @@ jobs:
           cache: npm
       - name: Find which commit of main is live
         id: live
-        run: node tools/live/live.ts
+        run: |
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          node tools/live/live.ts
       - name: Build that commit again
         id: again
         if: steps.live.outputs.commit
@@ -268,7 +270,7 @@ jobs:
     name: Deploy
     needs: [lint, unit, e2e, changes, build, live]
     if: >-
-      always() && github.head_ref != 'main' && needs.changes.outputs.app == 'true' && (
+      always() && github.head_ref != 'main' && !startsWith(github.ref, 'refs/tags/') && needs.changes.outputs.app == 'true' && (
         (github.event_name == 'push' && needs.build.result == 'success') ||
         (github.event_name != 'push' && needs.lint.result == 'success' && needs.unit.result == 'success' && needs.e2e.result == 'success')
       )
@@ -324,7 +326,9 @@ jobs:
           path: build-live
       - name: Stop when a newer version is live
         if: steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
-        run: node tools/live/live.ts
+        run: |
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          node tools/live/live.ts
       - if: steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
         run: |
           node tools/live/watch.ts 240 > "$RUNNER_TEMP/live.log" 2>&1 &
