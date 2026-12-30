@@ -69,7 +69,7 @@ const articles = dropped.filter(({ word }) => !notArticles.has(word));
 
 test('every word that begins with ה has been judged', () => {
 	expect([...notArticles].filter((word) => !heWords.has(word))).toEqual([]);
-	expect(heWords.size - notArticles.size).toBe(334);
+	expect(heWords.size - notArticles.size).toBe(338);
 });
 
 test('every guess that names something names the same without the article lookup', () => {

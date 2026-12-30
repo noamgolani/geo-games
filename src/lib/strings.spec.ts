@@ -10,12 +10,6 @@ test('the score reads the same figures in both languages, rounded down to one de
 	expect(he.score(0.04, 0.04, 1, 2474)).toBe('0.04 ק״מ, 0.04% מהעיר, 1 מתוך 2,474 רחובות');
 });
 
-test('the question before a reveal reads one street as singular', () => {
-	expect(he.reveal_body(1)).toBe('המשחק ייגמר, והתוצאה תישאר רחוב אחד.');
-	expect(he.reveal_body(2)).toBe('המשחק ייגמר, והתוצאה תישאר 2 רחובות.');
-	expect(en.reveal_body(1)).toBe('This ends your game at 1 street.');
-});
-
 test('the line under the box gives a street the same kilometres as the score', () => {
 	expect(he.found(0, 0.17)).toBe(' · 0.1 ק״מ');
 	expect(he.score(0.17, 0, 1, 15)).toContain('0.1 ק״מ');
@@ -28,7 +22,7 @@ test('a street shorter than 100 m still reads more than zero', () => {
 	expect(en.found(0, 0.04)).toBe(' · 0.04 km');
 });
 
-const frishman = { code: 10, he: 'פרישמן', en: 'Frishman' };
+const frishman = { code: 10, he: 'פרישמן', en: 'Frishman', other: [], shore: false };
 
 test('a beach reads as a beach, with the count of beaches only when no street is new', () => {
 	expect(`${he.found(0, 1.1)}${he.also_beach}${he.beach(frishman)}`).toBe(
@@ -37,19 +31,26 @@ test('a beach reads as a beach, with the count of beaches only when no street is
 	expect(`${en.found(0, 1.1)}${en.also_beach}${en.beach(frishman)}`).toBe(
 		' · 1.1 km · and Frishman beach'
 	);
-	expect(`${he.beach(frishman)}${he.found_beach(0, 3, 13)}`).toBe('חוף פרישמן · חופים 3/13');
-	expect(`${en.beach(frishman)}${en.found_beach(0, 3, 13)}`).toBe(
-		'Frishman beach · beaches 3 of 13'
-	);
+	expect(`${he.beach(frishman)}${he.found_beach(0, 3, 27)}`).toBe('חוף פרישמן · קו החוף 3/27');
+	expect(`${en.beach(frishman)}${en.found_beach(0, 3, 27)}`).toBe('Frishman beach · shore 3 of 27');
 	expect(`${he.beach(frishman)}${he.beach_apart(0)}`).toBe('חוף פרישמן · הרחוב עוד לא נוגע');
 	expect(`${en.beach(frishman)}${en.beach_apart(0)}`).toBe(
 		'Frishman beach · the street does not touch yet'
 	);
 });
 
+test('a port reads by its plain name, and after its street says it is the one on the shore, never a beach', () => {
+	const port = { code: 24, he: 'נמל תל אביב', en: 'Tel Aviv Port', other: [], shore: true };
+	expect(`${he.beach(port)}${he.found_beach(0, 3, 27)}`).toBe('נמל תל אביב · קו החוף 3/27');
+	expect(`${en.beach(port)}${en.found_beach(0, 3, 27)}`).toBe('Tel Aviv Port · shore 3 of 27');
+	expect(`${he.also_beach}${he.beach(port, true)}`).toBe(' · וגם נמל תל אביב על קו החוף');
+	expect(`${en.also_beach}${en.beach(port, true)}`).toBe(' · and Tel Aviv Port on the shore');
+	expect(he.beach(frishman, true)).toBe('חוף פרישמן');
+});
+
 test('two beaches named at once read as one and one more', () => {
-	expect(he.found_beach(1, 2, 13)).toBe(' ועוד 1 · חופים 2/13');
-	expect(en.found_beach(1, 2, 13)).toBe(' and 1 more · beaches 2 of 13');
+	expect(he.found_beach(1, 2, 27)).toBe(' ועוד 1 · קו החוף 2/27');
+	expect(en.found_beach(1, 2, 27)).toBe(' and 1 more · shore 2 of 27');
 });
 
 test('a neighbourhood reads its streets, and many completed at once read as one number', () => {

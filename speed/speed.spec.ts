@@ -4,8 +4,8 @@ import { promisify } from 'node:util';
 import { chromium, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { Result } from 'lighthouse';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
-import { measure, type Measured, startTiming } from './measure.ts';
-import { pageIdle, traced } from './page.ts';
+import { measure, type Measured } from './measure.ts';
+import { areasReady, awake, mapIdle, pageIdle, traced } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
@@ -18,7 +18,7 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 		'lighthouse',
 		baseURL ?? '',
 		`--port=${port}`,
-		'--only-categories=performance,accessibility,best-practices',
+		'--only-categories=performance,accessibility,best-practices,seo',
 		'--output=html',
 		'--output=json',
 		`--output-path=${output}`,
@@ -30,6 +30,7 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 	await verdict('Lighthouse at phone settings', [
 		atLeast('Accessibility score', score('accessibility'), 95, true),
 		atLeast('Best practices score', score('best-practices'), 95, true),
+		atLeast('SEO score', score('seo'), 95, true),
 		atMost('Largest contentful paint (ms)', audit('largest-contentful-paint'), 2500, true),
 		atLeast('Performance score', score('performance'), 90, false),
 		atMost('Total blocking time (ms)', audit('total-blocking-time'), 200, false),
@@ -48,18 +49,6 @@ const fresh = async (browser: Browser, testInfo: TestInfo) => {
 test.afterEach(async ({ browser }) => {
 	await Promise.all(browser.contexts().map((context) => context.close()));
 });
-
-const mapIdle = () =>
-	new Promise<void>((done) => {
-		const check = () => {
-			if (!document.querySelector('.map[aria-busy="false"]')) return;
-			observer.disconnect();
-			done();
-		};
-		const observer = new MutationObserver(check);
-		observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
-		check();
-	});
 
 const open = async (page: Page) => {
 	await page.goto('/');
@@ -125,24 +114,50 @@ const guessInTurn = async (page: Page, testInfo: TestInfo, names: string[], plaq
 	return runs;
 };
 
-for (const { guesses, names, enforced, complete } of [
+const showDot = async (page: Page) => {
+	await page.context().grantPermissions(['geolocation']);
+	await page.context().setGeolocation({ longitude: 34.7748, latitude: 32.0809 });
+	await page.getByRole('button', { name: 'הצגת המיקום שלי' }).click();
+	await expect(page.getByText('הנקודה הכחולה היא אתם')).toBeVisible();
+	await page.waitForTimeout(1500);
+	await pageIdle(page);
+};
+
+for (const { guesses, names, enforced, complete, dot } of [
 	{
 		guesses: '5 guesses in a row',
 		names: cityGuesses,
 		enforced: true,
-		complete: []
+		complete: [],
+		dot: false
 	},
 	{
 		guesses: '5 guesses that each name a street and a beach',
 		names: ['פרישמן', 'גורדון', 'בוגרשוב', 'נורדאו', 'ירושלים'],
 		enforced: false,
-		complete: []
+		complete: [],
+		dot: false
 	},
 	{
-		guesses: '5 guesses that each complete a neighbourhood',
-		names: ['קדש ברנע', 'רמבה אייזיק', 'סנה משה', 'ארצי יצחק', 'פלומר'],
+		guesses: '5 guesses that each name a street and a new shore place',
+		names: ['גאולה', 'טרומפלדור', 'נמל יפו', 'נמל תל אביב', 'רדינג'],
 		enforced: false,
-		complete: [16, 12, 20, 3, 29]
+		complete: [],
+		dot: false
+	},
+	{
+		guesses: '5 guesses that each complete a neighbourhood and wake its area',
+		names: ['קדש ברנע', 'רמבה אייזיק', 'סנה משה', 'ארצי יצחק', 'פלומר'],
+		enforced: true,
+		complete: [16, 12, 20, 3, 29],
+		dot: false
+	},
+	{
+		guesses: '5 guesses with the location dot shown',
+		names: cityGuesses,
+		enforced: false,
+		complete: [],
+		dot: true
 	}
 ])
 	test(`${guesses} with a 4x slower processor`, async ({ browser }, testInfo) => {
@@ -152,14 +167,20 @@ for (const { guesses, names, enforced, complete } of [
 			const named = await allBut(complete, names);
 			await page.addInitScript(
 				(saved) => localStorage.setItem('geo-games:progress', saved),
-				JSON.stringify({ named, ended: false })
+				JSON.stringify({ named })
 			);
 		}
 		await open(page);
-		if (complete.length > 0)
-			await expect(page.getByRole('button', { name: 'שכונות וחופים' })).toBeVisible();
+		if (complete.length > 0) {
+			await expect(page.getByRole('button', { name: 'שכונות וקו החוף' })).toBeVisible();
+			await areasReady(page);
+			await pageIdle(page);
+			expect(await awake(page, complete)).toEqual([]);
+		}
+		if (dot) await showDot(page);
 		await page.evaluate(mapIdle);
 		const runs = await guessInTurn(page, testInfo, names, complete.length > 0 ? 1 : 0);
+		if (complete.length > 0) expect(await awake(page, complete)).toEqual(complete);
 		const scripts = runs.map((run) => run.scriptMs);
 		const updates = runs.map((run) => run.scoreUpdateMs);
 		const tasks = runs.map((run) => run.longestTaskMs);
@@ -216,43 +237,6 @@ test('2 guesses with 2,000 streets named and a 4x slower processor', async ({
 			shown(`Guess to new score, guess ${index + 1} (ms)`, run.scoreUpdateMs),
 			shown(`Longest task, guess ${index + 1} (ms)`, run.longestTaskMs)
 		])
-	]);
-});
-
-const startOver = async (page: Page) => {
-	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
-	const timing = await startTiming(page);
-	await page.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
-	await timing.evaluate(({ done }) => done);
-	await page.evaluate(mapIdle);
-	await pageIdle(page);
-};
-
-test('5 reveals in a row with a 4x slower processor', async ({ browser }, testInfo) => {
-	test.setTimeout(120_000);
-	const page = await fresh(browser, testInfo);
-	await open(page);
-	const reveal = async (index: number) => {
-		await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
-		const confirm = page.getByRole('button', { name: 'להציג ולסיים' });
-		const measured = await measure(page, testInfo.outputPath(`trace-${index}.json`), () =>
-			confirm.click()
-		);
-		await expect(page.locator('p.ended')).toBeFocused();
-		await pageIdle(page);
-		return measured;
-	};
-	const first = await reveal(1);
-	const runs = [first];
-	for (const index of [2, 3, 4, 5]) {
-		await startOver(page);
-		runs.push(await reveal(index));
-	}
-	expect(runs.map((run) => run.mapDrew)).toStrictEqual([true, true, true, true, true]);
-	await verdict('Reveal, 4x slower processor', [
-		...interaction(350, first),
-		shown('Script time, median of 5 (ms)', median(runs.map((run) => run.scriptMs))),
-		...runs.map((run, index) => shown(`Script time, reveal ${index + 1} (ms)`, run.scriptMs))
 	]);
 });
 

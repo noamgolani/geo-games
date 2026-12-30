@@ -1,13 +1,6 @@
 import type { Matcher, Progress } from './engine';
-import {
-	joined,
-	linkOf,
-	runIn,
-	type Unjoinable,
-	type Unreadable,
-	type Unsendable
-} from './run-link';
-import { enFound, heFound } from './strings';
+import { joined, linkOf, runIn, type Unreadable } from './run-link';
+import { enFound, heFound } from './later-strings.ts';
 
 export type Words = { he: string; en: string };
 export type Choice = { label: Words; danger?: boolean; act: () => void };
@@ -40,26 +33,14 @@ const unreadable: Record<Unreadable, Words> = {
 	}
 };
 
-const unsendable: Record<Unsendable, Words> = {
-	ended: {
-		he: 'המשחק הזה נגמר, ואפשר להעביר רק משחק שעוד לא נגמר.',
-		en: 'This game is over, and only a game still being played can move.'
-	},
-	apart: {
-		he: 'הרחובות במשחק הזה כבר לא נוגעים כולם זה בזה, ולכן אי אפשר להעביר אותו במצב קשה.',
-		en: 'The streets in this game no longer all touch, so it cannot move in hard mode.'
-	}
+const unsendable = {
+	he: 'הרחובות במשחק הזה כבר לא נוגעים כולם זה בזה, ולכן אי אפשר להעביר אותו במצב קשה.',
+	en: 'The streets in this game no longer all touch, so it cannot move in hard mode.'
 };
 
-const unjoinable: Record<Unjoinable, Words> = {
-	ended: {
-		he: 'המשחק שכאן נגמר, ולכן אי אפשר לחבר ביניהם. ',
-		en: 'The game here is over, so the two cannot be joined. '
-	},
-	apart: {
-		he: 'ביחד הרחובות לא יגעו כולם זה בזה, ולכן אי אפשר לחבר ביניהם במצב קשה. ',
-		en: 'Together their streets would not all touch, so hard mode cannot join them. '
-	}
+const unjoinable = {
+	he: 'ביחד הרחובות לא יגעו כולם זה בזה, ולכן אי אפשר לחבר ביניהם במצב קשה. ',
+	en: 'Together their streets would not all touch, so hard mode cannot join them. '
 };
 
 const loaded = { he: 'המשחק מהקישור נטען', en: 'The game from the link is loaded' };
@@ -86,12 +67,18 @@ const blocked = {
 const size = ({ named, beaches }: Progress) => named.length + beaches.length;
 
 const choosing = (
-	own: Progress,
+	lookup: Matcher,
 	run: Progress,
-	both: ReturnType<typeof joined>,
-	say: Screen['say']
+	ownRun: () => Progress,
+	{ ask, say }: Screen
 ): Question => {
-	const why = 'refused' in both ? unjoinable[both.refused] : { he: '', en: '' };
+	const both = joined(lookup, ownRun(), run);
+	const join = () => {
+		const now = joined(lookup, ownRun(), run);
+		if ('run' in now) say(together, now.run);
+		else ask(choosing(lookup, run, ownRun, { ask, say }));
+	};
+	const why = 'refused' in both ? unjoinable : { he: '', en: '' };
 	const replace = {
 		label: { he: 'למחוק ולהחליף', en: 'Clear and replace' },
 		danger: true,
@@ -101,19 +88,16 @@ const choosing = (
 		title: run.hard
 			? { he: 'כבר יש במכשיר הזה משחק במצב קשה', en: 'This device already has a hard mode game' }
 			: { he: 'כבר יש משחק במכשיר הזה', en: 'This device already has a game' },
-		body: {
-			he: `כאן: ${heFound(own.named.length, own.beaches.length)}. בקישור: ${heFound(run.named.length, run.beaches.length)}. ${why.he}החלפה תמחק את המשחק שכאן.`,
-			en: `Here: ${enFound(own.named.length, own.beaches.length)}. In the link: ${enFound(run.named.length, run.beaches.length)}. ${why.en}Replacing clears the game that is here.`
+		get body() {
+			const { named, beaches } = ownRun();
+			return {
+				he: `כאן: ${heFound(named.length, beaches.length)}. בקישור: ${heFound(run.named.length, run.beaches.length)}. ${why.he}החלפה תמחק את המשחק שכאן.`,
+				en: `Here: ${enFound(named.length, beaches.length)}. In the link: ${enFound(run.named.length, run.beaches.length)}. ${why.en}Replacing clears the game that is here.`
+			};
 		},
 		choices:
 			'run' in both
-				? [
-						{
-							label: { he: 'לחבר את שני המשחקים', en: 'Join both games' },
-							act: () => say(together, both.run)
-						},
-						replace
-					]
+				? [{ label: { he: 'לחבר את שני המשחקים', en: 'Join both games' }, act: join }, replace]
 				: [replace],
 		close: cancel
 	};
@@ -137,11 +121,11 @@ export const arrive = (
 		say(already);
 		return;
 	}
-	if (!own.ended && size(own) === 0) {
+	if (size(own) === 0) {
 		say(loaded, run);
 		return;
 	}
-	ask(choosing(own, run, both, say));
+	ask(choosing(lookup, run, () => ownRun(run.hard), { ask, say }));
 };
 
 export const depart = (
@@ -152,7 +136,7 @@ export const depart = (
 ) => {
 	const result = linkOf(lookup, run);
 	if ('refused' in result) {
-		ask({ title: move, body: unsendable[result.refused], choices: [], close });
+		ask({ title: move, body: unsendable, choices: [], close });
 		return;
 	}
 	const url = address + result.link;

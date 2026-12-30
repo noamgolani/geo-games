@@ -1,8 +1,9 @@
+import { asset } from '$app/paths';
 import { drawings } from './marks';
 
 export { addMarkImages } from './marks';
-export type { Stamp } from './stamps';
-export { beachLabels, outlines, type Sand, sandsIn } from './sand';
+export type { AreaFile, openStamps, Stamp } from './stamps';
+export { beachLabels, jointsIn, outlines, type Sand, sandsIn } from './sand';
 
 export type Landmark = {
 	id: string;
@@ -21,11 +22,23 @@ export type PlaceFile = {
 		type: 'Feature';
 		properties:
 			| { kind: 'sea' | 'water' | 'city' | 'park' }
-			| { kind: 'beach'; code: number; he: string; en: string };
+			| { kind: 'beach' | 'shore'; code: number; he: string; en: string };
 		geometry:
 			| { type: 'Polygon'; coordinates: [number, number][][] }
 			| { type: 'MultiPolygon'; coordinates: [number, number][][][] };
 	}[];
+	joints: [number, number][][];
+};
+
+type DataFile = 'places.json' | 'landmarks.json' | 'areas.json';
+
+export const fetchJson = async <T>(name: DataFile): Promise<T | undefined> => {
+	try {
+		const response = await fetch(asset(name));
+		return response.ok ? await response.json() : undefined;
+	} catch {
+		return undefined;
+	}
 };
 
 type Point = [number, number];
@@ -132,15 +145,13 @@ const crowding = 0.002;
 
 const labelIn = (landmark: Landmark, english: boolean) => (english ? landmark.en : landmark.he);
 
-export const marks = (landmarks: Landmark[], named: Set<number>, english: boolean, ended = false) =>
+export const marks = (landmarks: Landmark[], named: Set<number>, english: boolean) =>
 	landmarks.map((landmark, index) => ({
 		type: 'Feature' as const,
 		properties: {
 			known: landmark.respectful || landmark.near.some((code) => named.has(code)),
 			label:
-				ended ||
-				landmark.labelGate.length === 0 ||
-				landmark.labelGate.some((code) => named.has(code))
+				landmark.labelGate.length === 0 || landmark.labelGate.some((code) => named.has(code))
 					? labelIn(landmark, english)
 					: '',
 			first: landmark.respectful,

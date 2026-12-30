@@ -1,4 +1,5 @@
 import csv
+import itertools
 import json
 from pathlib import Path
 
@@ -14,8 +15,10 @@ from shapely import (
     Polygon,
     box,
     contains_xy,
+    coverage_simplify,
     get_coordinates,
     get_parts,
+    make_valid,
     orient_polygons,
     polygonize,
     set_precision,
@@ -23,9 +26,9 @@ from shapely import (
     transform,
     union_all,
 )
-from shapely.geometry import mapping
+from shapely.geometry import mapping, shape
 
-from clean import DECIMALS, read_overrides, unpack
+from clean import DECIMALS, unpack
 
 DATA = Path(__file__).parent
 STATIC = DATA.parent / "static"
@@ -47,10 +50,19 @@ PATH_METRES = 12
 STRIP_METRES = 8
 SLIVER_METRES = 4
 BEACH_DEPTH_METRES = 100
+BEACH_STRIP_METRES = 60
+SHORE_STRIP_METRES = 40
+STRETCH_SQUARE_METRES = 1000
 TO_SHORE_METRES = (-38.5, 10.8)
 PROMENADE_METRES = 6
 SPIT_METRES = 16
-BEACH_SIMPLIFY_METRES = 2
+AREA_SIMPLIFY_METRES = 8
+PARK_CUT = 0.05
+JETTY_METRES = 10
+PIER_METRES = 32
+LAWN_METRES = 20
+COLLINEAR_METRES = 0.5
+BEACH_SIMPLIFY_METRES = 3
 TO_GRID = Transformer.from_crs(4326, 2039, always_xy=True)
 TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
 
@@ -150,10 +162,9 @@ def parks(raw: dict, sea: Polygon, water: Polygon, city: Polygon) -> MultiPolygo
     )
 
 
-def largest_sand(shape: Polygon) -> Polygon:
-    opened = shape.buffer(-SPIT_METRES / 2, join_style="mitre")
-    opened = opened.buffer(SPIT_METRES / 2 + SEAM_METRES, join_style="mitre").intersection(shape)
-    return max(get_parts(opened), key=lambda part: part.area)
+def opened(shape: Polygon, metres: float) -> Polygon:
+    inner = shape.buffer(-metres / 2, join_style="mitre")
+    return inner.buffer(metres / 2 + SEAM_METRES, join_style="mitre").intersection(shape)
 
 
 def before_promenade(zone: Polygon, roads: MultiLineString, sea: Polygon) -> Polygon:
@@ -162,7 +173,8 @@ def before_promenade(zone: Polygon, roads: MultiLineString, sea: Polygon) -> Pol
     blocks = [block for block in blocks if zone.contains(block.representative_point())]
     block = max(blocks, key=lambda part: part.intersection(sea.buffer(BEACH_DEPTH_METRES)).area)
     promenade = block.boundary.difference(zone.boundary.buffer(SEAM_METRES))
-    return largest_sand(block.difference(promenade.buffer(PROMENADE_METRES)))
+    sand = opened(block.difference(promenade.buffer(PROMENADE_METRES)), SPIT_METRES)
+    return max(get_parts(sand), key=lambda part: part.area)
 
 
 def to_shore(zone: Polygon) -> Polygon:
@@ -174,26 +186,81 @@ def to_shore(zone: Polygon) -> Polygon:
     return Polygon(union_all([zone, *sides]).exterior)
 
 
-def beaches(
+def cut_line(row: dict) -> LineString:
+    return LineString(
+        [[float(value) for value in point.split()] for point in row["line"].split("|")]
+    )
+
+
+def stretches(strip: Polygon, cuts: list[LineString]) -> list[Polygon]:
+    middles = [cut.interpolate(0.5, normalized=True) for cut in cuts]
+    first, last = middles[0], middles[-1]
+    axis = LineString(
+        [(first.x, first.y - MARGIN_METRES), *middles, (last.x, last.y + MARGIN_METRES)]
+    )
+    marks = [axis.project(middle) for middle in middles]
+    found = [[] for _ in range(len(cuts) + 1)]
+    for part in get_parts(polygonize([union_all([strip.boundary, *cuts])])):
+        inside = part.representative_point()
+        if part.area >= STRETCH_SQUARE_METRES and strip.contains(inside):
+            found[np.searchsorted(marks, axis.project(inside))].append(part)
+    return [union_all(parts).normalize().simplify(COLLINEAR_METRES) for parts in found]
+
+
+def shore(
     raw: dict,
-    english: dict[int, list[str]],
+    names: dict[int, dict],
+    cuts: list[dict],
     streets: list[dict],
     shapes: dict[str, Polygon],
-    green: MultiPolygon,
-) -> list[dict]:
+) -> tuple[list[dict], list]:
+    sea = shapes["sea"]
     roads = union_all([street_lines(street) for street in streets])
-    ground = shapes["sea"].buffer(BEACH_DEPTH_METRES).intersection(shapes["city"])
-    ground = ground.difference(union_all([shapes["sea"], shapes["water"], green]))
-    result = []
-    for record in raw["features"]:
-        names = record["attributes"]
-        zone = before_promenade(area(record["geometry"]["rings"]), roads, shapes["sea"])
-        sand = to_shore(zone).simplify(BEACH_SIMPLIFY_METRES).intersection(ground)
-        code = int(names["beach_code"])
-        he = names["beach_name"].removeprefix("חוף ").removesuffix(" נפרד")
-        [en] = english[code]
-        result.append(feature("beach", snapped(largest_sand(sand)), code=code, he=he, en=en))
-    return result
+    land = shapes["city"].difference(sea)
+    lawns = shapes["park"].simplify(SIMPLIFY_METRES)
+    lawns = lawns.difference(sea.buffer(LAWN_METRES, join_style="mitre"))
+    lawns = union_all([part for part in get_parts(lawns) if part.area >= ISLAND_SQUARE_METRES])
+    taken = union_all([shapes["water"], lawns])
+    zones = [area(record["geometry"]["rings"]) for record in raw["features"]]
+    sands = [
+        to_shore(before_promenade(zone, roads, sea).simplify(BEACH_SIMPLIFY_METRES))
+        for zone in zones
+    ]
+    deep = sea.buffer(BEACH_DEPTH_METRES, quad_segs=2)
+    sand = union_all(
+        [sea.buffer(BEACH_STRIP_METRES, quad_segs=2), *[part.intersection(deep) for part in sands]]
+    )
+    lines = [cut_line(cut) for cut in cuts]
+    strips = {
+        kind: opened(
+            wanted.normalize()
+            .simplify(BEACH_SIMPLIFY_METRES)
+            .intersection(opened(land, pier))
+            .difference(taken),
+            narrowest,
+        )
+        for kind, wanted, pier, narrowest in (
+            ("beach", sand, PIER_METRES, SPIT_METRES),
+            ("shore", sea.buffer(SHORE_STRIP_METRES, quad_segs=2), JETTY_METRES, JETTY_METRES),
+        )
+    }
+    pieces = {kind: stretches(strip, lines) for kind, strip in strips.items()}
+    order = [int(cuts[0]["south"]), *[int(cut["north"]) for cut in cuts]]
+    places = [
+        feature(row["kind"], snapped(pieces[row["kind"]][order.index(code)]), code=code)
+        for code, row in names.items()
+    ]
+    for place in places:
+        row = names[place["properties"]["code"]]
+        other = {"other": row["other"].split("|")} if row["other"] else {}
+        place["properties"] |= {"he": row["he"], "en": row["en"], **other}
+    kinds = [names[code]["kind"] for code in order]
+    joints = [
+        line.intersection(strips["beach" if "beach" in pair else "shore"])
+        for line, pair in zip(lines, itertools.pairwise(kinds), strict=True)
+    ]
+    joint = MultiLineString([max(get_parts(j), key=lambda part: part.length) for j in joints])
+    return places, mapping(transform(joint, to_wgs84))["coordinates"]
 
 
 def to_wgs84(xy: np.ndarray) -> np.ndarray:
@@ -238,13 +305,13 @@ def places(
     return {"type": "FeatureCollection", "features": features}, shapes
 
 
-def landmarks(rows: list[dict], streets: list[dict], city: Polygon, sea: Polygon) -> list[dict]:
+def landmarks(spots: list[dict], streets: list[dict], city: Polygon, sea: Polygon) -> list[dict]:
     lines = {street["code"]: street_lines(street) for street in streets}
     codes_by_name = {}
     for street in streets:
         codes_by_name.setdefault(street["he"], []).append(street["code"])
     result = []
-    for row in rows:
+    for row in spots:
         lon, lat = round(float(row["lon"]), DECIMALS), round(float(row["lat"]), DECIMALS)
         point = Point(TO_GRID.transform(lon, lat))
         if not city.contains(point) or sea.contains(point):
@@ -272,8 +339,118 @@ def landmarks(rows: list[dict], streets: list[dict], city: Polygon, sea: Polygon
     return result
 
 
+def steps(shape: Polygon) -> Polygon:
+    return transform(shape, lambda xy: (xy * 10**DECIMALS).round())
+
+
+def area_shapes(raw: dict, city: Polygon) -> dict[int, MultiPolygon]:
+    surveyed = [area(feature["geometry"]["rings"]) for feature in raw["features"]]
+    simple = [
+        make_valid(steps(transform(shape, to_wgs84)), method="structure", keep_collapsed=False)
+        for shape in coverage_simplify(surveyed, AREA_SIMPLIFY_METRES)
+    ]
+    shapes = [shape.intersection(city, grid_size=1) for shape in simple]
+    for gap in get_parts(city.difference(union_all(simple, grid_size=1), grid_size=1)):
+        shared = [shape.intersection(gap.boundary).length for shape in shapes]
+        nearest = shared.index(max(shared))
+        shapes[nearest] = union_all([shapes[nearest], gap], grid_size=1)
+    return {
+        feature["attributes"]["ms_shchuna"]: MultiPolygon(
+            [part for part in get_parts(shape.normalize()) if part.geom_type == "Polygon"]
+        )
+        for feature, shape in zip(raw["features"], shapes, strict=True)
+    }
+
+
+def cut_parks(green: MultiPolygon, shapes: dict[int, MultiPolygon]) -> tuple[list, list[int]]:
+    pieces, owners = [], []
+    for park in get_parts(green):
+        inside = {code: park.intersection(shape, grid_size=1) for code, shape in shapes.items()}
+        inside = {code: part for code, part in inside.items() if part.area >= PARK_CUT * park.area}
+        for code, part in inside.items():
+            for piece in [park] if len(inside) == 1 else get_parts(part.normalize()):
+                if piece.geom_type == "Polygon":
+                    pieces.append(piece)
+                    owners.append(code)
+    return pieces, owners
+
+
+def pack_areas(shapes: dict[int, MultiPolygon]) -> tuple[list[list[int]], list[list[list[int]]]]:
+    rings = {
+        code: [
+            [(int(x), int(y)) for x, y in part.exterior.coords[:-1]] for part in get_parts(shape)
+        ]
+        for code, shape in shapes.items()
+    }
+    owners = {}
+    for code, parts in rings.items():
+        for ring in parts:
+            for a, b in zip(ring, [*ring[1:], ring[0]], strict=True):
+                owners.setdefault(a, {}).setdefault(b, set()).add(code)
+                owners.setdefault(b, {}).setdefault(a, set()).add(code)
+    forks = {
+        point
+        for point, sides in owners.items()
+        if [*sides][2:] or len({frozenset(codes) for codes in sides.values()}) > 1
+    }
+    edges, packed = {}, []
+    for parts in rings.values():
+        packed.append([])
+        for ring in parts:
+            first = next((i for i, point in enumerate(ring) if point in forks), 0)
+            loop = [*ring[first:], *ring[: first + 1]]
+            cuts = [i for i, point in enumerate(loop) if point in forks or i in (0, len(ring))]
+            runs = [tuple(loop[a : b + 1]) for a, b in itertools.pairwise(cuts)]
+            packed[-1].append(
+                [
+                    ~edges[run[::-1]] if run[::-1] in edges else edges.setdefault(run, len(edges))
+                    for run in runs
+                ]
+            )
+    x = y = 0
+    lines = []
+    for run in edges:
+        lines.append([])
+        for to_x, to_y in run:
+            lines[-1] += [to_x - x, to_y - y]
+            x, y = to_x, to_y
+    return lines, packed
+
+
+def areas(raw: dict, place_file: dict) -> dict:
+    [city], [park] = (
+        [found for found in place_file["features"] if found["properties"]["kind"] == kind]
+        for kind in ("city", "park")
+    )
+    shapes = area_shapes(raw, steps(shape(city["geometry"])))
+    pieces, owners = cut_parks(steps(shape(park["geometry"])), shapes)
+    whole = transform(MultiPolygon(pieces), lambda xy: (xy / 10**DECIMALS).round(DECIMALS))
+    park["geometry"] = mapping(orient_polygons(whole))
+    sands = {
+        found["properties"]["code"]: steps(shape(found["geometry"]))
+        for found in place_file["features"]
+        if "code" in found["properties"]
+    }
+    edges, packed = pack_areas(shapes)
+    return {
+        "codes": list(shapes),
+        "edges": edges,
+        "areas": packed,
+        "parks": owners,
+        "beaches": [
+            [code, max(shapes, key=lambda area: shapes[area].intersection(sand).area)]
+            for code, sand in sands.items()
+        ],
+    }
+
+
 def read(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def rows(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
 
 
 def build() -> dict[str, dict | list]:
@@ -281,17 +458,22 @@ def build() -> dict[str, dict | list]:
     city = area(read(DATA / "raw" / "city_boundary.json")["features"][0]["geometry"]["rings"])
     keep, remove = circles(DATA / "slivers_kept.csv"), circles(DATA / "slivers_removed.csv")
     place_file, shapes = places(read(DATA / "raw" / "water.json"), city, streets, keep, remove)
-    green = parks(read(DATA / "raw" / "parks.json"), **shapes)
-    place_file["features"].append(feature("park", green))
-    english = read_overrides(DATA / "beach_english.csv")
-    place_file["features"] += beaches(
-        read(DATA / "raw" / "beaches.json"), english, streets, shapes, green
+    shapes["park"] = parks(read(DATA / "raw" / "parks.json"), **shapes)
+    place_file["features"].append(feature("park", shapes["park"]))
+    names = {int(row["code"]): row for row in rows(DATA / "shore.csv")}
+    found, place_file["joints"] = shore(
+        read(DATA / "raw" / "beaches.json"),
+        names,
+        rows(DATA / "shore_cuts.csv"),
+        streets,
+        shapes,
     )
-    with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
-        rows = list(csv.DictReader(file))
+    place_file["features"] += found
+    area_file = areas(read(DATA / "raw" / "neighbourhoods.json"), place_file)
     return {
         "places.json": place_file,
-        "landmarks.json": landmarks(rows, streets, city, shapes["sea"]),
+        "areas.json": area_file,
+        "landmarks.json": landmarks(rows(DATA / "landmarks.csv"), streets, city, shapes["sea"]),
     }
 
 

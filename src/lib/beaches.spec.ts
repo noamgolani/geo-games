@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { beachesIn } from './beaches';
+import { beachesIn, packBeaches, unpackBeaches } from './beaches';
 import {
 	guess,
 	loadProgress,
@@ -8,7 +8,6 @@ import {
 	newProgress,
 	type Progress,
 	progressKey,
-	reveal,
 	saveProgress,
 	score
 } from './engine';
@@ -36,9 +35,22 @@ const named = (text: string, progress = newProgress()) => {
 const play = (hard: boolean, ...texts: string[]) =>
 	texts.reduce((progress, text) => guess(lookup, progress, text).progress, newProgress(hard));
 
-test('the places file has 13 beaches and the totals count streets only', () => {
-	expect(beaches).toHaveLength(13);
+test('the places file has 21 beaches and 6 other shore places, and the totals count streets only', () => {
+	expect(beaches).toHaveLength(27);
+	expect(beaches.filter(({ shore }) => shore).map(({ he }) => he)).toEqual([
+		'מדרון יפו',
+		'נמל יפו',
+		'יפו העתיקה',
+		'המרינה',
+		'נמל תל אביב',
+		'שפך הירקון'
+	]);
 	expect([file.streetCount, file.totalKm]).toEqual([2445, 732.229]);
+});
+
+test('the list the page carries as one text comes back whole', () => {
+	expect(unpackBeaches(packBeaches(beaches))).toEqual(beaches);
+	expect(JSON.stringify(beaches)).not.toContain('|');
 });
 
 test.each([
@@ -47,7 +59,9 @@ test.each([
 	['נורדאו', 'Nordau', 'נורדאו'],
 	['תל ברוך', 'Tel Baruch', 'תל ברוך'],
 	['ירושלים', 'Jerusalem', 'ירושלים'],
-	['גורדון', 'Gordon', 'גורדון יהודה ליב']
+	['גורדון', 'Gordon', 'גורדון יהודה ליב'],
+	['גאולה', 'Geula', 'גאולה'],
+	['טרומפלדור', 'Trumpeldor', 'טרומפלדור']
 ])('%s, or %s, names the street and the beach, and only the beach as a beach', (he, en, street) => {
 	for (const text of [he, en, en.toUpperCase()]) {
 		expect(named(text).streets).toContain(street);
@@ -57,10 +71,44 @@ test.each([
 		expect(named(text)).toEqual({ streets: [], beaches: [he] });
 });
 
-test('every beach is named by its own name in both languages, with or without the word', () => {
-	for (const { he, en } of beaches)
-		for (const text of [he, en, `חוף ${he}`, `${en} beach`])
+test('every shore place is named by its own name in both languages, with or without the word', () => {
+	const alone = beaches.filter(({ he }) => he !== 'הילטון');
+	expect(alone).toHaveLength(26);
+	for (const { he, en, other } of alone)
+		for (const text of [he, en, `חוף ${he}`, `${en} beach`, ...other])
 			expect(named(text).beaches).toEqual([he]);
+});
+
+test('the bare Hilton names both Hilton beaches', () => {
+	for (const text of ['הילטון', 'חוף הילטון', 'Hilton', 'Hilton beach'])
+		expect(named(text)).toEqual({ streets: [], beaches: ['הילטון', 'הילטון הדרומי'] });
+});
+
+test.each([
+	['הילטון דרום', 'הילטון הדרומי'],
+	['South Hilton beach', 'הילטון הדרומי'],
+	['דולפינריום', 'הדולפינריום'],
+	['Dolfinarium', 'הדולפינריום'],
+	['מרינה', 'המרינה'],
+	['חוף הכלבים', 'הכלבים'],
+	['Dog beach', 'הכלבים'],
+	['Tel Raqit', 'תל רקית'],
+	['Jaffa Port', 'נמל יפו'],
+	['Yarkon Mouth', 'שפך הירקון']
+])('%s names the shore place %s and no street', (text, he) => {
+	expect(named(text)).toEqual({ streets: [], beaches: [he] });
+});
+
+test.each(['נמל יפו', 'נמל תל אביב'])('%s, bare, names the street and the port', (he) => {
+	expect(named(he)).toEqual({ streets: [he], beaches: [he] });
+	expect(named(`רחוב ${he}`)).toEqual({ streets: [he], beaches: [] });
+});
+
+test('both municipal spellings of Reading, and the English, name the street and the beach', () => {
+	for (const text of ['רדינג', 'רידינג', 'Reading'])
+		expect(named(text)).toEqual({ streets: ['רדינג'], beaches: ['רידינג'] });
+	expect(named('חוף רידינג')).toEqual({ streets: [], beaches: ['רידינג'] });
+	expect(named('רחוב רידינג')).toEqual({ streets: ['רדינג'], beaches: [] });
 });
 
 test('the bare HaTzuk names both HaTzuk beaches', () => {
@@ -100,14 +148,22 @@ test('beaches change no street a guess names, and only a beach’s own name find
 	expect([...new Set(shared)].toSorted()).toEqual([
 		'BOGRASHOV',
 		'FRISHMAN',
+		"GE'ULA",
 		'GORDON',
 		'Jerusalem',
 		'NORDAU',
+		'READING',
 		'TEL BARUCH',
+		'TRUMPELDOR',
 		'בוגרשוב',
+		'גאולה',
+		'טרומפלדור',
 		'ירושלים',
 		'נורדאו',
+		'נמל יפו',
+		'נמל תל אביב',
 		'פרישמן',
+		'רדינג',
 		'תל ברוך'
 	]);
 });
@@ -115,7 +171,7 @@ test('beaches change no street a guess names, and only a beach’s own name find
 test('beaches never change the score', () => {
 	const progress = play(false, 'דיזנגוף');
 	const after = guess(lookup, progress, 'חוף הילטון').progress;
-	expect(beachNames(after.beaches)).toEqual(['הילטון']);
+	expect(beachNames(after.beaches)).toEqual(['הילטון', 'הילטון הדרומי']);
 	expect(after.named).toBe(progress.named);
 	expect(score(file, after)).toEqual(score(file, progress));
 });
@@ -145,13 +201,11 @@ test('in hard mode a beach is always free, unlocks nothing and keeps the first s
 	expect(streetNames(result.apart)).toEqual(['פרישמן']);
 	expect(beachNames(result.beaches.added)).toEqual(['פרישמן']);
 	expect(named('פרישמן', result.progress)).toEqual({ streets: [], beaches: [] });
-});
 
-test('after the reveal no beach can be named', () => {
-	const ended = reveal(play(false, 'חוף הילטון'));
-	const result = guess(lookup, ended, 'חוף פרישמן');
-	expect(result.progress).toEqual(ended);
-	expect(result.beaches).toEqual({ matched: [beachCode('פרישמן')], added: [] });
+	const port = guess(lookup, far, 'נמל תל אביב');
+	expect(port.added).toEqual([]);
+	expect(beachNames(port.beaches.added)).toEqual(['נמל תל אביב']);
+	expect(score(file, port.progress)).toEqual(score(file, far));
 });
 
 test('each mode saves its own beaches, apart from streets with the same code', () => {
@@ -166,7 +220,7 @@ test('each mode saves its own beaches, apart from streets with the same code', (
 	expect(load(false)).toEqual(normal);
 	expect(streetNames(load(false).named)).toEqual(['דיזנגוף']);
 	expect(beachNames(load(false).beaches)).toEqual(['אביב']);
-	expect(beachNames(load(true).beaches)).toEqual(['הילטון']);
+	expect(beachNames(load(true).beaches)).toEqual(['הילטון', 'הילטון הדרומי']);
 	keep(newProgress(true));
 	expect(load(true).beaches).toEqual([]);
 	expect(load(false)).toEqual(normal);
@@ -176,7 +230,19 @@ test('an old save loads with its streets and no beaches', () => {
 	const { named: streets } = play(false, 'דיזנגוף', 'אלנבי');
 	expect(
 		loadProgress(file, JSON.stringify({ named: streets, ended: true }), false, beaches)
-	).toEqual({ named: streets, beaches: [], ended: true, hard: false });
+	).toEqual({ named: streets, beaches: [], hard: false });
+});
+
+test('a save made when there were 13 beaches keeps every one of them', () => {
+	const saved = '{"named":[187,96],"beaches":[13,12,11,10,9,8,7,6,5,4,3,2,1]}';
+	const old = loadProgress(file, saved, false, beaches);
+	expect(old).toEqual({
+		named: [187, 96],
+		beaches: [13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+		hard: false
+	});
+	expect(beachNames([5, 13])).toEqual(['הילטון', 'הצוק הדרומי']);
+	expect(named('נמל יפו', old).beaches).toEqual(['נמל יפו']);
 });
 
 const withoutHilton = beaches.filter((beach) => beach.code !== beachCode('הילטון'));

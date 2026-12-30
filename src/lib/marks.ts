@@ -101,7 +101,7 @@ export const markLabelLayer = (tokens: MapTokens): LayerSpecification => ({
 	},
 	paint: {
 		'text-color': ['case', ['get', 'known'], tokens.named, tokens.inkMuted],
-		'text-halo-color': tokens.paper,
+		'text-halo-color': tokens.halo,
 		'text-halo-width': 2
 	}
 });

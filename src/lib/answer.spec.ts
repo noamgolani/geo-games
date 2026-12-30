@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { beachesIn } from './beaches';
-import { answer, guess, matcher, newProgress, type Progress, reveal } from './engine';
+import { answer, guess, matcher, newProgress, type Progress } from './engine';
 import { unpack } from './streets';
 
 const read = (name: string) => JSON.parse(readFileSync(`static/${name}`, 'utf8'));
@@ -43,8 +43,4 @@ test('in hard mode a street out of reach whose beach is new is answered as a bea
 		'beach',
 		'apart'
 	]);
-});
-
-test('after the streets are revealed a right name no longer scores, and a wrong one is still missed', () => {
-	expect(answers(reveal(newProgress()), 'דיזנגוף', 'אין רחוב כזה')).toEqual(['over', 'missed']);
 });

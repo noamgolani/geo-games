@@ -13,7 +13,7 @@ const fromTokensFile = { getPropertyValue: (name: string) => declared.get(name) 
 
 test('the map reads its colours, widths and timing from tokens.css', () => {
 	const tokens = mapTokens(fromTokensFile);
-	expect(tokens.paper).toBe('#ebe4d3');
+	expect(tokens.paper).toBe('#ece6d9');
 	expect(tokens.named).toBe('#1d1c19');
 	expect(tokens.namedWidth).toEqual([
 		[11, 1.3],
@@ -26,7 +26,7 @@ test('the map reads its colours, widths and timing from tokens.css', () => {
 });
 
 test('a token missing from tokens.css stops the map instead of drawing it wrong', () => {
-	expect(() => mapTokens({ getPropertyValue: () => '' })).toThrow('--paper');
+	expect(() => mapTokens({ getPropertyValue: () => '' })).toThrow('--land');
 });
 
 test('a duration reads the same whether written in ms or as the minifier writes it in s', () => {

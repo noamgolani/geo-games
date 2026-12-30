@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { traced } from './page.ts';
 
-export const startTiming = async (page: Page) => {
+const startTiming = async (page: Page) => {
 	const score = await page.getByRole('status').elementHandle();
 	return page.evaluateHandle((status) => {
 		const times = { start: 0, scored: 0, longestTask: 0, drawing: false, end: 0 };

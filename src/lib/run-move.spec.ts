@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { beachesIn } from './beaches';
-import { guess, matcher, newProgress, type Progress, reveal } from './engine';
+import { guess, matcher, newProgress, type Progress } from './engine';
 import { linkOf } from './run-link';
 import { arrive, depart, type Question, type Words } from './run-move';
 import { unpack } from './streets';
@@ -58,10 +58,10 @@ test('a device with a run is asked, and each answer does only what it says', () 
 	expect(said).toEqual([]);
 	expect(labels(asked[0])).toEqual(['Join both games', 'Clear and replace']);
 	expect(asked[0]?.body.en).toBe(
-		'Here: 1 street. In the link: 1 street and 1 beach. Replacing clears the game that is here.'
+		'Here: 1 street. In the link: 1 street and 1 shore place. Replacing clears the game that is here.'
 	);
 	expect(asked[0]?.body.he).toBe(
-		'כאן: רחוב אחד. בקישור: רחוב אחד וחוף אחד. החלפה תמחק את המשחק שכאן.'
+		'כאן: רחוב אחד. בקישור: רחוב אחד ומקום אחד בחוף. החלפה תמחק את המשחק שכאן.'
 	);
 	asked[0]?.choices.forEach(({ act }) => act());
 	expect(said.map(({ run }) => run)).toEqual([
@@ -86,13 +86,6 @@ test('a link that adds nothing says so and loads nothing', () => {
 				}
 			]);
 		}
-});
-
-test('an ended run on the device can only be replaced', () => {
-	const { asked, said } = opened(linkFor(dizengoff), reveal(newProgress()));
-	expect(said).toEqual([]);
-	expect(labels(asked[0])).toEqual(['Clear and replace']);
-	expect(asked[0]?.body.en).toContain('The game here is over');
 });
 
 test('a hard-mode link looks only at the hard run, and says why it cannot be joined', () => {
@@ -121,12 +114,13 @@ test('a refused link says one line that holds none of its text, and loads nothin
 	}
 });
 
-test('a run that has ended is not sent, and the view only closes', () => {
+test('a hard-mode run whose streets no longer all touch is not sent, and the view only closes', () => {
 	const shown = screen();
-	depart(lookup, reveal(dizengoff), 'https://game.test/', shown);
+	const apart = { ...dizengoff, named: [...dizengoff.named, ...allenby.named], hard: true };
+	depart(lookup, apart, 'https://game.test/', shown);
 	expect(shown.asked).toHaveLength(1);
 	expect(labels(shown.asked[0])).toEqual([]);
-	expect(shown.asked[0]?.body.en).toContain('This game is over');
+	expect(shown.asked[0]?.body.en).toContain('no longer all touch');
 });
 
 test('the link is copied whole, never shown, and a refused copy is said', async () => {
@@ -161,4 +155,39 @@ test('a share sheet gets the link, and closing the sheet says nothing', async ()
 	await vi.waitFor(() => expect(shown.asked).toHaveLength(2));
 	expect(shown.asked[1]?.body.en).toContain('blocked');
 	expect(share).toHaveBeenCalledWith({ url: `https://game.test/${linkFor(dizengoff)}` });
+});
+
+test('streets named after the question was asked are kept by a join and cleared by a replace', () => {
+	const shown = screen();
+	const here = { run: dizengoff };
+	arrive(lookup, linkFor(allenby), () => here.run, shown);
+	here.run = play(false, 'דיזנגוף', 'בן יהודה');
+	const join = shown.asked[0]?.choices[0];
+	const replace = shown.asked[0]?.choices[1];
+	expect(shown.said).toEqual([]);
+	join?.act();
+	expect(shown.said[0]?.run?.named).toEqual([...here.run.named, ...allenby.named]);
+	replace?.act();
+	expect(shown.said[1]?.run).toEqual(allenby);
+});
+
+test('a hard-mode join that stopped being possible while the question was open asks again', () => {
+	const shown = screen();
+	const linked = play(true, 'דיזנגוף');
+	const here = { run: play(true, 'בן יהודה') };
+	arrive(lookup, linkFor(linked), () => here.run, shown);
+	expect(labels(shown.asked[0])).toEqual(['Join both games', 'Clear and replace']);
+	here.run = play(true, 'אלנבי');
+	shown.asked[0]?.choices[0]?.act();
+	expect(shown.said).toEqual([]);
+	expect(labels(shown.asked[1])).toEqual(['Clear and replace']);
+});
+
+test('a question shown long after it was asked counts the streets that are here now', () => {
+	const shown = screen();
+	const here = { run: dizengoff };
+	arrive(lookup, linkFor(allenby), () => here.run, shown);
+	here.run = play(false, 'דיזנגוף', 'בן יהודה', 'חוף גורדון');
+	expect(shown.asked[0]?.body.en).toContain('Here: 3 streets and 1 shore place.');
+	expect(shown.asked[0]?.body.he).toContain('כאן: 3 רחובות ומקום אחד בחוף.');
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { beachesIn } from './beaches';
-import { guess, loadProgress, matcher, newProgress, type Progress, reveal } from './engine';
+import { guess, loadProgress, matcher, newProgress, type Progress } from './engine';
 import { joined, linkOf, runIn } from './run-link';
 import { type Street, unpack } from './streets';
 
@@ -17,7 +17,6 @@ const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678-
 const run = (named: number[], sand: number[] = [], hard = false): Progress => ({
 	named,
 	beaches: sand,
-	ended: false,
 	hard
 });
 
@@ -77,6 +76,19 @@ test('a run comes back from its link the same, in both modes', () => {
 		}
 });
 
+test.each([
+	['#run=1N9DaHAv_w', false],
+	['#run=1t9DaHAv_w', true]
+])('the link %s, made when there were 13 beaches, still opens', (link, hard) => {
+	const thirteen = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+	expect(runIn(lookup, link)).toEqual({ run: run([96, 187], thirteen, hard) });
+	const old = matcher(
+		file,
+		shore.filter(({ code }) => code <= 13)
+	);
+	expect(runIn(old, linkFor(run([96, 187], [1, 24])))).toEqual({ refused: 'beach' });
+});
+
 test('a link names streets in code order and does not repeat the order of play', () => {
 	const progress = play(newProgress(), 'דיזנגוף', 'אלנבי', 'חוף גורדון', 'בוגרשוב');
 	expect(progress.named.length).toBeGreaterThan(2);
@@ -118,10 +130,6 @@ test('streets apart that one first guess names together are a hard-mode run', ()
 
 const [dizengoff = 0] = play(newProgress(), 'דיזנגוף').named;
 const [sheinkin = 0] = play(newProgress(), 'שינקין').named;
-
-test('a run that has ended is not sent', () => {
-	expect(linkOf(lookup, reveal(run([dizengoff])))).toEqual({ refused: 'ended' });
-});
 
 test('a hard-mode run the rule does not allow is neither sent nor read', () => {
 	const apart = run([dizengoff, sheinkin], [], true);
@@ -172,7 +180,7 @@ const places = (codes: number[]): Street[] =>
 	codes.map((code) => ({ code, he: `רחוב ${code}`, en: [], type: '', km: 1, lines: [] }));
 
 const newer = matcher({ ...file, streets: [...places([10_001]), ...file.streets] }, [
-	{ code: 99, he: 'חדש', en: 'New' },
+	{ code: 99, he: 'חדש', en: 'New', other: [], shore: false },
 	...shore
 ]);
 
@@ -219,10 +227,6 @@ test('joining keeps the device’s order, adds what the link has more, and chang
 	expect(joined(lookup, own, newProgress())).toEqual({ run: own });
 	expect(own).toEqual(run([sheinkin, dizengoff], [3]));
 	expect(linked).toEqual(run([dizengoff, 1], [2, 3]));
-});
-
-test('nothing is joined to a run that has ended', () => {
-	expect(joined(lookup, reveal(run([dizengoff])), run([sheinkin]))).toEqual({ refused: 'ended' });
 });
 
 test('two hard-mode runs join only into a run the rule allows', () => {

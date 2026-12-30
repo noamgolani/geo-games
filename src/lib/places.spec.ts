@@ -80,7 +80,8 @@ test('the parks come out as polygons, and as none while the file has no park', (
 				properties: { kind: 'park' },
 				geometry: { type: 'MultiPolygon', coordinates: lawn }
 			}
-		]
+		],
+		joints: []
 	};
 	expect(shores(file).parks).toEqual(lawn);
 	expect(shores({ ...file, features: [] }).parks).toEqual([]);
@@ -141,13 +142,6 @@ test('the English label of the clock tower no longer names Jaffa', () => {
 		true
 	);
 	expect(tower.map((mark) => mark.properties.label)).toEqual(['Clock tower']);
-});
-
-test('after the reveal every label shows, gated ones included', () => {
-	const medina = landmarks.filter((landmark) => landmark.id === 'kikar-hamedina');
-	expect(marks(medina, new Set(), false, true).map((mark) => mark.properties.label)).toEqual([
-		'כיכר המדינה'
-	]);
 });
 
 test('only the spoon, 114 m from the hanging orange tree, holds its label back', () => {

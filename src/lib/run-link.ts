@@ -1,10 +1,8 @@
 import type { Matcher, Progress } from './engine';
 import type { Names } from './names';
 
-export type Unsendable = 'ended' | 'apart';
 export type Unreadable =
 	'too long' | 'version' | 'alphabet' | 'cut' | 'altered' | 'street' | 'beach' | 'apart';
-export type Unjoinable = 'ended' | 'apart';
 
 const start = '#run=1';
 
@@ -106,13 +104,8 @@ const playable = (lookup: Matcher, { named, hard }: Progress): boolean =>
 			shareName(lookup.english(), pieces)
 	);
 
-export const linkOf = (
-	lookup: Matcher,
-	run: Progress
-): { link: string } | { refused: Unsendable } => {
-	if (run.ended) return { refused: 'ended' };
-	return playable(lookup, run) ? { link: packed(run) } : { refused: 'apart' };
-};
+export const linkOf = (lookup: Matcher, run: Progress): { link: string } | { refused: 'apart' } =>
+	playable(lookup, run) ? { link: packed(run) } : { refused: 'apart' };
 
 export const runIn = (
 	lookup: Matcher,
@@ -130,7 +123,7 @@ export const runIn = (
 	if (!named.every((code) => streets.has(code))) return { refused: 'street' };
 	const shore = new Set(lookup.beaches.all.map(({ code }) => code));
 	if (!beaches.every((code) => shore.has(code))) return { refused: 'beach' };
-	const run = { named, beaches, ended: false, hard: bits.startsWith('1') };
+	const run = { named, beaches, hard: bits.startsWith('1') };
 	if (packed(run) !== link) return { refused: 'altered' };
 	return playable(lookup, run) ? { run } : { refused: 'apart' };
 };
@@ -139,8 +132,7 @@ export const joined = (
 	lookup: Matcher,
 	own: Progress,
 	linked: Progress
-): { run: Progress } | { refused: Unjoinable } => {
-	if (own.ended) return { refused: 'ended' };
+): { run: Progress } | { refused: 'apart' } => {
 	const run = {
 		...own,
 		named: [...new Set([...own.named, ...linked.named])],

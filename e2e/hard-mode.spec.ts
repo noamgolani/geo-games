@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { unpack } from '../src/lib/streets';
-import { guessStreet, matchesPicture, reveal, settled, shareMatchesPicture } from './play';
+import { guessStreet, matchesPicture, settled, shareMatchesPicture } from './play';
 
 const sample = 'src/lib/sample-streets.json';
 const city = 'static/streets.json';
@@ -45,12 +45,11 @@ test('each mode keeps its own run, and starting over clears only the one on scre
 	await page.goto('/');
 	const { streets } = unpack(JSON.parse(readFileSync(city, 'utf8')));
 	const code = (name: string) => streets.find((street) => street.he === name)?.code;
-	const normal = JSON.stringify({ named: [code('דיזנגוף'), code('אלנבי')], ended: false });
+	const normal = JSON.stringify({ named: [code('דיזנגוף'), code('אלנבי')] });
 	await page.evaluate((run) => localStorage.setItem('geo-games:progress', run), normal);
 	await page.reload();
 	const score = page.getByRole('status');
 	const mode = page.getByRole('checkbox', { name: 'מצב קשה' });
-	const ended = page.locator('p.ended');
 	await expect(score).toHaveText(twoStreets);
 	await expect(mode).not.toBeChecked();
 
@@ -59,20 +58,17 @@ test('each mode keeps its own run, and starting over clears only the one on scre
 	await guessStreet(page, 'דיזנגוף');
 	await expect(score).toHaveText(oneStreet);
 	expect((await saved(page)).normal).toBe(normal);
-	await reveal(page);
 
 	await mode.uncheck();
 	await expect(score).toHaveText(twoStreets);
-	await expect(ended).toBeHidden();
 	await mode.check();
 	await expect(score).toHaveText(oneStreet);
-	await expect(ended).toBeVisible();
 
 	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
 	await page.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
 	await expect(score).toHaveText(noStreets);
 	await expect(mode).toBeChecked();
-	expect(await saved(page)).toEqual({ normal, hard: '{"named":[],"beaches":[],"ended":false}' });
+	expect(await saved(page)).toEqual({ normal, hard: '{"named":[],"beaches":[]}' });
 	await mode.uncheck();
 	await expect(score).toHaveText(twoStreets);
 });

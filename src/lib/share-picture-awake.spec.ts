@@ -1,0 +1,80 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { type PlaceFile, shores } from './places';
+import sample from './sample-streets.json';
+import { sharePicture } from './share-picture';
+import { areasOf } from './stamps';
+import { unpack } from './streets';
+import { pictureTokens } from './tokens';
+
+const declared = new Map(
+	[
+		...readFileSync(new URL('tokens.css', import.meta.url), 'utf8').matchAll(
+			/(--[\w-]+):\s*([^;]+);/gu
+		)
+	].map(([, name, value]) => [name, value])
+);
+const tokens = pictureTokens({ getPropertyValue: (name: string) => declared.get(name) ?? '' });
+const waters: PlaceFile = JSON.parse(
+	readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8')
+);
+const { parks } = shores(waters);
+const areas = areasOf(
+	{
+		codes: [16, 20],
+		edges: [
+			[3477000, 3207000, 1000, 0, 0, 1000, -1000, -1000],
+			[0, 0, 1000, 0, 0, 1000, -1000, -1000]
+		],
+		areas: [[[0]], [[1]]],
+		parks: [16, 20],
+		beaches: [
+			[4, 16],
+			[21, 16],
+			[24, 16]
+		]
+	},
+	parks.slice(0, 2),
+	tokens
+);
+
+const drawn = (neighbourhoods: number[]) =>
+	sharePicture(
+		unpack(sample),
+		[101],
+		{
+			title: 'T',
+			count: '1',
+			unit: 'street',
+			km: '1 km',
+			percent: '1%',
+			address: 'geo-games.test',
+			dir: 'ltr',
+			english: true,
+			neighbourhoods,
+			beaches: { named: 2, total: 27, codes: [10, 24] }
+		},
+		tokens,
+		waters,
+		'',
+		areas
+	);
+
+const fills = (svg: string, color: string) => svg.split(`fill="${color}"`).length - 1;
+
+test('a plate wakes only the whole neighbourhoods: their land, then their parks, under the water', () => {
+	const svg = drawn([16]);
+	expect(fills(svg, tokens.awake)).toBe(1);
+	expect(fills(svg, tokens.awakePark)).toBe(1);
+	expect(svg.indexOf(tokens.awake)).toBeLessThan(svg.indexOf(tokens.awakePark));
+	expect(svg.indexOf(tokens.awakePark)).toBeLessThan(svg.lastIndexOf(`fill="${tokens.water}"/>`));
+	expect(fills(drawn([]), tokens.awake)).toBe(0);
+});
+
+test('a beach, a port and a named port wake with their neighbourhood, and with no other', () => {
+	const shore = [tokens.awakeSand, tokens.awakeShore, tokens.awakeShoreNamed];
+	expect(shore.map((color) => fills(drawn([16]), color))).toEqual([1, 1, 1]);
+	expect(shore.map((color) => fills(drawn([20]), color))).toEqual([0, 0, 0]);
+	expect(fills(drawn([16]), tokens.shoreNamed)).toBe(0);
+	expect(fills(drawn([20]), tokens.shoreNamed)).toBe(1);
+});
