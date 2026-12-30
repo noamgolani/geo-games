@@ -17,7 +17,7 @@ export const sandsIn = (places: PlaceFile | undefined) =>
 
 export const jointsIn = (places: PlaceFile | undefined) => ({
 	type: 'Feature' as const,
-	properties: {},
+	properties: { joint: true },
 	geometry: { type: 'MultiLineString' as const, coordinates: places?.joints ?? [] }
 });
 
@@ -27,6 +27,31 @@ export const outlines = (sands: Pick<Sand, 'geometry'>[]) =>
 	sands.flatMap(({ geometry }) =>
 		geometry.type === 'Polygon' ? geometry.coordinates : geometry.coordinates.flat()
 	);
+
+export const edgesIn = (places: PlaceFile | undefined) => {
+	const ends = new Set(places?.joints.flat().map(String));
+	const open = (ring: [number, number][]) => {
+		const [first = [], ...rest] = ring.reduce<[number, number][][]>(
+			(pieces, point, index) => {
+				pieces.at(-1)?.push(point);
+				if (ends.has(String(point)) && ends.has(String(ring[index + 1]))) pieces.push([]);
+				return pieces;
+			},
+			[[]]
+		);
+		const last = rest.pop() ?? first;
+		return [[...last, ...first.slice(1)], ...rest].filter((piece) => piece.length > 1);
+	};
+	return sandsIn(places).map((place) => ({
+		type: 'Feature' as const,
+		id: place.id,
+		properties: { edge: place.properties.kind },
+		geometry: {
+			type: 'MultiLineString' as const,
+			coordinates: outlines([place]).flatMap((ring) => open(ring))
+		}
+	}));
+};
 
 const seaSide = (ring: [number, number][]): [number, number] => {
 	const latitudes = ring.map(([, latitude]) => latitude);
@@ -86,7 +111,7 @@ const outline = (
 	type: 'line',
 	source: 'beach',
 	filter,
-	layout: { 'line-cap': 'round', 'line-join': 'round' },
+	layout: { 'line-cap': id === 'beach-joint' ? 'round' : 'butt', 'line-join': 'round' },
 	paint: {
 		'line-color': color,
 		'line-width': width,
@@ -104,12 +129,13 @@ export const beachLayers = (tokens: MapTokens): LayerSpecification[] => {
 			])
 		);
 	const land: FilterSpecification = ['has', 'code'];
+	const edge: FilterSpecification = ['has', 'edge'];
 	const pencil = spreadWith(tokens.beachUnnamedWidth, 2, 1);
 	const joint = spreadWith(tokens.beachUnnamedWidth, 1.2, 0.4);
 	const ink = spreadWith(tokens.beachNamedWidth, 2, 1);
 	return [
-		outline(tokens, 'beach-pencil', land, tokens.unnamed, pencil, ifState('named', 0, 1)),
-		outline(tokens, 'beach-ink', land, tokens.named, ink, ifState('named', 1, 0)),
+		outline(tokens, 'beach-pencil', edge, tokens.unnamed, pencil, ifState('named', 0, 1)),
+		outline(tokens, 'beach-ink', edge, tokens.named, ink, ifState('named', 1, 0)),
 		{
 			id: 'beach',
 			type: 'fill',
@@ -118,7 +144,7 @@ export const beachLayers = (tokens: MapTokens): LayerSpecification[] => {
 			paint: { 'fill-color': ground(tokens) }
 		},
 		outline(tokens, 'beach-spread', land, ground(tokens), byZoom(tokens.beachSpread), 1),
-		outline(tokens, 'beach-joint', ['!', land], tokens.paper, joint, 1)
+		outline(tokens, 'beach-joint', ['has', 'joint'], tokens.paper, joint, 1)
 	];
 };
 

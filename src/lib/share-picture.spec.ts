@@ -231,7 +231,7 @@ const withBeaches = (named: number[]) => {
 test('a plate inks the edge of the named beaches under the sand, so half the width of a named street shows outside it', () => {
 	const svg = withBeaches([4, 10]);
 	const [beach, street] = strokes(svg).filter(({ width }) => width === 9);
-	expect(beach?.moves).toBe(2);
+	expect(beach?.moves).toBe(4);
 	expect(street?.moves).toBe(lineCount([101]));
 	const ink = svg.indexOf('stroke="#1d1c19" stroke-width="9"');
 	expect(ink).toBeGreaterThan(0);
@@ -245,14 +245,14 @@ const filled = (svg: string, color: string) =>
 		([, d = '']) => d.split('M').length - 1
 	);
 
-const inkedPlaces = (svg: string) => strokes(svg).find(({ width }) => width === 9)?.moves;
+const inkedEdges = (svg: string) => strokes(svg).find(({ width }) => width === 9)?.moves;
 
 test('a plate shows a port in light grey, and keeps the grey inside the same ink edge as a beach once named', () => {
 	const unnamed = withBeaches([4]);
 	const both = withBeaches([4, 24]);
 	expect(filled(unnamed, '#c4beb2')).toEqual([7]);
 	expect(filled(both, '#c4beb2')).toEqual([7]);
-	expect([unnamed, both].map((svg) => inkedPlaces(svg))).toEqual([1, 2]);
+	expect([unnamed, both].map((svg) => inkedEdges(svg))).toEqual([2, 3]);
 });
 
 test('a plate breaks the shore in the paper colour wherever two places touch, over the ink and under the coast', () => {

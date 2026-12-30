@@ -11,6 +11,7 @@
 		addMarkImages,
 		type AreaFile,
 		beachLabels,
+		edgesIn,
 		fetchJson,
 		ground,
 		jointsIn,
@@ -65,9 +66,10 @@
 		const shore = shores(places);
 		target.getSource<GeoJSONSource>('ground')?.setData(ground(places, shore));
 		sands = sandsIn(places);
-		target
-			.getSource<GeoJSONSource>('beach')
-			?.setData({ type: 'FeatureCollection', features: [...sands, jointsIn(places)] });
+		target.getSource<GeoJSONSource>('beach')?.setData({
+			type: 'FeatureCollection',
+			features: [...sands, ...edgesIn(places), jointsIn(places)]
+		});
 		const city = places?.features.find((feature) => feature.properties.kind === 'city');
 		if (city) {
 			target.setPaintProperty('land', 'fill-color', tokens.outside);
