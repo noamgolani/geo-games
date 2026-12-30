@@ -46,6 +46,10 @@ const openHash = (page: Page, hash: string) =>
 		location.hash = opened;
 	}, hash);
 
+const scripts = '**/_app/immutable/**/*.js';
+
+const failedLine = (page: Page) => page.getByRole('button', { name: 'הטעינה נכשלה. נסו שוב' });
+
 const question = (page: Page) => page.getByRole('dialog', { name: 'כבר יש' });
 
 test.beforeEach(async ({ context, page }) => {
@@ -124,13 +128,13 @@ test('a link whose script did not load says so, and a tap on the line opens it',
 	await visit(page);
 	await guessStreet(page, 'אבן גבירול');
 	const before = await saved(page);
-	const scripts = '**/_app/immutable/**/*.js';
 	await page.route(scripts, (route) => route.abort());
 	await openHash(page, new URL(dizengoffLink).hash);
-	const line = page.getByRole('button', { name: 'הטעינה נכשלה. נסו שוב' });
+	const line = failedLine(page);
 	await expect(line).toBeVisible();
 	await expect(page).toHaveURL(dizengoffLink);
 	expect(await saved(page)).toEqual(before);
+	await matchesPicture(page, 'move-not-loaded.png');
 	await line.click();
 	await expect(line).toBeVisible();
 	await page.unroute(scripts);
@@ -139,6 +143,22 @@ test('a link whose script did not load says so, and a tap on the line opens it',
 	await expect(line).toBeHidden();
 	await expect(page).toHaveURL('http://localhost:4173/');
 	expect(await saved(page)).toEqual(before);
+});
+
+test('moving to another device says so when its script did not load, and a tap tries again', async ({
+	page
+}) => {
+	await visit(page);
+	await guessStreet(page, 'דיזנגוף');
+	await page.getByRole('button', { name: 'שיתוף' }).click();
+	const move = page.getByRole('button', { name: 'העברה למכשיר אחר' });
+	await expect(move).toBeVisible();
+	await page.route(scripts, (route) => route.abort());
+	await move.click();
+	await expect(failedLine(page)).toBeVisible();
+	await page.unroute(scripts);
+	await failedLine(page).click();
+	await expect(page.getByRole('dialog', { name: 'העברה למכשיר אחר' })).toBeVisible();
 });
 
 test('a hard-mode link touches only the hard run', async ({ page }) => {
