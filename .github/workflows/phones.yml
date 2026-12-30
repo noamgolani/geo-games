@@ -96,13 +96,12 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             phones/package-lock.json
-      - name: Start the iPhone
+      - name: Find the iPhone
         run: |
           xcodebuild -version
           udid=$(xcrun simctl list devices available -j | jq -r '.devices | to_entries[] | select(.key | endswith("iOS-" + (env.IOS | sub("[.]"; "-")))) | .value[] | select(.name == env.IPHONE) | .udid')
           test -n "$udid"
           echo "UDID=$udid" >> "$GITHUB_ENV"
-          xcrun simctl boot "$udid"
           echo "WDA=$RUNNER_TEMP/wda" >> "$GITHUB_ENV"
           echo "XCODE=$(xcodebuild -version | tr -d '\n ')" >> "$GITHUB_ENV"
       - run: npm ci
@@ -122,7 +121,7 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath "$WDA"
           ARCHS=arm64 CODE_SIGNING_ALLOWED=NO RUN_CLANG_STATIC_ANALYZER=NO COMPILER_INDEX_STORE_ENABLE=NO
-      - run: xcrun simctl bootstatus "$UDID"
+      - run: xcrun simctl bootstatus "$UDID" -b
       - name: Name a street with the keyboard open
         timeout-minutes: 15
         run: |
