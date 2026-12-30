@@ -257,6 +257,7 @@
 
 	const openList = async () => {
 		(await openFree())?.list();
+		if (!areas) areas = undefined;
 		areas ??= (await fetchAreas()) ?? null;
 	};
 
@@ -383,6 +384,7 @@
 							class="link"
 							onclick={() => {
 								said = '';
+								box?.focus();
 								again?.();
 							}}
 						>

@@ -13,6 +13,11 @@ export type { Words } from './run-move';
 
 export const unloaded = { he: 'הטעינה נכשלה. נסו שוב', en: 'That did not load. Try again' };
 
+const unopened = {
+	he: 'לא הצלחנו לפתוח את הקישור. נסו שוב.',
+	en: 'We could not open the link. Try again.'
+};
+
 type Tell = (line: Words, run?: Progress, again?: () => void) => void;
 
 const ownRun = (game: () => Game) => (hard: boolean) => {
@@ -31,10 +36,10 @@ const putBack = (link: string) => {
 	if (link !== '') history.replaceState(history.state, '', link);
 };
 
-const load = (link: string, tell: Tell, again: () => void) =>
+const load = (link: string, tell: Tell, again: () => void, line = unloaded) =>
 	import('./run-move.ts').catch((): undefined => {
 		putBack(link);
-		tell(unloaded, undefined, again);
+		tell(line, undefined, again);
 	});
 
 export const mover = (game: () => Game, tell: Tell) => {
@@ -58,7 +63,7 @@ export const mover = (game: () => Game, tell: Tell) => {
 
 	const open = async () => {
 		if (link === '' || !game().lookup) return;
-		const moves = await load(link, tell, take);
+		const moves = await load(link, tell, take, unopened);
 		const { lookup } = game();
 		if (lookup && link) moves?.arrive(lookup, link, ownRun(game), screen);
 	};

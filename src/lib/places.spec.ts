@@ -200,12 +200,27 @@ test('a street file answered with a 404 page starts one recovery, because Chrome
 	const arrived = vi.fn<() => void>();
 	vi.stubGlobal('dispatchEvent', ({ type }: Event) => sent(type));
 	vi.stubGlobal('fetch', () => Promise.resolve(new Response('<!doctype html>', { status: 404 })));
+	vi.stubGlobal('navigator', { onLine: true });
 	const file = await fetchStreets(arrived);
 	expect(await fetchStreets(arrived)).toBeUndefined();
 	vi.unstubAllGlobals();
 	expect(file).toBeUndefined();
 	expect(arrived).not.toHaveBeenCalled();
 	expect(sent.mock.calls).toEqual([['vite:preloadError']]);
+});
+
+test('a file that failed while offline still starts one recovery when it is missing later', async () => {
+	const sent = vi.fn<(type: Event) => boolean>(() => true);
+	const connection = { onLine: false };
+	vi.stubGlobal('dispatchEvent', sent);
+	vi.stubGlobal('navigator', connection);
+	vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+	await fetchAreas();
+	connection.onLine = true;
+	await fetchAreas();
+	await fetchAreas();
+	vi.unstubAllGlobals();
+	expect(sent).toHaveBeenCalledTimes(2);
 });
 
 const damages: [string, (text: string) => string][] = [
