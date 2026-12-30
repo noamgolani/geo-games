@@ -4,7 +4,8 @@
 	"streets.json": 120000,
 	"Fonts": 74400,
 	"App scripts": 62000,
-	"places.json": 20500,
+	"places.json": 22500,
+	"areas.json": 7334,
 	"Page, styles and the rest": 22900,
-	"Scripts loaded later": 8100
+	"Scripts loaded later": 12100
 }

@@ -16,8 +16,19 @@ const stops = (style: Declarations, name: string) =>
 export const milliseconds = (time: string) =>
 	time.endsWith('ms') ? Number(time.slice(0, -2)) : Number(time.slice(0, -1)) * 1000;
 
+const awakeTokens = (style: Declarations) => ({
+	awake: read(style, 'awake'),
+	awakePark: read(style, 'awake-park'),
+	awakeSand: read(style, 'awake-sand'),
+	shore: read(style, 'shore'),
+	shoreNamed: read(style, 'shore-named'),
+	awakeShore: read(style, 'awake-shore'),
+	awakeShoreNamed: read(style, 'awake-shore-named')
+});
+
 export const mapTokens = (style: Declarations) => ({
-	paper: read(style, 'paper'),
+	paper: read(style, 'land'),
+	halo: read(style, 'halo'),
 	unnamed: read(style, 'street-unnamed'),
 	named: read(style, 'street-named'),
 	casing: read(style, 'street-casing'),
@@ -25,6 +36,8 @@ export const mapTokens = (style: Declarations) => ({
 	water: read(style, 'sea-hatch'),
 	park: read(style, 'park'),
 	sand: read(style, 'sand'),
+	...awakeTokens(style),
+	here: read(style, 'here'),
 	coast: read(style, 'coast'),
 	outside: read(style, 'outside'),
 	cityEdge: read(style, 'city-edge'),
@@ -51,11 +64,18 @@ export const pictureTokens = (style: Declarations) => ({
 	wash: read(style, 'sea-wash'),
 	park: read(style, 'park'),
 	sand: read(style, 'sand'),
+	...awakeTokens(style),
 	display: read(style, 'font-display'),
 	text: read(style, 'font-text')
 });
 
 export type PictureTokens = ReturnType<typeof pictureTokens>;
+
+export const ifState = <T extends number | string | ExpressionSpecification>(
+	state: 'pen' | 'named' | 'awake',
+	on: T,
+	off: T
+): ExpressionSpecification => ['case', ['boolean', ['feature-state', state], false], on, off];
 
 export const byZoom = (widths: number[][], scale = 1, margin = 0): ExpressionSpecification => [
 	'interpolate',

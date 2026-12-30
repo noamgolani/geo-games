@@ -84,3 +84,15 @@ test('a link opened in an old tab asks when a newer run was saved since the tab 
 	expect(moving.question?.body.en).toContain('Here: 1 street.');
 	expect(tell).not.toHaveBeenCalled();
 });
+
+test('a street named while the question is open is in the joined run', async () => {
+	visit(link);
+	const played = { shown: guess(lookup, newProgress(), 'אלנבי').progress };
+	const tell = vi.fn<Screen['say']>();
+	const moving = mover(() => ({ lookup, shown: played.shown, other: newProgress(true) }), tell);
+	moving.take();
+	await vi.waitFor(() => expect(moving.question?.choices).toHaveLength(2));
+	played.shown = guess(lookup, played.shown, 'בן יהודה').progress;
+	moving.question?.choices[0]?.act();
+	expect(tell.mock.calls[0]?.[1]?.named).toEqual([...played.shown.named, ...run.named]);
+});

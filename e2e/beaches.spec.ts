@@ -37,17 +37,29 @@ test('a beach on its own leaves the score alone and is kept after a reload', asy
 	await open(page);
 	const line = page.locator('form p');
 	await guessStreet(page, 'חוף פרישמן');
-	await expect(line).toHaveText('חוף פרישמן · חופים 1/13');
+	await expect(line).toHaveText('חוף פרישמן · קו החוף 1/27');
 	await expect(page.getByRole('status')).toHaveText(nothing);
 	await guessStreet(page, 'חוף פרישמן');
 	await expect(line).toHaveText('כבר מצאתם את חוף פרישמן');
 	await page.reload();
 	await settled(page);
 	await guessStreet(page, 'הצוק');
-	await expect(line).toHaveText('חוף הצוק הצפוני ועוד 1 · חופים 3/13');
+	await expect(line).toHaveText('חוף הצוק הצפוני ועוד 1 · קו החוף 3/27');
 	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
 	await page.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
 	expect(await savedBeaches(page)).toEqual([]);
+});
+
+test('a bare name shared by a street and a port names both, and the line says which is the shore', async ({
+	page
+}) => {
+	await open(page);
+	const line = page.locator('form p');
+	await guessStreet(page, 'נמל יפו');
+	await expect(line).toHaveText('נמל יפו · 0.5 ק״מ · וגם נמל יפו על קו החוף');
+	await guessStreet(page, 'המרינה');
+	await expect(line).toHaveText('המרינה · קו החוף 2/27');
+	await expect(page.getByRole('status')).toContainText(' 1 מתוך 2,445 ');
 });
 
 test('in hard mode a beach is named while its street does not touch yet', async ({ page }) => {
@@ -71,7 +83,7 @@ test('naming a beach moves the map to it, and a street with it brings both into 
 	await guessStreet(page, 'פרישמן');
 	const both = await settledCamera(page);
 	expect(both.zoom).toBeGreaterThan(before.zoom + 1);
-	expectInside([34.765_84, 32.079_06, 34.779_97, 32.081_18], both.view);
+	expectInside([34.7658, 32.078_92, 34.779_97, 32.081_48], both.view);
 });
 
 test('the longest line, two streets and a beach, at 360 pixels', async ({ page }) => {
@@ -95,7 +107,7 @@ test.describe('an English browser', () => {
 		await guessStreet(page, 'Frishman');
 		await expect(line).toHaveText('Frishman · 1.1 km · and Frishman beach');
 		await guessStreet(page, 'Hilton beach');
-		await expect(line).toHaveText('Hilton beach · beaches 2 of 13');
+		await expect(line).toHaveText('Hilton beach and 1 more · shore 3 of 27');
 	});
 });
 
@@ -109,7 +121,7 @@ test.describe('the look of the beaches', () => {
 		await settled(page);
 	});
 
-	test('the whole coast with its 13 beaches still to be named', async ({ page }) => {
+	test('the whole coast with its 27 places still to be named', async ({ page }) => {
 		await lookAt(page, [34.742, 32.034, 34.795, 32.148]);
 		await settledCamera(page);
 		await mapMatches(page, 'beaches-unnamed.png', 'device');
@@ -122,5 +134,22 @@ test.describe('the look of the beaches', () => {
 		await expect.poll(() => beachLabels(page)).toContain('גורדון');
 		await redrawn(page);
 		await mapMatches(page, 'beach-named.png', 'device');
+	});
+
+	test('Tel Aviv Port named, dark but lighter than a named street, with no outline, beside the Yarkon mouth that is not', async ({
+		page
+	}) => {
+		await guessStreet(page, 'חוף נמל תל אביב');
+		await lookAt(page, [34.768, 32.0935, 34.78, 32.1045]);
+		await settledCamera(page);
+		await expect.poll(() => beachLabels(page)).toContain('נמל תל אביב');
+		await redrawn(page);
+		await mapMatches(page, 'port-named.png', 'device');
+	});
+
+	test('the joint between Aviv and Geula beaches, close up', async ({ page }) => {
+		await lookAt(page, [34.7605, 32.068, 34.7665, 32.073]);
+		await settledCamera(page);
+		await mapMatches(page, 'beach-joint.png', 'device');
 	});
 });

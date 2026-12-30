@@ -14,7 +14,7 @@ import {
 	withoutTypes
 } from './names';
 
-export type { Beach } from './beaches';
+export { type Beach, unpackBeaches } from './beaches';
 export type { Focus, Street, StreetFile } from './streets';
 export { unpack } from './streets';
 export { hasLatin } from './english';
@@ -98,7 +98,11 @@ export const matcher = (file: StreetFile, beaches: Beach[] = []): Matcher => {
 						heAlt: street.heAlt?.map((name) => singled(name))
 					}))
 				},
-				beaches.map((beach) => ({ ...beach, he: singled(beach.he) }))
+				beaches.map((beach) => ({
+					...beach,
+					he: singled(beach.he),
+					other: beach.other.map(singled)
+				}))
 			)),
 		articles: () =>
 			(articles ??= articlesIn(

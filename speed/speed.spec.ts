@@ -5,7 +5,7 @@ import { chromium, expect, test, type Browser, type Page, type TestInfo } from '
 import type { Result } from 'lighthouse';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { measure, type Measured } from './measure.ts';
-import { mapIdle, pageIdle, traced } from './page.ts';
+import { areasReady, awake, mapIdle, pageIdle, traced } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
@@ -114,24 +114,50 @@ const guessInTurn = async (page: Page, testInfo: TestInfo, names: string[], plaq
 	return runs;
 };
 
-for (const { guesses, names, enforced, complete } of [
+const showDot = async (page: Page) => {
+	await page.context().grantPermissions(['geolocation']);
+	await page.context().setGeolocation({ longitude: 34.7748, latitude: 32.0809 });
+	await page.getByRole('button', { name: 'הצגת המיקום שלי' }).click();
+	await expect(page.getByText('הנקודה הכחולה היא אתם')).toBeVisible();
+	await page.waitForTimeout(1500);
+	await pageIdle(page);
+};
+
+for (const { guesses, names, enforced, complete, dot } of [
 	{
 		guesses: '5 guesses in a row',
 		names: cityGuesses,
 		enforced: true,
-		complete: []
+		complete: [],
+		dot: false
 	},
 	{
 		guesses: '5 guesses that each name a street and a beach',
 		names: ['פרישמן', 'גורדון', 'בוגרשוב', 'נורדאו', 'ירושלים'],
 		enforced: false,
-		complete: []
+		complete: [],
+		dot: false
 	},
 	{
-		guesses: '5 guesses that each complete a neighbourhood',
-		names: ['קדש ברנע', 'רמבה אייזיק', 'סנה משה', 'ארצי יצחק', 'פלומר'],
+		guesses: '5 guesses that each name a street and a new shore place',
+		names: ['גאולה', 'טרומפלדור', 'נמל יפו', 'נמל תל אביב', 'רדינג'],
 		enforced: false,
-		complete: [16, 12, 20, 3, 29]
+		complete: [],
+		dot: false
+	},
+	{
+		guesses: '5 guesses that each complete a neighbourhood and wake its area',
+		names: ['קדש ברנע', 'רמבה אייזיק', 'סנה משה', 'ארצי יצחק', 'פלומר'],
+		enforced: true,
+		complete: [16, 12, 20, 3, 29],
+		dot: false
+	},
+	{
+		guesses: '5 guesses with the location dot shown',
+		names: cityGuesses,
+		enforced: false,
+		complete: [],
+		dot: true
 	}
 ])
 	test(`${guesses} with a 4x slower processor`, async ({ browser }, testInfo) => {
@@ -145,10 +171,16 @@ for (const { guesses, names, enforced, complete } of [
 			);
 		}
 		await open(page);
-		if (complete.length > 0)
-			await expect(page.getByRole('button', { name: 'שכונות וחופים' })).toBeVisible();
+		if (complete.length > 0) {
+			await expect(page.getByRole('button', { name: 'שכונות וקו החוף' })).toBeVisible();
+			await areasReady(page);
+			await pageIdle(page);
+			expect(await awake(page, complete)).toEqual([]);
+		}
+		if (dot) await showDot(page);
 		await page.evaluate(mapIdle);
 		const runs = await guessInTurn(page, testInfo, names, complete.length > 0 ? 1 : 0);
+		if (complete.length > 0) expect(await awake(page, complete)).toEqual(complete);
 		const scripts = runs.map((run) => run.scriptMs);
 		const updates = runs.map((run) => run.scoreUpdateMs);
 		const tasks = runs.map((run) => run.longestTaskMs);

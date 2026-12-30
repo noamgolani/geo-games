@@ -11,7 +11,7 @@ import { beachLabelLayer, beachLayers } from './sand';
 import { keepClearLayer, labelFont, markLabelLayer, markLayers } from './marks';
 import { land } from './places';
 import type { Street } from './streets';
-import { byZoom, type MapTokens } from './tokens';
+import { byZoom, ifState, type MapTokens } from './tokens';
 
 export const wetInk = 1.7;
 const casingMargin = 2.2;
@@ -42,12 +42,7 @@ export const drawnUpTo = (color: string, progress: number): ExpressionSpecificat
 
 const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
-const unlessUnderPen: ExpressionSpecification = [
-	'case',
-	['boolean', ['feature-state', 'pen'], false],
-	0,
-	1
-];
+const unlessUnderPen = ifState('pen', 0, 1);
 
 export const labelFonts: FontFacesSpecification = {
 	[labelFont]: [
@@ -60,24 +55,6 @@ const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{ id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': tokens.paper } },
 	{ id: 'city', type: 'fill', source: 'city', paint: { 'fill-color': tokens.paper } },
 	{ id: 'park', type: 'fill', source: 'park', paint: { 'fill-color': tokens.park } },
-	{
-		id: 'city-edge',
-		type: 'line',
-		source: 'city',
-		paint: { 'line-color': tokens.cityEdge, 'line-width': 1, 'line-dasharray': [6, 2, 1, 2] }
-	},
-	{ id: 'river', type: 'fill', source: 'water', paint: { 'fill-color': tokens.water } },
-	...beachLayers(tokens),
-	{
-		id: 'coast',
-		type: 'line',
-		source: 'coast',
-		layout: round,
-		paint: { 'line-color': tokens.coast, 'line-width': 1.1 }
-	}
-];
-
-const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{
 		id: 'casing',
 		type: 'line',
@@ -99,6 +76,24 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 			'line-gradient': drawnUpTo(tokens.casing, 0)
 		}
 	},
+	{
+		id: 'city-edge',
+		type: 'line',
+		source: 'city',
+		paint: { 'line-color': tokens.cityEdge, 'line-width': 1, 'line-dasharray': [6, 2, 1, 2] }
+	},
+	{ id: 'river', type: 'fill', source: 'water', paint: { 'fill-color': tokens.water } },
+	...beachLayers(tokens),
+	{
+		id: 'coast',
+		type: 'line',
+		source: 'coast',
+		layout: round,
+		paint: { 'line-color': tokens.coast, 'line-width': 1.1 }
+	}
+];
+
+const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{
 		id: 'pencil',
 		type: 'line',
@@ -150,7 +145,7 @@ const labelLayer = (tokens: MapTokens): LayerSpecification => ({
 	},
 	paint: {
 		'text-color': tokens.named,
-		'text-halo-color': tokens.paper,
+		'text-halo-color': tokens.halo,
 		'text-halo-width': 2,
 		'text-opacity': unlessUnderPen
 	}
