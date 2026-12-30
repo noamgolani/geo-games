@@ -20,7 +20,7 @@ test('naming streets raises the score and a wrong guess clears the box', async (
 	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,445 רחובות');
 	await box.fill('אין רחוב כזה');
 	await box.press('Enter');
-	await expect(page.getByText('אין רחוב או חוף בשם הזה')).toBeVisible();
+	await expect(page.getByText('אין רחוב, חוף או נמל בשם הזה')).toBeVisible();
 	await expect(box).toHaveValue('');
 	await expect(box).toBeFocused();
 	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,445 רחובות');
@@ -54,13 +54,39 @@ test('switching language keeps the count, flips the direction and is remembered'
 	await expect(page.getByText('Meir Dizengoff · ')).toBeVisible();
 	await expect(html).toHaveAttribute('lang', 'en');
 	await expect(page.locator('body')).toHaveAttribute('dir', 'ltr');
-	await page.getByRole('button', { name: 'Got it' }).click();
-	await expect(page.getByRole('button', { name: 'Got it' })).toBeHidden();
-	await expect(page.getByLabel('Street or beach name')).toBeFocused();
 	await page.reload();
 	await expect(html).toHaveAttribute('lang', 'en');
-	await expect(page.getByLabel('Street or beach name')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Got it' })).toBeHidden();
+	await expect(page.getByLabel('Street, beach or port name')).toBeVisible();
+});
+
+test('the how to play note closes with its button and stays closed after a reload', async ({
+	page
+}) => {
+	await page.goto('/');
+	const note = page.locator('.note');
+	await page.getByRole('button', { name: 'הבנתי' }).click();
+	await expect(note).toBeHidden();
+	await expect(page.getByLabel('שם רחוב')).toBeFocused();
+	await page.reload();
+	await expect(page.getByRole('status')).toContainText(' 0 מתוך ');
+	await expect(note).toBeHidden();
+});
+
+test('the how to play note stays after a wrong guess, closes on the first right one and stays closed after a reload', async ({
+	page
+}) => {
+	await page.goto('/');
+	const note = page.locator('.note');
+	await guessStreet(page, 'אין רחוב כזה');
+	await expect(page.getByText('אין רחוב, חוף או נמל בשם הזה')).toBeVisible();
+	await expect(note).toBeVisible();
+	await expect(page.getByLabel('שם רחוב')).toHaveValue('');
+	await guessStreet(page, 'דיזנגוף');
+	await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+	await expect(note).toBeHidden();
+	await page.reload();
+	await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+	await expect(note).toBeHidden();
 });
 
 test.describe('an English browser', () => {

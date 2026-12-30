@@ -274,6 +274,6 @@ test('switching language with a 4x slower processor', async ({ browser }, testIn
 	const measured = await measure(page, testInfo.outputPath('trace.json'), () =>
 		page.getByRole('button', { name: 'English' }).click()
 	);
-	await expect(page.getByLabel('Street or beach name')).toBeVisible();
+	await expect(page.getByLabel('Street, beach or port name')).toBeVisible();
 	await verdict('Language switch, 4x slower processor', interaction(100, measured));
 });

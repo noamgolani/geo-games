@@ -70,7 +70,9 @@ try {
 				call('POST', `${session}/execute/sync`, { script: `return (${script})()`, args: [] })
 			),
 		tapTextBox: () =>
-			native(() => tap('type == "XCUIElementTypeTextField" AND label CONTAINS "Street or beach"')),
+			native(() =>
+				tap('type == "XCUIElementTypeTextField" AND label CONTAINS "Street, beach or port"')
+			),
 		keyboardShown: () =>
 			native(() =>
 				call('POST', `${session}/execute/sync`, { script: 'mobile: isKeyboardShown', args: [] })

@@ -164,7 +164,10 @@
 		text = '';
 		moment = newsOf(progress.named, result.added);
 		progress = result.progress;
-		if (isNew) save();
+		if (isNew) {
+			save();
+			if (document.documentElement.dataset.note !== 'dismissed') closeNote();
+		}
 		found = file.streets.filter((street) => result.matched.includes(street.code));
 		const shore = isNew ? result.beaches.added : result.beaches.matched;
 		sand = allBeaches.filter((beach) => shore.includes(beach.code));
@@ -258,10 +261,14 @@
 
 	$effect(ask);
 
-	const dismiss = () => {
+	const closeNote = () => {
 		document.documentElement.dataset.note = 'dismissed';
 		remember('note', 'dismissed');
 		if (countingMisses && countMiss) remember('note-misses', 'dismissed');
+	};
+
+	const dismiss = () => {
+		closeNote();
 		box?.focus();
 	};
 
