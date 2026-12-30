@@ -1,33 +1,41 @@
 import { expect, test } from 'vitest';
-import { faults, mapInView, sorted } from './verdict.ts';
+import { faults, mapInView } from './verdict.ts';
 
-const loaded = { visible: 700, textBox: 60, scrolled: 0, mapTop: 200, mapBottom: 600 };
-const typing = { visible: 400, textBox: 60, scrolled: 0, mapTop: 200, mapBottom: 400 };
-const street = { left: 40, right: 300, top: 220, bottom: 380, width: 390 };
+const typing = {
+	visible: 400,
+	textBox: 350,
+	textBoxEnd: 394,
+	scrolled: 0,
+	mapTop: 0,
+	mapBottom: 320
+};
+const street = { left: 40, right: 300, top: 40, bottom: 280, width: 390 };
 
-test('a street above the keyboard on a page that stays put has no faults', () => {
-	expect(faults(loaded, typing, typing, street)).toEqual([]);
-	expect(mapInView(typing)).toBe(200);
+test('a street and a text box above the keyboard, on a page that stays put, have no faults', () => {
+	expect(faults(typing, typing, street)).toEqual([]);
+	expect(mapInView(typing)).toBe(320);
 });
 
 test('a street behind the keyboard is a fault, also when the map continues under it', () => {
-	const covered = { ...typing, mapBottom: 700 };
-	expect(faults(loaded, covered, covered, { ...street, bottom: 520 })).toEqual([
+	const covered = { ...typing, textBox: 10, textBoxEnd: 54, mapTop: 60, mapBottom: 700 };
+	expect(faults(covered, covered, { ...street, top: 70, bottom: 520 })).toEqual([
 		'the named street ends 120 px below the visible map'
 	]);
-	expect(mapInView(covered)).toBe(200);
+	expect(mapInView(covered)).toBe(340);
 });
 
-test('a page that scrolls and a text box that jumps are faults', () => {
-	const jumped = { ...typing, scrolled: 50, textBox: 10 };
-	expect(faults(loaded, typing, jumped, street)).toEqual([
-		'the page scrolled 50 px',
-		'the text box moved from 60 px to 60 px, then 10 px'
+test('a street above the top of the screen is a fault', () => {
+	const pushed = { ...typing, mapTop: -100 };
+	expect(faults(pushed, pushed, { ...street, top: -30 })).toEqual([
+		'the named street starts 30 px above the visible map'
 	]);
 });
 
-test('a known fault is set apart from a new one, and nothing is known by default', () => {
-	const found = ['the street is hidden', 'the page scrolled 50 px'];
-	expect(sorted(found, /hidden$/u)).toEqual({ expected: [found[0]], fresh: [found[1]] });
-	expect(sorted(found)).toEqual({ expected: [], fresh: found });
+test('a text box behind the keyboard and a page that jumps at the guess are faults', () => {
+	const jumped = { ...typing, scrolled: 50, textBox: 390, textBoxEnd: 434 };
+	expect(faults(typing, jumped, street)).toEqual([
+		'the text box is not in full view above the keyboard',
+		'the text box jumped from 350 px to 390 px at the guess',
+		'the page scrolled from 0 px to 50 px at the guess'
+	]);
 });

@@ -1,12 +1,11 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
-import { faults, mapInView, sorted } from './verdict.ts';
+import { faults, mapInView } from './verdict.ts';
 
 export type Phone = {
 	name: string;
 	about: string;
-	known?: RegExp;
 	run: <T>(script: () => T) => Promise<T>;
 	tapTextBox: () => Promise<void>;
 	keyboardShown: () => Promise<boolean>;
@@ -22,6 +21,7 @@ const screen = () => {
 	return {
 		visible: Math.round(viewport.height),
 		textBox: Math.round(box.top - viewport.offsetTop),
+		textBoxEnd: Math.round(box.bottom - viewport.offsetTop),
 		scrolled: Math.round(scrollY + viewport.offsetTop),
 		mapTop: Math.round(map.top - viewport.offsetTop),
 		mapBottom: Math.round(map.bottom - viewport.offsetTop)
@@ -73,12 +73,6 @@ const settled = async (phone: Phone) => {
 	return until('the page is measured', () => phone.run(screen));
 };
 
-const warnOrFail = ({ about, known }: Phone, found: string[]) => {
-	const { expected, fresh } = sorted(found, known);
-	if (expected.length > 0) console.log(`::warning::${about}, known: ${expected.join('; ')}`);
-	if (fresh.length > 0) throw new Error(fresh.join('; '));
-};
-
 export const nameAStreet = async (phone: Phone) => {
 	mkdirSync('phones/results', { recursive: true });
 	const picture = async (name: string) => {
@@ -103,7 +97,7 @@ export const nameAStreet = async (phone: Phone) => {
 		const street = await until('the named street is on the map', () => phone.run(namedStreet));
 		await picture('3-street-named');
 		if (!(await phone.keyboardShown())) throw new Error('The keyboard closed after the guess');
-		const found = faults(before, typing, named, street);
+		const found = faults(typing, named, street);
 		const result = {
 			about: phone.about,
 			score: await phone.run(score),
@@ -123,7 +117,7 @@ export const nameAStreet = async (phone: Phone) => {
 		writeFileSync(`phones/results/${phone.name}.json`, report);
 		if (process.env.GITHUB_STEP_SUMMARY)
 			appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`json\n${report}\n\`\`\`\n`);
-		warnOrFail(phone, found);
+		if (found.length > 0) throw new Error(found.join('; '));
 	} catch (error) {
 		await picture('failed').catch(console.error);
 		throw error;

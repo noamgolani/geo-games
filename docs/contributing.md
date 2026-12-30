@@ -95,8 +95,7 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 `.github/workflows/phones.yml` plays the built game in Chrome on an Android 16 emulator and in Safari on the iOS 27.2 Simulator, each with its own on-screen keyboard. It runs on `main` and by hand (`gh workflow run phones.yml --ref "$(git branch --show-current)"`), and is not a required check.
 
 - It taps the text box, waits for the keyboard, names Dizengoff, and measures where the street, the text box and the map are. The figures are in the job summary; the pictures are in the `android` and `iphone` artifacts.
-- A run fails when the keyboard does not open, the street is not named, the street is not fully in the map above the keyboard, or the page or the text box moves.
-- One fault only warns, and only on the iPhone: the street ending below the visible map, because Safari's keyboard covers the page (NOA-124). Remove `known` from `phones/iphone.ts` with the fix, so it fails from then on.
+- A run fails when the keyboard does not open, the street is not named, the street is not fully in the map above the keyboard, the text box is not in full view, or the page or the text box jumps at the guess. The text box moving down onto the keyboard when it opens is the design (NOA-124) and is not a fault.
 - Android is a real Chrome and a real Gboard, but the letters are sent by `adb`, not tapped on the keys. On the iPhone each key is tapped.
 - The iPhone needs GitHub's macOS 27 image (`xcode-27`). On the macOS 15 and 26 images the virtual graphics card stops when Safari draws the map, and the page never settles.
 - Neither is a real phone. Speed, touch feel and the real graphics card are not tested.
