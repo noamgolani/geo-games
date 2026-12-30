@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
-from shapely import Point, Polygon, box, union_all
+from shapely import MultiPolygon, Point, Polygon, box, get_parts, union_all
 
 from clean import RETURN_METRES, TOLERANCE_METRES, clean_name, unpack
 from places import (
@@ -19,11 +19,14 @@ from places import (
     TO_GRID,
     TO_WGS84,
     area,
+    area_shapes,
     beaches,
     build,
     circles,
+    cut_parks,
     encode,
     landmarks,
+    pack_areas,
     parks,
     places,
     street_lines,
@@ -390,7 +393,8 @@ def test_the_committed_parks_are_large_and_stay_in_the_city_and_off_the_water() 
     assert park["geometry"]["type"] == "MultiPolygon"
     green = to_grid(park)
     assert all(part.is_valid for part in green)
-    assert min(part.area for part in green) > PARK_SQUARE_METRES * 0.99
+    joined = get_parts(union_all([part.buffer(0.5) for part in green]))
+    assert min(part.area for part in joined) > PARK_SQUARE_METRES * 0.99
     whole = union_all(green)
     assert whole.difference(union_all(to_grid(city)).buffer(1)).area < 1
     assert whole.intersection(union_all(to_grid(sea) + to_grid(water)).buffer(-1)).area < 1
@@ -439,6 +443,98 @@ def test_every_beach_lies_on_the_coast_and_overlaps_nothing() -> None:
         assert sand.difference(sea.buffer(BEACH_DEPTH_METRES + 1)).area < 1
         assert sand.intersection(union_all([sea, water, park]).buffer(-1)).area < 1
     assert union_all(sands).area == pytest.approx(sum(sand.area for sand in sands), abs=0.01)
+
+
+def neighbourhood(code: int, *corners: int) -> dict:
+    west, south, east, north = corners
+    rings = [shell(EAST + west, NORTH + south, EAST + east, NORTH + north)]
+    return {"attributes": {"ms_shchuna": code}, "geometry": {"rings": rings}}
+
+
+def in_steps(west: float, south: float, east: float, north: float) -> Polygon:
+    corners = [(west, south), (west, north), (east, north), (east, south)]
+    lonlat = [TO_WGS84.transform(EAST + x, NORTH + y) for x, y in corners]
+    return Polygon([(round(lon * 1e5), round(lat * 1e5)) for lon, lat in lonlat])
+
+
+def test_areas_stop_at_the_coast_and_a_gap_goes_to_the_area_beside_it() -> None:
+    raw = {"features": [neighbourhood(1, -100, 0, 400, 300), neighbourhood(2, 400, 0, 760, 300)]}
+    city = in_steps(0, 0, 800, 300)
+    shapes = area_shapes(raw, city)
+    assert list(shapes) == [1, 2]
+    assert union_all(list(shapes.values())).symmetric_difference(city).area < 0.01 * city.area
+    assert shapes[1].intersection(shapes[2]).area == 0
+    assert shapes[1].symmetric_difference(in_steps(0, 0, 400, 300)).area < 700
+    assert shapes[2].symmetric_difference(in_steps(400, 0, 800, 300)).area < 700
+
+
+def test_a_park_across_two_areas_is_cut_and_one_barely_over_the_edge_is_not() -> None:
+    shapes = {1: MultiPolygon([box(0, 0, 100, 100)]), 2: MultiPolygon([box(100, 0, 200, 100)])}
+    across, barely = box(50, 0, 150, 40), box(60, 50, 101, 90)
+    pieces, owners = cut_parks(MultiPolygon([across, barely]), shapes)
+    assert owners == [1, 2, 1]
+    assert [piece.area for piece in pieces] == [2000, 2000, barely.area]
+    assert pieces[2].equals(barely)
+
+
+def test_an_edge_between_two_areas_is_stored_once() -> None:
+    shapes = {1: MultiPolygon([box(0, 0, 10, 10)]), 2: MultiPolygon([box(10, 0, 20, 10)])}
+    edges, packed = pack_areas(shapes)
+    assert len(edges) == 3
+    used = [edge for rings in packed for ring in rings for edge in ring]
+    assert len(used) == 4
+    assert sum(edge < 0 for edge in used) == 1
+
+
+def committed_areas() -> dict[int, list[Polygon]]:
+    packed = committed("areas.json")
+    x = y = 0
+    edges = []
+    for flat in packed["edges"]:
+        edges.append([])
+        for dx, dy in zip(flat[::2], flat[1::2], strict=True):
+            x, y = x + dx, y + dy
+            edges[-1].append(TO_GRID.transform(x / 1e5, y / 1e5))
+    return {
+        code: [
+            Polygon(
+                [p for edge in ring for p in (edges[edge] if edge >= 0 else edges[~edge][::-1])]
+            )
+            for ring in rings
+        ]
+        for code, rings in zip(packed["codes"], packed["areas"], strict=True)
+    }
+
+
+def test_the_committed_areas_fill_the_city_once_and_stay_out_of_the_sea() -> None:
+    sea, _, city, *_ = [union_all(to_grid(found)) for found in committed("places.json")["features"]]
+    found = committed_areas()
+    assert set(found) == {
+        place["code"] for place in committed("neighbourhoods.json")["neighbourhoods"]
+    }
+    parts = [part for rings in found.values() for part in rings]
+    assert all(part.is_valid for part in parts)
+    whole = union_all(parts)
+    assert sum(part.area for part in parts) - whole.area < 1
+    assert city.difference(whole.buffer(1)).area < 1
+    assert whole.difference(city.buffer(1)).area < 1
+    assert whole.intersection(sea.buffer(-1)).area < 1
+
+
+def test_the_committed_areas_hold_their_own_name_label_parks_and_beaches() -> None:
+    found = {code: union_all(parts) for code, parts in committed_areas().items()}
+    for place in committed("neighbourhoods.json")["neighbourhoods"]:
+        label = Point(TO_GRID.transform(*place["label"]))
+        assert found[place["code"]].contains(label), place["en"]
+    packed = committed("areas.json")
+    green = to_grid(committed("places.json")["features"][3])
+    for park, owner in zip(green, packed["parks"], strict=True):
+        assert park.intersection(found[owner]).area > 0.94 * park.area
+    assert [code for code, _ in packed["beaches"]] == [
+        beach["properties"]["code"] for beach in committed_beaches()
+    ]
+    for (_, owner), beach in zip(packed["beaches"], committed_beaches(), strict=True):
+        assert union_all(to_grid(beach)).distance(found[owner]) == 0
 
 
 def test_streets_stay_in_the_city() -> None:

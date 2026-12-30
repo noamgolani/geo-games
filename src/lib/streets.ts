@@ -28,19 +28,23 @@ export type PackedStreets = {
 
 const packedUnits = 1e6;
 
-export const unpack = (packed: PackedStreets): StreetFile => {
-	let code = 0;
+export const lineReader = (units: number) => {
 	let lng = 0;
 	let lat = 0;
-	const lineOf = (steps: number[]) => {
+	return (steps: number[]) => {
 		const line: [number, number][] = [];
 		for (let at = 0; at < steps.length; at += 2) {
 			lng += steps[at] ?? 0;
 			lat += steps[at + 1] ?? 0;
-			line.push([lng / packedUnits, lat / packedUnits]);
+			line.push([lng / units, lat / units]);
 		}
 		return line;
 	};
+};
+
+export const unpack = (packed: PackedStreets): StreetFile => {
+	let code = 0;
+	const lineOf = lineReader(packedUnits);
 	const streets = packed.codeSteps.map((step, at) => {
 		code += step;
 		const street: Street = {

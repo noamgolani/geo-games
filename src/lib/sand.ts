@@ -5,7 +5,7 @@ import type {
 } from 'maplibre-gl';
 import { labelFont } from './marks';
 import type { PlaceFile } from './places';
-import { byZoom, type MapTokens } from './tokens';
+import { byZoom, ifState, type MapTokens } from './tokens';
 
 export const sandsIn = (places: PlaceFile | undefined) =>
 	(places?.features ?? []).flatMap(({ properties, geometry }) =>
@@ -50,13 +50,6 @@ export const beachLabels = (sands: Sand[], named: Set<number>, english: boolean)
 			}
 		}));
 
-const ifNamed = (named: number, unnamed: number): ExpressionSpecification => [
-	'case',
-	['boolean', ['feature-state', 'named'], false],
-	named,
-	unnamed
-];
-
 const inland = (tokens: MapTokens): ExpressionSpecification => [
 	'interpolate',
 	['exponential', 1.5],
@@ -70,7 +63,7 @@ const inland = (tokens: MapTokens): ExpressionSpecification => [
 const outline = (
 	tokens: MapTokens,
 	id: string,
-	color: string,
+	color: ExpressionSpecification | string,
 	width: ExpressionSpecification,
 	opacity: ExpressionSpecification | number
 ): LineLayerSpecification => ({
@@ -97,10 +90,21 @@ export const beachLayers = (tokens: MapTokens): LayerSpecification[] => {
 	const pencil = spreadWith(tokens.beachUnnamedWidth, 2, 1);
 	const ink = spreadWith(tokens.namedWidth, 1, 0.5);
 	return [
-		outline(tokens, 'beach-pencil', tokens.unnamed, pencil, ifNamed(0, 1)),
-		{ id: 'beach', type: 'fill', source: 'beach', paint: { 'fill-color': tokens.sand } },
-		outline(tokens, 'beach-spread', tokens.sand, byZoom(tokens.beachSpread), 1),
-		outline(tokens, 'beach-ink', tokens.named, ink, ifNamed(1, 0))
+		outline(tokens, 'beach-pencil', tokens.unnamed, pencil, ifState('named', 0, 1)),
+		{
+			id: 'beach',
+			type: 'fill',
+			source: 'beach',
+			paint: { 'fill-color': ifState('awake', tokens.awakeSand, tokens.sand) }
+		},
+		outline(
+			tokens,
+			'beach-spread',
+			ifState('awake', tokens.awakeSand, tokens.sand),
+			byZoom(tokens.beachSpread),
+			1
+		),
+		outline(tokens, 'beach-ink', tokens.named, ink, ifState('named', 1, 0))
 	];
 };
 
@@ -119,7 +123,7 @@ export const beachLabelLayer = (tokens: MapTokens): LayerSpecification => ({
 	},
 	paint: {
 		'text-color': tokens.named,
-		'text-halo-color': tokens.paper,
+		'text-halo-color': tokens.halo,
 		'text-halo-width': 2
 	}
 });

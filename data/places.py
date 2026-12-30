@@ -1,4 +1,5 @@
 import csv
+import itertools
 import json
 from pathlib import Path
 
@@ -14,8 +15,10 @@ from shapely import (
     Polygon,
     box,
     contains_xy,
+    coverage_simplify,
     get_coordinates,
     get_parts,
+    make_valid,
     orient_polygons,
     polygonize,
     set_precision,
@@ -23,7 +26,7 @@ from shapely import (
     transform,
     union_all,
 )
-from shapely.geometry import mapping
+from shapely.geometry import mapping, shape
 
 from clean import DECIMALS, read_overrides, unpack
 
@@ -51,6 +54,8 @@ TO_SHORE_METRES = (-38.5, 10.8)
 PROMENADE_METRES = 6
 SPIT_METRES = 16
 BEACH_SIMPLIFY_METRES = 2
+AREA_SIMPLIFY_METRES = 8
+PARK_CUT = 0.05
 TO_GRID = Transformer.from_crs(4326, 2039, always_xy=True)
 TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
 
@@ -272,6 +277,111 @@ def landmarks(rows: list[dict], streets: list[dict], city: Polygon, sea: Polygon
     return result
 
 
+def steps(shape: Polygon) -> Polygon:
+    return transform(shape, lambda xy: (xy * 10**DECIMALS).round())
+
+
+def area_shapes(raw: dict, city: Polygon) -> dict[int, MultiPolygon]:
+    surveyed = [area(feature["geometry"]["rings"]) for feature in raw["features"]]
+    simple = [
+        make_valid(steps(transform(shape, to_wgs84)), method="structure", keep_collapsed=False)
+        for shape in coverage_simplify(surveyed, AREA_SIMPLIFY_METRES)
+    ]
+    shapes = [shape.intersection(city, grid_size=1) for shape in simple]
+    for gap in get_parts(city.difference(union_all(simple, grid_size=1), grid_size=1)):
+        shared = [shape.intersection(gap.boundary).length for shape in shapes]
+        nearest = shared.index(max(shared))
+        shapes[nearest] = union_all([shapes[nearest], gap], grid_size=1)
+    return {
+        feature["attributes"]["ms_shchuna"]: MultiPolygon(
+            [part for part in get_parts(shape.normalize()) if part.geom_type == "Polygon"]
+        )
+        for feature, shape in zip(raw["features"], shapes, strict=True)
+    }
+
+
+def cut_parks(green: MultiPolygon, shapes: dict[int, MultiPolygon]) -> tuple[list, list[int]]:
+    pieces, owners = [], []
+    for park in get_parts(green):
+        inside = {code: park.intersection(shape, grid_size=1) for code, shape in shapes.items()}
+        inside = {code: part for code, part in inside.items() if part.area >= PARK_CUT * park.area}
+        for code, part in inside.items():
+            for piece in [park] if len(inside) == 1 else get_parts(part.normalize()):
+                if piece.geom_type == "Polygon":
+                    pieces.append(piece)
+                    owners.append(code)
+    return pieces, owners
+
+
+def pack_areas(shapes: dict[int, MultiPolygon]) -> tuple[list[list[int]], list[list[list[int]]]]:
+    rings = {
+        code: [
+            [(int(x), int(y)) for x, y in part.exterior.coords[:-1]] for part in get_parts(shape)
+        ]
+        for code, shape in shapes.items()
+    }
+    owners = {}
+    for code, parts in rings.items():
+        for ring in parts:
+            for a, b in zip(ring, [*ring[1:], ring[0]], strict=True):
+                owners.setdefault(a, {}).setdefault(b, set()).add(code)
+                owners.setdefault(b, {}).setdefault(a, set()).add(code)
+    forks = {
+        point
+        for point, sides in owners.items()
+        if [*sides][2:] or len({frozenset(codes) for codes in sides.values()}) > 1
+    }
+    edges, packed = {}, []
+    for parts in rings.values():
+        packed.append([])
+        for ring in parts:
+            first = next((i for i, point in enumerate(ring) if point in forks), 0)
+            loop = [*ring[first:], *ring[: first + 1]]
+            cuts = [i for i, point in enumerate(loop) if point in forks or i in (0, len(ring))]
+            runs = [tuple(loop[a : b + 1]) for a, b in itertools.pairwise(cuts)]
+            packed[-1].append(
+                [
+                    ~edges[run[::-1]] if run[::-1] in edges else edges.setdefault(run, len(edges))
+                    for run in runs
+                ]
+            )
+    x = y = 0
+    lines = []
+    for run in edges:
+        lines.append([])
+        for to_x, to_y in run:
+            lines[-1] += [to_x - x, to_y - y]
+            x, y = to_x, to_y
+    return lines, packed
+
+
+def areas(raw: dict, place_file: dict) -> dict:
+    [city], [park] = (
+        [found for found in place_file["features"] if found["properties"]["kind"] == kind]
+        for kind in ("city", "park")
+    )
+    shapes = area_shapes(raw, steps(shape(city["geometry"])))
+    pieces, owners = cut_parks(steps(shape(park["geometry"])), shapes)
+    whole = transform(MultiPolygon(pieces), lambda xy: (xy / 10**DECIMALS).round(DECIMALS))
+    park["geometry"] = mapping(orient_polygons(whole))
+    sands = {
+        found["properties"]["code"]: steps(shape(found["geometry"]))
+        for found in place_file["features"]
+        if found["properties"]["kind"] == "beach"
+    }
+    edges, packed = pack_areas(shapes)
+    return {
+        "codes": list(shapes),
+        "edges": edges,
+        "areas": packed,
+        "parks": owners,
+        "beaches": [
+            [code, max(shapes, key=lambda area: shapes[area].intersection(sand).area)]
+            for code, sand in sands.items()
+        ],
+    }
+
+
 def read(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -289,8 +399,10 @@ def build() -> dict[str, dict | list]:
     )
     with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
+    area_file = areas(read(DATA / "raw" / "neighbourhoods.json"), place_file)
     return {
         "places.json": place_file,
+        "areas.json": area_file,
         "landmarks.json": landmarks(rows, streets, city, shapes["sea"]),
     }
 

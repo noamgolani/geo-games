@@ -1,3 +1,4 @@
+import type { Areas } from './stamps';
 import { type PlaceFile, shores } from './places';
 import { outlines, type Sand, sandsIn } from './sand';
 import type { Street, StreetFile } from './streets';
@@ -39,7 +40,7 @@ export type PlateText = {
 	dir: 'rtl' | 'ltr';
 	english: boolean;
 	beaches?: { named: number; total: number; codes: number[] };
-	neighbourhoods?: number;
+	neighbourhoods?: number[];
 };
 
 type Point = [number, number];
@@ -116,10 +117,12 @@ const sand = (
 	project: Project,
 	tokens: PictureTokens,
 	codes: number[],
-	ink: number
+	ink: number,
+	awake: number[]
 ) =>
 	[
 		`<path d="${trace(outlines(sands), project)}" fill="${escape(tokens.sand)}"/>`,
+		`<path d="${trace(outlines(sands.filter(({ id }) => awake.includes(id))), project)}" fill="${escape(tokens.awakeSand)}"/>`,
 		stroke(
 			trace(outlines(sands.filter(({ id }) => codes.includes(id))), project),
 			tokens.named,
@@ -131,8 +134,9 @@ const sea = (
 	waters: PlaceFile | undefined,
 	project: Project,
 	tokens: PictureTokens,
-	beaches: PlateText['beaches'],
-	ink: number
+	{ beaches, neighbourhoods = [] }: PlateText,
+	ink: number,
+	areas: Areas | undefined
 ) => {
 	const shore = shores(waters);
 	const [, hole = []] = shore.land?.coordinates ?? [];
@@ -140,8 +144,25 @@ const sea = (
 	return [
 		hole.length > 0 ? `${open} fill="${escape(tokens.wash)}"/>${open} fill="url(#hatch)"/>` : '',
 		`<path d="${trace(shore.parks.flat(), project)}" fill="${escape(tokens.park)}" fill-rule="evenodd"/>`,
+		...(areas?.features ?? [])
+			.filter(({ id }) => neighbourhoods.includes(id))
+			.map(
+				({ properties, geometry }) =>
+					`<path d="${trace(geometry.coordinates.flat(), project)}" fill="${escape(properties.color)}" fill-rule="evenodd"/>`
+			),
 		`<path d="${trace(shore.rivers.flat(), project)}" fill="${escape(tokens.water)}"/>`,
-		beaches?.named ? sand(sandsIn(waters), project, tokens, beaches.codes, ink) : '',
+		beaches?.named
+			? sand(
+					sandsIn(waters),
+					project,
+					tokens,
+					beaches.codes,
+					ink,
+					(areas?.beaches ?? [])
+						.filter(([, area]) => neighbourhoods.includes(area))
+						.map(([beach]) => beach)
+				)
+			: '',
 		stroke(trace(shore.coast, project), tokens.ink, look.coast)
 	].join('');
 };
@@ -156,7 +177,7 @@ const beachLine = ({ beaches, english, dir }: PlateText, tokens: PictureTokens) 
 
 const caption = (plate: PlateText, tokens: PictureTokens) => {
 	const { score, scoreAboveNeighbourhoods, caption: column } = look;
-	const { count, unit } = plate.neighbourhoods ? scoreAboveNeighbourhoods : score;
+	const { count, unit } = plate.neighbourhoods?.length ? scoreAboveNeighbourhoods : score;
 	const [from, to] =
 		plate.dir === 'rtl'
 			? [score.inset, look.width - column.inset]
@@ -165,9 +186,9 @@ const caption = (plate: PlateText, tokens: PictureTokens) => {
 		`<g direction="${plate.dir}" text-anchor="start" fill="${escape(tokens.ink)}" font-weight="500">`,
 		text(plate.count, score.inset, count, plate, tokens.display),
 		text(plate.unit, score.inset, unit, plate, tokens.display),
-		plate.neighbourhoods
+		plate.neighbourhoods?.length
 			? text(
-					(plate.english ? en : he).share_neighbourhoods(plate.neighbourhoods),
+					(plate.english ? en : he).share_neighbourhoods(plate.neighbourhoods.length),
 					score.inset,
 					scoreAboveNeighbourhoods.neighbourhoods,
 					plate,
@@ -196,7 +217,8 @@ export const sharePicture = (
 	plate: PlateText,
 	tokens: PictureTokens,
 	waters: PlaceFile | undefined,
-	fonts: string
+	fonts: string,
+	areas?: Areas
 ): string => {
 	const lit = new Set(named);
 	const pencil = file.streets.filter((street) => !lit.has(street.code));
@@ -210,7 +232,7 @@ export const sharePicture = (
 		`<clipPath id="plate"><rect x="${frame}" y="${frame}" width="${width - 2 * frame}" height="${map.bottom - frame}"/></clipPath></defs>`,
 		`<rect width="100%" height="100%" fill="${escape(tokens.paper)}"/>`,
 		`<g clip-path="url(#plate)">`,
-		sea(waters, project, tokens, plate.beaches, inkWidth(ink.length)),
+		sea(waters, project, tokens, plate, inkWidth(ink.length), areas),
 		stroke(
 			trace(
 				pencil.flatMap((street) => street.lines),

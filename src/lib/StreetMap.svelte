@@ -11,9 +11,12 @@
 	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
 	import {
 		addMarkImages,
+		type AreaFile,
 		beachLabels,
+		fetchJson,
 		type Landmark,
 		marks,
+		type openStamps,
 		outlines,
 		type PlaceFile,
 		type Sand,
@@ -40,6 +43,7 @@
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
 	let sea = $state(false);
+	let parks: ReturnType<typeof shores>['parks'] | undefined = $state.raw();
 	let landmarks: Landmark[] = $state.raw([]);
 	let sands: Sand[] = $state.raw([]);
 
@@ -52,15 +56,6 @@
 	};
 
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-	const fetchJson = async <T,>(name: 'places.json' | 'landmarks.json'): Promise<T | undefined> => {
-		try {
-			const response = await fetch(asset(name));
-			return response.ok ? await response.json() : undefined;
-		} catch {
-			return undefined;
-		}
-	};
 
 	const drawPlaces = async (target: Map, tokens: MapTokens) => {
 		addMarkImages(target, tokens);
@@ -98,6 +93,8 @@
 			sea = true;
 		}
 		landmarks = (await fetchJson<Landmark[]>('landmarks.json')) ?? [];
+		await target.once('idle');
+		parks = shore.parks;
 	};
 
 	let pen = 0;
@@ -261,8 +258,8 @@
 
 	$effect(() => {
 		if (!map) return;
-		map.removeFeatureState({ source: 'beach' });
-		for (const id of beaches) map.setFeatureState({ source: 'beach', id }, { named: true });
+		for (const { id } of sands)
+			map.setFeatureState({ source: 'beach', id }, { named: beaches.includes(id) });
 	});
 
 	$effect(() => {
@@ -285,17 +282,22 @@
 		placed = here !== undefined;
 	});
 
-	let drawnStamps = '[]';
+	let stamping: Promise<ReturnType<typeof openStamps> | undefined> | undefined;
 
 	$effect(() => {
-		if (!map || !inked) return;
-		const wanted = JSON.stringify(stamps);
-		if (wanted === drawnStamps) return;
-		drawnStamps = wanted;
-		const [target, tokens, latest] = [map, inked, stamps];
+		if (!map || !inked || !parks) return;
+		const [target, tokens, lawns, latest] = [map, inked, parks, stamps];
+		const open = async () => {
+			const [opened, areas] = await Promise.all([
+				import('./stamps'),
+				fetchJson<AreaFile>('areas.json')
+			]);
+			return areas && opened.openStamps(target, tokens, areas, lawns);
+		};
 		const stamp = async () => {
-			const { drawStamps } = await import('./stamps');
-			if (wanted === drawnStamps) drawStamps(target, tokens, latest);
+			const drawStamps = await (stamping ??= open()).catch(() => null);
+			if (drawStamps) drawStamps(latest);
+			else stamping = undefined;
 		};
 		void stamp();
 	});
@@ -313,7 +315,7 @@
 	.map {
 		flex: 1;
 		min-block-size: 0;
-		background: var(--paper);
+		background: var(--land);
 	}
 
 	.sea {

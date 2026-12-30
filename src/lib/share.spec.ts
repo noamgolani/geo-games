@@ -35,11 +35,14 @@ class Reader extends EventTarget {
 
 const shared = async (
 	places: () => Response = () => new Response(readFileSync('static/places.json')),
-	canDraw = true
+	canDraw = true,
+	given = plate
 ) => {
 	vi.stubGlobal('fetch', (url: string) =>
 		Promise.resolve(url).then((path) =>
-			path.endsWith('places.json') ? places() : new Response(`font ${path}`)
+			path.endsWith('places.json')
+				? places()
+				: new Response(path.endsWith('areas.json') ? '{}' : `font ${path}`)
 		)
 	);
 	vi.stubGlobal('FileReader', Reader);
@@ -73,7 +76,7 @@ const shared = async (
 	vi.stubGlobal('getComputedStyle', () => ({
 		getPropertyValue: (name: string) => declared.get(name) ?? ''
 	}));
-	const { svg, png } = await picture(file, [first ?? 0], plate);
+	const { svg, png } = await picture(file, [first ?? 0], given);
 	return { svg, drawing: decoded(svg), png };
 };
 
@@ -118,4 +121,11 @@ test.each([
 
 test('a browser that cannot make the png says so instead of sharing an empty file', async () => {
 	await expect(shared(undefined, false)).rejects.toThrow('The picture could not be drawn');
+});
+
+test('with a broken shapes file the picture is still shared, only with no colours', async () => {
+	const { drawing } = await shared(undefined, true, { ...plate, neighbourhoods: [16] });
+	expect(drawing).toContain(`>${plate.count}<`);
+	expect(drawing).toContain(sea);
+	expect(drawing).not.toContain(`fill="${declared.get('--awake')}"`);
 });

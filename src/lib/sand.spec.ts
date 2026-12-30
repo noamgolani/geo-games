@@ -25,8 +25,18 @@ test('a beach lies above the parks and the water, under the coast, the streets a
 		'beach-ink',
 		'coast'
 	]);
-	expect(ids.indexOf('coast')).toBeLessThan(ids.indexOf('casing'));
-	expect(paint('beach')).toEqual({ 'fill-color': '#e0b866' });
+	expect(ids.indexOf('coast')).toBeLessThan(ids.indexOf('pencil'));
+});
+
+test('a beach gets its sand back with its neighbourhood, by feature state, which reloads no tiles', () => {
+	const sand = [
+		'case',
+		['boolean', ['feature-state', 'awake'], false],
+		tokens.awakeSand,
+		tokens.sand
+	];
+	expect(paint('beach')).toEqual({ 'fill-color': sand });
+	expect(paint('beach-spread')?.['line-color' as never]).toEqual(sand);
 });
 
 const ifNamed = (named: number, unnamed: number) => [

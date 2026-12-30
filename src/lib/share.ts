@@ -1,8 +1,8 @@
 import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-500-normal.woff2?url';
 import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
 import plexLatin from '@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-600-normal.woff2?url';
-import { asset } from '$app/paths';
-import type { PlaceFile } from './places.ts';
+import { fetchJson, type PlaceFile, shores } from './places.ts';
+import { type AreaFile, type Areas, areasOf } from './stamps.ts';
 import { type PlateText, sharePicture } from './share-picture.ts';
 import type { StreetFile } from './streets.ts';
 import { pictureTokens } from './tokens.ts';
@@ -25,15 +25,6 @@ const inline = async (url: string) => {
 const face = async (family: string, weight: number, url: string, range: string) =>
 	`@font-face{font-family:'${family}';font-weight:${weight};src:url(${await inline(url)}) format('woff2');unicode-range:${range}}`;
 
-const places = async (): Promise<PlaceFile | undefined> => {
-	try {
-		const response = await fetch(asset('places.json'));
-		return response.ok ? await response.json() : undefined;
-	} catch {
-		return undefined;
-	}
-};
-
 export const picture = async (file: StreetFile, named: number[], plate: PlateText) => {
 	const [fonts, waters] = await Promise.all([
 		Promise.all([
@@ -41,18 +32,20 @@ export const picture = async (file: StreetFile, named: number[], plate: PlateTex
 			face('Frank Ruhl Libre', 500, frankLatin, latin),
 			face('IBM Plex Sans Hebrew', 600, plexLatin, latin)
 		]),
-		places()
+		fetchJson<PlaceFile>('places.json')
 	]);
-	const svg = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-		sharePicture(
-			file,
-			named,
-			plate,
-			pictureTokens(getComputedStyle(document.documentElement)),
-			waters,
-			fonts.join('')
-		)
-	)}`;
+	const tokens = pictureTokens(getComputedStyle(document.documentElement));
+	const areas = plate.neighbourhoods?.length ? await fetchJson<AreaFile>('areas.json') : undefined;
+	const draw = (colours?: Areas) =>
+		sharePicture(file, named, plate, tokens, waters, fonts.join(''), colours);
+	const drawn = () => {
+		try {
+			return draw(areas && areasOf(areas, shores(waters).parks, tokens));
+		} catch {
+			return draw();
+		}
+	};
+	const svg = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawn())}`;
 	const image = new Image();
 	image.src = svg;
 	await image.decode();

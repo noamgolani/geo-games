@@ -5,7 +5,7 @@ import { chromium, expect, test, type Browser, type Page, type TestInfo } from '
 import type { Result } from 'lighthouse';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { measure, type Measured } from './measure.ts';
-import { pageIdle, traced } from './page.ts';
+import { areasReady, awake, pageIdle, traced } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
@@ -150,9 +150,9 @@ for (const { guesses, names, enforced, complete, dot } of [
 		dot: false
 	},
 	{
-		guesses: '5 guesses that each complete a neighbourhood',
+		guesses: '5 guesses that each complete a neighbourhood and wake its area',
 		names: ['קדש ברנע', 'רמבה אייזיק', 'סנה משה', 'ארצי יצחק', 'פלומר'],
-		enforced: false,
+		enforced: true,
 		complete: [16, 12, 20, 3, 29],
 		dot: false
 	},
@@ -175,11 +175,16 @@ for (const { guesses, names, enforced, complete, dot } of [
 			);
 		}
 		await open(page);
-		if (complete.length > 0)
+		if (complete.length > 0) {
 			await expect(page.getByRole('button', { name: 'שכונות וחופים' })).toBeVisible();
+			await areasReady(page);
+			await pageIdle(page);
+			expect(await awake(page, complete)).toEqual([]);
+		}
 		if (dot) await showDot(page);
 		await page.evaluate(mapIdle);
 		const runs = await guessInTurn(page, testInfo, names, complete.length > 0 ? 1 : 0);
+		if (complete.length > 0) expect(await awake(page, complete)).toEqual(complete);
 		const scripts = runs.map((run) => run.scriptMs);
 		const updates = runs.map((run) => run.scoreUpdateMs);
 		const tasks = runs.map((run) => run.longestTaskMs);

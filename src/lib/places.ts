@@ -1,7 +1,8 @@
+import { asset } from '$app/paths';
 import { drawings } from './marks';
 
 export { addMarkImages } from './marks';
-export type { Stamp } from './stamps';
+export type { AreaFile, openStamps, Stamp } from './stamps';
 export { beachLabels, outlines, type Sand, sandsIn } from './sand';
 
 export type Landmark = {
@@ -26,6 +27,17 @@ export type PlaceFile = {
 			| { type: 'Polygon'; coordinates: [number, number][][] }
 			| { type: 'MultiPolygon'; coordinates: [number, number][][][] };
 	}[];
+};
+
+type DataFile = 'places.json' | 'landmarks.json' | 'areas.json';
+
+export const fetchJson = async <T>(name: DataFile): Promise<T | undefined> => {
+	try {
+		const response = await fetch(asset(name));
+		return response.ok ? await response.json() : undefined;
+	} catch {
+		return undefined;
+	}
 };
 
 type Point = [number, number];

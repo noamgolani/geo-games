@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import type { PlaceFile } from './places';
+import { type PlaceFile, shores } from './places';
 import sample from './sample-streets.json';
 import { type PlateText, sharePicture } from './share-picture';
+import { areasOf } from './stamps';
 import { unpack } from './streets';
 import type { PictureTokens } from './tokens';
 
@@ -18,6 +19,9 @@ const tokens: PictureTokens = {
 	wash: '#c3d2d9',
 	park: '#c4d3aa',
 	sand: '#e0b866',
+	awake: '#fbeecb',
+	awakePark: '#a9cc7e',
+	awakeSand: '#e1b700',
 	display: "'Frank Ruhl Libre', georgia, serif",
 	text: "'IBM Plex Sans Hebrew', system-ui, sans-serif"
 };
@@ -233,14 +237,57 @@ test('a plate with no named beach is the plate as it was', () => {
 
 test('a plate says how many neighbourhoods are whole, and without any is the plate as it was', () => {
 	const plain = sharePicture(file, [101], hebrew, tokens, waters, '');
-	expect(sharePicture(file, [101], { ...hebrew, neighbourhoods: 0 }, tokens, waters, '')).toBe(
+	expect(sharePicture(file, [101], { ...hebrew, neighbourhoods: [] }, tokens, waters, '')).toBe(
 		plain
 	);
-	const one = sharePicture(file, [101], { ...hebrew, neighbourhoods: 1 }, tokens, waters, '');
+	const one = sharePicture(file, [101], { ...hebrew, neighbourhoods: [16] }, tokens, waters, '');
 	expect(one).toContain('>שכונה שלמה אחת</text>');
 	expect(one).toContain('y="1296" font-size="26"');
-	const many = sharePicture(file, [101], { ...english, neighbourhoods: 17 }, tokens, waters, '');
+	const many = sharePicture(
+		file,
+		[101],
+		{ ...english, neighbourhoods: Array.from({ length: 17 }, (_, index) => index) },
+		tokens,
+		waters,
+		''
+	);
 	expect(many).toContain('>17 whole neighbourhoods</text>');
+});
+
+test('a plate wakes only the whole neighbourhoods: their land, then their parks, under the water', () => {
+	const { parks } = shores({ ...waters, features: [park] });
+	const areas = areasOf(
+		{
+			codes: [16, 20],
+			edges: [
+				[3477000, 3207000, 1000, 0, 0, 1000, -1000, -1000],
+				[0, 0, 1000, 0, 0, 1000, -1000, -1000]
+			],
+			areas: [[[0]], [[1]]],
+			parks: [16, 20],
+			beaches: [[4, 16]]
+		},
+		[...parks, ...parks],
+		tokens
+	);
+	const drawn = (neighbourhoods: number[]) =>
+		sharePicture(
+			file,
+			[101],
+			{ ...hebrew, neighbourhoods, beaches: { named: 1, total: 13, codes: [10] } },
+			tokens,
+			waters,
+			'',
+			areas
+		);
+	const svg = drawn([16]);
+	expect(svg.split('fill="#fbeecb"')).toHaveLength(2);
+	expect(svg.split('fill="#a9cc7e"')).toHaveLength(2);
+	expect(svg.indexOf('#fbeecb')).toBeLessThan(svg.indexOf('#a9cc7e'));
+	expect(svg.indexOf('#a9cc7e')).toBeLessThan(svg.lastIndexOf('fill="#94bbd0"'));
+	expect(svg).toMatch(/<path d="M[^"]+" fill="#e1b700"/u);
+	expect(drawn([20])).not.toMatch(/<path d="M[^"]+" fill="#e1b700"/u);
+	expect(drawn([])).not.toContain('#fbeecb');
 });
 
 const draw = () => sharePicture(file, [102, 104], english, tokens, waters, '');

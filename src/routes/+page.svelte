@@ -56,14 +56,14 @@
 	const growing = $derived(progress.hard && !unstarted);
 
 	const reached = $derived(reachedBy(namedStreets));
-	const complete = $derived(reached.filter((set) => set.complete).length);
+	const complete = $derived(reached.filter((set) => set.complete));
 	const nameOf = (set: Neighbourhood) => (t() === en ? set.en : set.he);
 	const stamps = $derived(
-		reached.map((set) => ({
+		complete.map((set) => ({
+			code: set.code,
 			name: nameOf(set),
 			label: set.label,
-			total: set.total,
-			complete: set.complete
+			total: set.total
 		}))
 	);
 	const rows = $derived([
@@ -85,7 +85,7 @@
 			`${parts.count} ${parts.unit}`,
 			parts.km,
 			parts.percent,
-			...(complete > 0 ? [t().share_neighbourhoods(complete)] : []),
+			...(complete.length > 0 ? [t().share_neighbourhoods(complete.length)] : []),
 			...(beaches.length > 0 ? [t().share_beaches(beaches.length, data.beaches.length)] : [])
 		].join(' · ');
 
@@ -257,7 +257,7 @@
 				title: t().title,
 				...t().share_picture(km, percent, named, progress.hard),
 				beaches: { named: beaches.length, total: data.beaches.length, codes: beaches },
-				neighbourhoods: complete,
+				neighbourhoods: complete.map(({ code }) => code),
 				address: location.host,
 				dir: rtl ? ('rtl' as const) : ('ltr' as const),
 				english: !rtl
