@@ -3,11 +3,12 @@ import { brotliDecompressSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 
 const cmapTag = 0;
+const nameTag = 5;
 const glyfTag = 10;
 const locaTag = 11;
 const customTag = 63;
 
-const cmapOf = (path: string) => {
+const tableOf = (path: string, wanted: number) => {
 	const file = readFileSync(path);
 	let at = 48;
 	const length = () => {
@@ -26,7 +27,7 @@ const cmapOf = (path: string) => {
 		const flags = file.readUInt8(at);
 		const tag = flags & 63;
 		at += tag === customTag ? 5 : 1;
-		if (tag === cmapTag) start = offset;
+		if (tag === wanted) start = offset;
 		const plain = length();
 		const isOutline = tag === glyfTag || tag === locaTag;
 		offset += isOutline === flags < 64 ? length() : plain;
@@ -35,7 +36,7 @@ const cmapOf = (path: string) => {
 };
 
 const charactersIn = (path: string) => {
-	const cmap = cmapOf(path);
+	const cmap = tableOf(path, cmapTag);
 	const table = cmap.subarray(cmap.readUInt32BE(8));
 	expect(table.readUInt16BE(0)).toBe(4);
 	const segments = table.readUInt16BE(6) / 2;
@@ -46,6 +47,19 @@ const charactersIn = (path: string) => {
 		for (let code = first; code <= last; code += 1) found.add(String.fromCodePoint(code));
 	}
 	return found;
+};
+
+const namesIn = (path: string) => {
+	const table = tableOf(path, nameTag);
+	const texts = table.readUInt16BE(4);
+	return new Map(
+		Array.from({ length: table.readUInt16BE(2) }, (_, record): [number, string] => {
+			const at = 6 + 12 * record;
+			const from = texts + table.readUInt16BE(at + 10);
+			const text = table.subarray(from, from + table.readUInt16BE(at + 8));
+			return [table.readUInt16BE(at + 6), Buffer.from(text).swap16().toString('utf16le')];
+		})
+	);
 };
 
 const typed = [
@@ -92,11 +106,26 @@ test('the map, the share picture and the page all use the cut Latin files', () =
 		expect(readFileSync(path, 'utf8')).not.toMatch(/@fontsource\S+-latin-\d/u);
 });
 
-test.each(['frank-ruhl-libre', 'ibm-plex-sans-hebrew'])(
-	'the licence of %s lies beside its cut files, unchanged',
-	(family) => {
-		expect(readFileSync(`src/lib/fonts/${family}-OFL.txt`, 'utf8')).toBe(
-			readFileSync(`node_modules/@fontsource/${family}/LICENSE`, 'utf8')
-		);
+test.each([
+	['frank-ruhl-libre', 'frank-ruhl-libre'],
+	['rehov-sans', 'ibm-plex-sans-hebrew']
+])('the licence of %s lies beside its cut files, unchanged', (family, source) => {
+	expect(readFileSync(`src/lib/fonts/${family}-OFL.txt`, 'utf8')).toBe(
+		readFileSync(`node_modules/@fontsource/${source}/LICENSE`, 'utf8')
+	);
+});
+
+test.each([400, 600])(
+	'the cut Plex file of weight %s has its own name, because its licence reserves "Plex"',
+	(weight) => {
+		const {
+			0: copyright,
+			10: description,
+			...names
+		} = Object.fromEntries(namesIn(`src/lib/fonts/rehov-sans-latin-${weight}.woff2`));
+		expect(copyright).toBe('Copyright 2019 IBM Corp. All rights reserved.');
+		expect(description).toBe('A modified subset of IBM Plex Sans Hebrew.');
+		expect(names[1]).toContain('Rehov Sans');
+		expect(Object.values(names).join(' ')).not.toMatch(/plex/iu);
 	}
 );

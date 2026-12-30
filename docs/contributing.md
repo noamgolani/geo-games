@@ -58,7 +58,7 @@ Total blocking time, time to interactive and longest task are reported but never
 
 ## Fonts
 
-The three Latin files in `src/lib/fonts/` are the `@fontsource` files cut to the characters of an English keyboard, the no-break space, `·`, curly quotes, dashes and `…` (NOA-160). Kerning, ligatures, equal-width digits and hinting are kept. An accented letter such as `é` is drawn in the fallback font. `tools/fonts/subset.spec.ts` fails when the code or a file in `static/` holds a character the files lack: add it to `characters` in `tools/fonts/subset.ts` and run `node tools/fonts/subset.ts`, which needs `uv`. Run it also after an upgrade of a `@fontsource` package. The script also copies each package's licence beside the files. The Hebrew files come from the packages unchanged.
+The three Latin files in `src/lib/fonts/` are the `@fontsource` files cut to the characters of an English keyboard, the no-break space, `·`, curly quotes, dashes and `…` (NOA-160). Kerning, ligatures, equal-width digits and hinting are kept. An accented letter such as `é` is drawn in the fallback font. `tools/fonts/subset.spec.ts` fails when the code or a file in `static/` holds a character the files lack: add it to `characters` in `tools/fonts/subset.ts` and run `node tools/fonts/subset.ts`, which needs `uv`. Run it also after an upgrade of a `@fontsource` package. The cut IBM Plex files are named Rehov Sans, because the font's licence does not allow a changed version to be called "Plex". The script also copies each package's licence beside the files; `NOTICE.txt` says what was changed. The Hebrew files come from the packages unchanged.
 
 ## Speed budget measurement
 
