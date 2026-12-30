@@ -108,18 +108,6 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 			'line-color': tokens.unnamed,
 			'line-width': byZoom(tokens.unnamedWidth)
 		}
-	},
-	{
-		id: 'revealed',
-		type: 'line',
-		source: 'streets',
-		layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },
-		paint: {
-			'line-color': tokens.revealed,
-			'line-width': byZoom(tokens.revealedWidth),
-			'line-opacity': byZoom(tokens.revealedOpacity),
-			'line-dasharray': [3, 2]
-		}
 	}
 ];
 

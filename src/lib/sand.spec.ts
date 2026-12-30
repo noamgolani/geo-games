@@ -20,7 +20,6 @@ test('a beach lies above the parks and the water, under the coast, the streets a
 	expect(ids.slice(ids.indexOf('river'), ids.indexOf('coast') + 1)).toEqual([
 		'river',
 		'beach-pencil',
-		'beach-revealed',
 		'beach',
 		'beach-spread',
 		'beach-ink',
@@ -39,7 +38,6 @@ const ifNamed = (named: number, unnamed: number) => [
 
 test('naming a beach swaps pencil for ink by feature state, which reloads no tiles', () => {
 	expect(paint('beach-pencil')?.['line-opacity' as never]).toEqual(ifNamed(0, 1));
-	expect(paint('beach-revealed')?.['line-opacity' as never]).toEqual(ifNamed(0, 1));
 	expect(paint('beach-ink')?.['line-opacity' as never]).toEqual(ifNamed(1, 0));
 	expect(paint('beach-ink')?.['line-color' as never]).toBe(tokens.named);
 });
@@ -88,16 +86,13 @@ test('the 13 beaches are read with their code as the feature id, and none from a
 	expect(sandsIn({ ...cityPlaces, features: [] })).toEqual([]);
 });
 
-const labels = (named: number[], english: boolean, ended = false) =>
-	beachLabels(thirteen, new Set(named), english, ended).map(({ properties }) => properties);
+const labels = (named: number[], english: boolean) =>
+	beachLabels(thirteen, new Set(named), english).map(({ properties }) => properties);
 
 test('a beach carries its label only once it is named, in the language on screen', () => {
 	expect(labels([], false)).toEqual([]);
-	expect(labels([4], false)).toEqual([{ beach: 'גורדון', known: true }]);
-	expect(labels([4], true)).toEqual([{ beach: 'Gordon', known: true }]);
-	const after = labels([4], true, true);
-	expect(after).toHaveLength(13);
-	expect(after.filter(({ known }) => known)).toEqual([{ beach: 'Gordon', known: true }]);
+	expect(labels([4], false)).toEqual([{ beach: 'גורדון' }]);
+	expect(labels([4], true)).toEqual([{ beach: 'Gordon' }]);
 });
 
 test('a beach label hangs from the sea side of its sand, halfway along it', () => {
@@ -122,5 +117,5 @@ test('a beach label hangs from the sea side of its sand, halfway along it', () =
 			}
 		]
 	});
-	expect(beachLabels(sands, new Set([1]), false, false)[0]?.geometry.coordinates).toEqual([1, 1]);
+	expect(beachLabels(sands, new Set([1]), false)[0]?.geometry.coordinates).toEqual([1, 1]);
 });

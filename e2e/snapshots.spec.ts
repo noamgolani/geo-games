@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { dragBy, landmarkLabels, settled as settledCamera, zoomAllTheWay } from './map';
+import { dragBy, settled as settledCamera, zoomAllTheWay } from './map';
 import {
 	guessStreet,
 	many,
@@ -7,7 +7,6 @@ import {
 	matchesPicture,
 	nameAll,
 	openKeyboard,
-	reveal,
 	settled,
 	shareMatchesPicture
 } from './play';
@@ -52,26 +51,11 @@ test('named streets with their names on the map', async ({ page }) => {
 	await matchesPicture(page, 'street-names.png');
 });
 
-test('asking before showing all streets', async ({ page }) => {
-	await guessStreet(page, 'דיזנגוף');
-	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
-	await expect(page.getByRole('dialog')).toBeVisible();
-	await matchesPicture(page, 'reveal-question.png');
-});
-
 test('asking before starting over', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 	await matchesPicture(page, 'start-over-question.png');
-});
-
-test('after showing all streets', async ({ page }) => {
-	await guessStreet(page, 'דיזנגוף');
-	await page.getByRole('button', { name: 'הצגת כל הרחובות' }).click();
-	await page.getByRole('button', { name: 'להציג ולסיים' }).click();
-	await expect(page.locator('p.ended')).toBeFocused();
-	await matchesPicture(page, 'ended.png');
 });
 
 test('a street name with brackets reads the right way round', async ({ page }) => {
@@ -130,26 +114,11 @@ test.describe('an English browser', () => {
 		await matchesPicture(page, 'english-guess.png');
 	});
 
-	test('asking before showing all streets in English', async ({ page }) => {
-		await guessStreet(page, 'דיזנגוף');
-		await page.getByRole('button', { name: 'Show all streets' }).click();
-		await expect(page.getByRole('dialog')).toBeVisible();
-		await matchesPicture(page, 'reveal-question-english.png');
-	});
-
 	test('asking before starting over in English', async ({ page }) => {
 		await guessStreet(page, 'דיזנגוף');
 		await page.getByRole('button', { name: 'Start over' }).click();
 		await expect(page.getByRole('dialog')).toBeVisible();
 		await matchesPicture(page, 'start-over-question-english.png');
-	});
-
-	test('after showing all streets in English', async ({ page }) => {
-		await guessStreet(page, 'דיזנגוף');
-		await page.getByRole('button', { name: 'Show all streets' }).click();
-		await page.getByRole('button', { name: 'Show and end' }).click();
-		await expect(page.locator('p.ended')).toBeFocused();
-		await matchesPicture(page, 'ended-english.png');
 	});
 });
 
@@ -219,13 +188,6 @@ test.describe('places on the map', () => {
 		await page.waitForTimeout(2500);
 		await matchesPicture(page, 'gated-label-after.png');
 	});
-
-	test('a gated label shows after showing all streets, without its street', async ({ page }) => {
-		await guessStreet(page, 'בן יהודה');
-		await reveal(page);
-		await expect.poll(() => landmarkLabels(page)).toContain('כיכר לדוגמה');
-		await matchesPicture(page, 'ended-all-labels.png');
-	});
 });
 
 test.describe('the city and its border', () => {
@@ -260,8 +222,6 @@ test.describe('the real city', () => {
 
 	test('the whole city', async ({ page }) => {
 		await mapMatches(page, 'city.png');
-		await reveal(page);
-		await mapMatches(page, 'city-revealed.png');
 	});
 
 	test.describe('close up at a phone pixel density', () => {
@@ -274,8 +234,6 @@ test.describe('the real city', () => {
 			await guessStreet(page, 'המדינה');
 			await expect(page.getByRole('status')).toContainText(' 2 מתוך ');
 			await mapMatches(page, 'kikar-hamedina.png', 'device');
-			await reveal(page);
-			await mapMatches(page, 'kikar-hamedina-revealed.png', 'device');
 		});
 
 		for (const place of places) {

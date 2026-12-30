@@ -13,7 +13,7 @@ export const savedGame = async (request: APIRequestContext, address: string) => 
 		.filter(({ he }) => ![...guesses, ...touchingDizengoff].some((word) => he.includes(word)))
 		.slice(0, 2000)
 		.map(({ code }) => code);
-	return JSON.stringify({ named, ended: false });
+	return JSON.stringify({ named });
 };
 
 const readJson = async (path: string) => JSON.parse(await readFile(path, 'utf8'));

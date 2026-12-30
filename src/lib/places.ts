@@ -132,15 +132,13 @@ const crowding = 0.002;
 
 const labelIn = (landmark: Landmark, english: boolean) => (english ? landmark.en : landmark.he);
 
-export const marks = (landmarks: Landmark[], named: Set<number>, english: boolean, ended = false) =>
+export const marks = (landmarks: Landmark[], named: Set<number>, english: boolean) =>
 	landmarks.map((landmark, index) => ({
 		type: 'Feature' as const,
 		properties: {
 			known: landmark.respectful || landmark.near.some((code) => named.has(code)),
 			label:
-				ended ||
-				landmark.labelGate.length === 0 ||
-				landmark.labelGate.some((code) => named.has(code))
+				landmark.labelGate.length === 0 || landmark.labelGate.some((code) => named.has(code))
 					? labelIn(landmark, english)
 					: '',
 			first: landmark.respectful,

@@ -22,7 +22,7 @@ export { addName, namedBy } from './names';
 import type { Street, StreetFile } from './streets';
 import { reachable, type Touch, touchOf } from './touch';
 
-export type Progress = { named: number[]; beaches: number[]; ended: boolean; hard: boolean };
+export type Progress = { named: number[]; beaches: number[]; hard: boolean };
 
 export type Matcher = {
 	hebrew: Names;
@@ -53,7 +53,6 @@ const singled = (text: string): string => text.replaceAll(/([וי])\1+/gu, '$1')
 export const newProgress = (hard = false): Progress => ({
 	named: [],
 	beaches: [],
-	ended: false,
 	hard
 });
 
@@ -168,8 +167,6 @@ const heardAnyway = (lookup: Matcher, text: string): Heard => {
 
 export const guess = (lookup: Matcher, progress: Progress, text: string): GuessResult => {
 	const { matched, shore } = heardAnyway(lookup, text);
-	if (progress.ended)
-		return { progress, matched, added: [], apart: [], beaches: { matched: shore, added: [] } };
 	const wanted = matched.filter((code) => !progress.named.includes(code));
 	const added = progress.hard ? reachable(lookup.touch(), progress.named, wanted) : wanted;
 	const apart = wanted.filter((code) => !added.includes(code));
@@ -187,16 +184,13 @@ export const guess = (lookup: Matcher, progress: Progress, text: string): GuessR
 	};
 };
 
-export const answer = ({ progress, matched, added, apart, beaches }: GuessResult) => {
+export const answer = ({ matched, added, apart, beaches }: GuessResult) => {
 	const isNew = added.length > 0 || beaches.added.length > 0;
 	if (apart.length > 0 && !isNew && matched.length === 0) return 'apart';
 	if (matched.length === 0 && beaches.matched.length === 0) return 'missed';
-	if (progress.ended) return 'over';
 	if (added.length > 0) return 'found';
 	return isNew ? 'beach' : 'again';
 };
-
-export const reveal = (progress: Progress): Progress => ({ ...progress, ended: true });
 
 export type Score = { km: number; percent: number; named: number; total: number };
 
@@ -212,8 +206,8 @@ export const score = (file: StreetFile, progress: Progress): Score => {
 export const progressKey = (hard: boolean): string =>
 	hard ? 'geo-games:hard-progress' : 'geo-games:progress';
 
-export const saveProgress = ({ named, beaches, ended }: Progress): string =>
-	JSON.stringify({ named, beaches, ended });
+export const saveProgress = ({ named, beaches }: Progress): string =>
+	JSON.stringify({ named, beaches });
 
 const knownCodes = (saved: unknown[], places: { code: number }[]): number[] => {
 	const codes = new Set<unknown>(places.map((place) => place.code));
@@ -227,7 +221,7 @@ export const loadProgress = (
 	beaches: Beach[] = []
 ): Progress => {
 	if (saved === null || saved.length > longestSaved) return newProgress(hard);
-	let parsed: { named?: unknown; beaches?: unknown; ended?: unknown } | null;
+	let parsed: { named?: unknown; beaches?: unknown } | null;
 	try {
 		parsed = JSON.parse(saved);
 	} catch {
@@ -239,7 +233,6 @@ export const loadProgress = (
 	return {
 		named: knownCodes(named, file.streets),
 		beaches: Array.isArray(sand) ? knownCodes(sand, beaches) : [],
-		ended: parsed?.ended === true,
 		hard
 	};
 };

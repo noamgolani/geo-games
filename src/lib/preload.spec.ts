@@ -10,7 +10,6 @@ test('the page asks for the map worker, the places and the landmarks before the 
 			beaches: [],
 			focus: { streets: [], beaches: [] },
 			stamps: [],
-			ended: false,
 			onidle: () => {}
 		}
 	});
