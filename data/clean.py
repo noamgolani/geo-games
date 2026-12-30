@@ -32,6 +32,7 @@ RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
 OVERRIDES = Path(__file__).parent / "english_overrides.csv"
 ALTERNATIVES = Path(__file__).parent / "hebrew_alternatives.csv"
+LABEL_NUDGES = Path(__file__).parent / "label_nudges.csv"
 CITY = Path(__file__).parent / "raw" / "city_boundary.json"
 NEIGHBOURHOODS_OUT = Path(__file__).parent.parent / "static" / "neighbourhoods.json"
 NEIGHBOURHOODS = Path(__file__).parent / "raw" / "neighbourhoods.json"
@@ -649,6 +650,23 @@ def add_hebrew(streets: list[dict], alternatives: dict[int, list[str]]) -> None:
             print(f"Hebrew alternative for a street code that does not exist: {code}")
 
 
+def nudge(streets: list[dict], rows: list[dict]) -> None:
+    by_code = {street["code"]: street for street in streets}
+    for row in rows:
+        start = [float(row["from_lng"]), float(row["from_lat"])]
+        inner = [
+            (line, at)
+            for line in by_code[int(row["code"])]["lines"]
+            for at in range(1, len(line) - 1)
+            if line[at] == start
+        ]
+        if len(inner) != 1:
+            message = f"label_nudges.csv does not match the drawn street {row['code']} {row['he']}"
+            raise ValueError(message)
+        [(line, at)] = inner
+        line[at] = [float(row["to_lng"]), float(row["to_lat"])]
+
+
 def metres_in(lines: MultiLineString, area: Polygon) -> float:
     inside = lines.intersection(area).length
     if lines.distance(area) >= BOUNDARY_METRES:
@@ -828,6 +846,8 @@ if __name__ == "__main__":
         union_all([Polygon(ring) for ring in rings]),
     )
     add_hebrew(street_file["streets"], read_overrides(ALTERNATIVES, "alt"))
+    with LABEL_NUDGES.open(encoding="utf-8", newline="") as file:
+        nudge(street_file["streets"], list(csv.DictReader(file)))
     with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
         neighbourhood_file = neighbourhoods(
             street_file["streets"],
