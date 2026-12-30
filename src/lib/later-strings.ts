@@ -7,7 +7,7 @@ const heBeaches = (named: number) =>
 export const heFound = (named: number, beaches: number) =>
 	`${heStreets(named)}${beaches > 0 ? ` ו${heBeaches(beaches)}` : ''}`;
 export const enFound = (named: number, beaches: number) =>
-	`${enCount.format(named)} street${named === 1 ? '' : 's'}${beaches > 0 ? ` and ${enCount.format(beaches)} shore place${beaches === 1 ? '' : 's'}` : ''}`;
+	`${enCount.format(named)} ${named === 1 ? 'street' : 'streets'}${beaches > 0 ? ` and ${enCount.format(beaches)} shore ${beaches === 1 ? 'place' : 'places'}` : ''}`;
 
 export const he = {
 	title: firstHe.title,
@@ -52,10 +52,11 @@ export const en: typeof he = {
 	) =>
 		`I named ${enFound(named, beaches)} in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
 	share_beaches: (named: number, total: number) => `Shore: ${named} of ${total}`,
-	share_neighbourhoods: (count: number) => `${count} whole neighbourhood${count === 1 ? '' : 's'}`,
+	share_neighbourhoods: (count: number) =>
+		`${count} whole ${count === 1 ? 'neighbourhood' : 'neighbourhoods'}`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: enCount.format(named),
-		unit: `street${named === 1 ? '' : 's'}${hard ? ' in hard mode' : ''}`,
+		unit: `${named === 1 ? 'street' : 'streets'}${hard ? ' in hard mode' : ''}`,
 		km: `${enDecimal.format(km)} km`,
 		percent: `${enDecimal.format(percent)}% of the city`
 	}),

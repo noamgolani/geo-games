@@ -90,3 +90,17 @@ export const shareMatchesPicture = async (page: Page, name: string, picture: str
 		picture.replace('share-fallback', 'share-picture')
 	);
 };
+
+export const failingShare = async (page: Page, share: string, line: string, name: string) => {
+	await guessStreet(page, 'דיזנגוף');
+	await page.evaluate(() => {
+		OffscreenCanvas.prototype.convertToBlob = () => Promise.reject(new Error('no picture'));
+	});
+	const button = page.getByRole('button', { name: share });
+	await button.click();
+	await expect(page.getByText(line)).toBeVisible();
+	await expect(button).toHaveAttribute('aria-busy', 'false');
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await page.waitForTimeout(2500);
+	await matchesPicture(page, name);
+};

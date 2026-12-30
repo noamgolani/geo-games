@@ -38,7 +38,7 @@
 	let progress = $state.raw(newProgress());
 	let otherMode = newProgress(true);
 	let text = $state('');
-	let said: '' | 'moved' | ReturnType<typeof answer> = $state('');
+	let said: '' | 'moved' | 'undrawn' | ReturnType<typeof answer> = $state('');
 	let found: Street[] = $state.raw([]);
 	let sand: Beach[] = $state.raw([]);
 	let apart = $state(false);
@@ -292,7 +292,7 @@
 				})
 			);
 		} catch {
-			notLoaded();
+			said = 'undrawn';
 		} finally {
 			busy = false;
 		}
@@ -324,7 +324,7 @@
 				{#if showing('en')}<span data-ui="en" lang="he">{en.other_language}</span>{/if}
 			</button>
 		</div>
-		<form onsubmit={submit} class:missed={said === 'missed'}>
+		<form onsubmit={submit} class:missed={said === 'missed'} class:undrawn={said === 'undrawn'}>
 			<label for="guess" class="hidden"><Text of={(s) => s.street_name} /></label>
 			<div class="field">
 				<input
@@ -352,6 +352,8 @@
 				<p aria-live="polite">
 					{#if said === 'missed'}
 						<Text of={(s) => s.missed} />
+					{:else if said === 'undrawn'}
+						<Text of={(s) => s.undrawn} />
 					{:else if said === 'apart'}
 						<Text of={(s) => s.apart} />
 					{:else if said === 'again'}

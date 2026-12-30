@@ -2,6 +2,8 @@ import type { GeoJSONSource, LayerSpecification, Map, SymbolLayerSpecification }
 import { labelFont } from './marks';
 import { ifState, type MapTokens } from './tokens';
 
+export { neighbourhoodSets } from './sets.ts';
+
 export type AreaFile = {
 	codes: number[];
 	edges: [number, number][][];
