@@ -1,0 +1,166 @@
+import { expect, type Page, test } from '@playwright/test';
+import { guessStreet, matchesPicture, settled } from './play';
+
+const sample = 'src/lib/sample-streets.json';
+
+const keys = { normal: 'geo-games:progress', hard: 'geo-games:hard-progress' };
+
+const saved = (page: Page) =>
+	page.evaluate(
+		({ normal, hard }) => [localStorage.getItem(normal), localStorage.getItem(hard)],
+		keys
+	);
+
+const visit = async (page: Page, address = '/') => {
+	await page.goto(address);
+	await settled(page);
+};
+
+const hardMode = (page: Page) => page.getByRole('checkbox', { name: 'מצב קשה' });
+
+const sendingView = async (page: Page) => {
+	await page.getByRole('button', { name: 'שיתוף' }).click();
+	await page.getByRole('button', { name: 'העברה למכשיר אחר' }).click();
+	const view = page.getByRole('dialog', { name: 'העברה למכשיר אחר' });
+	await expect(view).toBeVisible();
+	return view;
+};
+
+const linkWith = async (page: Page, name: string, hard = false) => {
+	await visit(page);
+	if (hard) await hardMode(page).check();
+	await guessStreet(page, name);
+	const view = await sendingView(page);
+	await view.getByRole('button', { name: 'העתקת הקישור' }).click();
+	await expect(view).toContainText('הקישור הועתק');
+	const link = await page.evaluate(() => navigator.clipboard.readText());
+	await page.evaluate(() => localStorage.clear());
+	await page.goto('about:blank');
+	return link;
+};
+
+const openHash = (page: Page, hash: string) =>
+	page.evaluate((opened) => {
+		location.hash = opened;
+	}, hash);
+
+const question = (page: Page) => page.getByRole('dialog', { name: 'כבר יש' });
+
+test.beforeEach(async ({ context, page }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.route('**/streets.json', (route) => route.fulfill({ path: sample }));
+});
+
+test('a link opened on a clean device loads the run and leaves the address bar', async ({
+	page
+}) => {
+	const link = await linkWith(page, 'דיזנגוף');
+	expect(link).toMatch(/^http:\/\/localhost:4173\/#run=1[\w-]+$/u);
+	await visit(page, link);
+	await expect(page.getByText('המשחק מהקישור נטען')).toBeVisible();
+	await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+	await expect(page).toHaveURL('http://localhost:4173/');
+	await page.reload();
+	await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+	await expect(page.getByText('המשחק מהקישור')).toHaveCount(0);
+});
+
+for (const { answer, streets, line } of [
+	{ answer: 'לחבר את שני המשחקים', streets: ' 2 מתוך ', line: 'שני המשחקים חוברו' },
+	{ answer: 'למחוק ולהחליף', streets: ' 1 מתוך ', line: 'המשחק מהקישור נטען' },
+	{ answer: 'ביטול', streets: ' 1 מתוך ', line: '' }
+])
+	test(`a device with a run is asked first: ${answer}`, async ({ page }) => {
+		const link = await linkWith(page, 'דיזנגוף');
+		await visit(page);
+		await guessStreet(page, 'אבן גבירול');
+		const before = await saved(page);
+		await page.goto('about:blank');
+		await visit(page, link);
+		await expect(question(page)).toBeVisible();
+		await expect(question(page).getByRole('button', { name: 'ביטול' })).toBeFocused();
+		await expect(page).toHaveURL('http://localhost:4173/');
+		expect(await saved(page)).toEqual(before);
+
+		await question(page).getByRole('button', { name: answer }).click();
+		await expect(question(page)).toBeHidden();
+		await expect(page.getByRole('status')).toContainText(streets);
+		if (line === '') expect(await saved(page)).toEqual(before);
+		else {
+			await expect(page.getByText(line)).toBeVisible();
+			expect(await saved(page)).not.toEqual(before);
+		}
+		const after = await saved(page);
+		await page.reload();
+		await expect(page.getByRole('status')).toContainText(streets);
+		expect(await saved(page)).toEqual(after);
+	});
+
+test('a damaged link opened in a running game shows its line and changes nothing', async ({
+	page
+}) => {
+	const link = await linkWith(page, 'דיזנגוף');
+	await visit(page);
+	await guessStreet(page, 'אבן גבירול');
+	const before = await saved(page);
+	const refused = async (hash: string, line: string) => {
+		await openHash(page, hash);
+		await expect(page.getByText(line)).toBeVisible();
+		await expect(page).toHaveURL('http://localhost:4173/');
+		expect(await saved(page)).toEqual(before);
+	};
+	await refused(`${new URL(link).hash}AAAA`, 'הקישור פגום או חלקי. העתיקו אותו שוב');
+	await refused('#run=9AAAA', 'הקישור נוצר למפה ישנה יותר');
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await openHash(page, new URL(link).hash);
+	await expect(question(page)).toBeVisible();
+	await expect(page).toHaveURL('http://localhost:4173/');
+});
+
+test('a hard-mode link touches only the hard run', async ({ page }) => {
+	const link = await linkWith(page, 'דיזנגוף', true);
+	await visit(page);
+	await guessStreet(page, 'אבן גבירול');
+	const [normal] = await saved(page);
+	await page.goto('about:blank');
+	await visit(page, link);
+	await expect(page.getByText('המשחק מהקישור נטען')).toBeVisible();
+	await expect(hardMode(page)).toBeChecked();
+	const [normalAfter, hard] = await saved(page);
+	expect(normalAfter).toBe(normal);
+	expect(hard).toContain('"named":[');
+	await hardMode(page).uncheck();
+	await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+	expect(await saved(page)).toEqual([normal, hard]);
+});
+
+test('a game that is over is not sent', async ({ page }) => {
+	await page.addInitScript(([key, run]) => localStorage.setItem(key, run), [
+		keys.normal,
+		'{"named":[],"beaches":[],"ended":true}'
+	] as const);
+	await visit(page);
+	const view = await sendingView(page);
+	await expect(view).toContainText('המשחק הזה נגמר');
+	await expect(view.getByRole('button')).toHaveCount(1);
+	await view.getByRole('button', { name: 'סגירה' }).click();
+	await expect(page.getByRole('button', { name: 'שיתוף' })).toBeFocused();
+});
+
+test('the sending view', async ({ page }) => {
+	await visit(page);
+	await guessStreet(page, 'דיזנגוף');
+	await sendingView(page);
+	await matchesPicture(page, 'move-sending.png');
+});
+
+test('the question when the device already has a run', async ({ page }) => {
+	const link = await linkWith(page, 'דיזנגוף');
+	await visit(page);
+	await guessStreet(page, 'אבן גבירול');
+	await page.goto('about:blank');
+	await visit(page, link);
+	await expect(question(page)).toBeVisible();
+	await matchesPicture(page, 'move-question.png');
+});

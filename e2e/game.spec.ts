@@ -161,7 +161,7 @@ test('without a share sheet, the player can save the picture and copy the text',
 	await expect(shareButton).toBeFocused();
 });
 
-test('when the share sheet is refused after the first tap, the dialog offers it again', async ({
+test('where there is a share sheet, the dialog offers it, and a refusal leaves the dialog open', async ({
 	page
 }) => {
 	await page.addInitScript(() => {
@@ -183,6 +183,9 @@ test('when the share sheet is refused after the first tap, the dialog offers it 
 	await expect(page.getByRole('status')).toHaveText('3 ק״מ, 0.4% מהעיר, 1 מתוך 2,445 רחובות');
 	await page.getByRole('button', { name: 'שיתוף' }).click();
 	const dialog = page.getByRole('dialog', { name: 'שיתוף' });
+	await dialog.getByRole('button', { name: 'שיתוף' }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-shared', /image/u);
+	await expect(dialog).toBeVisible();
 	await dialog.getByRole('button', { name: 'שיתוף' }).click();
 	await expect(dialog).toBeHidden();
 	const sent =

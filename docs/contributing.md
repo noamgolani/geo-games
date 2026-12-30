@@ -118,6 +118,10 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 - The live site's addresses are `geo-games.pages.dev` and, once the domain is added, `rehov.app`. The game shares the address it is served from, so each address and each preview shares itself.
 - Cloudflare Web Analytics counts views on those two addresses only, each once `beaconTokens` in `src/lib/visits.ts` holds its own site token (one token does not work on two domains). It sets no cookies and stores nothing in the browser.
 
+## Run links
+
+`src/lib/run-link.ts` packs a run into the address after `#` (`#run=1…`, NOA-102) and reads it back. The `1` is the packing version. A link is accepted only if packing the run it holds gives the same link again, so any change to what `linkOf` writes breaks every older link: raise the version with it. Load the module with `import()` when it is needed, never at the top of the page. `src/lib/run-move.ts` holds the questions and their words and is loaded the same way; `src/lib/moving.svelte.ts` is the small part every visitor loads. It takes the link out of the address before anything else runs, so keep it ahead of the visit counter.
+
 ## Failed guesses
 
 Built but switched off (NOA-90): `countingMisses` in `src/lib/visits.ts` is `false`, so nothing is sent and the note does not mention it. Turn it on only after the owner's steps on NOA-90 and the owner's yes.
