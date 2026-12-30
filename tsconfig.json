@@ -9,6 +9,7 @@
 		"server",
 		"static/language.js",
 		"e2e",
+		"phones",
 		"speed",
 		"tools",
 		"vite.config.ts",

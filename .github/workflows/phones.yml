@@ -1,0 +1,125 @@
+name: Phones
+
+on:
+  push:
+    branches: [main, noa-131-phone-ci]
+  workflow_dispatch:
+
+concurrency:
+  group: phones-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android ${{ matrix.api }}
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['35', '36.1', '37.2']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator "$IMAGE" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name phone --device pixel_7 --package "$IMAGE"
+          printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> ~/.android/avd/phone.avd/config.ini
+      - name: Start the emulator
+        run: |
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > emulator.log 2>&1 &
+      - run: npm ci
+      - run: npm run build
+      - name: Wait for the emulator
+        timeout-minutes: 8
+        run: |
+          adb wait-for-device
+          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+          adb reverse tcp:4173 tcp:4173
+      - name: Name a street with the keyboard open
+        timeout-minutes: 8
+        run: |
+          nohup npm run preview > preview.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors -sSfo /dev/null http://localhost:4173
+          node phones/android.ts
+      - if: always()
+        run: |
+          mkdir -p phones/results
+          cp emulator.log preview.log phones/results/ || true
+          adb exec-out screencap -p > phones/results/last.png || true
+          adb logcat -d | tail -3000 > phones/results/logcat.txt || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-${{ matrix.api }}
+          path: phones/results
+          retention-days: 14
+
+  iphone:
+    name: iPhone
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      IPHONE: iPhone 17e
+      IOS: '26.5'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            phones/package-lock.json
+      - name: Start the iPhone
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available "iOS $IOS"
+          xcrun simctl boot "$IPHONE"
+          echo "WDA=$RUNNER_TEMP/wda" >> "$GITHUB_ENV"
+          echo "XCODE=$(xcodebuild -version | tr -d '\n ')" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm ci --ignore-scripts --prefix phones
+      - run: npm run build
+      - id: wda
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/wda
+          key: wda-${{ env.XCODE }}-${{ hashFiles('phones/package-lock.json') }}
+      - name: Name a street with the keyboard open
+        timeout-minutes: 15
+        env:
+          WDA_READY: ${{ steps.wda.outputs.cache-hit }}
+        run: |
+          nohup npm run preview > preview.log 2>&1 &
+          (cd phones && nohup npx appium --log-timestamp > ../appium.log 2>&1 &)
+          curl --retry 60 --retry-delay 1 --retry-all-errors -sSfo /dev/null http://localhost:4173 http://127.0.0.1:4723/status
+          node phones/iphone.ts
+      - if: always()
+        run: |
+          mkdir -p phones/results
+          cp appium.log preview.log phones/results/ || true
+          xcrun simctl io booted screenshot phones/results/last.png || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: iphone
+          path: phones/results
+          retention-days: 14

@@ -1,0 +1,8 @@
+{
+	"private": true,
+	"type": "module",
+	"devDependencies": {
+		"appium": "4.2.0",
+		"appium-xcuitest-driver": "13.17.3"
+	}
+}
