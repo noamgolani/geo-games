@@ -128,6 +128,22 @@ test('a gated label waits until its square is named', () => {
 	expect(marks(medina, gate, false).map((mark) => mark.properties.label)).toEqual(['כיכר המדינה']);
 });
 
+test('a landmark keeps its mark and drops its text while the neighbourhood of the same name is awake', () => {
+	const pairs = landmarks.filter(({ area }) => area !== undefined);
+	expect(pairs.map(({ id, area }) => [id, area])).toEqual([
+		['kikar-hamedina', 34],
+		['tel-aviv-university', 11]
+	]);
+	const gates = new Set(pairs.flatMap(({ labelGate }) => labelGate));
+	const labels = (code: number) =>
+		marks(landmarks, gates, true, [{ code }])
+			.map(({ properties }) => properties.label)
+			.filter((label) => ['Kikar HaMedina', 'Tel Aviv University'].includes(label));
+	expect(labels(34)).toEqual(['Tel Aviv University']);
+	expect(labels(11)).toEqual(['Kikar HaMedina']);
+	expect(marks(landmarks, gates, true, [{ code: 11 }])).toHaveLength(landmarks.length);
+});
+
 test('no label shown before any guess contains a street name, except the word מגדל', () => {
 	const names = [...new Set(streets.streets.map((street) => street.he))];
 	const shown = marks(landmarks, new Set(), false).map((mark) => mark.properties.label);

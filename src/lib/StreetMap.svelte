@@ -263,7 +263,7 @@
 	$effect(() => {
 		if (!map) return;
 		const features = [
-			...marks(landmarks, new Set(named), t() === en),
+			...marks(landmarks, new Set(named), t() === en, stamps),
 			...beachLabels(sands, new Set(beaches), t() === en)
 		];
 		const latest = JSON.stringify(features);

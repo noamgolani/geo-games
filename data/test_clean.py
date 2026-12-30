@@ -15,6 +15,7 @@ from clean import (
     ARC_THIN_METRES,
     CHAIKIN_METRES,
     LABEL_NUDGES,
+    LANDMARKS,
     NEIGHBOURHOOD_NAMES,
     NEIGHBOURHOODS,
     NEIGHBOURHOODS_OUT,
@@ -989,15 +990,17 @@ def test_hacarmel_and_ben_gurion_count_for_the_neighbourhoods_on_both_sides() ->
 def test_a_neighbourhood_missing_from_the_names_file_stops_the_build() -> None:
     raw = {"features": [{"attributes": {"ms_shchuna": 1, "shem_shchuna": "אפקה"}}]}
     with pytest.raises(ValueError, match="does not match"):
-        neighbourhoods([], raw, [])
+        neighbourhoods([], raw, [], [])
 
 
 def test_the_city_file_puts_every_street_in_a_neighbourhood_and_names_and_places_each_one() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
     streets = city_streets()["streets"]
     raw = json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8"))
+    with LANDMARKS.open(encoding="utf-8", newline="") as file:
+        landmarks = list(csv.DictReader(file))
     with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
-        assert city_file == neighbourhoods(streets, raw, list(csv.DictReader(file)))
+        assert city_file == neighbourhoods(streets, raw, list(csv.DictReader(file)), landmarks)
     belongs = street_neighbourhoods(city_file)
     assert len(belongs) == len(streets)
     assert set(city_file["codes"]) == {code for codes in belongs for code in codes}
