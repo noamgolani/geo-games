@@ -112,16 +112,20 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 		}
 	},
 	{
-		id: 'boulevard',
-		type: 'line',
+		id: 'boulevard-trees',
+		type: 'symbol',
 		source: 'named',
+		minzoom: 13,
 		filter: ['in', ['id'], ['literal', boulevards]],
-		layout: round,
-		paint: {
-			'line-color': tokens.boulevard,
-			'line-width': byZoom(tokens.boulevardWidth),
-			'line-opacity': unlessUnderPen
-		}
+		layout: {
+			'symbol-placement': 'line',
+			'symbol-spacing': 8,
+			'icon-image': 'trees',
+			'icon-size': ['interpolate', ['linear'], ['zoom'], 13, 0.8, 14, 1, 16, 1.4],
+			'icon-overlap': 'always',
+			'icon-ignore-placement': true
+		},
+		paint: { 'icon-opacity': unlessUnderPen }
 	}
 ];
 

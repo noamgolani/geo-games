@@ -74,6 +74,7 @@ test('a street with only a number for a name shows it from zoom 15, and every ot
 test('a landmark label is drawn under the ink and placed after the streets have claimed their room', () => {
 	const symbols = inkLayers(tokens).filter((layer) => layer.type === 'symbol');
 	expect(symbols.map((layer) => [layer.id, layer.source])).toEqual([
+		['boulevard-trees', 'named'],
 		['mark-labels', 'marks'],
 		['beach-labels', 'marks'],
 		['keep-clear', 'named'],
@@ -94,20 +95,15 @@ test('the room kept clear along named streets is claimed but never drawn, so it 
 	expect(layer?.paint).toEqual({ 'icon-opacity': 0 });
 });
 
-test('only a named boulevard gets a green edge, under its ink and hidden while the pen draws', () => {
+test('only a named boulevard gets trees, beside its ink, and none while the pen draws', () => {
 	const drawn = inkLayers(tokens);
-	const layer = drawn.find(({ id }) => id === 'boulevard');
-	expect(layer).toMatchObject({
+	expect(drawn.find(({ id }) => id === 'boulevard-trees')).toMatchObject({
 		source: 'named',
 		filter: ['in', ['id'], ['literal', boulevards]],
-		paint: {
-			'line-color': tokens.boulevard,
-			'line-opacity': paint('ink')?.['line-opacity' as never]
-		}
+		paint: { 'icon-opacity': paint('ink')?.['line-opacity' as never] }
 	});
 	const ids = drawn.map(({ id }) => id);
-	expect(ids.indexOf('boulevard')).toBeGreaterThan(ids.indexOf('pencil'));
-	expect(ids.indexOf('boulevard')).toBeLessThan(ids.indexOf('ink'));
+	expect(ids.indexOf('boulevard-trees')).toBeLessThan(ids.indexOf('ink'));
 });
 
 const fromGround = (

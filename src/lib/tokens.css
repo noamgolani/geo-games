@@ -69,7 +69,7 @@
 	--street-unnamed: #87817a;
 	--street-named: #1d1c19;
 	--street-casing: #ece6d9;
-	--boulevard: #5c8238;
+	--tree: #5c8238;
 	--land: #ece6d9;
 	--halo: #f4ead2;
 	--coast: #1d1c19;
@@ -87,7 +87,6 @@
 	--here: #1f4e8c;
 	--street-unnamed-width: 11 0.4, 13 0.8, 15 1.6, 17 3;
 	--street-named-width: 11 1.3, 13 2.1, 15 3.6, 17 6;
-	--boulevard-width: 11 1.3, 13 4.3, 15 7, 17 11;
 	--beach-unnamed-width: 11 0.7, 13 1, 15 1.6, 17 3;
 	--beach-named-width: 11 1.8, 13 1.8, 15 2.6, 17 4.2;
 	--port-named-width: 11 1.2, 13 1.8, 15 2.6, 17 4.2;

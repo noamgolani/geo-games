@@ -21,7 +21,7 @@ const open = async (page: Page, named: number[], view: Box, woken: number[] = []
 	await redrawn(page);
 };
 
-test.describe('mock-up: named boulevards with a green edge', () => {
+test.describe('mock-up: named boulevards with trees', () => {
 	test.use({ deviceScaleFactor: 3 });
 
 	const central = codesOf([
