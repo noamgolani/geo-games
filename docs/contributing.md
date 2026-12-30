@@ -47,7 +47,7 @@ The first guess that leaves out the article ה on a fresh page (`ירקון`), w
 
 Two guesses with 2,000 streets already named are reported and have no limit yet: the limit is set once five runner measurements exist.
 
-The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`.
+The performance score, total blocking time and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`. Each case of five guesses also records the runner's CPU index, measured after the guesses with the slowdown still on; it never changes the result.
 
 ## Size limits and coverage floor
 
