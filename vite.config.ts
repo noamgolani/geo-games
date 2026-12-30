@@ -14,7 +14,11 @@ export default defineConfig({
 				mode: 'hash',
 				directives: {
 					'default-src': ['self'],
-					'script-src': ['self', 'https://static.cloudflareinsights.com/beacon.min.js'],
+					'script-src': [
+						'self',
+						'https://static.cloudflareinsights.com/beacon.min.js',
+						'https://static.cloudflareinsights.com/beacon.min.js/'
+					],
 					'connect-src': ['self', 'https://cloudflareinsights.com'],
 					'img-src': ['self', 'data:'],
 					'style-src': ['self'],

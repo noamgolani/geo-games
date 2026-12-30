@@ -28,3 +28,15 @@ export const pageIdle = (page: Page) =>
 				requestIdleCallback(done);
 			})
 	);
+
+export const mapIdle = () =>
+	new Promise<void>((done) => {
+		const check = () => {
+			if (!document.querySelector('.map[aria-busy="false"]')) return;
+			observer.disconnect();
+			done();
+		};
+		const observer = new MutationObserver(check);
+		observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
+		check();
+	});

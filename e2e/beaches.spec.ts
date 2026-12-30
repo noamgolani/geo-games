@@ -56,7 +56,7 @@ test('a bare name shared by a street and a port names both, and the line says wh
 	await open(page);
 	const line = page.locator('form p');
 	await guessStreet(page, 'נמל יפו');
-	await expect(line).toHaveText(/^נמל יפו · [\d.]+ ק״מ · וגם נמל יפו על קו החוף$/u);
+	await expect(line).toHaveText('נמל יפו · 0.5 ק״מ · וגם נמל יפו על קו החוף');
 	await guessStreet(page, 'המרינה');
 	await expect(line).toHaveText('המרינה · קו החוף 2/27');
 	await expect(page.getByRole('status')).toContainText(' 1 מתוך 2,445 ');

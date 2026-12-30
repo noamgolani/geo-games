@@ -18,7 +18,7 @@ const unhashed = [
 	'/places.json',
 	'/landmarks.json',
 	'/_app/version.json',
-	'/_app/404.html'
+	'/404.html'
 ];
 
 test('static/_headers gives a long cache to hashed files and to no other file', () => {
