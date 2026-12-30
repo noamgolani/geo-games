@@ -84,11 +84,11 @@ jobs:
 
   iphone:
     name: iPhone
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
     env:
-      IPHONE: iPhone 17e
-      IOS: '26.5'
+      IPHONE: iPhone 17
+      IOS: '27.2'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -103,17 +103,15 @@ jobs:
       - name: Start the iPhone
         run: |
           xcodebuild -version
-          xcrun simctl list devices available "iOS $IOS"
+          udid=$(xcrun simctl list devices available -j | jq -r '.devices | to_entries[] | select(.key | endswith("iOS-" + (env.IOS | sub("[.]"; "-")))) | .value[] | select(.name == env.IPHONE) | .udid')
+          test -n "$udid"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
           echo "WDA=$RUNNER_TEMP/wda" >> "$GITHUB_ENV"
           echo "XCODE=$(xcodebuild -version | tr -d '\n ')" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm ci --ignore-scripts --prefix phones
       - run: npm run build
-      - name: Keep the map from painting, which GitHub's virtual graphics card cannot do
-        run: |
-          cp phones/unpainted.js build/
-          sed -i '' 's|<head>|<head><script src="/unpainted.js"></script>|' build/index.html
-          grep -q unpainted.js build/index.html
       - id: wda
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -128,7 +126,7 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath "$WDA"
           ARCHS=arm64 CODE_SIGNING_ALLOWED=NO RUN_CLANG_STATIC_ANALYZER=NO COMPILER_INDEX_STORE_ENABLE=NO
-      - run: xcrun simctl bootstatus "$IPHONE" -b
+      - run: xcrun simctl bootstatus "$UDID"
       - name: Name a street with the keyboard open
         timeout-minutes: 15
         run: |
