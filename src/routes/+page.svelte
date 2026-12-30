@@ -959,11 +959,11 @@
 
 	.mode input:checked::before {
 		content: '';
-		inline-size: 3px;
-		block-size: 7px;
+		inline-size: 4px;
+		block-size: 8px;
 		border: solid var(--sheet);
 		border-width: 0 2px 2px 0;
-		translate: 0 -1px;
+		translate: 0 -1.5px;
 		rotate: 45deg;
 	}
 
