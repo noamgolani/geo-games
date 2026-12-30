@@ -226,16 +226,56 @@ jobs:
           path: build
           retention-days: 1
 
+  live:
+    name: Live version
+    needs: changes
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      built: ${{ steps.kept.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Find which commit of main is live
+        id: live
+        run: |
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          node tools/live/live.ts
+      - name: Build that commit again
+        id: again
+        if: steps.live.outputs.commit
+        continue-on-error: true
+        env:
+          COMMIT: ${{ steps.live.outputs.commit }}
+        run: |
+          git checkout --detach "$COMMIT"
+          npm ci
+          npm run build
+      - id: kept
+        if: steps.again.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: site-live
+          path: build
+          retention-days: 1
+
   deploy:
     name: Deploy
-    needs: [lint, unit, e2e, changes, build]
+    needs: [lint, unit, e2e, changes, build, live]
     if: >-
-      always() && github.head_ref != 'main' && needs.changes.outputs.app == 'true' && (
+      always() && github.head_ref != 'main' && !startsWith(github.ref, 'refs/tags/') && needs.changes.outputs.app == 'true' && (
         (github.event_name == 'push' && needs.build.result == 'success') ||
         (github.event_name != 'push' && needs.lint.result == 'success' && needs.unit.result == 'success' && needs.e2e.result == 'success')
       )
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       pull-requests: write
@@ -258,6 +298,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.ref == 'refs/heads/main' && '0' || '1' }}
       - if: steps.secrets.outputs.ready
         run: |
           files=$(git ls-files)
@@ -278,11 +319,37 @@ jobs:
         with:
           name: site
           path: build
+      - if: steps.secrets.outputs.ready && needs.live.outputs.built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: site-live
+          path: build-live
+      - name: Stop when a newer version is live
+        if: steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
+        run: |
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          node tools/live/live.ts
       - if: steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
         run: |
           node tools/live/watch.ts 240 > "$RUNNER_TEMP/live.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/live.pid"
-      - id: deploy
+      - name: Put the new files beside the live version
+        id: first
+        if: steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
+        run: node tools/live/first.ts
+      - name: Step 1, deploy the live version with the new files beside it
+        if: steps.first.outputs.new
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: tools/deploy/node_modules/.bin/wrangler pages deploy build-first --project-name geo-games --branch main
+      - name: Wait until both addresses answer with the new files
+        if: steps.first.outputs.new
+        env:
+          NEW: ${{ steps.first.outputs.new }}
+        run: node tools/live/ready.ts $NEW
+      - name: Deploy the new page
+        id: deploy
         if: steps.secrets.outputs.ready
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
