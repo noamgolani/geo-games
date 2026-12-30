@@ -34,13 +34,17 @@ export const openKeyboard = async (page: Page, left?: number) => {
 	await expect(page.locator('footer')).toBeHidden();
 };
 
-export const coverWithKeyboard = async (page: Page, height: number) => {
+export const coverWithKeyboard = async (page: Page, height: number, pageTop = 0) => {
 	await page.getByRole('textbox').focus();
-	await page.evaluate((left) => {
-		if (!visualViewport) return;
-		Object.defineProperty(visualViewport, 'height', { configurable: true, value: left });
-		visualViewport.dispatchEvent(new Event('resize'));
-	}, height);
+	await page.evaluate(
+		(seen) => {
+			if (!visualViewport) return;
+			for (const [name, value] of Object.entries(seen))
+				Object.defineProperty(visualViewport, name, { configurable: true, value });
+			visualViewport.dispatchEvent(new Event(seen.pageTop ? 'scroll' : 'resize'));
+		},
+		{ height, pageTop }
+	);
 	await expect(page.locator('footer')).toBeHidden();
 };
 

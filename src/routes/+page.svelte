@@ -50,6 +50,7 @@
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let moved: Words | undefined = $state.raw();
 	let typing = $state(0);
+	let pannedBy = $state(0);
 	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
 	let border: [number, number][][] | undefined = $state.raw();
 
@@ -95,8 +96,9 @@
 	};
 
 	onMount(() =>
-		watchKeyboard((height) => {
+		watchKeyboard((height, top) => {
 			typing = height;
+			pannedBy = top;
 		})
 	);
 
@@ -287,7 +289,11 @@
 
 <svelte:document onvisibilitychange={() => locating.ready?.stop()} />
 
-<main style:block-size={typing ? `${typing}px` : undefined}>
+<main
+	class:typing={typing > 0}
+	style:block-size={typing ? `${typing}px` : undefined}
+	style:translate={typing ? `0 ${pannedBy}px` : undefined}
+>
 	<header>
 		<div class="title">
 			<h1><Text of={(s) => s.title} /></h1>
@@ -323,38 +329,47 @@
 					<Text of={(s) => (growing ? s.hard_placeholder : s.street_placeholder)} />
 				</span>
 			</div>
-			<p aria-live="polite">
-				{#if said === 'missed'}
-					<Text of={(s) => s.missed} />
-				{:else if said === 'apart'}
-					<Text of={(s) => s.apart} />
-				{:else if said === 'again'}
-					<Text of={(s) => s.again} /><bdi>
-						{found[0] ? t().name(found[0]) : t().beach(sand[0])}
-					</bdi>
-				{:else if said === 'beach'}
-					<bdi>{t().beach(sand[0])}</bdi><Text
-						of={(s) =>
-							apart
-								? s.beach_apart(sand.length - 1)
-								: s.found_beach(sand.length - 1, beaches.length, allBeaches.length)}
-					/>
-				{:else if said === 'found'}
-					<bdi>{t().name(found[0])}</bdi><Text
-						of={(s) =>
-							s.found(
-								found.length - 1,
-								found.reduce((sum, street) => sum + street.km, 0)
-							)}
-					/>{#if sand[0]}<Text of={(s) => s.also_beach} /><bdi>{t().beach(sand[0], true)}</bdi><Text
-							of={(s) => s.more_beaches(sand.length - 1)}
-						/>{/if}
-				{:else if said === 'moved'}
-					{word(moved)}
-				{:else if progress.hard && unstarted}
-					<Text of={(s) => s.hard_start} />
+			<div class="strip">
+				<p aria-live="polite">
+					{#if said === 'missed'}
+						<Text of={(s) => s.missed} />
+					{:else if said === 'apart'}
+						<Text of={(s) => s.apart} />
+					{:else if said === 'again'}
+						<Text of={(s) => s.again} /><bdi>
+							{found[0] ? t().name(found[0]) : t().beach(sand[0])}
+						</bdi>
+					{:else if said === 'beach'}
+						<bdi>{t().beach(sand[0])}</bdi><Text
+							of={(s) =>
+								apart
+									? s.beach_apart(sand.length - 1)
+									: s.found_beach(sand.length - 1, beaches.length, allBeaches.length)}
+						/>
+					{:else if said === 'found'}
+						<bdi>{t().name(found[0])}</bdi><Text
+							of={(s) =>
+								s.found(
+									found.length - 1,
+									found.reduce((sum, street) => sum + street.km, 0)
+								)}
+						/>{#if sand[0]}<Text of={(s) => s.also_beach} /><bdi>
+								{t().beach(sand[0], true)}
+							</bdi><Text of={(s) => s.more_beaches(sand.length - 1)} />{/if}
+					{:else if said === 'moved'}
+						{word(moved)}
+					{:else if progress.hard && unstarted}
+						<Text of={(s) => s.hard_start} />
+					{/if}
+				</p>
+				{#if tally}
+					{#each t()
+						.score_cells(tally.km, tally.percent, tally.named, tally.total)
+						.slice(1, 2) as [figure, unit] (unit)}
+						<span class="share" aria-hidden="true"><bdi>{figure}</bdi><span>{unit}</span></span>
+					{/each}
 				{/if}
-			</p>
+			</div>
 		</form>
 		<output for="guess" class="hidden" aria-live="polite">
 			{#if tally}
@@ -434,7 +449,7 @@
 			onidle={() => whenIdle(() => file && loadSets(file))}
 		/>
 	{/if}
-	<footer class:typing={typing > 0}>
+	<footer>
 		<aside class="note">
 			<p><Text of={(s) => s.how_to_play} /></p>
 			{#if countingMisses && countMiss}
@@ -568,7 +583,18 @@
 	}
 
 	form {
+		display: flex;
+		flex-direction: column;
 		font: var(--type-status);
+	}
+
+	.strip {
+		display: flex;
+		column-gap: var(--space-3);
+	}
+
+	.share {
+		display: none;
 	}
 
 	.hidden {
@@ -756,7 +782,7 @@
 		border-block-start: var(--border-control);
 	}
 
-	.typing {
+	.typing footer {
 		display: none;
 	}
 
@@ -997,6 +1023,62 @@
 
 		:global(.link:hover) {
 			text-decoration-thickness: 2px;
+		}
+	}
+
+	@media (max-width: 639px) {
+		.typing {
+			touch-action: pan-x pinch-zoom;
+		}
+
+		.typing > :global(.map) {
+			order: -1;
+		}
+
+		.typing header {
+			padding-block: 0 var(--space-1);
+			border-block-start: var(--border-control);
+			border-block-end: 0;
+		}
+
+		.typing .title,
+		.typing .score {
+			display: none;
+		}
+
+		.typing form {
+			flex-direction: column-reverse;
+			line-height: var(--space-5);
+		}
+
+		.typing .field input {
+			block-size: 44px;
+		}
+
+		.typing form p {
+			min-block-size: var(--space-5);
+			padding-block: 0;
+		}
+
+		.typing .share {
+			flex: 1;
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			column-gap: var(--space-1);
+			overflow: hidden;
+			block-size: var(--space-5);
+			color: var(--ink-muted);
+		}
+
+		.share::before {
+			content: '';
+			block-size: 100%;
+		}
+
+		.typing .here,
+		.typing .moment {
+			inset-block: auto calc(100% + var(--space-3));
 		}
 	}
 

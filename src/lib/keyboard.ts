@@ -11,14 +11,16 @@ export const heightWhileTyping = () => {
 	};
 };
 
-export const watchKeyboard = (tell: (height: number) => void) => {
+export const watchKeyboard = (tell: (height: number, top: number) => void) => {
 	const viewport = visualViewport;
 	if (!viewport) return;
 	const heightNow = heightWhileTyping();
-	const measure = () => tell(heightNow(viewport));
+	const measure = () => tell(heightNow(viewport), viewport.pageTop);
 	measure();
-	viewport.addEventListener('resize', measure);
-	return () => viewport.removeEventListener('resize', measure);
+	const stop = new AbortController();
+	for (const event of ['resize', 'scroll'])
+		viewport.addEventListener(event, measure, { signal: stop.signal });
+	return () => stop.abort();
 };
 
 export const shake = (box: HTMLElement | undefined, done: () => void) => {
