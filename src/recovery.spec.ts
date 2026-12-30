@@ -8,10 +8,13 @@ const pageOf = (version: string) => `<link href="${appOf(version)}" rel="modulep
 
 type Visit = {
 	event?: string;
+	linked?: boolean;
 	map?: 'drawn' | 'failed';
 	stays?: boolean;
 	served?: string;
 	filesOk?: boolean;
+	missingFor?: number;
+	waits?: number[];
 	offline?: boolean;
 	storage?: Map<string, string>;
 	blocked?: boolean;
@@ -27,12 +30,24 @@ const network =
 					text: () => Promise.resolve(pageOf(served ?? ''))
 				});
 
+const total = (waits: number[]) => waits.reduce((sum, wait) => sum + wait, 0);
+
+const timer = (waits: number[]) => (done: () => void, wait: number) => {
+	waits.push(wait);
+	setTimeout(done, 0);
+};
+
+const link = { getAttribute: () => appOf('one') };
+
 const visit = async ({
 	event = 'unhandledrejection',
+	linked = true,
 	map,
 	stays = false,
 	served = 'one',
 	filesOk = true,
+	missingFor = 0,
+	waits = [],
 	offline = false,
 	storage = new Map<string, string>(),
 	blocked = false
@@ -40,10 +55,9 @@ const visit = async ({
 	const handlers = new Map<string, () => void>();
 	const button = { addEventListener: () => {} };
 	const notice = { hidden: true, querySelector: () => button };
-	const link = { getAttribute: () => appOf('one') };
 	const found = new Map<string, object>([
 		['.unloaded', notice],
-		['link[href*="/entry/app."]', link],
+		...(linked ? [['link[href*="/entry/app."]', link] as const] : []),
 		...(map ? [['.map', { hasAttribute: () => map === 'failed' }] as const] : [])
 	]);
 	let reloads = 0;
@@ -53,8 +67,9 @@ const visit = async ({
 		AbortSignal,
 		Event,
 		dispatchEvent: () => !stays,
-		setTimeout: (done: () => void) => setTimeout(done, 0),
-		fetch: network({ served, filesOk, offline }),
+		setTimeout: timer(waits),
+		fetch: (url: string) =>
+			network({ served, filesOk: filesOk && total(waits) >= missingFor, offline })(url),
 		addEventListener: (name: string, handler: () => void) => handlers.set(name, handler)
 	};
 	Object.defineProperty(context, 'sessionStorage', {
@@ -74,10 +89,23 @@ const visit = async ({
 	return { reloads, told: !notice.hidden };
 };
 
-test('a page whose script fails once reloads once, and then says so instead of looping', async () => {
+test('a page that keeps failing reloads after 1 second, again after 6, and then says so', async () => {
 	const storage = new Map<string, string>();
-	expect(await visit({ storage })).toEqual({ reloads: 1, told: false });
-	expect(await visit({ storage })).toEqual({ reloads: 0, told: true });
+	const waits: number[] = [];
+	expect(await visit({ storage, waits })).toEqual({ reloads: 1, told: false });
+	expect(waits).toEqual([1000]);
+	expect(await visit({ storage, waits })).toEqual({ reloads: 1, told: false });
+	expect(waits).toEqual([1000, 6000]);
+	expect(await visit({ storage, waits })).toEqual({ reloads: 0, told: true });
+	expect(waits).toEqual([1000, 6000]);
+});
+
+test('a page with no app script link also stops after two reloads', async () => {
+	const storage = new Map<string, string>();
+	const page = { linked: false, storage };
+	expect(await visit(page)).toEqual({ reloads: 1, told: false });
+	expect(await visit(page)).toEqual({ reloads: 1, told: false });
+	expect(await visit(page)).toEqual({ reloads: 0, told: true });
 });
 
 test('it does not reload into a page whose files are missing, or with no network', async () => {
@@ -85,8 +113,22 @@ test('it does not reload into a page whose files are missing, or with no network
 	expect(await visit({ offline: true })).toEqual({ reloads: 0, told: true });
 });
 
+test('it looks after 1, 3 and 8 seconds, so files missing for 6 seconds still load', async () => {
+	const waits: number[] = [];
+	expect(await visit({ missingFor: 6000, waits })).toEqual({ reloads: 1, told: false });
+	expect(waits).toEqual([1000, 2000, 5000]);
+});
+
 test('with storage blocked it cannot count reloads, so it only says so', async () => {
 	expect(await visit({ blocked: true })).toEqual({ reloads: 0, told: true });
+});
+
+test('with storage full it cannot count reloads, so it only says so', async () => {
+	const storage = new Map<string, string>();
+	storage.set = () => {
+		throw new Error('storage full');
+	};
+	expect(await visit({ storage })).toEqual({ reloads: 0, told: true });
 });
 
 test('a rejected promise in a running game changes nothing', async () => {
@@ -99,8 +141,8 @@ test('a later script that fails reloads a running game only when a new version i
 	expect(await visit({ event, map: 'drawn', served: 'two' })).toEqual({ reloads: 1, told: false });
 });
 
-test('a later script that fails after the one reload does not say the game did not load', async () => {
-	const storage = new Map([['reloaded', appOf('one')]]);
+test('a later script that fails after the reloads does not say the game did not load', async () => {
+	const storage = new Map([['reloaded', appOf('one').repeat(2)]]);
 	const event = 'vite:preloadError';
 	expect(await visit({ event, map: 'drawn', storage })).toEqual({ reloads: 0, told: false });
 });
