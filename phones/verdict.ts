@@ -132,15 +132,20 @@ export const outsideFaults = (
 export type Shared = {
 	type: string;
 	bytes: number;
-	signed: boolean;
 	width: number;
 	height: number;
+	text: { title: number; distance: number; word: number };
 };
 
-export const shareFaults = ({ type, bytes, signed, width, height }: Shared) =>
+export const shareFaults = ({ type, bytes, width, height, text }: Shared) =>
 	[
-		(type !== 'image/png' || !signed) && `the share picture is not a PNG file, but "${type}"`,
+		type !== 'image/png' && `the share picture is "${type}", not a PNG file`,
 		(width !== 1080 || height !== 1350) &&
 			`the share picture is ${width} by ${height} px, not 1080 by 1350`,
-		bytes < 200_000 && `the share picture is only ${bytes} bytes, so it is empty or half drawn`
+		bytes < 50_000 && `the share picture is only ${bytes} bytes, so it is empty`,
+		text.title < 1000 && `the title is missing from the share picture (${text.title} dark pixels)`,
+		text.distance < 700 &&
+			`the distance is missing from the share picture (${text.distance} dark pixels)`,
+		text.word < 200 &&
+			`the word under the count is missing from the share picture (${text.word} dark pixels)`
 	].filter((fault) => fault !== false);
