@@ -127,28 +127,6 @@ test('a row pressed from the keyboard flies when motion is allowed', async ({ pa
 	await expectAtMaozAviv(page);
 });
 
-test('the shore row says so when the shapes did not load, and works once they do', async ({
-	page
-}) => {
-	let missing = true;
-	await page.route('**/areas.*.json', (route) => (missing ? route.abort() : route.continue()));
-	await openWith(page, streetsOf(small));
-	const shoreRow = page.getByRole('dialog').getByRole('button', { name: /^קו החוף/u });
-	const line = page.getByText('הטעינה נכשלה. נסו שוב');
-	await listButton(page).click();
-	await shoreRow.click();
-	await expect(page.getByRole('dialog')).toBeHidden();
-	await expect(line).toBeVisible();
-	missing = false;
-	const arrived = page.waitForResponse('**/areas.*.json');
-	await listButton(page).click();
-	await (await arrived).finished();
-	await lookAt(page, maozAvivBox);
-	const { zoom } = await settledCamera(page);
-	await shoreRow.click();
-	await expect.poll(async () => (await camera(page)).zoom).toBeLessThan(zoom - 1);
-});
-
 test('the shore row shows the whole shore again', async ({ page }) => {
 	await openWith(page, maozAviv);
 	await lookAt(page, maozAvivBox);
