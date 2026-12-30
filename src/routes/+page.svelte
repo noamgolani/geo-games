@@ -291,6 +291,8 @@
 					english: t() === en
 				})
 			);
+		} catch {
+			notLoaded();
 		} finally {
 			busy = false;
 		}
