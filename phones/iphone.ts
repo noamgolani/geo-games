@@ -30,6 +30,7 @@ const { sessionId, capabilities } = await call<{
 			'appium:automationName': 'XCUITest',
 			'appium:deviceName': process.env.IPHONE,
 			'appium:platformVersion': process.env.IOS,
+			'appium:isHeadless': true,
 			'appium:forceSimulatorSoftwareKeyboardPresence': true,
 			'appium:safariInitialUrl': 'http://localhost:4173',
 			'appium:usePreinstalledWDA': true,

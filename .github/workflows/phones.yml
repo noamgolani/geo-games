@@ -109,6 +109,11 @@ jobs:
       - run: npm ci
       - run: npm ci --ignore-scripts --prefix phones
       - run: npm run build
+      - name: Keep the map from painting, which GitHub's virtual graphics card cannot do
+        run: |
+          cp phones/unpainted.js build/
+          sed -i '' 's|<head>|<head><script src="/unpainted.js"></script>|' build/index.html
+          grep -q unpainted.js build/index.html
       - id: wda
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -128,7 +133,7 @@ jobs:
         timeout-minutes: 15
         run: |
           nohup npm run preview > preview.log 2>&1 &
-          (cd phones && nohup npx appium --log-timestamp > ../appium.log 2>&1 &)
+          (cd phones && nohup npx appium --address 127.0.0.1 --log-timestamp --log-no-colors > ../appium.log 2>&1 &)
           curl --retry 60 --retry-delay 1 --retry-all-errors -sSfo /dev/null http://localhost:4173 http://127.0.0.1:4723/status
           node phones/iphone.ts
       - if: always()
