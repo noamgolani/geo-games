@@ -8,6 +8,7 @@ import {
 	zoomAllTheWay
 } from './map';
 import {
+	failingShare,
 	guessStreet,
 	many,
 	mapMatches,
@@ -78,17 +79,7 @@ test('after the how to play note is dismissed', async ({ page }) => {
 });
 
 test('when the share picture cannot be made the game says so', async ({ page }) => {
-	await guessStreet(page, 'דיזנגוף');
-	await page.evaluate(() => {
-		OffscreenCanvas.prototype.convertToBlob = () => Promise.reject(new Error('no picture'));
-	});
-	const button = page.getByRole('button', { name: 'שיתוף' });
-	await button.click();
-	await expect(page.getByText('הטעינה נכשלה. נסו שוב')).toBeVisible();
-	await expect(button).toHaveAttribute('aria-busy', 'false');
-	await expect(page.getByRole('dialog')).toBeHidden();
-	await page.waitForTimeout(2500);
-	await matchesPicture(page, 'share-failed.png');
+	await failingShare(page, 'שיתוף', 'לא הצלחנו להכין את התמונה. נסו לשתף שוב.', 'share-failed.png');
 });
 
 test('the share fallback', async ({ page }) => {
@@ -120,6 +111,15 @@ test.describe('an English browser', () => {
 	test('the share fallback in English', async ({ page }) => {
 		await guessStreet(page, 'דיזנגוף');
 		await shareMatchesPicture(page, 'Share', 'share-fallback-english.png');
+	});
+
+	test('when the share picture cannot be made the game says so in English', async ({ page }) => {
+		await failingShare(
+			page,
+			'Share',
+			'We could not make the picture. Try sharing again.',
+			'share-failed-english.png'
+		);
 	});
 
 	test('first visit in English', async ({ page }) => {
