@@ -1037,7 +1037,7 @@ def test_a_short_map_name_is_unique_shorter_and_belongs_to_a_neighbourhood() -> 
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
     codes = [str(code) for code in city_file["codes"]]
     short = city_file["map"]
-    assert len(short) == 18
+    assert len(short) == 19
     assert set(short) <= set(codes)
     for language, letters in (("he", "[א-ת' –]+"), ("en", "[A-Za-z' –]+")):
         full = dict(zip(codes, city_file[language], strict=True))
