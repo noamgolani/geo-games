@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest';
-import { faults, mapInView, wrongGuessFaults } from './verdict.ts';
+import {
+	faults,
+	insideFaults,
+	mapInView,
+	outsideFaults,
+	wrongGuessFaults,
+	type Location,
+	type Point
+} from './verdict.ts';
 
 const typing = {
 	visible: 400,
@@ -75,5 +83,58 @@ test('a score that is not shown is a fault', () => {
 	const hidden = { ...miss, score: none, figures: [none, none] };
 	expect(wrongGuessFaults(typing, typing, hidden, miss.message)).toEqual([
 		'the score is not in full view after the wrong guess'
+	]);
+});
+
+const onDizengoff: Point = [34.7738, 32.08178];
+const here: Location = {
+	secure: true,
+	on: true,
+	message: 'The blue dot is you',
+	dots: [{ at: [34.77381, 32.08177], x: 195, y: 160 }],
+	drawn: 1,
+	view: [34.7738, 32.08178, 15],
+	width: 390
+};
+const expected = { at: onDizengoff, message: here.message };
+
+test('one dot at the set position, with the button on and nothing moved, has no faults', () => {
+	expect(insideFaults(typing, typing, here, expected)).toEqual([]);
+});
+
+test('a dot elsewhere, out of the map, with the button off and a jump, is told in full', () => {
+	const wrong: Location = {
+		...here,
+		secure: false,
+		on: false,
+		message: '',
+		dots: [{ at: [34.78, 32.08178], x: 195, y: 330 }]
+	};
+	expect(insideFaults(typing, { ...typing, textBox: 360 }, wrong, expected)).toEqual([
+		'the page is not a secure context',
+		'the location says "", not "The blue dot is you"',
+		'the location button is not on',
+		'the dot is at 34.78, 32.08178, not at 34.7738, 32.08178',
+		'the dot is not in the visible map',
+		'the text box jumped from 350 px to 360 px at the location'
+	]);
+});
+
+test('no dot inside the city is a fault', () => {
+	expect(insideFaults(typing, typing, { ...here, dots: [], drawn: 0 }, expected)).toEqual([
+		'the map holds 0 dots and draws 0'
+	]);
+});
+
+test('outside the map only the line shows: a dot, a button that is on or a moved map are faults', () => {
+	const away: Location = { ...here, on: false, message: 'Outside', dots: [], drawn: 0 };
+	expect(outsideFaults(typing, typing, here, away, 'Outside')).toEqual([]);
+	const wrong: Location = { ...here, view: [35.2276, 31.7767, 15] };
+	expect(outsideFaults(typing, { ...typing, scrolled: 9 }, here, wrong, 'Outside')).toEqual([
+		'the location says "The blue dot is you", not "Outside"',
+		'the location button is on outside the map',
+		'a dot is shown outside the map',
+		'the map moved from 34.7738, 32.08178, 15 to 35.2276, 31.7767, 15 outside the map',
+		'the page scrolled from 0 px to 9 px outside the map'
 	]);
 });

@@ -1,5 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import { _android as android } from '@playwright/test';
-import { playInBothLanguages, until } from './keyboard.ts';
+import { playInBothLanguages } from './keyboard.ts';
+import { until } from './phone.ts';
 
 const [device] = await android.devices({ omitDriverInstall: true });
 if (!device) throw new Error('adb shows no Android device');
@@ -9,12 +11,24 @@ const versionOf = async (app: string) =>
 	/versionName=(\S+)/u.exec(await shell(`dumpsys package ${app}`))?.[1] ?? 'unknown';
 
 await shell('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS');
+await shell('pm revoke com.android.chrome android.permission.ACCESS_FINE_LOCATION');
+await shell('pm revoke com.android.chrome android.permission.ACCESS_COARSE_LOCATION');
 const browser = await device.launchBrowser();
 const page = await browser.newPage();
 const open = async () => {
 	await page.goto('http://localhost:4173');
 };
 await open();
+
+const onScreen = async (pattern: RegExp) => {
+	await shell('uiautomator dump /sdcard/window.xml');
+	const found = pattern.exec(await shell('cat /sdcard/window.xml'));
+	if (!found) return null;
+	const [left, top, right, bottom] = found.slice(-4).map(Number);
+	return { text: found[1], tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
+};
+
+let locationButton: Awaited<ReturnType<typeof onScreen>> = null;
 
 await playInBothLanguages({
 	name: 'android',
@@ -27,14 +41,12 @@ await playInBothLanguages({
 	run: (script) => page.evaluate(script),
 	openInHebrew: open,
 	tapTextBox: async () => {
-		const box = await until('the text box is on the Android screen', async () => {
-			await shell('uiautomator dump /sdcard/window.xml');
-			return /resource-id="(?:guess)?" class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u.exec(
-				await shell('cat /sdcard/window.xml')
-			);
-		});
-		const [left, top, right, bottom] = box.slice(1).map(Number);
-		await shell(`input tap ${(left + right) / 2} ${(top + bottom) / 2}`);
+		const box = await until('the text box is on the Android screen', () =>
+			onScreen(
+				/resource-id="(?:guess)?" class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
+			)
+		);
+		await shell(box.tap);
 	},
 	keyboardShown: async () => (await shell('dumpsys input_method')).includes('mInputShown=true'),
 	type: async (name) => {
@@ -42,6 +54,35 @@ await playInBothLanguages({
 		else await page.keyboard.insertText(name);
 		await shell('input keyevent KEYCODE_ENTER');
 	},
-	screenshot: () => device.screenshot()
+	screenshot: () => device.screenshot(),
+	placeAt: ([longitude, latitude]) => {
+		execFileSync('adb', ['emu', 'geo', 'fix', String(longitude), String(latitude)], {
+			stdio: 'inherit'
+		});
+	},
+	tapLocation: async (label) => {
+		locationButton ??= await until('the location button is on the Android screen', () =>
+			onScreen(
+				new RegExp(
+					`(?:text|content-desc)="(${label})"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`,
+					'u'
+				)
+			)
+		);
+		await shell(locationButton.tap);
+	},
+	locationQuestion: async () => {
+		const button = await onScreen(
+			/text="(Allow while visiting the site|While using the app)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
+		);
+		return (
+			button && {
+				text: String(button.text),
+				allow: async () => {
+					await shell(button.tap);
+				}
+			}
+		);
+	}
 });
 await device.close();
