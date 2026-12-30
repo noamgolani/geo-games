@@ -1,3 +1,7 @@
+<script module lang="ts">
+	export { en, enFound, he, heFound } from './later-strings.ts';
+</script>
+
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { areaPoints } from './area-points.ts';

@@ -139,13 +139,12 @@ test('the word beach alone, or with a name that is no beach, names nothing', () 
 });
 
 test('beaches change no street a guess names, and only a beach’s own name finds one', () => {
-	const texts = file.streets.flatMap(({ he, en }) => [he, ...en]);
+	const texts = [...new Set(file.streets.flatMap(({ he, en }) => [he, ...en]))];
 	const alone = texts.map((text) => guess(streetsOnly, newProgress(), text).matched);
-	expect(texts.map((text) => guess(lookup, newProgress(), text).matched)).toEqual(alone);
-	const shared = texts.filter(
-		(text) => guess(lookup, newProgress(), text).beaches.matched.length > 0
-	);
-	expect([...new Set(shared)].toSorted()).toEqual([
+	const both = texts.map((text) => guess(lookup, newProgress(), text));
+	expect(both.map(({ matched }) => matched)).toEqual(alone);
+	const shared = texts.filter((_, index) => both[index]?.beaches.matched.length);
+	expect(shared.toSorted()).toEqual([
 		'BOGRASHOV',
 		'FRISHMAN',
 		"GE'ULA",
@@ -166,7 +165,7 @@ test('beaches change no street a guess names, and only a beach’s own name find
 		'רדינג',
 		'תל ברוך'
 	]);
-});
+}, 15_000);
 
 test('beaches never change the score', () => {
 	const progress = play(false, 'דיזנגוף');

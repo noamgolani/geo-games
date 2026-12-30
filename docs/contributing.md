@@ -168,7 +168,7 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 
 ## Parts loaded on first use
 
-The dialogs for sharing, the sets list and run links (`src/lib/Dialogs.svelte`), the share picture (`src/lib/share.ts`) and the location (`src/lib/here.svelte.ts`) load when first used, through `firstUse` in `src/lib/first-use.svelte.ts`. A failed load shows one line under the box and is not remembered, so the next use tries again. Import them only with `import()`; words that only they use go in `src/lib/later-strings.ts`, or in the module itself. The dialogs' styles stay in `src/routes/page.css`, so a new dialog needs no second style file.
+The dialogs for sharing, the sets list and run links (`src/lib/Dialogs.svelte`), the share picture (`src/lib/share.ts`) and the location (`src/lib/here.svelte.ts`) load when first used, through `firstUse` in `src/lib/first-use.svelte.ts`. A failed load shows one line under the box and is not remembered, so the next use tries again. Import them only with `import()`; words that only they use go in `src/lib/later-strings.ts`, or in the module itself. Those modules take the words from `Dialogs.svelte`, which passes them on, so the words are built into its file: one more small file would cost about 90 bytes and a request. `src/lib/stamps.ts` passes on `neighbourhoodSets` for the same reason. The dialogs' styles stay in `src/routes/page.css`, so a new dialog needs no second style file.
 
 ## Run links
 

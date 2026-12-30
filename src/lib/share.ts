@@ -2,7 +2,7 @@ import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-heb
 import frankLatin from './fonts/frank-ruhl-libre-latin-500.woff2?url';
 import rehovLatin from './fonts/rehov-sans-latin-600.woff2?url';
 import type { Progress } from './engine.ts';
-import { en, he } from './later-strings.ts';
+import { en, he } from './Dialogs.svelte';
 import { fetchAreas, fetchPlaces, shores } from './places.ts';
 import { type Areas, areasOf } from './stamps.ts';
 import { altOf, type PlateText, sharePicture } from './share-picture.ts';

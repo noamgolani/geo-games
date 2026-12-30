@@ -183,6 +183,10 @@ form bdi {
 	font-weight: 600;
 }
 
+.undrawn p {
+	color: var(--ink);
+}
+
 .score {
 	display: grid;
 	grid-template-columns: 1fr 1fr 1.35fr;
