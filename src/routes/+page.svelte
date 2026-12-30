@@ -61,11 +61,11 @@
 
 	const reached = $derived(reachedBy(namedStreets));
 	const complete = $derived(reached.filter((set) => set.complete));
-	const nameOf = (set: Neighbourhood) => (t() === en ? set.en : set.he);
+	const nameOf = (set: Words) => (t() === en ? set.en : set.he);
 	const stamps = $derived(
 		complete.map((set) => ({
 			code: set.code,
-			name: nameOf(set),
+			name: nameOf(set.map),
 			label: set.label,
 			total: set.total
 		}))

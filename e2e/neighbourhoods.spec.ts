@@ -152,7 +152,7 @@ test('a neighbourhood awake by a park, beside muted ones', async ({ page }) => {
 });
 
 test('a port and a beach, both named, awake with their neighbourhood', async ({ page }) => {
-	await openAwake(page, [30], oldNorthShore, 'הצפון הישן - החלק הצפוני');
+	await openAwake(page, [30], oldNorthShore, 'הצפון הישן – צפון');
 	await guessStreet(page, 'המרינה');
 	await guessStreet(page, 'חוף נורדאו');
 	await lookAt(page, oldNorthShore);
