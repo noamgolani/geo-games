@@ -57,6 +57,24 @@ test('a start script that keeps failing reloads the page once and then says so',
 	expect(loads).toHaveLength(3);
 });
 
+test('a street file that arrives damaged reloads the page once and then says so', async ({
+	page
+}) => {
+	const loads = countLoads(page);
+	await page.route('**/streets.json', async (route) => {
+		const response = await route.fetch();
+		const packed = await response.json();
+		await route.fulfill({ json: { ...packed, steps: packed.steps.slice(0, 1000) } });
+	});
+	await page.goto('/');
+	const notice = page.getByRole('alert');
+	await expect(notice).toContainText('המשחק לא נטען', { timeout: 15_000 });
+	expect(loads).toHaveLength(2);
+	await page.unroute('**/streets.json');
+	await notice.getByRole('button', { name: 'לטעון שוב' }).click();
+	await mapDrawn(page);
+});
+
 test('a run link whose script fails to load is back in the address, and opens after a reload', async ({
 	page
 }) => {

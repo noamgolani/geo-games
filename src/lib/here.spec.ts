@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { lines, locator, onTheMap } from './here.svelte';
-import { outlines, type PlaceFile } from './places';
+import { outlines, unpackPlaces } from './places';
 import { en, he } from './strings.ts';
 
 const square: [number, number][][] = [
@@ -160,7 +160,7 @@ test.each([
 });
 
 test('the real border holds Dizengoff Square and leaves out Ramat Gan, Bat Yam and the sea', () => {
-	const places: PlaceFile = JSON.parse(readFileSync('static/places.json', 'utf8'));
+	const places = unpackPlaces(JSON.parse(readFileSync('static/places.json', 'utf8')));
 	const rings = outlines(
 		places.features
 			.filter(({ properties }) => properties.kind === 'city')

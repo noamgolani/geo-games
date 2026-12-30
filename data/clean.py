@@ -28,6 +28,8 @@ from shapely import (
     union_all,
 )
 
+from packing import pack_lines, pack_numbers, unpack_lines, unpack_numbers
+
 RAW = Path(__file__).parent / "raw" / "street_axes.json"
 OUT = Path(__file__).parent.parent / "static" / "streets.json"
 OVERRIDES = Path(__file__).parent / "english_overrides.csv"
@@ -49,7 +51,6 @@ CIRCLE_SHARE = 0.03
 CIRCLE_METRES = 2
 CHORD_METRES = 0.1
 GENERATED_DECIMALS = 6
-PACKED_UNITS = 10**GENERATED_DECIMALS
 SHARP_DEGREES = 75
 DOG_LEG_DEGREES = 30
 DOG_LEG_METRES = 30
@@ -761,56 +762,52 @@ def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict, city: Polyg
     }
 
 
+def pack_names(names: list[list[str]]) -> str:
+    if any("," in name or ";" in name for street in names for name in street):
+        message = "a name holds a comma or a semicolon"
+        raise ValueError(message)
+    return ",".join(";".join(street) for street in names)
+
+
 def pack(street_file: dict) -> dict:
     streets = street_file["streets"]
     codes = [0, *(street["code"] for street in streets)]
-    lng = lat = 0
-    steps = []
-    for street in streets:
-        lines = []
-        for line in street["lines"]:
-            flat = []
-            for point in line:
-                x, y = (round(value * PACKED_UNITS) for value in point)
-                flat += [x - lng, y - lat]
-                lng, lat = x, y
-            lines.append(flat)
-        steps.append(lines)
+    points, steps, rest = pack_lines([line for street in streets for line in street["lines"]])
     return {
         "totalKm": street_file["totalKm"],
         "streetCount": street_file["streetCount"],
-        "codeSteps": [code - before for before, code in itertools.pairwise(codes)],
-        "he": [street["he"] for street in streets],
-        "heAlt": {str(street["code"]): street["heAlt"] for street in streets if "heAlt" in street},
-        "en": [street["en"] for street in streets],
-        "type": [street["type"] for street in streets],
-        "km": [street["km"] for street in streets],
+        "codes": pack_numbers([code - before for before, code in itertools.pairwise(codes)]),
+        "he": pack_names([[street["he"], *street.get("heAlt", [])] for street in streets]),
+        "en": pack_names([street["en"] for street in streets]),
+        "metres": pack_numbers([round(street["km"] * 1000) for street in streets]),
+        "lines": pack_numbers([len(street["lines"]) for street in streets]),
+        "points": pack_numbers(points),
         "steps": steps,
+        "rest": rest,
     }
 
 
 def unpack(packed: dict) -> dict:
-    lng = lat = 0
+    lines = iter(unpack_lines(unpack_numbers(packed["points"]), packed["steps"], packed["rest"]))
     streets = []
-    for code, he, en, kind, km, steps in zip(
-        itertools.accumulate(packed["codeSteps"]),
-        packed["he"],
-        packed["en"],
-        packed["type"],
-        packed["km"],
-        packed["steps"],
+    for code, names, en, metres, count in zip(
+        itertools.accumulate(unpack_numbers(packed["codes"])),
+        packed["he"].split(","),
+        packed["en"].split(","),
+        unpack_numbers(packed["metres"]),
+        unpack_numbers(packed["lines"]),
         strict=True,
     ):
-        lines = []
-        for flat in steps:
-            line = []
-            for x, y in itertools.batched(flat, 2, strict=True):
-                lng, lat = lng + x, lat + y
-                line.append([lng / PACKED_UNITS, lat / PACKED_UNITS])
-            lines.append(line)
-        street = {"code": code, "he": he, "en": en, "type": kind, "km": km, "lines": lines}
-        if str(code) in packed["heAlt"]:
-            street["heAlt"] = packed["heAlt"][str(code)]
+        he, *alternatives = names.split(";")
+        street = {
+            "code": code,
+            "he": he,
+            "en": en.split(";") if en else [],
+            "km": metres / 1000,
+            "lines": list(itertools.islice(lines, count)),
+        }
+        if alternatives:
+            street["heAlt"] = alternatives
         streets.append(street)
     return {
         "totalKm": packed["totalKm"],

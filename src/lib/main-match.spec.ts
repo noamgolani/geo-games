@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { mainMatch } from './main-match';
-import type { PlaceFile } from './places';
+import { unpackPlaces } from './places';
 import { outlines, sandsIn } from './sand';
 import { unpack } from './streets';
 
-const places: PlaceFile = JSON.parse(readFileSync('static/places.json', 'utf8'));
+const places = unpackPlaces(JSON.parse(readFileSync('static/places.json', 'utf8')));
 const { streets: city } = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 
 const streets = (...names: string[]) => city.filter(({ he }) => names.includes(he));

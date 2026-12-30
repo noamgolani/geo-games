@@ -1,11 +1,10 @@
 import type { GeoJSONSource, LayerSpecification, Map, SymbolLayerSpecification } from 'maplibre-gl';
 import { labelFont } from './marks';
-import { lineReader } from './streets';
 import { ifState, type MapTokens } from './tokens';
 
 export type AreaFile = {
 	codes: number[];
-	edges: number[][];
+	edges: [number, number][][];
 	areas: number[][][];
 	parks: number[];
 	beaches: [number, number][];
@@ -18,8 +17,6 @@ export const areasOf = (
 	parks: Polygon[],
 	colors: Pick<MapTokens, 'awake' | 'awakePark'>
 ) => {
-	const read = lineReader(1e5);
-	const drawn = edges.map((steps) => read(steps));
 	const painted = (id: number, color: string, coordinates: Polygon[]) => ({
 		type: 'Feature' as const,
 		id,
@@ -34,7 +31,7 @@ export const areasOf = (
 					codes[index] ?? 0,
 					colors.awake,
 					rings.map((ring) => [
-						ring.flatMap((edge) => (edge < 0 ? drawn[~edge]?.toReversed() : drawn[edge]) ?? [])
+						ring.flatMap((edge) => (edge < 0 ? edges[~edge]?.toReversed() : edges[edge]) ?? [])
 					])
 				)
 			),

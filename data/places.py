@@ -29,6 +29,7 @@ from shapely import (
 from shapely.geometry import mapping, shape
 
 from clean import DECIMALS, unpack
+from packing import pack_lines, unpack_lines
 
 DATA = Path(__file__).parent
 STATIC = DATA.parent / "static"
@@ -375,7 +376,7 @@ def cut_parks(green: MultiPolygon, shapes: dict[int, MultiPolygon]) -> tuple[lis
     return pieces, owners
 
 
-def pack_areas(shapes: dict[int, MultiPolygon]) -> tuple[list[list[int]], list[list[list[int]]]]:
+def pack_areas(shapes: dict[int, MultiPolygon]) -> tuple[list[tuple], list[list[list[int]]]]:
     rings = {
         code: [
             [(int(x), int(y)) for x, y in part.exterior.coords[:-1]] for part in get_parts(shape)
@@ -407,14 +408,7 @@ def pack_areas(shapes: dict[int, MultiPolygon]) -> tuple[list[list[int]], list[l
                     for run in runs
                 ]
             )
-    x = y = 0
-    lines = []
-    for run in edges:
-        lines.append([])
-        for to_x, to_y in run:
-            lines[-1] += [to_x - x, to_y - y]
-            x, y = to_x, to_y
-    return lines, packed
+    return [*edges], packed
 
 
 def areas(raw: dict, place_file: dict) -> dict:
@@ -432,9 +426,13 @@ def areas(raw: dict, place_file: dict) -> dict:
         if "code" in found["properties"]
     }
     edges, packed = pack_areas(shapes)
+    points, packed_steps, _ = pack_lines(
+        [[(x / 10**DECIMALS, y / 10**DECIMALS) for x, y in edge] for edge in edges]
+    )
     return {
         "codes": list(shapes),
-        "edges": edges,
+        "points": points,
+        "steps": packed_steps,
         "areas": packed,
         "parks": owners,
         "beaches": [
@@ -442,6 +440,36 @@ def areas(raw: dict, place_file: dict) -> dict:
             for code, sand in sands.items()
         ],
     }
+
+
+def pack_places(place_file: dict) -> dict:
+    lines, features = [], []
+    for found in place_file["features"]:
+        kind, polygons = found["geometry"]["type"], found["geometry"]["coordinates"]
+        if kind == "Polygon":
+            polygons = [polygons]
+        lines += [ring for rings in polygons for ring in rings]
+        points = [[len(ring) for ring in rings] for rings in polygons]
+        features.append({"properties": found["properties"], "type": kind, "points": points})
+    lines += place_file["joints"]
+    _, packed_steps, _ = pack_lines(lines)
+    joints = [len(joint) for joint in place_file["joints"]]
+    return {"features": features, "joints": joints, "steps": packed_steps}
+
+
+def unpack_places(packed: dict) -> dict:
+    shapes = [found["points"] for found in packed["features"]]
+    points = [count for shape in shapes for rings in shape for count in rings]
+    lines = iter(unpack_lines([*points, *packed["joints"]], packed["steps"]))
+    features = []
+    for found in packed["features"]:
+        polygons = [[next(lines) for _ in rings] for rings in found["points"]]
+        coordinates = polygons[0] if found["type"] == "Polygon" else polygons
+        geometry = {"type": found["type"], "coordinates": coordinates}
+        features.append(
+            {"type": "Feature", "properties": found["properties"], "geometry": geometry}
+        )
+    return {"type": "FeatureCollection", "features": features, "joints": [*lines]}
 
 
 def read(path: Path) -> dict:
@@ -471,7 +499,7 @@ def build() -> dict[str, dict | list]:
     place_file["features"] += found
     area_file = areas(read(DATA / "raw" / "neighbourhoods.json"), place_file)
     return {
-        "places.json": place_file,
+        "places.json": pack_places(place_file),
         "areas.json": area_file,
         "landmarks.json": landmarks(rows(DATA / "landmarks.csv"), streets, city, shapes["sea"]),
     }
