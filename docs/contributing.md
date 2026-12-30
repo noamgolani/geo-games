@@ -27,6 +27,7 @@ A pull request that changes pictures costs one retake and one full run when done
 - To retake them: push the branch, open the pull request, run `gh workflow run update-snapshots.yml --ref "$(git branch --show-current)"`, then `git pull` when it finishes.
 - The retake runs every spec file in `e2e/` that takes pictures: directly with `toHaveScreenshot`, through a helper file in `e2e/` that calls it, or that already has a `-snapshots` folder. It stops with an error naming any spec that takes pictures another way.
 - The workflow first merges `main` into the branch, taking `main`'s pictures where both changed one. If another file conflicts it pushes nothing and lists the files under "merge main by hand": merge `main` yourself, push, and run it again. It refuses `main` and any branch without an open pull request.
+- `matchesPicture` in `e2e/play.ts` gives the two boxes over the map, the location button and the how to play note, a layer of their own (`will-change: opacity`). Without it Chromium smooths their rounded corners in one of two ways, depending on what was redrawn before the picture. A style sheet through Playwright's `stylePath` would do nothing here: the page's content security policy blocks it.
 - A failed End-to-end part uploads the expected, actual and difference pictures as the `snapshot-differences-<part>` artifact of the run.
 
 ## Speed check

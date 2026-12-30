@@ -49,6 +49,9 @@ export const coverWithKeyboard = async (page: Page, height: number, pageTop = 0)
 };
 
 export const matchesPicture = async (page: Page, name: string) => {
+	await page.locator('.here, .note').evaluateAll((boxes) => {
+		for (const box of boxes) if (box instanceof HTMLElement) box.style.willChange = 'opacity';
+	});
 	await settled(page);
 	const fonts = await page.evaluate(async () => {
 		const faces = await Promise.all([...document.fonts].map((face) => face.load()));
