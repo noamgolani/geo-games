@@ -19,16 +19,32 @@ export type WrongGuess = {
 	width: number;
 };
 
+export type Point = [number, number];
+
+export type Location = {
+	secure: boolean;
+	on: boolean;
+	message: string;
+	dots: { at: Point; x: number; y: number }[];
+	drawn: number;
+	view: [number, number, number];
+	width: number;
+};
+
 export const mapInView = ({ visible, mapTop, mapBottom }: Screen) =>
 	Math.max(0, Math.min(visible, mapBottom) - Math.max(0, mapTop));
+
+const shifts = (before: Screen, after: Screen, when: string) => [
+	after.textBox !== before.textBox &&
+		`the text box jumped from ${before.textBox} px to ${after.textBox} px ${when}`,
+	after.scrolled !== before.scrolled &&
+		`the page scrolled from ${before.scrolled} px to ${after.scrolled} px ${when}`
+];
 
 const jumps = (typing: Screen, after: Screen) => [
 	[typing, after].some(({ textBox, textBoxEnd, visible }) => textBox < 0 || textBoxEnd > visible) &&
 		'the text box is not in full view above the keyboard',
-	after.textBox !== typing.textBox &&
-		`the text box jumped from ${typing.textBox} px to ${after.textBox} px at the guess`,
-	after.scrolled !== typing.scrolled &&
-		`the page scrolled from ${typing.scrolled} px to ${after.scrolled} px at the guess`
+	...shifts(typing, after, 'at the guess')
 ];
 
 export const faults = (typing: Screen, named: Screen, street: Box) => {
@@ -67,3 +83,48 @@ export const wrongGuessFaults = (
 		...jumps(typing, missed)
 	].filter((fault) => fault !== false);
 };
+
+const near = (one: Point, other: Point) =>
+	Math.abs(one[0] - other[0]) < 0.0005 && Math.abs(one[1] - other[1]) < 0.0005;
+
+export const insideFaults = (
+	before: Screen,
+	after: Screen,
+	{ secure, on, message, dots, drawn, width }: Location,
+	expected: { at: Point; message: string }
+) => {
+	const [dot] = dots;
+	return [
+		!secure && 'the page is not a secure context',
+		message !== expected.message && `the location says "${message}", not "${expected.message}"`,
+		!on && 'the location button is not on',
+		(!dot || dots.length > 1 || drawn === 0) &&
+			`the map holds ${dots.length} dots and draws ${drawn}`,
+		dot !== undefined &&
+			!near(dot.at, expected.at) &&
+			`the dot is at ${dot.at.join(', ')}, not at ${expected.at.join(', ')}`,
+		dot !== undefined &&
+			(dot.x < 0 ||
+				dot.x > width ||
+				dot.y < Math.max(0, after.mapTop) ||
+				dot.y > Math.min(after.visible, after.mapBottom)) &&
+			'the dot is not in the visible map',
+		...shifts(before, after, 'at the location')
+	].filter((fault) => fault !== false);
+};
+
+export const outsideFaults = (
+	before: Screen,
+	after: Screen,
+	earlier: Location,
+	{ on, message, dots, drawn, view }: Location,
+	expected: string
+) =>
+	[
+		message !== expected && `the location says "${message}", not "${expected}"`,
+		on && 'the location button is on outside the map',
+		(dots.length > 0 || drawn > 0) && 'a dot is shown outside the map',
+		view.join() !== earlier.view.join() &&
+			`the map moved from ${earlier.view.join(', ')} to ${view.join(', ')} outside the map`,
+		...shifts(before, after, 'outside the map')
+	].filter((fault) => fault !== false);

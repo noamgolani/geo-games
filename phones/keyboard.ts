@@ -1,43 +1,13 @@
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { setTimeout as wait } from 'node:timers/promises';
+import { mkdirSync } from 'node:fs';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { en, he } from '../src/lib/strings.ts';
+import { dizengoff, locate } from './location.ts';
+import { pictures, publish, screen, settled, until, type Phone, type Picture } from './phone.ts';
 import { faults, mapInView, wrongGuessFaults } from './verdict.ts';
 
 const languages = {
 	en: { street: 'dizengoff', wrong: 'qq', missed: en.missed },
 	he: { street: 'דיזנגוף', wrong: 'קק', missed: he.missed }
-};
-
-export type Phone = {
-	name: string;
-	about: string;
-	run: <T>(script: () => T) => Promise<T>;
-	openInHebrew: () => Promise<void>;
-	tapTextBox: () => Promise<void>;
-	keyboardShown: () => Promise<boolean>;
-	type: (name: string) => Promise<void>;
-	screenshot: () => Promise<Buffer>;
-};
-
-const screen = () => {
-	const viewport = visualViewport;
-	const box = document.querySelector('#guess')?.getBoundingClientRect();
-	const map = document.querySelector('.map')?.getBoundingClientRect();
-	if (!viewport || !box || !map) return null;
-	return {
-		visible: Math.round(viewport.height),
-		textBox: Math.round(box.top - viewport.offsetTop),
-		textBoxEnd: Math.round(box.bottom - viewport.offsetTop),
-		scrolled: Math.round(scrollY + viewport.offsetTop),
-		mapTop: Math.round(map.top - viewport.offsetTop),
-		mapBottom: Math.round(map.bottom - viewport.offsetTop)
-	};
-};
-
-const mapStill = () => {
-	const element = document.querySelector<HTMLElement & { map?: Map }>('.map');
-	return Boolean(element?.map) && element?.ariaBusy === 'false' && !element.map?.isMoving();
 };
 
 type Lines = {
@@ -104,25 +74,6 @@ const inHebrew = () =>
 
 const score = () => document.querySelector('output')?.textContent?.trim();
 
-export const until = async <T>(what: string, ask: () => Promise<T>, seconds = 60) => {
-	const end = Date.now() + seconds * 1000;
-	for (;;) {
-		const answer = await ask();
-		if (answer) return answer;
-		if (Date.now() > end) throw new Error(`Waited ${seconds} seconds for this: ${what}`);
-		await wait(500);
-	}
-};
-
-const settled = async (phone: Phone) => {
-	await until('the map stops moving', () => phone.run(mapStill), 90);
-	await wait(1000);
-	await until('the map stays still', () => phone.run(mapStill), 90);
-	return until('the page is measured', () => phone.run(screen));
-};
-
-type Picture = (what: string) => Promise<void>;
-
 const openKeyboard = async (phone: Phone, picture: Picture) => {
 	const before = await settled(phone);
 	await picture('1-loaded');
@@ -162,10 +113,7 @@ const nameStreet = async (phone: Phone, picture: Picture, name: string) => {
 
 const play = async (phone: Phone, language: keyof typeof languages) => {
 	const words = languages[language];
-	const picture = async (what: string) => {
-		console.log(new Date().toISOString(), language, what);
-		writeFileSync(`phones/results/${phone.name}-${language}-${what}.png`, await phone.screenshot());
-	};
+	const picture = pictures(phone, language);
 	try {
 		const { before, typing } = await openKeyboard(phone, picture);
 		const { missed, miss } = await guessWrong(phone, picture, words.wrong);
@@ -174,7 +122,7 @@ const play = async (phone: Phone, language: keyof typeof languages) => {
 			...wrongGuessFaults(typing, missed, miss, words.missed),
 			...faults(typing, named, street)
 		];
-		const result = {
+		return publish(phone, language, {
 			about: phone.about,
 			language,
 			score: await phone.run(score),
@@ -190,13 +138,7 @@ const play = async (phone: Phone, language: keyof typeof languages) => {
 			miss,
 			named,
 			street
-		};
-		const report = JSON.stringify(result, null, '\t');
-		console.log(report);
-		writeFileSync(`phones/results/${phone.name}-${language}.json`, report);
-		if (process.env.GITHUB_STEP_SUMMARY)
-			appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`json\n${report}\n\`\`\`\n`);
-		return found.map((fault) => `${language}: ${fault}`);
+		});
 	} catch (error) {
 		await picture('failed').catch(console.error);
 		throw error;
@@ -205,11 +147,12 @@ const play = async (phone: Phone, language: keyof typeof languages) => {
 
 export const playInBothLanguages = async (phone: Phone) => {
 	mkdirSync('phones/results', { recursive: true });
+	phone.placeAt(dizengoff);
 	const found = await play(phone, 'en');
 	await phone.run(forgetAndChooseHebrew);
 	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
 	await phone.openInHebrew();
 	await until('the page is in Hebrew', () => phone.run(inHebrew));
-	found.push(...(await play(phone, 'he')));
+	found.push(...(await play(phone, 'he')), ...(await locate(phone)));
 	if (found.length > 0) throw new Error(found.join('; '));
 };
