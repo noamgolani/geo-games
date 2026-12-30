@@ -39,7 +39,7 @@ jobs:
           echo "$id"
           time xcrun simctl bootstatus "$id" -b
           for page in plain.html webgl.html ''; do
-            xcrun simctl openurl "$id" "http://localhost:4173/$page"
+            for try in 1 2 3 4; do xcrun simctl openurl "$id" "http://localhost:4173/$page" && break; sleep 5; done
             for wait in 15 30; do
               sleep $wait
               xcrun simctl io "$id" screenshot "out/${page:-game}-$wait.png"
