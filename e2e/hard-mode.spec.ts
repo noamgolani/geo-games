@@ -90,7 +90,7 @@ for (const { locale, mode, share, suffix, start, apart, score, none } of [
 		mode: 'מצב קשה',
 		share: 'שיתוף',
 		suffix: '',
-		start: 'הרחוב הראשון חופשי, ואחריו רק נוגעים',
+		start: 'מתחילים בכל רחוב, ואז רק רחובות נוגעים',
 		apart: 'השם נכון, אבל הרחוב עוד לא נוגע',
 		score: ' 1 מתוך ',
 		none: ' 0 מתוך '
