@@ -81,30 +81,23 @@ export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
 	}
 });
 
-const crowding = [0.022, 0.01] as const;
-
-const withRoom = (stamps: Stamp[]) => {
-	const kept: Stamp[] = [];
-	for (const stamp of stamps.toSorted((a, b) => b.total - a.total)) {
-		const [lng, lat] = stamp.label;
-		const crowded = kept.some(
-			({ label }) =>
-				Math.abs(label[0] - lng) < crowding[0] && Math.abs(label[1] - lat) < crowding[1]
-		);
-		if (!crowded) kept.push(stamp);
-	}
-	return new Set(kept.map(({ code }) => code));
-};
-
 export const stampFeatures = (stamps: Stamp[]) => {
-	const roomy = withRoom(stamps);
+	const kept: Stamp['label'][] = [];
 	return {
 		type: 'FeatureCollection' as const,
-		features: stamps.map(({ code, label, name, total }) => ({
-			type: 'Feature' as const,
-			properties: { name, total, crowded: !roomy.has(code) },
-			geometry: { type: 'Point' as const, coordinates: label }
-		}))
+		features: stamps
+			.toSorted((a, b) => b.total - a.total)
+			.map(({ label, name, total }) => {
+				const crowded = kept.some(
+					([lng, lat]) => Math.abs(label[0] - lng) < 0.022 && Math.abs(label[1] - lat) < 0.01
+				);
+				if (!crowded) kept.push(label);
+				return {
+					type: 'Feature' as const,
+					properties: { name, total, crowded },
+					geometry: { type: 'Point' as const, coordinates: label }
+				};
+			})
 	};
 };
 

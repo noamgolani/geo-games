@@ -64,9 +64,9 @@ test('at city view a name gives way to a larger neighbourhood close to it, and s
 	const further: Stamp = { code: 40, name: 'רחוקה', label: [34.79, 32.065], total: 10 };
 	const { features } = stampFeatures([beside, further, neveTzedek]);
 	expect(features.map(({ properties }) => [properties.name, properties.crowded])).toEqual([
+		['נוה צדק', false],
 		['קטנה', true],
-		['רחוקה', false],
-		['נוה צדק', false]
+		['רחוקה', false]
 	]);
 	expect(stampLayer(tokens).layout?.['text-field']).toEqual([
 		'step',
