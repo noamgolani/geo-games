@@ -1,15 +1,17 @@
 import { readFileSync } from 'node:fs';
 import type { Page, Response } from '@playwright/test';
-import type { NeighbourhoodFile } from '../src/lib/sets';
+import { codesByStreet, type NeighbourhoodFile } from '../src/lib/sets';
 import { unpack } from '../src/lib/streets';
 import { settled } from './play';
 
 export const { streets } = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 const places: NeighbourhoodFile = JSON.parse(readFileSync('static/neighbourhoods.json', 'utf8'));
 
+const belongs = codesByStreet(places);
+
 export const streetsOf = (codes: number[]) =>
 	streets
-		.filter((_, index) => places.streets[index]?.some((code) => codes.includes(code)))
+		.filter((_, index) => belongs[index]?.some((code) => codes.includes(code)))
 		.map((street) => street.code);
 
 export const withNeighbourhoods = async (page: Page, load: () => Promise<Response | null>) => {
