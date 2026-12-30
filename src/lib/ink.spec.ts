@@ -6,7 +6,6 @@ import type {
 } from 'maplibre-gl';
 import { expect, test } from 'vitest';
 import { cubicBezier, drying, inkLayers, lines, mapStyle, penWidths, wetInk } from './ink';
-import { newName } from './new-name';
 import { ground, type PlaceFile } from './places';
 import type { Street } from './streets';
 import { byZoom, mapTokens } from './tokens';
@@ -63,8 +62,6 @@ test('a landmark label is drawn under the ink and placed after the streets have 
 		['beach-labels', 'marks'],
 		['keep-clear', 'named'],
 		['labels', 'named'],
-		['new-names-level', 'named'],
-		['new-names', 'named'],
 		['marks', 'marks']
 	]);
 	const ids = inkLayers(tokens).map((layer) => layer.id);
@@ -207,33 +204,4 @@ test('a street that is not named carries no name, and all its pieces are one fea
 			}
 		]
 	});
-});
-
-test('the street just named is written before every other name but gives way to the landmarks, and once', () => {
-	expect(
-		inkLayers(tokens)
-			.map(({ id }) => id)
-			.slice(-4)
-	).toEqual(['labels', 'new-names-level', 'new-names', 'marks']);
-	const long = street([
-		[
-			[34.77, 32.05],
-			[34.77, 32.07]
-		]
-	]);
-	expect(lines([long], true, [long.code], 14)).toEqual({
-		type: 'FeatureCollection',
-		features: [
-			{
-				type: 'Feature',
-				id: long.code,
-				properties: {},
-				geometry: { type: 'MultiLineString', coordinates: long.lines }
-			},
-			newName(long, 14)
-		]
-	});
-	expect(paint('new-names')?.['text-opacity' as never]).toEqual(
-		paint('labels')?.['text-opacity' as never]
-	);
 });

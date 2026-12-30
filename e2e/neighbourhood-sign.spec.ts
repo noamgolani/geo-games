@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { bounds } from '../src/lib/limits';
-import { areasReady, newNamesOn, redrawn, settled as settledCamera, topOnMap } from './map';
+import { areasReady, redrawn, settled as settledCamera, topOnMap } from './map';
 import { openWith, streets, streetsOf } from './neighbourhoods';
 import { guessStreet, matchesPicture, openKeyboard } from './play';
 
@@ -73,20 +73,6 @@ for (const { title, locale, codes, guess, says, left, picture } of [
 			);
 			if (left > 0) expect(sign?.height).toBeLessThan(40);
 			await redrawn(page);
-			if (codes.length > 0) expect(await newNamesOn(page)).toEqual([guess]);
 			await matchesPicture(page, picture);
 		});
 	});
-
-test('a street too short for its name has it level beside it when it completes a neighbourhood', async ({
-	page
-}) => {
-	await openWith(page, without([29], 'פלומר'));
-	await expect(page.locator('.reached')).toBeVisible();
-	await areasReady(page);
-	await guessStreet(page, 'פלומר');
-	await settledCamera(page);
-	await redrawn(page);
-	expect(await newNamesOn(page)).toEqual(['פלומר']);
-	await matchesPicture(page, 'neighbourhood-complete-tiny-street.png');
-});

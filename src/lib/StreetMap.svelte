@@ -4,14 +4,13 @@
 
 <script lang="ts">
 	import { asset } from '$app/paths';
-	import type { GeoJSONSource, LngLatLike, Map } from 'maplibre-gl';
+	import type { GeoJSONSource, Map } from 'maplibre-gl';
 	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
 	import {
 		addMarkImages,
 		type AreaFile,
 		beachLabels,
-		clearAt,
 		fetchJson,
 		ground,
 		jointsIn,
@@ -189,8 +188,6 @@
 
 	let inked: MapTokens | undefined;
 	let shown = new Set<number>();
-	let newCodes: number[] = [];
-	let [newZoom, newCenter]: [number, LngLatLike] = [0, [0, 0]];
 
 	$effect(() => {
 		map?.getCanvas().setAttribute('aria-label', t().map_label);
@@ -202,7 +199,6 @@
 		pen += 1;
 		if (penDown) lift(target);
 		const { streets: codes, beaches: shore, stamps: stamped = [], quiet } = focus;
-		newCodes = codes;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
 		if (streets.length === 0 && sand.length === 0) return;
@@ -227,8 +223,6 @@
 			view.contains([east, north]) &&
 			(top === 0 || target.project([west, north]).y >= top) &&
 			target.getZoom() > (camera?.zoom ?? 0) - 1;
-		newZoom = (comfortable ? undefined : camera?.zoom) ?? target.getZoom();
-		newCenter = (comfortable ? undefined : camera?.center) ?? target.getCenter();
 		if (still()) {
 			if (camera && !comfortable) target.jumpTo(camera);
 			return;
@@ -248,9 +242,12 @@
 	$effect(() => {
 		if (!map || !inked) return;
 		const now = new Set(named);
-		const drawn = file.streets.filter((street) => now.has(street.code));
-		const clear = newCodes.length > 0 ? clearAt(map, newCenter, newZoom, landmarks) : undefined;
-		map.getSource<GeoJSONSource>('named')?.setData(lines(drawn, true, newCodes, newZoom, clear));
+		map.getSource<GeoJSONSource>('named')?.setData(
+			lines(
+				file.streets.filter((street) => now.has(street.code)),
+				true
+			)
+		);
 		shown = now;
 	});
 

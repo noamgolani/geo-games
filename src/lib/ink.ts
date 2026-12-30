@@ -2,16 +2,13 @@ import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-heb
 import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
 import type {
 	ExpressionSpecification,
-	FilterSpecification,
 	FontFacesSpecification,
 	GeoJSONSourceSpecification,
 	LayerSpecification,
-	StyleSpecification,
-	SymbolLayerSpecification
+	StyleSpecification
 } from 'maplibre-gl';
 import { beachLabelLayer, beachLayers } from './sand';
 import { keepClearLayer, labelFont, markLabelLayer, markLayers } from './marks';
-import { km, newName } from './new-name';
 import { ground } from './places';
 import type { Street } from './streets';
 import { byZoom, ifState, type MapTokens } from './tokens';
@@ -47,8 +44,6 @@ const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
 const unlessUnderPen = ifState('pen', 0, 1);
 
-const drawn: FilterSpecification = ['!', ['has', 'fresh']];
-
 export const labelFonts: FontFacesSpecification = {
 	[labelFont]: [
 		{ url: frankHebrew, 'unicode-range': ['U+0590-05FF', 'U+FB1D-FB4F'] },
@@ -69,7 +64,6 @@ const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 		id: 'casing',
 		type: 'line',
 		source: 'named',
-		filter: drawn,
 		layout: round,
 		paint: {
 			'line-color': tokens.casing,
@@ -122,7 +116,6 @@ const penLayers = (tokens: MapTokens): LayerSpecification[] => [
 		id: 'ink',
 		type: 'line',
 		source: 'named',
-		filter: drawn,
 		layout: round,
 		paint: {
 			'line-color': tokens.named,
@@ -142,22 +135,18 @@ const penLayers = (tokens: MapTokens): LayerSpecification[] => [
 	}
 ];
 
-const nameLayer = (
-	tokens: MapTokens,
-	id: string,
-	filter: FilterSpecification,
-	layout: SymbolLayerSpecification['layout']
-): SymbolLayerSpecification => ({
-	id,
+const labelLayer = (tokens: MapTokens): LayerSpecification => ({
+	id: 'labels',
 	type: 'symbol',
 	source: 'named',
 	minzoom: 11,
-	filter,
 	layout: {
+		'symbol-placement': 'line',
+		'symbol-spacing': 300,
 		'text-field': ['get', 'he'],
 		'text-font': [labelFont],
 		'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 15, 14],
-		...layout
+		'text-offset': [0, 1]
 	},
 	paint: {
 		'text-color': tokens.named,
@@ -166,22 +155,6 @@ const nameLayer = (
 		'text-opacity': unlessUnderPen
 	}
 });
-
-const newNameLayers = (tokens: MapTokens) => [
-	nameLayer(tokens, 'new-names-level', ['has', 'anchor'], {
-		'text-variable-anchor-offset': [
-			'case',
-			['==', ['get', 'anchor'], 'top'],
-			['literal', ['top', [0, 0.8], 'bottom', [0, -0.8]]],
-			['literal', ['left', [0.8, 0], 'right', [-0.8, 0]]]
-		]
-	}),
-	nameLayer(tokens, 'new-names', ['all', ['has', 'fresh'], ['!', ['has', 'anchor']]], {
-		'symbol-placement': 'line-center',
-		'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 15, 14, 17, 14, 18, 5],
-		'text-offset': [0, 1]
-	})
-];
 
 const along = (first: number, second: number, t: number) =>
 	3 * first * t * (1 - t) ** 2 + 3 * second * t ** 2 * (1 - t) + t ** 3;
@@ -193,12 +166,7 @@ export const inkLayers = (tokens: MapTokens) => [
 	beachLabelLayer(tokens),
 	...penLayers(tokens),
 	keepClearLayer,
-	nameLayer(tokens, 'labels', drawn, {
-		'symbol-placement': 'line',
-		'symbol-spacing': 300,
-		'text-offset': [0, 1]
-	}),
-	...newNameLayers(tokens),
+	labelLayer(tokens),
 	...markLayers()
 ];
 
@@ -216,7 +184,15 @@ export const cubicBezier = (curve: string) => {
 	};
 };
 
+const kmPerDegree = 111.32;
 const ownLabelKm = 0.5;
+
+const km = (line: [number, number][]) =>
+	line.slice(1).reduce((total, [lng, lat], index) => {
+		const [fromLng, fromLat] = line[index] ?? [lng, lat];
+		const across = (lng - fromLng) * Math.cos((lat * Math.PI) / 180);
+		return total + Math.hypot(across, lat - fromLat) * kmPerDegree;
+	}, 0);
 
 const carriesName = (pieces: [number, number][][]) => {
 	const longest = pieces.reduce<[number, number][]>(
@@ -238,25 +214,17 @@ const feature = (code: number, properties: { he?: string }, coordinates: [number
 			]
 		: [];
 
-export const lines = (
-	streets: Street[],
-	labelled = false,
-	fresh: number[] = [],
-	zoom = 0,
-	clear?: Parameters<typeof newName>[2]
-): GeoJSONSourceSpecification['data'] => ({
+export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
 	type: 'FeatureCollection',
 	features: streets.flatMap((street) => {
-		const isNew = fresh.includes(street.code);
-		const named = labelled && !isNew ? carriesName(street.lines) : () => false;
+		const named = labelled ? carriesName(street.lines) : () => false;
 		return [
 			...feature(street.code, { he: street.he }, street.lines.filter(named)),
 			...feature(
 				street.code,
 				{},
 				street.lines.filter((piece) => !named(piece))
-			),
-			...(isNew ? [newName(street, zoom, clear)] : [])
+			)
 		];
 	})
 });

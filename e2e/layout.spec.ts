@@ -2,15 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { bounds } from '../src/lib/limits';
 import { unpack } from '../src/lib/streets';
-import {
-	camera,
-	expectInside,
-	newNameBottom,
-	newNamesOn,
-	redrawn,
-	settled as settledCamera,
-	topOnMap
-} from './map';
+import { camera, expectInside, settled as settledCamera, topOnMap } from './map';
 import {
 	coverWithKeyboard,
 	guessStreet,
@@ -151,9 +143,6 @@ test.describe('a landscape phone', () => {
 	test('after a few correct guesses in landscape', async ({ page }) => {
 		await nameAll(page, few);
 		await expect(page.getByRole('status')).toContainText('3 מתוך 15 רחובות');
-		await redrawn(page);
-		expect([...new Set(await newNamesOn(page))]).toEqual(['רוטשילד']);
-		expect(await newNameBottom(page)).toBeLessThan((await boxOf(page, '.note')).top);
 		await matchesPicture(page, 'landscape-few-named.png');
 	});
 });
