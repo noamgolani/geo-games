@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: phones-${{ github.ref }}
+  group: phones-${{ github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 20
     env:
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+      ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -38,8 +39,10 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           (yes || true) | "$tools/sdkmanager" --install emulator "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --name phone --device pixel_7 --package "$IMAGE"
-          printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> ~/.android/avd/phone.avd/config.ini
+          printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME"/phone.avd/config.ini
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: Start the emulator
         run: |
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > emulator.log 2>&1 &
