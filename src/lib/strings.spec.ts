@@ -18,6 +18,10 @@ test('the line under the box gives a street the same kilometres as the score', (
 	expect(he.found(2, 3.48)).toBe(' ועוד 2 · 3.4 ק״מ');
 });
 
+test('the English title keeps a full space before Aviv, which the title font would tighten', () => {
+	expect(en.title).toBe('Tel\u{A0}Aviv by heart');
+});
+
 test('a street shorter than 100 m still reads more than zero', () => {
 	expect(en.found(0, 0.04)).toBe(' · 0.04 km');
 });
@@ -35,7 +39,7 @@ test('a beach reads as a beach, with the count of beaches only when no street is
 	expect(`${en.beach(frishman)}${en.found_beach(0, 3, 27)}`).toBe('Frishman beach · shore 3 of 27');
 	expect(`${he.beach(frishman)}${he.beach_apart(0)}`).toBe('חוף פרישמן · הרחוב עוד לא נוגע');
 	expect(`${en.beach(frishman)}${en.beach_apart(0)}`).toBe(
-		'Frishman beach · the street does not touch yet'
+		'Frishman beach · street not touching yet'
 	);
 });
 
@@ -56,8 +60,8 @@ test('two beaches named at once read as one and one more', () => {
 test('a neighbourhood reads its streets, and many completed at once read as one number', () => {
 	expect(he.reached_streets(14, 22)).toBe('14 מתוך 22 רחובות');
 	expect(en.reached_streets(14, 22)).toBe('14 of 22 streets');
-	expect(he.all_streets(22)).toBe('כל 22 הרחובות נמצאו');
-	expect(en.all_streets(22)).toBe('All 22 streets named');
+	expect(he.all_streets(22)).toBe('כל 22 נמצאו');
+	expect(en.all_streets(22)).toBe('All 22 named');
 	expect(he.neighbourhoods_complete(17)).toBe('17 שכונות הושלמו');
 	expect(en.neighbourhoods_complete(17)).toBe('17 neighbourhoods complete');
 });

@@ -12,6 +12,7 @@ export default defineConfig({
 	plugins: [
 		sveltekit({
 			compilerOptions: {
+				cssHash: ({ name }) => name.replace('+', ''),
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/u).includes('node_modules') ? undefined : true
 			},

@@ -26,7 +26,7 @@ export const lines = {
 	outside: { he: 'אתם מחוץ למפה', en: 'You are outside the map' },
 	lost: {
 		he: 'המיקום לא התקבל. בדקו את ההרשאה ונסו שוב',
-		en: 'No location. Check the permission and try again'
+		en: 'No location. Check permission, try again'
 	}
 };
 
