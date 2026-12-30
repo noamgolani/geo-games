@@ -235,7 +235,7 @@ jobs:
         (github.event_name != 'push' && needs.lint.result == 'success' && needs.unit.result == 'success' && needs.e2e.result == 'success')
       )
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       pull-requests: write
@@ -282,7 +282,23 @@ jobs:
         run: |
           node tools/live/watch.ts 240 > "$RUNNER_TEMP/live.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/live.pid"
-      - id: deploy
+      - name: Prepare the new files with the page that is live now
+        id: first
+        if: steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
+        run: node tools/live/first.ts
+      - name: Step 1, deploy the new files with the page that is live now
+        if: steps.first.outputs.new
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: tools/deploy/node_modules/.bin/wrangler pages deploy build-first --project-name geo-games --branch main
+      - name: Wait until both addresses answer with the new files
+        if: steps.first.outputs.new
+        env:
+          NEW: ${{ steps.first.outputs.new }}
+        run: node tools/live/ready.ts $NEW
+      - name: Deploy the new page
+        id: deploy
         if: steps.secrets.outputs.ready
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

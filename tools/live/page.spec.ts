@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { answerFault, brokenAtEnd, filesOf, shown } from './page.ts';
+import { answerFault, brokenAtEnd, filesOf, gather, linksIn, settles, shown } from './page.ts';
 
 const start = './_app/immutable/entry/start.DHHfQQKe.js';
 const app = './_app/immutable/entry/app.B9ysy18q.js';
@@ -59,4 +59,60 @@ test('the log from during the deploy is printed when the deploy fails too', () =
 	expect(printing[0]).toContain(
 		"if: always() && steps.secrets.outputs.ready && github.ref == 'refs/heads/main'"
 	);
+});
+
+test('the hashed files a page, a script or a stylesheet names are found from where it is', () => {
+	expect(
+		linksIn(
+			`<link href="./favicon.svg"><link href="${start}"><link href="/_app/immutable/a.json">`,
+			'/'
+		)
+	).toEqual(['/_app/immutable/entry/start.DHHfQQKe.js', '/_app/immutable/a.json']);
+	const from = '/_app/immutable/chunks/a.js';
+	expect(linksIn('import"./b.js";new URL(`../assets/c.json`,x);"../../../other.js"', from)).toEqual(
+		['/_app/immutable/chunks/b.js', '/_app/immutable/assets/c.json']
+	);
+	expect(linksIn('url(./d.woff2)format("woff2")', '/_app/immutable/assets/a.css')).toEqual([
+		'/_app/immutable/assets/d.woff2'
+	]);
+});
+
+const at = (name: string) => `/_app/immutable/${name}`;
+
+const siteOf = (files: Map<string, string>) => (path: string) =>
+	Promise.resolve({
+		body: Buffer.from(files.get(path) ?? ''),
+		fault: files.has(path) ? undefined : `${path} answered 404`
+	});
+
+test('the live files are followed to the last one, and one that is missing stops it', async () => {
+	const files = new Map([
+		[at('a.js'), 'import"./b.js"'],
+		[at('b.js'), 'import"./a.js";import("./c.js")'],
+		[at('c.js'), '']
+	]);
+	expect([...(await gather(siteOf(files), [at('a.js')])).keys()]).toEqual([...files.keys()]);
+	files.delete(at('c.js'));
+	await expect(gather(siteOf(files), [at('a.js')])).rejects.toThrow('c.js answered 404');
+});
+
+const playedBack = (rounds: string[][]) => () =>
+	Promise.resolve(rounds.shift() ?? ['asked too often']);
+
+test('the new files are ready only after enough good rounds in a row, and not after the time is up', async () => {
+	const rounds = [['old'], [], [], ['old'], [], [], []];
+	expect(await settles(playedBack(rounds), 3, Infinity)).toBe(true);
+	expect(rounds).toEqual([]);
+	expect(await settles(playedBack([[], [], []]), 3, 0)).toBe(false);
+});
+
+test('the new page is deployed after the wait, and the wait is given no secrets', () => {
+	const steps = readFileSync('.github/workflows/checks.yml', 'utf8').split(/\n {6}- /u);
+	const order = ['first.ts', 'deploy build-first', 'ready.ts', 'deploy build ', 'watch.ts 60'];
+	const found = steps.flatMap((step) => order.filter((text) => step.includes(text)));
+	expect(found).toEqual(order);
+	const waiting = steps.find((step) => step.includes('ready.ts'));
+	expect(waiting).not.toContain('secrets.');
+	const deploying = steps.find((step) => step.includes('deploy build '));
+	expect(deploying).not.toMatch(/always\(\)|continue-on-error/u);
 });
