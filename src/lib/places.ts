@@ -68,6 +68,14 @@ export const unpackPlaces = ({ features, joints, steps }: PackedPlaces): PlaceFi
 	};
 };
 
+const missing = new Set<string>();
+
+export const recoverOnce = (url: string) => {
+	if (missing.has(url)) return;
+	missing.add(url);
+	dispatchEvent(new Event('vite:preloadError'));
+};
+
 const fetchData = async <Packed, T>(
 	url: string,
 	open: (packed: Packed) => T
@@ -76,7 +84,7 @@ const fetchData = async <Packed, T>(
 		const response = await fetch(url);
 		return open(await response.json());
 	} catch {
-		dispatchEvent(new Event('vite:preloadError'));
+		recoverOnce(url);
 		return undefined;
 	}
 };

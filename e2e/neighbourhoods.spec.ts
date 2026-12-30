@@ -118,6 +118,7 @@ test('a row pressed from the keyboard flies when motion is allowed', async ({ pa
 	await page.keyboard.press('Enter');
 	const row = page.getByRole('dialog').getByRole('button', { name: /^מעוז אביב/u });
 	await expect(row).toBeVisible();
+	await expect(page.getByRole('dialog').getByRole('button', { name: /^קו החוף/u })).toBeEnabled();
 	await page.keyboard.press('Tab');
 	await page.keyboard.press('Tab');
 	await expect(row).toBeFocused();
@@ -170,7 +171,7 @@ test('a neighbourhood awake by a park, beside muted ones', async ({ page }) => {
 });
 
 test('a port and a beach, both named, awake with their neighbourhood', async ({ page }) => {
-	await openAwake(page, [30], oldNorthShore, 'הצפון הישן');
+	await openAwake(page, [30], oldNorthShore, 'הצפון הישן – צפון');
 	await guessStreet(page, 'המרינה');
 	await guessStreet(page, 'חוף נורדאו');
 	await lookAt(page, oldNorthShore);

@@ -1,6 +1,6 @@
 import neighbourhoodsUrl from '#static/neighbourhoods.json?url&no-inline';
-import { mapNames } from './map-names.ts';
-import type { neighbourhoodSets, NeighbourhoodFile } from './sets.ts';
+import { recoverOnce } from './places.ts';
+import type { Neighbourhood, neighbourhoodSets, NeighbourhoodFile } from './sets.ts';
 import type { StreetFile } from './streets.ts';
 
 export type { Neighbourhood } from './sets.ts';
@@ -18,15 +18,12 @@ const fetchSets = async (file: StreetFile) => {
 		sets = open(file, places);
 	} catch {
 		loading = undefined;
-		dispatchEvent(new Event('vite:preloadError'));
+		recoverOnce(neighbourhoodsUrl);
 	}
 };
 
 export const loadSets = (file: StreetFile) => (loading ??= fetchSets(file));
 
-export const reachedBy = (named: number[]) =>
-	(sets?.reached(named) ?? []).map((set) =>
-		Object.assign(set, { map: mapNames.get(set.code) ?? set })
-	);
+export const reachedBy = (named: number[]): Neighbourhood[] => sets?.reached(named) ?? [];
 
 export const newsOf = (named: number[], added: number[]) => sets?.news(named, added);

@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import type { Progress } from './engine';
 import sample from './sample-streets.json';
-import { picture } from './share';
 import { unpack } from './streets';
 import { en, he } from './later-strings';
 
@@ -39,6 +38,11 @@ class Reader extends EventTarget {
 		this.dispatchEvent(new Event('load'));
 	}
 }
+
+const onNewPage = async () => {
+	vi.resetModules();
+	return (await import('./share')).picture;
+};
 
 const shared = async (
 	places: () => Response = () => new Response(readFileSync('static/places.json')),
@@ -87,7 +91,7 @@ const shared = async (
 	vi.stubGlobal('getComputedStyle', () => ({
 		getPropertyValue: (name: string) => declared.get(name) ?? ''
 	}));
-	const { svg, png, alt, message } = await picture(file, progress, shown);
+	const { svg, png, alt, message } = await (await onNewPage())(file, progress, shown);
 	return { svg, drawing: decoded(svg), png, alt, message };
 };
 

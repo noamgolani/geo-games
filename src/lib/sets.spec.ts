@@ -60,7 +60,7 @@ const smallSets = (members: number[][]) => {
 	const all = [...new Set(members.flat())].toSorted((a, b) => a - b);
 	return lazySets(
 		{ totalKm: streets.length, streetCount: streets.length, streets },
-		{ codes: all, he: [], en: [], label: [], streets: members }
+		{ codes: all, he: [], en: [], map: {}, label: [], streets: members.join(';') }
 	)();
 };
 
@@ -194,8 +194,18 @@ test('the page gets each reached neighbourhood with its name and place, and the 
 	]);
 });
 
+test('a long neighbourhood name has a short one for the map, and the others keep theirs', () => {
+	const { complete } = neighbourhoodSets(file, places).news([], everyStreet);
+	const named = (code: number) => complete.find((set) => set.code === code);
+	expect(named(30)).toMatchObject({
+		he: 'הצפון הישן - החלק הצפוני',
+		map: { he: 'הצפון הישן – צפון', en: 'Old North – north' }
+	});
+	expect(named(16)?.map).toEqual({ he: 'מעוז אביב', en: 'Maoz Aviv' });
+});
+
 test('files of different lengths give no sets and no crash', () => {
-	const none = lazySets(file, { ...places, streets: places.streets.slice(1) })();
+	const none = lazySets(file, { ...places, streets: places.streets.replace(/^.*?;/u, '') })();
 	const state = setsState(none, everyStreet);
 	expect(halfNamed(state)).toEqual([]);
 	expect(setsAfterGuess(none, state, everyStreet).changed).toEqual([]);
