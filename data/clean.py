@@ -711,8 +711,13 @@ def neighbourhoods(streets: list[dict], raw: dict, names: list[dict]) -> dict:
         "codes": [int(row["code"]) for row in names],
         "he": [row["he"] for row in names],
         "en": [row["en"] for row in names],
+        "map": {
+            row["code"]: {"he": row["map_he"], "en": row["map_en"]}
+            for row in names
+            if row["map_he"]
+        },
         "label": labels,
-        "streets": belongs,
+        "streets": ";".join(",".join(map(str, codes)) for codes in belongs),
     }
 
 

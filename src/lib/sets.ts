@@ -4,9 +4,13 @@ export type NeighbourhoodFile = {
 	codes: number[];
 	he: string[];
 	en: string[];
+	map: Record<string, { he: string; en: string }>;
 	label: [number, number][];
-	streets: number[][];
+	streets: string;
 };
+
+export const codesByStreet = ({ streets }: Pick<NeighbourhoodFile, 'streets'>) =>
+	streets.split(';').map((codes) => codes.split(',').map(Number));
 
 export type Sets = {
 	neighbourhoods: Map<number, number[]>;
@@ -33,10 +37,11 @@ export const halfShare = 0.5;
 
 const setsOf = (file: StreetFile, places: NeighbourhoodFile): Sets => {
 	const sets: Sets = { neighbourhoods: new Map(), streets: new Map() };
-	if (file.streets.length !== places.streets.length) return sets;
+	const belongs = codesByStreet(places);
+	if (file.streets.length !== belongs.length) return sets;
 	const members = new Map(places.codes.map((code) => [code, [] as number[]]));
 	for (const [index, street] of file.streets.entries()) {
-		const codes = (places.streets[index] ?? []).filter((code) => members.has(code));
+		const codes = (belongs[index] ?? []).filter((code) => members.has(code));
 		sets.streets.set(street.code, codes);
 		for (const code of codes) members.get(code)?.push(street.code);
 	}
@@ -93,17 +98,23 @@ export const halfNamed = (state: SetsState): SetProgress[] =>
 		.filter((set) => set.half)
 		.toSorted((a, b) => left(a) - left(b) || b.named / b.total - a.named / a.total);
 
-export type Neighbourhood = SetProgress & { he: string; en: string; label: [number, number] };
+export type Neighbourhood = SetProgress & {
+	he: string;
+	en: string;
+	map: { he: string; en: string };
+	label: [number, number];
+};
 
 export const neighbourhoodSets = (file: StreetFile, places: NeighbourhoodFile) => {
 	const sets = lazySets(file, places);
 	const placed = (list: SetProgress[]): Neighbourhood[] =>
 		list.map((set) => {
 			const at = places.codes.indexOf(set.code);
+			const full = { he: places.he[at] ?? '', en: places.en[at] ?? '' };
 			return {
 				...set,
-				he: places.he[at] ?? '',
-				en: places.en[at] ?? '',
+				...full,
+				map: places.map[set.code] ?? full,
 				label: places.label[at] ?? [0, 0]
 			};
 		});
