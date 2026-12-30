@@ -65,6 +65,7 @@ jobs:
           mkdir -p phones/results
           cp emulator.log preview.log phones/results/ || true
           adb exec-out screencap -p > phones/results/last.png || true
+          adb pull /sdcard/window.xml phones/results/ || true
           adb logcat -d | tail -3000 > phones/results/logcat.txt || true
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

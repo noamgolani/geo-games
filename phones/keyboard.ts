@@ -55,7 +55,7 @@ const namedStreet = () => {
 
 const score = () => document.querySelector('output')?.textContent?.trim();
 
-const until = async <T>(what: string, ask: () => Promise<T>, seconds = 60) => {
+export const until = async <T>(what: string, ask: () => Promise<T>, seconds = 60) => {
 	const end = Date.now() + seconds * 1000;
 	for (;;) {
 		const answer = await ask();

@@ -1,5 +1,5 @@
 import { _android as android } from '@playwright/test';
-import { nameAStreet } from './keyboard.ts';
+import { nameAStreet, until } from './keyboard.ts';
 
 const [device] = await android.devices({ omitDriverInstall: true });
 if (!device) throw new Error('adb shows no Android device');
@@ -23,11 +23,12 @@ await nameAStreet({
 	].join(', '),
 	run: (script) => page.evaluate(script),
 	tapTextBox: async () => {
-		await shell('uiautomator dump /sdcard/window.xml');
-		const box = /resource-id="guess"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u.exec(
-			await shell('cat /sdcard/window.xml')
-		);
-		if (!box) throw new Error('The text box is not on the Android screen');
+		const box = await until('the text box is on the Android screen', async () => {
+			await shell('uiautomator dump /sdcard/window.xml');
+			return /resource-id="guess"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u.exec(
+				await shell('cat /sdcard/window.xml')
+			);
+		});
 		const [left, top, right, bottom] = box.slice(1).map(Number);
 		await shell(`input tap ${(left + right) / 2} ${(top + bottom) / 2}`);
 	},
