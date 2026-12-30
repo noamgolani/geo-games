@@ -28,7 +28,7 @@ const onScreen = async (pattern: RegExp) => {
 	return { text: found[1], tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
 };
 
-let locationButton: Awaited<ReturnType<typeof onScreen>> = null;
+const taps = new Map<string, string>();
 
 await playInBothLanguages({
 	name: 'android',
@@ -60,8 +60,13 @@ await playInBothLanguages({
 			stdio: 'inherit'
 		});
 	},
-	tapLocation: async (label) => {
-		locationButton ??= await until('the location button is on the Android screen', () =>
+	tapButton: async (label) => {
+		const known = taps.get(label);
+		if (known) {
+			await shell(known);
+			return;
+		}
+		const { tap } = await until(`the button "${label}" is on the Android screen`, () =>
 			onScreen(
 				new RegExp(
 					`(?:text|content-desc)="(${label})"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`,
@@ -69,7 +74,8 @@ await playInBothLanguages({
 				)
 			)
 		);
-		await shell(locationButton.tap);
+		taps.set(label, tap);
+		await shell(tap);
 	},
 	locationQuestion: async () => {
 		const button = await onScreen(

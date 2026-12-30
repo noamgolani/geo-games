@@ -128,3 +128,19 @@ export const outsideFaults = (
 			`the map moved from ${earlier.view.join(', ')} to ${view.join(', ')} outside the map`,
 		...shifts(before, after, 'outside the map')
 	].filter((fault) => fault !== false);
+
+export type Shared = {
+	type: string;
+	bytes: number;
+	signed: boolean;
+	width: number;
+	height: number;
+};
+
+export const shareFaults = ({ type, bytes, signed, width, height }: Shared) =>
+	[
+		(type !== 'image/png' || !signed) && `the share picture is not a PNG file, but "${type}"`,
+		(width !== 1080 || height !== 1350) &&
+			`the share picture is ${width} by ${height} px, not 1080 by 1350`,
+		bytes < 200_000 && `the share picture is only ${bytes} bytes, so it is empty or half drawn`
+	].filter((fault) => fault !== false);

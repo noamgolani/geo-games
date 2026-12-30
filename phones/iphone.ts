@@ -116,7 +116,7 @@ try {
 				{ stdio: 'inherit' }
 			);
 		},
-		tapLocation: (label) => native(() => tap('-ios predicate string', `label == "${label}"`)),
+		tapButton: (label) => native(() => tap('-ios predicate string', `label == "${label}"`)),
 		locationQuestion: () =>
 			native(async () => {
 				const buttons = await alertButtons();
