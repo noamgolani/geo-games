@@ -132,6 +132,14 @@ test('the picture carries its own fonts, since a picture cannot load files', asy
 	for (const source of sources) expect(source).toMatch(/^data:font\/woff2;base64,\w/u);
 });
 
+test('the Hebrew letters are the last face of their family, so Chrome loads them before it calls the picture ready', async () => {
+	const { drawing } = await shared();
+	const ranges = [
+		...drawing.matchAll(/font-family:'Frank Ruhl Libre'[^}]*unicode-range:([^},]*)/gu)
+	].map(([, range]) => range);
+	expect(ranges).toEqual(['U+0000-00FF', 'U+0590-05FF']);
+});
+
 test.each([
 	['missing', () => new Response('', { status: 404 })],
 	[
