@@ -69,7 +69,9 @@ export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
 		],
 		'text-font': [labelFont],
 		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 19],
-		'text-max-width': 8
+		'text-max-width': 8,
+		'text-variable-anchor': ['center', 'top', 'bottom'],
+		'text-radial-offset': 0.5
 	},
 	paint: {
 		'text-color': tokens.named,
@@ -108,7 +110,7 @@ export const openStamps = (target: Map, tokens: MapTokens, file: AreaFile, parks
 	});
 	target.addLayer(areaLayer, 'city-edge');
 	target.addSource('stamps', { type: 'geojson', data: stampFeatures([]) });
-	target.addLayer(stampLayer(tokens));
+	target.addLayer(stampLayer(tokens), 'marks');
 	let drawn: Stamp[] = [];
 	const wake = (stamps: Stamp[], awake: boolean) => {
 		for (const { code } of stamps) {

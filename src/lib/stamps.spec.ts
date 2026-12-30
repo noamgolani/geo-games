@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Map as MapLibre } from 'maplibre-gl';
 import { expect, test } from 'vitest';
+import { inkLayers } from './ink';
 import { shores, unpackAreas, unpackPlaces } from './places';
 import {
 	type AreaFile,
@@ -75,6 +76,15 @@ test('at city view a name gives way to a larger neighbourhood close to it, and s
 		12,
 		['get', 'name']
 	]);
+});
+
+test('a landmark icon claims its room before a name, which steps above or below it', () => {
+	expect(opened().layers).toContainEqual(['stamps', 'marks']);
+	expect(inkLayers(tokens).at(-1)?.id).toBe('marks');
+	expect(stampLayer(tokens).layout).toMatchObject({
+		'text-variable-anchor': ['center', 'top', 'bottom'],
+		'text-radial-offset': 0.5
+	});
 });
 
 test('an edge shared by two areas is stored once and read backwards for the second', () => {
@@ -156,7 +166,7 @@ const opened = () => {
 test('the colour goes under the city edge, the water and the streets, with no outline', () => {
 	expect(opened().layers).toEqual([
 		['areas', 'city-edge'],
-		['stamps', undefined]
+		['stamps', 'marks']
 	]);
 	expect(areaLayer.type).toBe('fill');
 	expect(areaLayer.paint).toEqual({
