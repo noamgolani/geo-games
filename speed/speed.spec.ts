@@ -31,8 +31,8 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 		atLeast('Accessibility score', score('accessibility'), 100, true),
 		atLeast('Best practices score', score('best-practices'), 100, true),
 		atLeast('SEO score', score('seo'), 100, true),
-		atMost('Cumulative layout shift', audit('cumulative-layout-shift'), 0.02, true),
-		atMost('Largest contentful paint (ms)', audit('largest-contentful-paint'), 1800, true),
+		atMost('Cumulative layout shift', audit('cumulative-layout-shift'), 0.01, true),
+		atMost('Largest contentful paint (ms)', audit('largest-contentful-paint'), 730, true),
 		atLeast('Performance score', score('performance'), 67, true),
 		shown('Time to interactive (ms)', audit('interactive')),
 		atMost('Total blocking time (ms)', audit('total-blocking-time'), 200, false),
@@ -131,10 +131,11 @@ const showDot = async (page: Page) => {
 	await pageIdle(page);
 };
 
-for (const { guesses, names, enforced, complete, dot, keyboard } of [
+for (const { guesses, names, scriptLimitMs, enforced, complete, dot, keyboard } of [
 	{
 		guesses: '5 guesses in a row',
 		names: cityGuesses,
+		scriptLimitMs: 340,
 		enforced: true,
 		complete: [],
 		dot: false,
@@ -143,6 +144,7 @@ for (const { guesses, names, enforced, complete, dot, keyboard } of [
 	{
 		guesses: '5 guesses that each name a street and a beach',
 		names: ['פרישמן', 'גורדון', 'בוגרשוב', 'נורדאו', 'ירושלים'],
+		scriptLimitMs: 340,
 		enforced: false,
 		complete: [],
 		dot: false,
@@ -151,6 +153,7 @@ for (const { guesses, names, enforced, complete, dot, keyboard } of [
 	{
 		guesses: '5 guesses that each name a street and a new shore place',
 		names: ['גאולה', 'טרומפלדור', 'נמל יפו', 'נמל תל אביב', 'רדינג'],
+		scriptLimitMs: 360,
 		enforced: false,
 		complete: [],
 		dot: false,
@@ -159,6 +162,7 @@ for (const { guesses, names, enforced, complete, dot, keyboard } of [
 	{
 		guesses: '5 guesses that each complete a neighbourhood and wake its area',
 		names: ['קדש ברנע', 'רמבה אייזיק', 'סנה משה', 'ארצי יצחק', 'פלומר'],
+		scriptLimitMs: 360,
 		enforced: true,
 		complete: [16, 12, 20, 3, 29],
 		dot: false,
@@ -167,6 +171,7 @@ for (const { guesses, names, enforced, complete, dot, keyboard } of [
 	{
 		guesses: '5 guesses with the location dot shown',
 		names: cityGuesses,
+		scriptLimitMs: 320,
 		enforced: false,
 		complete: [],
 		dot: true,
@@ -175,6 +180,7 @@ for (const { guesses, names, enforced, complete, dot, keyboard } of [
 	{
 		guesses: '5 guesses with the phone keyboard open',
 		names: cityGuesses,
+		scriptLimitMs: 330,
 		enforced: true,
 		complete: [],
 		dot: false,
@@ -212,8 +218,8 @@ for (const { guesses, names, enforced, complete, dot, keyboard } of [
 		const updates = runs.map((run) => run.scoreUpdateMs);
 		const tasks = runs.map((run) => run.longestTaskMs);
 		await verdict(`${guesses}, 4x slower processor`, [
-			atMost('Guess to new score, median (ms)', median(updates), 100, enforced),
-			atMost('Script time, mean (ms)', mean(scripts), 360, enforced),
+			atMost('Guess to new score, median (ms)', median(updates), 50, enforced),
+			atMost('Script time, mean (ms)', mean(scripts), scriptLimitMs, enforced),
 			shown('Script time, median (ms)', median(scripts)),
 			atMost('Longest task, median (ms)', median(tasks), 200, false),
 			...scripts.map((script, index) => shown(`Script time, guess ${index + 1} (ms)`, script)),
@@ -228,7 +234,7 @@ test('the first wrong guess with a 4x slower processor', async ({ browser }, tes
 	await box.fill('אין רחוב כזה');
 	const measured = await measure(page, testInfo.outputPath('trace.json'), () => box.press('Enter'));
 	await expect(page.locator('form.missed')).toBeVisible();
-	await verdict('First wrong guess, 4x slower processor', interaction(360, measured));
+	await verdict('First wrong guess, 4x slower processor', interaction(140, measured));
 });
 
 test('the first guess without its article, with a 4x slower processor', async ({
@@ -259,7 +265,7 @@ test('2 guesses with 2,000 streets named and a 4x slower processor', async ({
 	await expect(page.getByRole('status')).toContainText('2,000 מתוך');
 	const runs = await guessInTurn(page, testInfo, cityGuesses.slice(0, 2), 0);
 	await verdict('2 guesses with 2,000 streets named, 4x slower processor', [
-		shown('Script time, mean (ms)', mean(runs.map((run) => run.scriptMs))),
+		atMost('Script time, mean (ms)', mean(runs.map((run) => run.scriptMs)), 680, true),
 		...runs.flatMap((run, index) => [
 			shown(`Script time, guess ${index + 1} (ms)`, run.scriptMs),
 			shown(`Guess to new score, guess ${index + 1} (ms)`, run.scoreUpdateMs),
@@ -275,5 +281,5 @@ test('switching language with a 4x slower processor', async ({ browser }, testIn
 		page.getByRole('button', { name: 'English' }).click()
 	);
 	await expect(page.getByLabel('Street, beach or port')).toBeVisible();
-	await verdict('Language switch, 4x slower processor', interaction(100, measured));
+	await verdict('Language switch, 4x slower processor', interaction(30, measured));
 });
