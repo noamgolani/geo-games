@@ -71,7 +71,7 @@ export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
 	paint: {
 		'text-color': tokens.named,
 		'text-halo-color': tokens.awake,
-		'text-halo-width': 2.5
+		'text-halo-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 4.5]
 	}
 });
 

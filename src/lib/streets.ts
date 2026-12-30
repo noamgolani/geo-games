@@ -62,4 +62,9 @@ export const unpack = (packed: PackedStreets): StreetFile => {
 	return { totalKm: packed.totalKm, streetCount: packed.streetCount, streets };
 };
 
-export type Focus = { streets: number[]; beaches: number[]; stamps?: [number, number][] };
+export type Focus = {
+	streets: number[];
+	beaches: number[];
+	stamps?: [number, number][];
+	quiet?: boolean;
+};

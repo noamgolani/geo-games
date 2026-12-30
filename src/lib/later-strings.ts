@@ -35,7 +35,8 @@ export const he = {
 	move: 'העברה למכשיר אחר',
 	close: 'סגירה',
 	reached_rule: 'שכונה נכנסת לרשימה כשמצאתם חצי מהרחובות שלה.',
-	reached_count: (named: number, total: number) => `${named} מתוך ${total}`
+	reached_count: (named: number, total: number) => `${named} מתוך ${total}`,
+	shore_count: (named: number, total: number) => `${named} מתוך ${total} מקומות`
 };
 
 export const en: typeof he = {
@@ -64,5 +65,6 @@ export const en: typeof he = {
 	move: 'Move to another device',
 	close: 'Close',
 	reached_rule: 'A neighbourhood joins the list once you have named half its streets.',
-	reached_count: (named: number, total: number) => `${named} of ${total}`
+	reached_count: (named: number, total: number) => `${named} of ${total}`,
+	shore_count: (named: number, total: number) => `${named} of ${total} places`
 };

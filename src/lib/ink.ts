@@ -151,7 +151,7 @@ const labelLayer = (tokens: MapTokens): LayerSpecification => ({
 	paint: {
 		'text-color': tokens.named,
 		'text-halo-color': tokens.halo,
-		'text-halo-width': 2,
+		'text-halo-width': 3,
 		'text-opacity': unlessUnderPen
 	}
 });

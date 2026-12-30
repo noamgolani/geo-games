@@ -97,6 +97,7 @@
 
 	onMount(() =>
 		watchKeyboard((height, top) => {
+			if (height > 0 && height < (typing || Infinity)) focus = { ...focus, quiet: true };
 			typing = height;
 			pannedBy = top;
 		})
@@ -423,7 +424,7 @@
 				{#if moment?.complete[0]}
 					<div class="plaque">
 						{#if moment.complete.length === 1}
-							<p class="plaque-name">{nameOf(moment.complete[0])}</p>
+							<p class="plaque-name"><bdi>{nameOf(moment.complete[0])}</bdi></p>
 							<p>{t().all_streets(moment.complete[0].total)}</p>
 						{:else}
 							<p class="plaque-name">{t().neighbourhoods_complete(moment.complete.length)}</p>
@@ -783,6 +784,32 @@
 		font: var(--type-plaque);
 	}
 
+	:global(.typing .plaque) {
+		display: flex;
+		align-items: baseline;
+		justify-content: center;
+		column-gap: var(--space-2);
+		overflow: hidden;
+		block-size: var(--space-6);
+		padding: 0 var(--space-3);
+	}
+
+	:global(.typing .plaque p) {
+		overflow: hidden;
+		line-height: var(--space-6);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	:global(.typing .plaque p:not(:has(bdi))) {
+		flex: none;
+	}
+
+	:global(.typing .plaque .plaque-name) {
+		font-size: 19px;
+		line-height: var(--space-6);
+	}
+
 	.figure {
 		font: var(--type-figure);
 	}
@@ -806,9 +833,14 @@
 			touch-action: pan-x pinch-zoom;
 		}
 
-		:global(.typing .here),
-		:global(.typing .moment) {
+		:global(.typing .here) {
 			inset-block: auto calc(100% + var(--space-3));
+		}
+
+		:global(.typing .moment) {
+			position: fixed;
+			inset-block: max(var(--space-2), env(safe-area-inset-top)) auto;
+			padding: 0;
 		}
 
 		:global(.typing form) {
@@ -819,6 +851,10 @@
 		:global(.typing form p) {
 			min-block-size: var(--space-5);
 			padding-block: 0;
+		}
+
+		:global(.typing .strip) {
+			translate: 0 -2px;
 		}
 
 		:global(.typing .title),
@@ -923,7 +959,7 @@
 		cursor: default;
 	}
 
-	.primary {
+	:global(.primary) {
 		background: var(--ink);
 		color: var(--sheet);
 	}
@@ -1080,7 +1116,9 @@
 			box-shadow: inset 0 -3px var(--ink);
 		}
 
-		:global(button:not(.confirm, .link, .reached, [aria-pressed='true'], :disabled):hover) {
+		:global(
+			button:not(.confirm, .primary, .link, .reached, [aria-pressed='true'], :disabled):hover
+		) {
 			background: var(--paper);
 		}
 

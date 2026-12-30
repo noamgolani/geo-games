@@ -3,7 +3,7 @@ import { joined, linkOf, runIn, type Unreadable } from './run-link';
 import { enFound, heFound } from './later-strings.ts';
 
 export type Words = { he: string; en: string };
-export type Choice = { label: Words; danger?: boolean; act: () => void };
+export type Choice = { label: Words; danger?: boolean; primary?: boolean; act: () => void };
 export type Question = { title: Words; body: Words; choices: Choice[]; close: Words };
 export type Screen = {
 	ask: (question: Question) => void;
@@ -97,7 +97,14 @@ const choosing = (
 		},
 		choices:
 			'run' in both
-				? [{ label: { he: 'לחבר את שני המשחקים', en: 'Join both games' }, act: join }, replace]
+				? [
+						{
+							label: { he: 'לחבר את שני המשחקים', en: 'Join both games' },
+							primary: true,
+							act: join
+						},
+						replace
+					]
 				: [replace],
 		close: cancel
 	};

@@ -169,7 +169,7 @@ const sea = (
 					`<path d="${trace(geometry.coordinates.flat(), project)}" fill="${escape(properties.color)}" fill-rule="evenodd"/>`
 			),
 		`<path d="${trace(shore.rivers.flat(), project)}" fill="${escape(tokens.water)}"/>`,
-		beaches?.named
+		beaches && (beaches.named > 0 || neighbourhoods.length > 0)
 			? sand(
 					sandsIn(waters),
 					project,

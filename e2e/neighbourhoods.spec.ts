@@ -1,7 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { expect, type Page, type Response, test } from '@playwright/test';
-import type { NeighbourhoodFile } from '../src/lib/sets';
-import { unpack } from '../src/lib/streets';
+import { expect, type Page, test } from '@playwright/test';
 import {
 	areasReady,
 	awake,
@@ -11,10 +8,8 @@ import {
 	settled as settledCamera,
 	stampsOn
 } from './map';
-import { guessStreet, mapMatches, matchesPicture, settled, shareMatchesPicture } from './play';
-
-const { streets } = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
-const places: NeighbourhoodFile = JSON.parse(readFileSync('static/neighbourhoods.json', 'utf8'));
+import { openWith, streets, streetsOf, withNeighbourhoods } from './neighbourhoods';
+import { guessStreet, mapMatches, matchesPicture, shareMatchesPicture } from './play';
 
 const maozAviv = [801, 804, 806, 817, 2051];
 const ayalon = 2226;
@@ -28,35 +23,6 @@ const neveTzedek: Box = [34.752, 32.053, 34.776, 32.072];
 const oldNorthShore: Box = [34.76, 32.083, 34.782, 32.099];
 const bavli: Box = [34.788, 32.088, 34.812, 32.106];
 
-const streetsOf = (codes: number[]) =>
-	streets
-		.filter((_, index) => places.streets[index]?.some((code) => codes.includes(code)))
-		.map((street) => street.code);
-
-const withNeighbourhoods = async (page: Page, load: () => Promise<Response | null>) => {
-	const loaded = page.waitForResponse('**/neighbourhoods.json');
-	await load();
-	await loaded;
-	await settled(page);
-};
-
-const openWith = async (page: Page, named: number[], hard = false) => {
-	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.addInitScript(
-		([progress, mode]) => {
-			localStorage.setItem('note', 'dismissed');
-			if (localStorage.getItem('mode')) return;
-			localStorage.setItem('mode', mode);
-			localStorage.setItem(
-				mode === 'hard' ? 'geo-games:hard-progress' : 'geo-games:progress',
-				progress
-			);
-		},
-		[JSON.stringify({ named, beaches: [] }), hard ? 'hard' : 'normal'] as const
-	);
-	await withNeighbourhoods(page, () => page.goto('/'));
-};
-
 const listButton = (page: Page) => page.getByRole('button', { name: 'שכונות וקו החוף' });
 
 test('no list before anything is reached, and progress below half stays hidden', async ({
@@ -68,7 +34,9 @@ test('no list before anything is reached, and progress below half stays hidden',
 	expect(await stampsOn(page)).toEqual([]);
 	await guessStreet(page, 'חוף גורדון');
 	await listButton(page).click();
-	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([/קו החוף\s*1 מתוך 27/u]);
+	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([
+		/קו החוף\s*1 מתוך 27 מקומות/u
+	]);
 });
 
 test('the list opens and closes from the keyboard and gives the focus back', async ({ page }) => {

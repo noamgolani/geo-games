@@ -25,7 +25,7 @@
 		type Stamp
 	} from './places';
 	import { en, t } from './language.svelte.ts';
-	import { bounds, inset, limits, type Box } from './limits';
+	import { bounds, inset, limits, type Box, underPlaque } from './limits';
 	import type { Focus, Street, StreetFile } from './streets';
 	import { mapLibrary, workerUrl } from './map-library.ts';
 	import { mapTokens, type MapTokens } from './tokens';
@@ -198,7 +198,7 @@
 		const [target, tokens] = [map, inked];
 		pen += 1;
 		if (penDown) lift(target);
-		const { streets: codes, beaches: shore, stamps: stamped = [] } = focus;
+		const { streets: codes, beaches: shore, stamps: stamped = [], quiet } = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
 		if (streets.length === 0 && sand.length === 0) return;
@@ -209,15 +209,19 @@
 			...outlines(sand),
 			stamped
 		]);
-		const edge = inset(48, target.getContainer());
+		const box = target.getContainer();
+		const edge = inset(48, box);
+		const bottom = inset(document.querySelector('.typing .here') ? 72 : 48, box);
+		const top = stamped.length > 0 ? underPlaque(box) : 0;
 		const camera = target.cameraForBounds([west, south, east, north], {
-			padding: edge,
+			padding: { top: Math.max(edge, top), bottom, left: edge, right: edge },
 			maxZoom: stamped.length > 0 ? wakingZoom : tokens.maxZoom
 		});
 		const view = target.getBounds();
 		const comfortable =
 			view.contains([west, south]) &&
 			view.contains([east, north]) &&
+			(top === 0 || target.project([west, north]).y >= top) &&
 			target.getZoom() > (camera?.zoom ?? 0) - 1;
 		if (still()) {
 			if (camera && !comfortable) target.jumpTo(camera);
@@ -225,7 +229,7 @@
 		}
 		const own = pen;
 		const begin = () => {
-			if (own === pen && streets.length > 0) draw(target, tokens, streets, drawOn);
+			if (own === pen && !quiet && streets.length > 0) draw(target, tokens, streets, drawOn);
 		};
 		if (!camera || comfortable) {
 			begin();
