@@ -36,7 +36,7 @@ for (const { locale, language } of [
 			await page.evaluate(mapIdle);
 			await expect(page.locator('.note')).toBeVisible({ visible: !dismissed });
 			await verdict(title, [
-				atMost('Cumulative layout shift', await page.evaluate(layoutShift), 0.1, true)
+				atMost('Cumulative layout shift', await page.evaluate(layoutShift), 0.01, true)
 			]);
 		});
 	}
