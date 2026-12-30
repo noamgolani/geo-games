@@ -21,6 +21,9 @@ const mercatorY = (lat: number) =>
 const lngOf = (x: number) => x * 360 - 180;
 const latOf = (y: number) => (2 * Math.atan(Math.exp((180 - y * 360) * radians))) / radians - 90;
 
+export const inset = (padding: number, map: Pick<HTMLElement, 'clientWidth' | 'clientHeight'>) =>
+	Math.min(padding, map.clientWidth / 4, map.clientHeight / 4);
+
 export const limits = (city: Box, padding: number, width: number, height: number) => {
 	const [west, south, east, north] = city;
 	const [left, right, top, bottom] = [
@@ -29,11 +32,8 @@ export const limits = (city: Box, padding: number, width: number, height: number
 		mercatorY(north),
 		mercatorY(south)
 	];
-	const inset = Math.min(padding, width / 4, height / 4);
-	const scale = Math.min(
-		(width - 2 * inset) / (right - left),
-		(height - 2 * inset) / (bottom - top)
-	);
+	const edge = inset(padding, { clientWidth: width, clientHeight: height });
+	const scale = Math.min((width - 2 * edge) / (right - left), (height - 2 * edge) / (bottom - top));
 	if (scale <= 0) return;
 	const [x, y] = [(left + right) / 2, (top + bottom) / 2];
 	const [halfWidth, halfHeight] = [width / scale / 2, height / scale / 2];

@@ -49,7 +49,7 @@
 		$state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let moved: Words | undefined = $state.raw();
-	let typing = $state(false);
+	let typing = $state(0);
 	let moment: Record<'half' | 'complete', Neighbourhood[]> | undefined = $state.raw();
 	let border: [number, number][][] | undefined = $state.raw();
 
@@ -95,8 +95,8 @@
 	};
 
 	onMount(() =>
-		watchKeyboard((open) => {
-			typing = open;
+		watchKeyboard((height) => {
+			typing = height;
 		})
 	);
 
@@ -287,7 +287,7 @@
 
 <svelte:document onvisibilitychange={() => locating.ready?.stop()} />
 
-<main>
+<main style:block-size={typing ? `${typing}px` : undefined}>
 	<header>
 		<div class="title">
 			<h1><Text of={(s) => s.title} /></h1>
@@ -434,7 +434,7 @@
 			onidle={() => whenIdle(() => file && loadSets(file))}
 		/>
 	{/if}
-	<footer class:typing>
+	<footer class:typing={typing > 0}>
 		<aside class="note">
 			<p><Text of={(s) => s.how_to_play} /></p>
 			{#if countingMisses && countMiss}

@@ -22,7 +22,7 @@
 		type Stamp
 	} from './places';
 	import { en, t } from './language.svelte.ts';
-	import { bounds, limits, type Box } from './limits';
+	import { bounds, inset, limits, type Box } from './limits';
 	import type { Focus, Street, StreetFile } from './streets';
 	import { mapTokens, type MapTokens } from './tokens';
 
@@ -203,7 +203,7 @@
 
 	$effect(() => {
 		if (!map || !inked) return;
-		const target = map;
+		const [target, tokens] = [map, inked];
 		pen += 1;
 		hideInk(target, []);
 		target.getSource<GeoJSONSource>('pen')?.setData(lines([]));
@@ -212,14 +212,14 @@
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
 		if (streets.length === 0 && sand.length === 0) return;
 		target.resize();
-		const tokens = inked;
 		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds([
 			...streets.flatMap((street) => street.lines),
 			...outlines(sand),
 			stamped
 		]);
-		const camera = target.cameraForBounds([west, south, east, north], { padding: 48 });
+		const edge = inset(48, target.getContainer());
+		const camera = target.cameraForBounds([west, south, east, north], { padding: edge });
 		const view = target.getBounds();
 		const comfortable =
 			view.contains([west, south]) &&

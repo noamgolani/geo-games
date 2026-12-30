@@ -1,21 +1,21 @@
 import { milliseconds } from './tokens.ts';
 
-export const keyboardWatch = () => {
+export const heightWhileTyping = () => {
 	let width = 0;
 	let tallest = 0;
 	return (viewport: Pick<VisualViewport, 'width' | 'height'>) => {
 		if (viewport.width !== width) tallest = 0;
 		width = viewport.width;
 		tallest = Math.max(tallest, viewport.height);
-		return viewport.height < tallest * 0.75;
+		return viewport.height < tallest * 0.75 ? viewport.height : 0;
 	};
 };
 
-export const watchKeyboard = (tell: (open: boolean) => void) => {
+export const watchKeyboard = (tell: (height: number) => void) => {
 	const viewport = visualViewport;
 	if (!viewport) return;
-	const keyboardOpen = keyboardWatch();
-	const measure = () => tell(keyboardOpen(viewport));
+	const heightNow = heightWhileTyping();
+	const measure = () => tell(heightNow(viewport));
 	measure();
 	viewport.addEventListener('resize', measure);
 	return () => viewport.removeEventListener('resize', measure);

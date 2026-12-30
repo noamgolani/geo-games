@@ -1,5 +1,17 @@
-import { expect, test } from '@playwright/test';
-import { guessStreet, many, matchesPicture, nameAll, openKeyboard, settled } from './play';
+import { readFileSync } from 'node:fs';
+import { expect, type Page, test } from '@playwright/test';
+import { bounds } from '../src/lib/limits';
+import { unpack } from '../src/lib/streets';
+import { camera, expectInside } from './map';
+import {
+	coverWithKeyboard,
+	guessStreet,
+	many,
+	matchesPicture,
+	nameAll,
+	openKeyboard,
+	settled
+} from './play';
 
 test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -23,6 +35,40 @@ test('while the keyboard is open', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 	await openKeyboard(page);
 	await matchesPicture(page, 'keyboard-open.png');
+});
+
+const allInView = async (page: Page, name: string) => {
+	const { streets } = unpack(JSON.parse(readFileSync('src/lib/sample-streets.json', 'utf8')));
+	const street = streets.find(({ he }) => he === name);
+	expectInside(bounds(street?.lines ?? []), (await camera(page)).view);
+};
+
+test.describe('a keyboard that covers the page, as on an iPhone', () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	test('the map ends at the keyboard and shows the named street', async ({ page }) => {
+		await page.getByRole('button', { name: 'הבנתי' }).click();
+		await coverWithKeyboard(page, 504);
+		await guessStreet(page, 'אבן גבירול');
+		const map = await page.locator('.map').boundingBox();
+		expect((map?.y ?? 0) + (map?.height ?? 0)).toBeCloseTo(504, 0);
+		await allInView(page, 'אבן גבירול');
+		await matchesPicture(page, 'keyboard-covers.png');
+	});
+});
+
+test.describe('a small phone with a tall keyboard', () => {
+	test.use({ viewport: { width: 360, height: 640 } });
+
+	for (const left of [300, 290])
+		test(`a street is shown with ${left} px above the keyboard`, async ({ page }) => {
+			await page.getByRole('button', { name: 'הבנתי' }).click();
+			await openKeyboard(page, left);
+			await guessStreet(page, 'אבן גבירול');
+			await allInView(page, 'אבן גבירול');
+			expect((await camera(page)).zoom).toBeGreaterThan(9);
+			await matchesPicture(page, `keyboard-small-phone-${left}.png`);
+		});
 });
 
 const landscape = { width: 915, height: 412 };
