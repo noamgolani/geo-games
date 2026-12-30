@@ -123,6 +123,7 @@
 			<li class:partial={row.share < 1} style:--share="{row.share * 100}%">
 				<button
 					type="button"
+					disabled={!row.set && !areas}
 					onclick={() => {
 						reachedList?.close();
 						visit(areaPoints(areas, row.set));

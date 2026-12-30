@@ -1,4 +1,5 @@
 import neighbourhoodsUrl from '#static/neighbourhoods.json?url&no-inline';
+import { recoverOnce } from './places.ts';
 import type { Neighbourhood, neighbourhoodSets, NeighbourhoodFile } from './sets.ts';
 import type { StreetFile } from './streets.ts';
 
@@ -17,7 +18,7 @@ const fetchSets = async (file: StreetFile) => {
 		sets = open(file, places);
 	} catch {
 		loading = undefined;
-		dispatchEvent(new Event('vite:preloadError'));
+		recoverOnce(neighbourhoodsUrl);
 	}
 };
 
