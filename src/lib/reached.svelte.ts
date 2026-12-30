@@ -1,4 +1,4 @@
-import { asset } from '$app/paths';
+import neighbourhoodsUrl from '#static/neighbourhoods.json?url&no-inline';
 import type { Neighbourhood, neighbourhoodSets, NeighbourhoodFile } from './sets.ts';
 import type { StreetFile } from './streets.ts';
 
@@ -11,12 +11,13 @@ const fetchSets = async (file: StreetFile) => {
 	try {
 		const [open, response] = await Promise.all([
 			import('./sets.ts').then((module) => module.neighbourhoodSets),
-			fetch(asset('neighbourhoods.json'))
+			fetch(neighbourhoodsUrl)
 		]);
 		const places: NeighbourhoodFile = await response.json();
 		sets = open(file, places);
 	} catch {
 		loading = undefined;
+		dispatchEvent(new Event('vite:preloadError'));
 	}
 };
 

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import '#lib/tokens.css';
 	import { onMount, tick } from 'svelte';
-	import { asset } from '$app/paths';
 	import {
 		answer,
 		type Beach,
@@ -17,12 +16,12 @@
 		score,
 		type Street,
 		type StreetFile,
-		unpack,
 		unpackBeaches
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
 	import { firstUse, mover, type Words } from '#lib/moving.svelte.ts';
+	import { fetchStreets } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap, { startMapLibrary } from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
@@ -115,10 +114,8 @@
 			document.body.append(beacon);
 		}
 		if (countingMisses) countMiss = startCounting(readSaved('note-misses') === 'dismissed');
-		const response = await fetch(asset('streets.json'));
-		const packed = await response.json();
-		startMapLibrary();
-		const loaded = unpack(packed);
+		const loaded = await fetchStreets(startMapLibrary);
+		if (!loaded) return;
 		file = loaded;
 		const hard = readSaved('mode') === 'hard';
 		progress = saved(hard) ?? newProgress(hard);

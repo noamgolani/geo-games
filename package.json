@@ -41,6 +41,7 @@
 		"maplibre-gl": "^6.23.1"
 	},
 	"imports": {
-		"#lib/*": "./src/lib/*"
+		"#lib/*": "./src/lib/*",
+		"#static/*": "./static/*"
 	}
 }

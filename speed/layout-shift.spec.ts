@@ -26,7 +26,7 @@ for (const { locale, language } of [
 			const context = await browser.newContext({ ...testInfo.project.use, locale });
 			const page = await context.newPage();
 			if (dismissed) await page.addInitScript(() => localStorage.setItem('note', 'dismissed'));
-			await page.route('**/streets.json', async (route) => {
+			await page.route('**/streets.*.json', async (route) => {
 				await page.waitForFunction(
 					() => performance.getEntriesByName('first-contentful-paint').length > 0
 				);

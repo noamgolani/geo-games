@@ -77,7 +77,7 @@ test('each mode keeps its own run, and starting over clears only the one on scre
 
 const open = async (page: Page, streets: string, mode: string) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.route('**/streets.json', (route) => route.fulfill({ path: streets }));
+	await page.route('**/streets.*.json', (route) => route.fulfill({ path: streets }));
 	await page.addInitScript(() => localStorage.setItem('note', 'dismissed'));
 	await page.goto('/');
 	await settled(page);

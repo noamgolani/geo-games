@@ -10,7 +10,7 @@ const settled = async (page: Page) => {
 
 test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.route('**/streets.json', (route) =>
+	await page.route('**/streets.*.json', (route) =>
 		route.fulfill({ path: 'src/lib/sample-streets.json' })
 	);
 	await page.goto('/');
@@ -44,7 +44,7 @@ test('every landmark mark, drawn in pencil and in ink', async ({ page }) => {
 		labelGate: [],
 		near: index % 2 === 0 ? [101] : []
 	}));
-	await page.route('**/landmarks.json', (route) => route.fulfill({ json: grid }));
+	await page.route('**/landmarks.*.json', (route) => route.fulfill({ json: grid }));
 	await page.reload();
 	await settled(page);
 	await page.getByRole('button', { name: 'הבנתי' }).click();
