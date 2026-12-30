@@ -21,9 +21,7 @@ const awakeTokens = (style: Declarations) => ({
 	awakePark: read(style, 'awake-park'),
 	awakeSand: read(style, 'awake-sand'),
 	shore: read(style, 'shore'),
-	shoreNamed: read(style, 'shore-named'),
-	awakeShore: read(style, 'awake-shore'),
-	awakeShoreNamed: read(style, 'awake-shore-named')
+	awakeShore: read(style, 'awake-shore')
 });
 
 export const mapTokens = (style: Declarations) => ({
@@ -44,6 +42,7 @@ export const mapTokens = (style: Declarations) => ({
 	unnamedWidth: stops(style, 'street-unnamed-width'),
 	namedWidth: stops(style, 'street-named-width'),
 	beachUnnamedWidth: stops(style, 'beach-unnamed-width'),
+	beachNamedWidth: stops(style, 'beach-named-width'),
 	beachSpread: stops(style, 'beach-spread'),
 	maxZoom: Number(read(style, 'zoom-max')),
 	ease: read(style, 'ease'),

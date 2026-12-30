@@ -19,12 +19,10 @@ const tokens: PictureTokens = {
 	park: '#c4d3aa',
 	sand: '#e0b866',
 	shore: '#c4beb2',
-	shoreNamed: '#7d766a',
 	awake: '#fbeecb',
 	awakePark: '#a9cc7e',
 	awakeSand: '#e1b700',
 	awakeShore: '#cfa98a',
-	awakeShoreNamed: '#9a6b49',
 	display: "'Frank Ruhl Libre', georgia, serif",
 	text: "'IBM Plex Sans Hebrew', system-ui, sans-serif"
 };
@@ -207,7 +205,9 @@ test('a plate with a named beach shows the sand under the coast and one count li
 	const beaches = { named: 3, total: 27, codes: [4, 10, 2] };
 	const svg = sharePicture(file, [], { ...hebrew, beaches }, tokens, waters, '');
 	expect(svg.indexOf('fill="#e0b866"')).toBeGreaterThan(svg.lastIndexOf('fill="#94bbd0"'));
-	expect(svg.indexOf('fill="#e0b866"')).toBeLessThan(svg.indexOf('stroke="#1d1c19"'));
+	expect(svg.indexOf('fill="#e0b866"')).toBeLessThan(
+		svg.indexOf('stroke="#1d1c19" stroke-width="1.5"')
+	);
 	expect(svg).toContain('x="60" y="1278" font-size="26"');
 	expect(svg).toContain('>קו החוף: 3 מתוך 27</text>');
 	const other = sharePicture(file, [], { ...english, beaches }, tokens, waters, '');
@@ -228,13 +228,14 @@ const withBeaches = (named: number[]) => {
 	return sharePicture(file, [101], { ...hebrew, beaches }, tokens, waters, '');
 };
 
-test('a plate inks the named beaches as wide as the named streets, over the sand and under the coast', () => {
+test('a plate inks the edge of the named beaches under the sand, so half the width of a named street shows outside it', () => {
 	const svg = withBeaches([4, 10]);
 	const [beach, street] = strokes(svg).filter(({ width }) => width === 9);
 	expect(beach?.moves).toBe(2);
 	expect(street?.moves).toBe(lineCount([101]));
 	const ink = svg.indexOf('stroke="#1d1c19" stroke-width="9"');
-	expect(ink).toBeGreaterThan(svg.indexOf('fill="#e0b866"'));
+	expect(ink).toBeGreaterThan(0);
+	expect(ink).toBeLessThan(svg.indexOf('fill="#e0b866"'));
 	expect(ink).toBeLessThan(svg.indexOf('stroke="#1d1c19" stroke-width="1.5"'));
 	expect(withBeaches([4])).not.toBe(withBeaches([10]));
 });
@@ -244,14 +245,14 @@ const filled = (svg: string, color: string) =>
 		([, d = '']) => d.split('M').length - 1
 	);
 
-test('a plate shows a port in light grey, and in dark grey with no outline once named', () => {
+const inkedPlaces = (svg: string) => strokes(svg).find(({ width }) => width === 9)?.moves;
+
+test('a plate shows a port in light grey, and keeps the grey inside the same ink edge as a beach once named', () => {
 	const unnamed = withBeaches([4]);
 	const both = withBeaches([4, 24]);
 	expect(filled(unnamed, '#c4beb2')).toEqual([7]);
-	expect(filled(unnamed, '#7d766a')).toEqual([]);
-	expect(filled(both, '#c4beb2')).toEqual([6]);
-	expect(filled(both, '#7d766a')).toEqual([1]);
-	expect(strokes(both)).toEqual(strokes(unnamed));
+	expect(filled(both, '#c4beb2')).toEqual([7]);
+	expect([unnamed, both].map((svg) => inkedPlaces(svg))).toEqual([1, 2]);
 });
 
 test('a plate with no named beach is the plate as it was', () => {

@@ -57,17 +57,11 @@ export const beachLabels = (sands: Sand[], named: Set<number>, english: boolean)
 			}
 		}));
 
-const only = (kind: 'beach' | 'shore'): ExpressionSpecification => ['==', ['get', 'kind'], kind];
-
 const ground = (tokens: MapTokens): ExpressionSpecification => [
 	'case',
-	only('beach'),
+	['==', ['get', 'kind'], 'beach'],
 	ifState('awake', tokens.awakeSand, tokens.sand),
-	ifState(
-		'named',
-		ifState('awake', tokens.awakeShoreNamed, tokens.shoreNamed),
-		ifState('awake', tokens.awakeShore, tokens.shore)
-	)
+	ifState('awake', tokens.awakeShore, tokens.shore)
 ];
 
 const inland = (tokens: MapTokens): ExpressionSpecification => [
@@ -112,9 +106,10 @@ export const beachLayers = (tokens: MapTokens): LayerSpecification[] => {
 	const land: FilterSpecification = ['has', 'code'];
 	const pencil = spreadWith(tokens.beachUnnamedWidth, 2, 1);
 	const joint = spreadWith(tokens.beachUnnamedWidth, 1.2, 0.4);
-	const ink = spreadWith(tokens.namedWidth, 1, 0.5);
+	const ink = spreadWith(tokens.beachNamedWidth, 2, 1);
 	return [
-		outline(tokens, 'beach-pencil', only('beach'), tokens.unnamed, pencil, ifState('named', 0, 1)),
+		outline(tokens, 'beach-pencil', land, tokens.unnamed, pencil, ifState('named', 0, 1)),
+		outline(tokens, 'beach-ink', land, tokens.named, ink, ifState('named', 1, 0)),
 		{
 			id: 'beach',
 			type: 'fill',
@@ -123,8 +118,7 @@ export const beachLayers = (tokens: MapTokens): LayerSpecification[] => {
 			paint: { 'fill-color': ground(tokens) }
 		},
 		outline(tokens, 'beach-spread', land, ground(tokens), byZoom(tokens.beachSpread), 1),
-		outline(tokens, 'beach-joint', ['!', land], tokens.paper, joint, 1),
-		outline(tokens, 'beach-ink', only('beach'), tokens.named, ink, ifState('named', 1, 0))
+		outline(tokens, 'beach-joint', ['!', land], tokens.paper, joint, 1)
 	];
 };
 

@@ -79,16 +79,15 @@
 	--park: #ced7bd;
 	--sand: #dcc695;
 	--shore: #c4beb2;
-	--shore-named: #6d675c;
 	--awake: #fbeecb;
 	--awake-park: #a9cc7e;
 	--awake-sand: #e0b866;
 	--awake-shore: #cfa98a;
-	--awake-shore-named: #9a6b49;
 	--here: #1f4e8c;
 	--street-unnamed-width: 11 0.4, 13 0.8, 15 1.6, 17 3;
 	--street-named-width: 11 1.3, 13 2.1, 15 3.6, 17 6;
 	--beach-unnamed-width: 11 0.7, 13 1, 15 1.6, 17 3;
+	--beach-named-width: 11 1.8, 13 1.8, 15 2.6, 17 4.2;
 	--beach-spread: 11 3, 13 1, 15 0, 17 0;
 	--zoom-max: 16;
 
