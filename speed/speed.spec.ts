@@ -5,7 +5,7 @@ import { chromium, expect, test, type Browser, type Page, type TestInfo } from '
 import type { Result } from 'lighthouse';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { measure, type Measured } from './measure.ts';
-import { areasReady, awake, mapIdle, pageIdle, traced } from './page.ts';
+import { areasReady, awake, mapIdle, openKeyboard, pageIdle, settled, traced } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
@@ -123,41 +123,54 @@ const showDot = async (page: Page) => {
 	await pageIdle(page);
 };
 
-for (const { guesses, names, enforced, complete, dot } of [
+for (const { guesses, names, enforced, complete, dot, keyboard } of [
 	{
 		guesses: '5 guesses in a row',
 		names: cityGuesses,
 		enforced: true,
 		complete: [],
-		dot: false
+		dot: false,
+		keyboard: false
 	},
 	{
 		guesses: '5 guesses that each name a street and a beach',
 		names: ['פרישמן', 'גורדון', 'בוגרשוב', 'נורדאו', 'ירושלים'],
 		enforced: false,
 		complete: [],
-		dot: false
+		dot: false,
+		keyboard: false
 	},
 	{
 		guesses: '5 guesses that each name a street and a new shore place',
 		names: ['גאולה', 'טרומפלדור', 'נמל יפו', 'נמל תל אביב', 'רדינג'],
 		enforced: false,
 		complete: [],
-		dot: false
+		dot: false,
+		keyboard: false
 	},
 	{
 		guesses: '5 guesses that each complete a neighbourhood and wake its area',
 		names: ['קדש ברנע', 'רמבה אייזיק', 'סנה משה', 'ארצי יצחק', 'פלומר'],
 		enforced: true,
 		complete: [16, 12, 20, 3, 29],
-		dot: false
+		dot: false,
+		keyboard: false
 	},
 	{
 		guesses: '5 guesses with the location dot shown',
 		names: cityGuesses,
 		enforced: false,
 		complete: [],
-		dot: true
+		dot: true,
+		keyboard: false
+	},
+	{
+		guesses: '5 guesses with the phone keyboard open',
+		names: cityGuesses,
+		enforced: true,
+		complete: [],
+		dot: false,
+		keyboard: true
 	}
 ])
 	test(`${guesses} with a 4x slower processor`, async ({ browser }, testInfo) => {
@@ -178,9 +191,15 @@ for (const { guesses, names, enforced, complete, dot } of [
 			expect(await awake(page, complete)).toEqual([]);
 		}
 		if (dot) await showDot(page);
+		if (keyboard) {
+			await openKeyboard(page);
+			await settled(page);
+			await pageIdle(page);
+		}
 		await page.evaluate(mapIdle);
 		const runs = await guessInTurn(page, testInfo, names, complete.length > 0 ? 1 : 0);
 		if (complete.length > 0) expect(await awake(page, complete)).toEqual(complete);
+		await expect(page.locator('main.typing')).toHaveCount(keyboard ? 1 : 0);
 		const scripts = runs.map((run) => run.scriptMs);
 		const updates = runs.map((run) => run.scoreUpdateMs);
 		const tasks = runs.map((run) => run.longestTaskMs);

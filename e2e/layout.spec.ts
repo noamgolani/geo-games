@@ -1,5 +1,17 @@
-import { expect, test } from '@playwright/test';
-import { guessStreet, many, matchesPicture, nameAll, openKeyboard, settled } from './play';
+import { readFileSync } from 'node:fs';
+import { expect, type Page, test } from '@playwright/test';
+import { bounds } from '../src/lib/limits';
+import { unpack } from '../src/lib/streets';
+import { camera, expectInside } from './map';
+import {
+	coverWithKeyboard,
+	guessStreet,
+	many,
+	matchesPicture,
+	nameAll,
+	openKeyboard,
+	settled
+} from './play';
 
 test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -23,6 +35,86 @@ test('while the keyboard is open', async ({ page }) => {
 	await guessStreet(page, 'דיזנגוף');
 	await openKeyboard(page);
 	await matchesPicture(page, 'keyboard-open.png');
+});
+
+const allInView = async (page: Page, name: string) => {
+	const { streets } = unpack(JSON.parse(readFileSync('src/lib/sample-streets.json', 'utf8')));
+	const street = streets.find(({ he }) => he === name);
+	expectInside(bounds(street?.lines ?? []), (await camera(page)).view);
+};
+
+const boxOf = async (page: Page, selector: string) => {
+	const box = await page.locator(selector).boundingBox();
+	return { top: box?.y ?? NaN, bottom: (box?.y ?? NaN) + (box?.height ?? NaN), ...box };
+};
+
+for (const { locale, dismiss, suffix } of [
+	{ locale: 'he-IL', dismiss: 'הבנתי', suffix: '' },
+	{ locale: 'en-US', dismiss: 'Got it', suffix: '-english' }
+]) {
+	test.describe(`a keyboard that covers the page, as on an iPhone, in ${locale}`, () => {
+		test.use({ locale, viewport: { width: 390, height: 844 } });
+
+		test('the text box sits on the keyboard, under the named street', async ({ page }) => {
+			await page.getByRole('button', { name: dismiss }).click();
+			await coverWithKeyboard(page, 504);
+			await guessStreet(page, 'אבן גבירול');
+			const [map, box] = [await boxOf(page, '.map'), await boxOf(page, '#guess')];
+			expect(map.top).toBe(0);
+			expect(box.top).toBeGreaterThan(map.bottom);
+			expect(box.bottom).toBeCloseTo(500, 0);
+			expect(box.height).toBeGreaterThanOrEqual(44);
+			await allInView(page, 'אבן גבירול');
+			await matchesPicture(page, `keyboard-covers${suffix}.png`);
+		});
+	});
+
+	test.describe(`a small phone in ${locale}`, () => {
+		test.use({ locale, viewport: { width: 360, height: 640 } });
+
+		for (const left of [350, 168])
+			test(`a street is shown with ${left} px above the keyboard`, async ({ page }) => {
+				await page.getByRole('button', { name: dismiss }).click();
+				await openKeyboard(page, left);
+				await guessStreet(page, 'אבן גבירול');
+				await allInView(page, 'אבן גבירול');
+				expect((await camera(page)).zoom).toBeGreaterThan(9);
+				if (left === 350) await matchesPicture(page, `keyboard-small-phone${suffix}.png`);
+			});
+	});
+}
+
+test.describe('tapping the text box', () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	test('it moves only once the keyboard is open, keeps the focus, and goes back after', async ({
+		page
+	}) => {
+		const rest = await boxOf(page, '#guess');
+		await page.getByRole('textbox').tap();
+		await expect(page.getByRole('textbox')).toBeFocused();
+		expect(await boxOf(page, '#guess')).toEqual(rest);
+		await coverWithKeyboard(page, 504);
+		const open = await boxOf(page, '#guess');
+		expect(open.top).toBeGreaterThan(rest.bottom);
+		await expect(page.getByRole('textbox')).toBeFocused();
+		await page.keyboard.type('Dizengoff');
+		await page.getByRole('textbox').tap();
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+		await expect(page.getByRole('textbox')).toBeFocused();
+
+		await coverWithKeyboard(page, 504, 90);
+		expect((await boxOf(page, '#guess')).top).toBeCloseTo(open.top + 90, 0);
+
+		await page.evaluate(() => {
+			if (!visualViewport) return;
+			Object.defineProperty(visualViewport, 'height', { configurable: true, value: 844 });
+			visualViewport.dispatchEvent(new Event('resize'));
+		});
+		await expect(page.locator('footer')).toBeVisible();
+		expect(await boxOf(page, '#guess')).toEqual(rest);
+	});
 });
 
 const landscape = { width: 915, height: 412 };

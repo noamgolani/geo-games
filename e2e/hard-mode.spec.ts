@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { unpack } from '../src/lib/streets';
-import { guessStreet, matchesPicture, settled, shareMatchesPicture } from './play';
+import { guessStreet, matchesPicture, openKeyboard, settled, shareMatchesPicture } from './play';
 
 const sample = 'src/lib/sample-streets.json';
 const city = 'static/streets.json';
@@ -142,5 +142,40 @@ for (const { locale, mode, share, suffix, start, apart, score, none } of [
 			await expect(page.getByRole('textbox')).toHaveValue('');
 			await expect(page.getByRole('status')).toContainText(score);
 			await matchesPicture(page, `hard-mode-not-touching${suffix}.png`);
+		});
+	});
+
+for (const { locale, mode, apart, suffix, room } of [
+	{
+		locale: 'he-IL',
+		mode: 'מצב קשה',
+		apart: 'השם נכון, אבל הרחוב עוד לא נוגע ברחובות שלכם',
+		suffix: '',
+		room: true
+	},
+	{
+		locale: 'en-US',
+		mode: 'Hard mode',
+		apart: 'Right name, but it does not touch your streets yet',
+		suffix: '-english',
+		room: false
+	}
+])
+	test.describe(`hard mode above an open keyboard in ${locale}`, () => {
+		test.use({ locale, viewport: { width: 360, height: 640 } });
+
+		test('the longest answer is whole, and the share of the city is whole or gone', async ({
+			page
+		}) => {
+			await open(page, city, mode);
+			await openKeyboard(page, 350);
+			await guessStreet(page, 'דיזנגוף');
+			await expect(page.locator('.share')).toBeInViewport({ ratio: 1 });
+			await guessStreet(page, 'אלנבי');
+			await expect(page.getByText(apart)).toBeInViewport({ ratio: 1 });
+			const figure = page.locator('.share bdi');
+			if (room) await expect(figure).toBeInViewport({ ratio: 1 });
+			else await expect(figure).not.toBeInViewport();
+			await matchesPicture(page, `hard-mode-keyboard${suffix}.png`);
 		});
 	});
