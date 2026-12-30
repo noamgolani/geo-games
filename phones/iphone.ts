@@ -1,5 +1,7 @@
-import { nameAStreet } from './keyboard.ts';
+import { writeFileSync } from 'node:fs';
+import { playInBothLanguages } from './keyboard.ts';
 
+const game = 'http://localhost:4173';
 const appium = 'http://127.0.0.1:4723/session';
 
 type Json = string | number | boolean | undefined | Json[] | { [key: string]: Json };
@@ -33,7 +35,7 @@ const { sessionId, capabilities } = await call<{
 			'appium:udid': process.env.UDID,
 			'appium:isHeadless': true,
 			'appium:forceSimulatorSoftwareKeyboardPresence': true,
-			'appium:safariInitialUrl': 'http://localhost:4173',
+			'appium:safariInitialUrl': game,
 			'appium:usePreinstalledWDA': true,
 			'appium:prebuiltWDAPath': `${process.env.WDA}/Build/Products/Debug-iphonesimulator/WebDriverAgentRunner-Runner.app`,
 			'appium:simulatorStartupTimeout': 300_000,
@@ -53,39 +55,56 @@ const inContext = async <T>(name: string, work: () => Promise<T>) => {
 };
 const native = <T>(work: () => Promise<T>) => inContext('NATIVE_APP', work);
 
-const tap = async (predicate: string) => {
-	const found = await call<Record<string, string>>('POST', `${session}/element`, {
-		using: '-ios predicate string',
-		value: predicate
-	});
-	await call('POST', `${session}/element/${Object.values(found)[0]}/click`, {});
+const find = async (using: string, value: string) => {
+	const found = await call<Record<string, string>>('POST', `${session}/element`, { using, value });
+	return `${session}/element/${Object.values(found)[0]}`;
+};
+
+const textBox = [
+	'-ios class chain',
+	'**/XCUIElementTypeWebView/**/XCUIElementTypeTextField'
+] as const;
+
+const tap = async (using: string, value: string) => {
+	await call('POST', `${await find(using, value)}/click`, {});
 };
 
 try {
-	await nameAStreet({
+	await playInBothLanguages({
 		name: 'iphone',
 		about: `${capabilities.deviceName ?? process.env.IPHONE}, iOS ${process.env.IOS}, Safari`,
 		run: (script) =>
 			inContext(page, () =>
 				call('POST', `${session}/execute/sync`, { script: `return (${script})()`, args: [] })
 			),
-		tapTextBox: () =>
-			native(() =>
-				tap('type == "XCUIElementTypeTextField" AND label CONTAINS "Street, beach or port"')
-			),
+		openInHebrew: () => inContext(page, () => call('POST', `${session}/url`, { url: game })),
+		tapTextBox: () => native(() => tap(...textBox)),
 		keyboardShown: () =>
 			native(() =>
 				call('POST', `${session}/execute/sync`, { script: 'mobile: isKeyboardShown', args: [] })
 			),
 		type: (name) =>
 			native(async () => {
-				for (const letter of name)
-					await tap(`type == "XCUIElementTypeKey" AND name == "${letter}"`);
-				await tap('type == "XCUIElementTypeButton" AND name ==[c] "go"');
+				if (/^[a-z]+$/u.test(name))
+					for (const letter of name)
+						await tap(
+							'-ios predicate string',
+							`type == "XCUIElementTypeKey" AND name == "${letter}"`
+						);
+				else await call('POST', `${await find(...textBox)}/value`, { text: name });
+				await tap('-ios predicate string', 'type == "XCUIElementTypeButton" AND name ==[c] "go"');
 			}),
 		screenshot: () =>
 			native(async () => Buffer.from(await call<string>('GET', `${session}/screenshot`), 'base64'))
 	});
+} catch (error) {
+	await native(async () =>
+		writeFileSync(
+			'phones/results/iphone-failed.xml',
+			await call<string>('GET', `${session}/source`)
+		)
+	).catch(console.error);
+	throw error;
 } finally {
 	await call('DELETE', session);
 }

@@ -1,5 +1,5 @@
 import { _android as android } from '@playwright/test';
-import { nameAStreet, until } from './keyboard.ts';
+import { playInBothLanguages, until } from './keyboard.ts';
 
 const [device] = await android.devices({ omitDriverInstall: true });
 if (!device) throw new Error('adb shows no Android device');
@@ -11,9 +11,12 @@ const versionOf = async (app: string) =>
 await shell('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS');
 const browser = await device.launchBrowser();
 const page = await browser.newPage();
-await page.goto('http://localhost:4173');
+const open = async () => {
+	await page.goto('http://localhost:4173');
+};
+await open();
 
-await nameAStreet({
+await playInBothLanguages({
 	name: 'android',
 	about: [
 		`Android ${await shell('getprop ro.build.version.release')}`,
@@ -22,6 +25,7 @@ await nameAStreet({
 		await shell('wm size')
 	].join(', '),
 	run: (script) => page.evaluate(script),
+	openInHebrew: open,
 	tapTextBox: async () => {
 		const box = await until('the text box is on the Android screen', async () => {
 			await shell('uiautomator dump /sdcard/window.xml');
@@ -34,7 +38,8 @@ await nameAStreet({
 	},
 	keyboardShown: async () => (await shell('dumpsys input_method')).includes('mInputShown=true'),
 	type: async (name) => {
-		await shell(`input text ${name}`);
+		if (/^[a-z]+$/u.test(name)) await shell(`input text ${name}`);
+		else await page.keyboard.insertText(name);
 		await shell('input keyevent KEYCODE_ENTER');
 	},
 	screenshot: () => device.screenshot()
