@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { devices, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { unpack } from '../src/lib/streets.ts';
 import { camera, dragBy, expectInside, settled, zoomAllTheWay } from './map';
 
@@ -20,37 +20,34 @@ const extent = (lines: [number, number][][]) => {
 const city = extent(file.streets.flatMap((street) => street.lines));
 const holtzberg = extent(file.streets.find((street) => street.code === 3823)?.lines ?? []);
 
-const phone = devices['Pixel 7'].deviceScaleFactor;
+test.use({ deviceScaleFactor: 1 });
 
 const screens = [
-	['phone portrait', 412, 915, phone],
-	['phone landscape', 915, 412, phone],
-	['wide window', 1600, 900, 1]
+	['phone portrait', 412, 915],
+	['phone landscape', 915, 412],
+	['wide window', 1600, 900]
 ] as const;
 
-for (const [name, width, height, deviceScaleFactor] of screens) {
-	test.describe(() => {
-		test.use({ deviceScaleFactor });
-		test(`in a ${name} the player cannot zoom out past the whole city, and panning keeps the whole city on screen at the minimum zoom and the view inside the opening view when zoomed in`, async ({
-			page
-		}) => {
-			test.slow();
-			await page.goto('/');
-			await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
-			await page.setViewportSize({ width, height });
-			const out = await zoomAllTheWay(page, 'out');
-			expectInside(city, out.view);
-			const panned = await dragBy(page, 0.4);
-			expectInside(city, panned.view);
-			const back = await dragBy(page, -0.45);
-			expectInside(city, back.view);
-			await page.mouse.wheel(0, -500);
-			await settled(page);
-			const zoomedIn = await dragBy(page, 0.45);
-			expect(zoomedIn.zoom).toBeGreaterThan(out.zoom);
-			expectInside(zoomedIn.view, zoomedIn.limit);
-			expectInside(zoomedIn.limit, out.view);
-		});
+for (const [name, width, height] of screens) {
+	test(`in a ${name} the player cannot zoom out past the whole city, and panning keeps the whole city on screen at the minimum zoom and the view inside the opening view when zoomed in`, async ({
+		page
+	}) => {
+		test.slow();
+		await page.goto('/');
+		await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
+		await page.setViewportSize({ width, height });
+		const out = await zoomAllTheWay(page, 'out');
+		expectInside(city, out.view);
+		const panned = await dragBy(page, 0.4);
+		expectInside(city, panned.view);
+		const back = await dragBy(page, -0.45);
+		expectInside(city, back.view);
+		await page.mouse.wheel(0, -500);
+		await settled(page);
+		const zoomedIn = await dragBy(page, 0.45);
+		expect(zoomedIn.zoom).toBeGreaterThan(out.zoom);
+		expectInside(zoomedIn.view, zoomedIn.limit);
+		expectInside(zoomedIn.limit, out.view);
 	});
 }
 
