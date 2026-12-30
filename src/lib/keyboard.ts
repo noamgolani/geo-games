@@ -3,11 +3,13 @@ import { milliseconds } from './tokens.ts';
 export const heightWhileTyping = () => {
 	let width = 0;
 	let tallest = 0;
-	return (viewport: Pick<VisualViewport, 'width' | 'height'>) => {
-		if (viewport.width !== width) tallest = 0;
-		width = viewport.width;
-		tallest = Math.max(tallest, viewport.height);
-		return viewport.height < tallest * 0.75 ? viewport.height : 0;
+	return (viewport: Pick<VisualViewport, 'width' | 'height' | 'scale'>) => {
+		const unzoomed = Math.round(viewport.width * viewport.scale);
+		const height = Math.round(viewport.height * viewport.scale);
+		if (unzoomed !== width) tallest = 0;
+		width = unzoomed;
+		tallest = Math.max(tallest, height);
+		return height < tallest * 0.75 ? height : 0;
 	};
 };
 
@@ -15,7 +17,11 @@ export const watchKeyboard = (tell: (height: number, top: number) => void) => {
 	const viewport = visualViewport;
 	if (!viewport) return;
 	const heightNow = heightWhileTyping();
-	const measure = () => tell(heightNow(viewport), viewport.pageTop);
+	let top = 0;
+	const measure = () => {
+		if (viewport.scale < 1.01) top = viewport.pageTop;
+		tell(heightNow(viewport), top);
+	};
 	measure();
 	const stop = new AbortController();
 	for (const event of ['resize', 'scroll'])
