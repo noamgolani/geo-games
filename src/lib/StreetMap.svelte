@@ -179,6 +179,12 @@
 		};
 	};
 
+	const underPlaque = (box: HTMLElement) => {
+		const plaque = document.querySelector('.plaque')?.getBoundingClientRect();
+		if (!plaque) return 0;
+		return Math.min(plaque.bottom - box.getBoundingClientRect().top + 8, box.clientHeight / 2);
+	};
+
 	const hatchAnchor: [number, number] = [34.7, 32.08];
 
 	let inked: MapTokens | undefined;
@@ -204,12 +210,17 @@
 			...outlines(sand),
 			stamped
 		]);
-		const edge = inset(48, target.getContainer());
-		const camera = target.cameraForBounds([west, south, east, north], { padding: edge });
+		const box = target.getContainer();
+		const edge = inset(48, box);
+		const top = underPlaque(box);
+		const camera = target.cameraForBounds([west, south, east, north], {
+			padding: { top: Math.max(edge, top), bottom: edge, left: edge, right: edge }
+		});
 		const view = target.getBounds();
 		const comfortable =
 			view.contains([west, south]) &&
 			view.contains([east, north]) &&
+			(top === 0 || target.project([west, north]).y >= top) &&
 			target.getZoom() > (camera?.zoom ?? 0) - 1;
 		if (still()) {
 			if (camera && !comfortable) target.jumpTo(camera);

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, type Response, test } from '@playwright/test';
+import { bounds } from '../src/lib/limits';
 import type { NeighbourhoodFile } from '../src/lib/sets';
 import { unpack } from '../src/lib/streets';
 import {
@@ -9,9 +10,17 @@ import {
 	lookAt,
 	redrawn,
 	settled as settledCamera,
-	stampsOn
+	stampsOn,
+	topOnMap
 } from './map';
-import { guessStreet, mapMatches, matchesPicture, settled, shareMatchesPicture } from './play';
+import {
+	guessStreet,
+	mapMatches,
+	matchesPicture,
+	openKeyboard,
+	settled,
+	shareMatchesPicture
+} from './play';
 
 const { streets } = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 const places: NeighbourhoodFile = JSON.parse(readFileSync('static/neighbourhoods.json', 'utf8'));
@@ -188,6 +197,73 @@ for (const hard of [false, true])
 		await expect.poll(async () => (await stampsOn(page)).length).toBeGreaterThan(3);
 		const names = await stampsOn(page);
 		expect(new Set(names).size).toBe(names.length);
+	});
+
+const without = (codes: number[], guess: string) =>
+	(codes.length > 0 ? streetsOf(codes) : streets.map(({ code }) => code)).filter(
+		(code) => code !== streets.find(({ he }) => he === guess)?.code
+	);
+
+for (const { title, locale, codes, guess, says, left, picture } of [
+	{
+		title: 'one neighbourhood, while typing',
+		locale: 'he-IL',
+		codes: [16],
+		guess: 'קדש ברנע',
+		says: 'מעוז אביב',
+		left: 350,
+		picture: 'neighbourhood-complete-typing.png'
+	},
+	{
+		title: 'the longest name, while typing',
+		locale: 'en-US',
+		codes: [48],
+		guess: 'וכטנגוב',
+		says: 'Academic College of Tel Aviv-Yaffo and Dakar',
+		left: 350,
+		picture: 'neighbourhood-complete-typing-english.png'
+	},
+	{
+		title: '17 neighbourhoods, while typing',
+		locale: 'he-IL',
+		codes: [],
+		guess: 'נתיבי איילון',
+		says: '17 שכונות הושלמו',
+		left: 350,
+		picture: 'neighbourhoods-complete-typing.png'
+	},
+	{
+		title: 'one neighbourhood, with the keyboard closed',
+		locale: 'he-IL',
+		codes: [16],
+		guess: 'קדש ברנע',
+		says: 'מעוז אביב',
+		left: 0,
+		picture: 'neighbourhood-complete-small-phone.png'
+	}
+])
+	test.describe(`the sign on a small phone: ${title}`, () => {
+		test.use({ locale, viewport: { width: 360, height: 640 } });
+
+		test('the street just named is under the sign, not behind it', async ({ page }) => {
+			await openWith(page, without(codes, guess));
+			await expect(page.locator('.reached')).toBeVisible();
+			await areasReady(page);
+			if (left > 0) await openKeyboard(page, left);
+			await guessStreet(page, guess);
+			await settledCamera(page);
+			const plaque = page.locator('.plaque');
+			await expect(plaque.locator('.plaque-name')).toHaveText(says);
+			const sign = await plaque.boundingBox();
+			const map = await page.locator('.map').boundingBox();
+			const [, , , north] = bounds(streets.find(({ he }) => he === guess)?.lines ?? []);
+			expect((map?.y ?? NaN) + (await topOnMap(page, north))).toBeGreaterThan(
+				(sign?.y ?? NaN) + (sign?.height ?? NaN)
+			);
+			if (left > 0) expect(sign?.height).toBeLessThan(40);
+			await redrawn(page);
+			await matchesPicture(page, picture);
+		});
 	});
 
 test.describe('an English browser', () => {

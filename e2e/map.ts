@@ -15,6 +15,12 @@ export const camera = (page: Page) =>
 		};
 	});
 
+export const topOnMap = (page: Page, latitude: number) =>
+	page.locator('.map').evaluate((element, north) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return map.project([map.getCenter().lng, north]).y;
+	}, latitude);
+
 export const beachLabels = (page: Page) =>
 	page.locator('.map').evaluate((element) => {
 		const { map } = element as HTMLElement & { map: Map };

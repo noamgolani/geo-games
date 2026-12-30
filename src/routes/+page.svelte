@@ -781,6 +781,27 @@
 		font: var(--type-plaque);
 	}
 
+	:global(.typing .plaque) {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		column-gap: var(--space-2);
+		overflow: hidden;
+		block-size: var(--space-6);
+		padding: 0 var(--space-3);
+	}
+
+	:global(.typing .plaque p) {
+		overflow: hidden;
+		line-height: var(--space-6);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	:global(.typing .plaque .plaque-name) {
+		font-size: 19px;
+	}
+
 	.figure {
 		font: var(--type-figure);
 	}
@@ -804,9 +825,14 @@
 			touch-action: pan-x pinch-zoom;
 		}
 
-		:global(.typing .here),
-		:global(.typing .moment) {
+		:global(.typing .here) {
 			inset-block: auto calc(100% + var(--space-3));
+		}
+
+		:global(.typing .moment) {
+			position: fixed;
+			inset-block: max(var(--space-2), env(safe-area-inset-top)) auto;
+			padding: 0;
 		}
 
 		:global(.typing form) {
