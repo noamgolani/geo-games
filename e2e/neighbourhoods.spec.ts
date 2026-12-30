@@ -118,6 +118,7 @@ test('a row pressed from the keyboard flies when motion is allowed', async ({ pa
 	await page.keyboard.press('Enter');
 	const row = page.getByRole('dialog').getByRole('button', { name: /^מעוז אביב/u });
 	await expect(row).toBeVisible();
+	await expect(page.getByRole('dialog').getByRole('button', { name: /^קו החוף/u })).toBeEnabled();
 	await page.keyboard.press('Tab');
 	await page.keyboard.press('Tab');
 	await expect(row).toBeFocused();
