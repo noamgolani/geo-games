@@ -24,7 +24,7 @@ const tokens: PictureTokens = {
 	awakeSand: '#e1b700',
 	awakeShore: '#cfa98a',
 	display: "'Frank Ruhl Libre', georgia, serif",
-	text: "'IBM Plex Sans Hebrew', system-ui, sans-serif"
+	text: "'Rehov Sans', 'IBM Plex Sans Hebrew', system-ui, sans-serif"
 };
 const hebrew: PlateText = {
 	title: 'תל אביב בעל פה',

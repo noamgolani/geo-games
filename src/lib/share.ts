@@ -1,6 +1,6 @@
 import frankHebrew from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-500-normal.woff2?url';
-import frankLatin from '@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-latin-500-normal.woff2?url';
-import plexLatin from '@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-600-normal.woff2?url';
+import frankLatin from './fonts/frank-ruhl-libre-latin-500.woff2?url';
+import rehovLatin from './fonts/rehov-sans-latin-600.woff2?url';
 import type { Progress } from './engine.ts';
 import { en, he } from './later-strings.ts';
 import { fetchAreas, fetchPlaces, shores } from './places.ts';
@@ -55,7 +55,7 @@ export const picture = async (
 		Promise.all([
 			face('Frank Ruhl Libre', 500, frankLatin, latin),
 			face('Frank Ruhl Libre', 500, frankHebrew, hebrew),
-			face('IBM Plex Sans Hebrew', 600, plexLatin, latin)
+			face('Rehov Sans', 600, rehovLatin, latin)
 		]),
 		fetchPlaces()
 	]);
