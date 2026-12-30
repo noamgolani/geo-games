@@ -120,31 +120,22 @@ const sand = (
 	ink: number,
 	awake: number[]
 ) => {
-	const beaches = sands.filter(({ properties }) => properties.kind === 'beach');
 	const fill = (some: Sand[], color: string) =>
 		some.length > 0 ? `<path d="${trace(outlines(some), project)}" fill="${escape(color)}"/>` : '';
-	const ports = (isNamed: boolean, isAwake: boolean) =>
+	const places = (kind: 'beach' | 'shore', isAwake: boolean) =>
 		sands.filter(
-			({ id, properties }) =>
-				properties.kind === 'shore' &&
-				codes.includes(id) === isNamed &&
-				awake.includes(id) === isAwake
+			({ id, properties }) => properties.kind === kind && awake.includes(id) === isAwake
 		);
 	return [
-		fill(beaches, tokens.sand),
-		fill(
-			beaches.filter(({ id }) => awake.includes(id)),
-			tokens.awakeSand
-		),
-		fill(ports(false, false), tokens.shore),
-		fill(ports(false, true), tokens.awakeShore),
-		fill(ports(true, false), tokens.shoreNamed),
-		fill(ports(true, true), tokens.awakeShoreNamed),
 		stroke(
-			trace(outlines(beaches.filter(({ id }) => codes.includes(id))), project),
+			trace(outlines(sands.filter(({ id }) => codes.includes(id))), project),
 			tokens.named,
 			ink
-		)
+		),
+		fill(places('beach', false), tokens.sand),
+		fill(places('beach', true), tokens.awakeSand),
+		fill(places('shore', false), tokens.shore),
+		fill(places('shore', true), tokens.awakeShore)
 	].join('');
 };
 

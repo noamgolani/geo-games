@@ -12,6 +12,8 @@ export const bounds = (lines: [number, number][][]): Box => {
 	return [west, south, east, north];
 };
 
+export const kmPerDegree = 111.32;
+
 const tileSize = 512;
 const radians = Math.PI / 180;
 

@@ -94,7 +94,9 @@ test('the longest line, two streets and a beach, at 360 pixels', async ({ page }
 	await expect(page.locator('form p')).toHaveText(
 		'גורדון יהודה ליב ועוד 1 · 1.2 ק״מ · וגם חוף גורדון'
 	);
-	await settledCamera(page);
+	const { zoom, view } = await settledCamera(page);
+	expect(zoom).toBeGreaterThan(13);
+	expect(view[2]).toBeLessThan(34.82);
 	await matchesPicture(page, 'beach-longest-line.png');
 });
 
@@ -128,10 +130,8 @@ test.describe('the look of the beaches', () => {
 	test.use({ deviceScaleFactor: 3 });
 
 	test.beforeEach(async ({ page }) => {
-		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.addInitScript(() => localStorage.setItem('note', 'dismissed'));
-		await page.goto('/');
-		await settled(page);
+		await open(page);
 	});
 
 	test('the whole coast with its 27 places still to be named', async ({ page }) => {
@@ -149,7 +149,7 @@ test.describe('the look of the beaches', () => {
 		await mapMatches(page, 'beach-named.png', 'device');
 	});
 
-	test('Tel Aviv Port named, dark but lighter than a named street, with no outline, beside the Yarkon mouth that is not', async ({
+	test('Tel Aviv Port named, with the same ink edge as a named beach, beside the Yarkon mouth that is not', async ({
 		page
 	}) => {
 		await guessStreet(page, 'חוף נמל תל אביב');
@@ -158,6 +158,15 @@ test.describe('the look of the beaches', () => {
 		await expect.poll(() => beachLabels(page)).toContain('נמל תל אביב');
 		await redrawn(page);
 		await mapMatches(page, 'port-named.png', 'device');
+	});
+
+	test('a beach and a port named on the whole coast, with the same ink edge', async ({ page }) => {
+		await guessStreet(page, 'חוף גורדון');
+		await guessStreet(page, 'חוף נמל תל אביב');
+		await lookAt(page, [34.742, 32.034, 34.795, 32.148]);
+		await settledCamera(page);
+		await redrawn(page);
+		await mapMatches(page, 'shore-named-whole-coast.png', 'device');
 	});
 
 	test('the joint between Aviv and Geula beaches, close up', async ({ page }) => {

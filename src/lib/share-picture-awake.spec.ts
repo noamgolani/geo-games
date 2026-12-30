@@ -71,12 +71,16 @@ test('a plate wakes only the whole neighbourhoods: their land, then their parks,
 	expect(fills(drawn([]), tokens.awake)).toBe(0);
 });
 
-test('a beach, a port and a named port wake with their neighbourhood, and with no other', () => {
-	const shore = [tokens.awakeSand, tokens.awakeShore, tokens.awakeShoreNamed];
-	expect(shore.map((color) => fills(drawn([16]), color))).toEqual([1, 1, 1]);
-	expect(shore.map((color) => fills(drawn([20]), color))).toEqual([0, 0, 0]);
-	expect(fills(drawn([16]), tokens.shoreNamed)).toBe(0);
-	expect(fills(drawn([20]), tokens.shoreNamed)).toBe(1);
+const pieces = (svg: string, color: string) =>
+	[...svg.matchAll(new RegExp(`<path d="([^"]*)" fill="${color}"/>`, 'gu'))].flatMap(([, d = '']) =>
+		d.split('M').slice(1)
+	).length;
+
+test('a beach and a port wake with their neighbourhood, named or not, and with no other', () => {
+	const shore = [tokens.awakeSand, tokens.awakeShore];
+	expect(shore.map((color) => pieces(drawn([16]), color))).toEqual([1, 2]);
+	expect(shore.map((color) => pieces(drawn([20]), color))).toEqual([0, 0]);
+	expect(drawn([16], [24])).not.toBe(drawn([16], []));
 });
 
 test('an awake neighbourhood shows the shore before any beach is named', () => {

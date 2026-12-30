@@ -15,9 +15,9 @@
 		ground,
 		jointsIn,
 		type Landmark,
+		mainMatch,
 		marks,
 		type openStamps,
-		outlines,
 		type PlaceFile,
 		type Sand,
 		sandsIn,
@@ -197,17 +197,13 @@
 		const [target, tokens] = [map, inked];
 		pen += 1;
 		if (penDown) lift(target);
-		const { streets: codes, beaches: shore, stamps: stamped = [], quiet } = focus;
+		const { streets: codes, beaches: shore, added, stamps: stamped = [], quiet } = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
 		if (streets.length === 0 && sand.length === 0) return;
 		target.resize();
 		const drawOn = streets.some((street) => !shown.has(street.code));
-		const [west, south, east, north] = bounds([
-			...streets.flatMap((street) => street.lines),
-			...outlines(sand),
-			stamped
-		]);
+		const [west, south, east, north] = bounds([...mainMatch(streets, sand, added), stamped]);
 		const box = target.getContainer();
 		const edge = inset(48, box);
 		const bottom = inset(document.querySelector('.typing .here') ? 72 : 48, box);

@@ -28,10 +28,10 @@ test('a beach lies above the parks and the water, under the coast, the streets a
 	expect(ids.slice(ids.indexOf('river'), ids.indexOf('coast') + 1)).toEqual([
 		'river',
 		'beach-pencil',
+		'beach-ink',
 		'beach',
 		'beach-spread',
 		'beach-joint',
-		'beach-ink',
 		'coast'
 	]);
 	expect(ids.indexOf('coast')).toBeLessThan(ids.indexOf('pencil'));
@@ -46,29 +46,25 @@ const when = (state: string, on: Shown, off: Shown): Shown[] => [
 	off
 ];
 
-test('naming a beach swaps pencil for ink by feature state, which reloads no tiles', () => {
+test('naming a beach or a port swaps the pencil on its edge for ink by feature state, which reloads no tiles', () => {
 	expect(paint('beach-pencil')?.['line-opacity' as never]).toEqual(when('named', 0, 1));
 	expect(paint('beach-ink')?.['line-opacity' as never]).toEqual(when('named', 1, 0));
 	expect(paint('beach-ink')?.['line-color' as never]).toBe(tokens.named);
+	expect(['beach-pencil', 'beach-ink'].map((id) => filterOf(id))).toEqual([
+		['has', 'code'],
+		['has', 'code']
+	]);
 });
 
-test('a beach and a port get their colour back with their neighbourhood, by feature state, and a port is never outlined', () => {
+test('a beach and a port get their colour back with their neighbourhood, by feature state, and keep it when named', () => {
 	const ground = [
 		'case',
 		['==', ['get', 'kind'], 'beach'],
 		when('awake', tokens.awakeSand, tokens.sand),
-		when(
-			'named',
-			when('awake', tokens.awakeShoreNamed, tokens.shoreNamed),
-			when('awake', tokens.awakeShore, tokens.shore)
-		)
+		when('awake', tokens.awakeShore, tokens.shore)
 	];
 	expect(paint('beach')).toEqual({ 'fill-color': ground });
 	expect(paint('beach-spread')?.['line-color' as never]).toEqual(ground);
-	expect(['beach-pencil', 'beach-ink'].map((id) => filterOf(id))).toEqual([
-		['==', ['get', 'kind'], 'beach'],
-		['==', ['get', 'kind'], 'beach']
-	]);
 });
 
 const luminance = (color: string) => {
@@ -85,15 +81,15 @@ const contrast = (one: string, other: string) => {
 };
 
 test.each([
-	['muted', tokens.paper, tokens.shore, tokens.shoreNamed],
-	['awake', tokens.awake, tokens.awakeShore, tokens.awakeShoreNamed]
+	['muted', tokens.paper, tokens.sand, tokens.shore],
+	['awake', tokens.awake, tokens.awakeSand, tokens.awakeShore]
 ])(
-	'on %s land an unnamed port is fainter than a pencil street, and a named one stands out but is lighter than ink',
-	(_, land, unnamed, named) => {
-		expect(contrast(unnamed, land)).toBeLessThan(contrast(tokens.unnamed, land) / 1.5);
-		expect(contrast(named, land)).toBeGreaterThan(3);
-		expect(contrast(named, unnamed)).toBeGreaterThan(2);
-		expect(contrast(named, land)).toBeLessThan(contrast(tokens.named, land) / 3);
+	'on %s land a port is fainter than a pencil street, a street still shows on it, and ink stands out on the whole shore',
+	(_, land, sand, port) => {
+		expect(contrast(port, land)).toBeLessThan(contrast(tokens.unnamed, land) / 1.5);
+		expect(contrast(tokens.unnamed, port)).toBeGreaterThan(1.75);
+		expect(contrast(tokens.named, port)).toBeGreaterThan(7);
+		expect(contrast(tokens.named, sand)).toBeGreaterThan(7);
 	}
 );
 
@@ -113,7 +109,7 @@ test('a joint is a break in the paper colour, drawn only along the joints', () =
 	expect(jointsIn(missing).geometry.coordinates).toEqual([]);
 });
 
-test('at whole-city zoom the sand spreads 3 px inland, and close up it keeps its true outline', () => {
+test('at whole-city zoom the sand spreads 3 px inland, a named edge shows 1.8 px outside it, and close up both keep their true shape', () => {
 	expect(paint('beach-spread')?.['line-width' as never]).toEqual(
 		byZoom([
 			[11, 3],
@@ -137,10 +133,10 @@ test('at whole-city zoom the sand spreads 3 px inland, and close up it keeps its
 	]);
 	expect(paint('beach-ink')?.['line-width' as never]).toEqual(
 		byZoom([
-			[11, 2.8],
-			[13, 2.6],
-			[15, 3.6],
-			[17, 6]
+			[11, 2 * 1.8 + 3],
+			[13, 2 * 1.8 + 1],
+			[15, 2 * 2.6],
+			[17, 2 * 4.2]
 		])
 	);
 });
