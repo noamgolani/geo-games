@@ -8,6 +8,7 @@ const pageOf = (version: string) => `<link href="${appOf(version)}" rel="modulep
 
 type Visit = {
 	event?: string;
+	linked?: boolean;
 	map?: 'drawn' | 'failed';
 	stays?: boolean;
 	served?: string;
@@ -36,8 +37,11 @@ const timer = (waits: number[]) => (done: () => void, wait: number) => {
 	setTimeout(done, 0);
 };
 
+const link = { getAttribute: () => appOf('one') };
+
 const visit = async ({
 	event = 'unhandledrejection',
+	linked = true,
 	map,
 	stays = false,
 	served = 'one',
@@ -51,10 +55,9 @@ const visit = async ({
 	const handlers = new Map<string, () => void>();
 	const button = { addEventListener: () => {} };
 	const notice = { hidden: true, querySelector: () => button };
-	const link = { getAttribute: () => appOf('one') };
 	const found = new Map<string, object>([
 		['.unloaded', notice],
-		['link[href*="/entry/app."]', link],
+		...(linked ? [['link[href*="/entry/app."]', link] as const] : []),
 		...(map ? [['.map', { hasAttribute: () => map === 'failed' }] as const] : [])
 	]);
 	let reloads = 0;
@@ -97,6 +100,14 @@ test('a page that keeps failing reloads after 1 second, again after 6, and then 
 	expect(waits).toEqual([1000, 6000]);
 });
 
+test('a page with no app script link also stops after two reloads', async () => {
+	const storage = new Map<string, string>();
+	const page = { linked: false, storage };
+	expect(await visit(page)).toEqual({ reloads: 1, told: false });
+	expect(await visit(page)).toEqual({ reloads: 1, told: false });
+	expect(await visit(page)).toEqual({ reloads: 0, told: true });
+});
+
 test('it does not reload into a page whose files are missing, or with no network', async () => {
 	expect(await visit({ filesOk: false })).toEqual({ reloads: 0, told: true });
 	expect(await visit({ offline: true })).toEqual({ reloads: 0, told: true });
@@ -110,6 +121,14 @@ test('it looks after 1, 3 and 8 seconds, so files missing for 6 seconds still lo
 
 test('with storage blocked it cannot count reloads, so it only says so', async () => {
 	expect(await visit({ blocked: true })).toEqual({ reloads: 0, told: true });
+});
+
+test('with storage full it cannot count reloads, so it only says so', async () => {
+	const storage = new Map<string, string>();
+	storage.set = () => {
+		throw new Error('storage full');
+	};
+	expect(await visit({ storage })).toEqual({ reloads: 0, told: true });
 });
 
 test('a rejected promise in a running game changes nothing', async () => {

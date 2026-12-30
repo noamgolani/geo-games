@@ -55,7 +55,8 @@
 					busy = true;
 					let pauses = [];
 					try {
-						pauses = [[1000, 2000, 5000], [6000]][reloadedFrom().split(version).length - 1] ?? [];
+						pauses =
+							[[1000, 2000, 5000], [6000]][reloadedFrom().split(`${version}`).length - 1] ?? [];
 					} catch {}
 					for (const pause of pauses) {
 						await new Promise((done) => setTimeout(done, pause));
