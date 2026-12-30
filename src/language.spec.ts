@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { expect, test } from 'vitest';
 
-const script = readFileSync('static/language.js', 'utf8');
+const script = readFileSync('src/language.js', 'utf8');
 
 const firstPaint = (languages: string[], stored?: Map<string, string>) => {
 	const document = {
