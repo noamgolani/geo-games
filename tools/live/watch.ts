@@ -12,7 +12,7 @@ const wanted =
 const pageFaults = async (site: string) => {
 	const page = await ask(site, 'text/html');
 	if (page.fault) return { faults: [page.fault] };
-	const { scripts, styles, styled, version } = filesOf(page.body.toString());
+	const { scripts, styles, styled, version } = filesOf(page.body);
 	const answers = await Promise.all([
 		...styles.map((path) => ask(new URL(path, site), 'text/css')),
 		...scripts.map((path) => ask(new URL(path, site), 'javascript'))

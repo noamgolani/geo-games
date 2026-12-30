@@ -1,56 +1,32 @@
-import {
-	appendFileSync,
-	cpSync,
-	existsSync,
-	globSync,
-	mkdirSync,
-	rmSync,
-	writeFileSync
-} from 'node:fs';
-import { dirname, join } from 'node:path';
+import { appendFileSync, cpSync, existsSync, globSync, readFileSync, rmSync } from 'node:fs';
 import { ask, sites } from './ask.ts';
-import { filesOf, gather, linksIn } from './page.ts';
+import { namedIn } from './page.ts';
 
-const livePage = async () => {
-	const pages = await Promise.all(sites.map((site) => ask(site, 'text/html')));
-	for (const { fault } of pages) if (fault) throw new Error(fault);
-	const [version, ...others] = pages.map(({ body }) => filesOf(body.toString()).version);
-	if (!version || others.some((other) => other !== version))
-		throw new Error(`the addresses serve different versions: ${[version, ...others].join(', ')}`);
-	const from = sites.at(-1) ?? '';
-	const page = await ask(from, 'text/html');
-	if (page.fault || filesOf(page.body.toString()).version !== version)
-		throw new Error('the live page changed while it was read');
-	const files = await gather(
-		(path) => ask(new URL(path, from), ''),
-		linksIn(page.body.toString(), '/')
-	);
-	return { page: page.body, files };
+const hashed = '_app/immutable';
+const hashedIn = (folder: string) => globSync(`${hashed}/**/*.*`, { cwd: folder });
+
+const isLive = async (page: string) => {
+	const answers = await Promise.all(sites.map((site) => ask(site, 'text/html')));
+	return answers.every(({ body }) => namedIn(body) === namedIn(page));
 };
 
-const prepare = async () => {
-	const { page, files } = await livePage();
-	const added = globSync('build/_app/immutable/**/*.*')
-		.map((file) => file.replace(/^build/u, ''))
-		.filter((path) => !files.has(path));
-	for (const [path, body] of files) {
-		const file = join('build', path);
-		if (existsSync(file)) continue;
-		mkdirSync(dirname(file), { recursive: true });
-		writeFileSync(file, body);
-	}
-	console.log(`The live page has ${files.size} hashed files. New in this build: ${added.length}.`);
+const whyInOneStep = async () => {
+	if (!existsSync('build-live'))
+		return 'The live version was not built again, see the job "Live version".';
+	const old = new Set(hashedIn('build-live'));
+	const added = hashedIn('build').filter((file) => !old.has(file));
+	cpSync(`build-live/${hashed}`, `build/${hashed}`, { recursive: true, force: false });
+	console.log(`The live version has ${old.size} hashed files. New in this build: ${added.length}.`);
 	if (added.length === 0) return;
+	if (!(await isLive(readFileSync('build-live/index.html', 'utf8'))))
+		return 'The live page names other files than the page built again from its commit.';
 	rmSync('build-first', { recursive: true, force: true });
-	cpSync('build', 'build-first', { recursive: true });
-	writeFileSync('build-first/index.html', page);
-	appendFileSync(process.env.GITHUB_OUTPUT ?? '/dev/null', `new=${added.join(' ')}\n`);
+	cpSync('build-live', 'build-first', { recursive: true });
+	cpSync(`build/${hashed}`, `build-first/${hashed}`, { recursive: true });
+	cpSync('build/_app/version.json', 'build-first/_app/next.json');
+	const paths = added.map((file) => `/${file}`).join(' ');
+	appendFileSync(process.env.GITHUB_OUTPUT ?? '/dev/null', `new=${paths}\n`);
 };
 
-try {
-	await prepare();
-} catch (error) {
-	console.log(
-		`::warning title=Deployed in one step::The live page could not be read whole, so the new page goes out together with its files. ${String(error)}`
-	);
-}
+const reason = await whyInOneStep();
+if (reason) console.log(`::warning title=Deployed in one step::${reason}`);

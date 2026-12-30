@@ -8,10 +8,10 @@ const version = readFileSync('build/_app/version.json', 'utf8');
 
 const siteFaults = async (site: string) => {
 	const [marker, ...answers] = await Promise.all(
-		['/_app/version.json', ...files].map((path) => ask(new URL(path, site), ''))
+		['/_app/next.json', ...files].map((path) => ask(new URL(path, site), ''))
 	);
 	const faults = answers.flatMap(({ fault }) => fault ?? []);
-	if (marker?.body.toString() !== version) faults.push('/_app/version.json is not the new one');
+	if (marker?.body !== version) faults.push('/_app/next.json does not name the new version');
 	if (faults[0]) log(site, `${faults.length} faults, the first: ${faults[0]}`);
 	return faults;
 };

@@ -9,7 +9,7 @@ export const log = (site: string, line: string) => {
 export const ask = async (url: URL | string, type: string) => {
 	try {
 		const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-		const body = Buffer.from(await response.arrayBuffer());
+		const body = await response.text();
 		const fault = answerFault(
 			{ status: response.status, type: response.headers.get('content-type') ?? '' },
 			type
@@ -18,7 +18,7 @@ export const ask = async (url: URL | string, type: string) => {
 		return { body, fault: fault && `${new URL(url).pathname} ${fault}, ray ${ray}` };
 	} catch (error) {
 		return {
-			body: Buffer.alloc(0),
+			body: '',
 			fault: `${new URL(url).pathname} gave no answer: ${shown(String(error))}`
 		};
 	}

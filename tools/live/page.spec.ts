@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { answerFault, brokenAtEnd, filesOf, gather, linksIn, settles, shown } from './page.ts';
+import { answerFault, brokenAtEnd, filesOf, namedIn, placeOf, settles, shown } from './page.ts';
 
 const start = './_app/immutable/entry/start.DHHfQQKe.js';
 const app = './_app/immutable/entry/app.B9ysy18q.js';
@@ -61,39 +61,26 @@ test('the log from during the deploy is printed when the deploy fails too', () =
 	);
 });
 
-test('the hashed files a page, a script or a stylesheet names are found from where it is', () => {
-	expect(
-		linksIn(
-			`<link href="./favicon.svg"><link href="${start}"><link href="/_app/immutable/a.json">`,
-			'/'
-		)
-	).toEqual(['/_app/immutable/entry/start.DHHfQQKe.js', '/_app/immutable/a.json']);
-	const from = '/_app/immutable/chunks/a.js';
-	expect(linksIn('import"./b.js";new URL(`../assets/c.json`,x);"../../../other.js"', from)).toEqual(
-		['/_app/immutable/chunks/b.js', '/_app/immutable/assets/c.json']
+test('two pages are the same version when they name the same hashed files in the same order', () => {
+	expect(namedIn(`${scripts}<script src="https://counter.test/a.js"></script>`)).toBe(
+		namedIn(scripts)
 	);
-	expect(linksIn('url(./d.woff2)format("woff2")', '/_app/immutable/assets/a.css')).toEqual([
-		'/_app/immutable/assets/d.woff2'
-	]);
+	expect(namedIn(scripts.replace('B9ysy18q', 'C0000000'))).not.toBe(namedIn(scripts));
 });
 
-const at = (name: string) => `/_app/immutable/${name}`;
+const markerOf = (commit: string) => `{"version":"${commit}"}`;
 
-const siteOf = (files: Map<string, string>) => (path: string) =>
-	Promise.resolve({
-		body: Buffer.from(files.get(path) ?? ''),
-		fault: files.has(path) ? undefined : `${path} answered 404`
-	});
-
-test('the live files are followed to the last one, and one that is missing stops it', async () => {
-	const files = new Map([
-		[at('a.js'), 'import"./b.js"'],
-		[at('b.js'), 'import"./a.js";import("./c.js")'],
-		[at('c.js'), '']
-	]);
-	expect([...(await gather(siteOf(files), [at('a.js')])).keys()]).toEqual([...files.keys()]);
-	files.delete(at('c.js'));
-	await expect(gather(siteOf(files), [at('a.js')])).rejects.toThrow('c.js answered 404');
+test('the live version is built again only when it is one commit of main that is not newer', () => {
+	const [older, here, newer] = ['a', 'b', 'c'].map((letter) => letter.repeat(40));
+	const place = (...markers: string[]) => placeOf(markers, [here, older], [newer, here, older]);
+	expect(place(markerOf(older), markerOf(older))).toEqual({ commit: older, place: 'here' });
+	expect(place(markerOf(newer), markerOf(newer))).toEqual({ commit: newer, place: 'newer' });
+	const unknown = { place: 'unknown' };
+	expect(place(markerOf(older), markerOf(here))).toEqual(unknown);
+	expect(place(markerOf('d'.repeat(40)), markerOf('d'.repeat(40)))).toEqual(unknown);
+	expect(place(markerOf('1798659972859'), markerOf('1798659972859'))).toEqual(unknown);
+	expect(place('answered 404', 'answered 404')).toEqual(unknown);
+	expect(place(`${markerOf(older)}\ncommit=x`, `${markerOf(older)}\ncommit=x`)).toEqual(unknown);
 });
 
 const playedBack = (rounds: string[][]) => () =>
@@ -106,13 +93,31 @@ test('the new files are ready only after enough good rounds in a row, and not af
 	expect(await settles(playedBack([[], [], []]), 3, 0)).toBe(false);
 });
 
-test('the new page is deployed after the wait, and the wait is given no secrets', () => {
+test('the new page is deployed after the wait, and only deploys are given the token', () => {
 	const steps = readFileSync('.github/workflows/checks.yml', 'utf8').split(/\n {6}- /u);
-	const order = ['first.ts', 'deploy build-first', 'ready.ts', 'deploy build ', 'watch.ts 60'];
-	const found = steps.flatMap((step) => order.filter((text) => step.includes(text)));
+	const order = [
+		'live.ts',
+		'first.ts',
+		'deploy build-first',
+		'ready.ts',
+		'deploy build ',
+		'watch.ts 60'
+	];
+	const found = steps
+		.slice(steps.findIndex((step) => step.includes('watch.ts 240')) - 1)
+		.flatMap((step) => order.filter((text) => step.includes(text)));
 	expect(found).toEqual(order);
-	const waiting = steps.find((step) => step.includes('ready.ts'));
-	expect(waiting).not.toContain('secrets.');
-	const deploying = steps.find((step) => step.includes('deploy build '));
-	expect(deploying).not.toMatch(/always\(\)|continue-on-error/u);
+	const given = steps.filter((step) => step.includes('{{ secrets.CLOUDFLARE_API_TOKEN }}'));
+	expect(given.map((step) => /deploy build(?:-first)? /u.exec(step)?.[0])).toEqual([
+		'deploy build-first ',
+		'deploy build '
+	]);
+	expect(given.join('\n')).not.toMatch(/always\(\)|continue-on-error/u);
+});
+
+test('deploys to the live site wait for each other and are never cut off', () => {
+	const workflow = readFileSync('.github/workflows/checks.yml', 'utf8');
+	expect(workflow).toContain(`concurrency:
+  group: checks-\${{ github.ref }}
+  cancel-in-progress: \${{ github.ref != 'refs/heads/main' }}`);
 });
