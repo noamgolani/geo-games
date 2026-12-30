@@ -116,8 +116,8 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 
 - The Deploy job needs the repository secrets `CLOUDFLARE_API_TOKEN` (permission Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. Without them it passes with a "Not deployed" notice.
 - A new external host the page loads from must be added to `csp` in `vite.config.ts`. The frame policy is in `static/_headers`.
-- The live site's addresses are `geo-games.pages.dev` and, once the domain is added, `rehov.app`. The game shares the address it is served from, so each address and each preview shares itself.
-- Cloudflare Web Analytics counts views on those two addresses only, each once `beaconTokens` in `src/lib/visits.ts` holds its own site token (one token does not work on two domains). It sets no cookies and stores nothing in the browser.
+- The live site's addresses are `rehov.app` and `geo-games.pages.dev`. The game shares the address it is served from, so each address and each preview shares itself.
+- Cloudflare Web Analytics counts views on `rehov.app`: Cloudflare itself adds the counter's script to the page there, from a versioned path under `beacon.min.js/`, so leave its token in `beaconTokens` (`src/lib/visits.ts`) empty or each visit counts twice. `geo-games.pages.dev` counts once `beaconTokens` holds that address's own token. It sets no cookies and stores nothing in the browser.
 
 ## Run links
 
