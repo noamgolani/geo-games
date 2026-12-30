@@ -2,7 +2,7 @@ import type { Areas } from './stamps';
 import { type PlaceFile, shores } from './places';
 import { edgesIn, outlines, sandsIn } from './sand';
 import type { Street, StreetFile } from './streets';
-import { en, he } from './later-strings.ts';
+import { en, he } from './Dialogs.svelte';
 import type { PictureTokens } from './tokens';
 
 const mapBottom = 1082;
@@ -17,24 +17,20 @@ const jointWidth = 5;
 const hatchGap = 10;
 const hatchLine = 1.5;
 
-const look = {
-	width: 1080,
-	height: 1350,
-	frame: 28,
-	score: { inset: 60, count: { size: 144, y: 1214 }, unit: { size: 38, y: 1278 } },
-	scoreAboveNeighbourhoods: {
-		count: { size: 144, y: 1200 },
-		unit: { size: 38, y: 1254 },
-		neighbourhoods: { size: 26, y: 1296 }
-	},
-	caption: {
-		inset: 468,
-		title: { size: 48, y: 1152 },
-		row: { size: 36, y: 1221 },
-		address: { size: 26, y: 1278 },
-		rules: [1176, 1242]
-	}
-};
+const width = 1080;
+const height = 1350;
+const frame = 28;
+const scoreInset = 60;
+const captionInset = 468;
+const largeCount = [144, 1214] as const;
+const largeUnit = [38, 1278] as const;
+const raisedCount = [144, 1200] as const;
+const raisedUnit = [38, 1254] as const;
+const wholeOnes = [26, 1296] as const;
+const titleLine = [48, 1152] as const;
+const figuresLine = [36, 1221] as const;
+const lastLine = [26, 1278] as const;
+const rules = [1176, 1242];
 
 export type PlateText = {
 	title: string;
@@ -77,10 +73,10 @@ const extent = (streets: Street[], stretch: number) => {
 
 const projection = (city: Street[], named: Street[]): Project => {
 	const stretch = Math.cos((extent(city, 1).y * Math.PI) / 180);
-	const width = look.width - 2 * (look.frame + mapPadding);
-	const height = mapBottom - look.frame - 2 * mapPadding;
+	const mapWidth = width - 2 * (frame + mapPadding);
+	const mapHeight = mapBottom - frame - 2 * mapPadding;
 	const fit = (box: { width: number; height: number }) =>
-		Math.min(width / box.width, height / box.height);
+		Math.min(mapWidth / box.width, mapHeight / box.height);
 	const whole = extent(city, stretch);
 	const aim = named.length > 0 ? extent(named, stretch) : whole;
 	const furthest = fit(whole);
@@ -89,11 +85,11 @@ const projection = (city: Street[], named: Street[]): Project => {
 		const reach = (side / furthest - side / scale) / 2;
 		return from + Math.min(reach, Math.max(-reach, to - from));
 	};
-	const x = towards(whole.x, aim.x, width);
-	const y = towards(whole.y, aim.y, height);
+	const x = towards(whole.x, aim.x, mapWidth);
+	const y = towards(whole.y, aim.y, mapHeight);
 	return ([lon, lat]) => [
-		Math.round((look.width / 2 + (lon * stretch - x) * scale) * 10) / 10,
-		Math.round((middle(look.frame, mapBottom) + (y - lat) * scale) * 10) / 10
+		Math.round((width / 2 + (lon * stretch - x) * scale) * 10) / 10,
+		Math.round((middle(frame, mapBottom) + (y - lat) * scale) * 10) / 10
 	];
 };
 
@@ -103,19 +99,19 @@ const trace = (lines: Point[][], project: Project) =>
 		.map((line) => `M${line.map((point) => project(point).join(' ')).join('L')}`)
 		.join('');
 
-const stroke = (d: string, color: string, width: number, cap = 'round') =>
+const stroke = (d: string, color: string, thickness: number, cap = 'round') =>
 	d === ''
 		? ''
-		: `<path d="${d}" fill="none" stroke="${escape(color)}" stroke-width="${width}" stroke-linecap="${cap}" stroke-linejoin="round"/>`;
+		: `<path d="${d}" fill="none" stroke="${escape(color)}" stroke-width="${thickness}" stroke-linecap="${cap}" stroke-linejoin="round"/>`;
 
 const text = (
 	content: string,
 	inset: number,
-	{ size, y }: { size: number; y: number },
+	[size, y]: readonly [number, number],
 	plate: PlateText,
 	font: string
 ) =>
-	`<text x="${plate.dir === 'rtl' ? look.width - inset : inset}" y="${y}" font-size="${size}" font-family="${escape(font)}">${escape(content)}</text>`;
+	`<text x="${plate.dir === 'rtl' ? width - inset : inset}" y="${y}" font-size="${size}" font-family="${escape(font)}">${escape(content)}</text>`;
 
 const sand = (
 	waters: PlaceFile | undefined,
@@ -207,45 +203,27 @@ export const altOf = (plate: PlateText) =>
 		.filter(Boolean)
 		.join(' · ');
 
-const beachLine = (plate: PlateText, tokens: PictureTokens) => {
-	const count = beachCount(plate);
-	if (!count) return '';
-	const { english, dir } = plate;
-	const { size, y } = look.caption.address;
-	const x = english ? look.width - look.score.inset : look.score.inset;
-	return `<text direction="${dir}" text-anchor="end" x="${x}" y="${y}" font-size="${size}" font-family="${escape(tokens.display)}" font-weight="500" fill="${escape(tokens.ink)}">${count}</text>`;
-};
-
-const caption = (plate: PlateText, tokens: PictureTokens) => {
-	const { score, scoreAboveNeighbourhoods, caption: column } = look;
-	const { count, unit } = plate.neighbourhoods?.length ? scoreAboveNeighbourhoods : score;
+const caption = (plate: PlateText, { ink, display, text: plain }: PictureTokens) => {
+	const whole = neighbourhoodCount(plate);
+	const shore = beachCount(plate);
 	const [from, to] =
-		plate.dir === 'rtl'
-			? [score.inset, look.width - column.inset]
-			: [column.inset, look.width - score.inset];
+		plate.dir === 'rtl' ? [scoreInset, width - captionInset] : [captionInset, width - scoreInset];
+	const group = (dir: string, anchor: string, weight: number, lines: string[]) =>
+		`<g direction="${dir}" text-anchor="${anchor}" fill="${escape(ink)}" font-weight="${weight}">${lines.join('')}</g>`;
 	return [
-		`<g direction="${plate.dir}" text-anchor="start" fill="${escape(tokens.ink)}" font-weight="500">`,
-		text(plate.count, score.inset, count, plate, tokens.display),
-		text(plate.unit, score.inset, unit, plate, tokens.display),
-		plate.neighbourhoods?.length
-			? text(
-					neighbourhoodCount(plate),
-					score.inset,
-					scoreAboveNeighbourhoods.neighbourhoods,
-					plate,
-					tokens.display
-				)
-			: '',
-		text(plate.title, column.inset, column.title, plate, tokens.display),
-		text(`${plate.km} · ${plate.percent}`, column.inset, column.row, plate, tokens.display),
-		'</g>',
-		...column.rules.map(
-			(y) => `<path d="M${from} ${y + 0.5}H${to}" stroke="${escape(tokens.ink)}" stroke-width="1"/>`
-		),
-		`<g direction="ltr" text-anchor="${plate.dir === 'rtl' ? 'end' : 'start'}" fill="${escape(tokens.ink)}" font-weight="600">`,
-		text(plate.address, column.inset, column.address, plate, tokens.text),
-		'</g>',
-		beachLine(plate, tokens)
+		group(plate.dir, 'start', 500, [
+			text(plate.count, scoreInset, whole ? raisedCount : largeCount, plate, display),
+			text(plate.unit, scoreInset, whole ? raisedUnit : largeUnit, plate, display),
+			whole && text(whole, scoreInset, wholeOnes, plate, display),
+			text(plate.title, captionInset, titleLine, plate, display),
+			text(`${plate.km} · ${plate.percent}`, captionInset, figuresLine, plate, display)
+		]),
+		...rules.map((y) => `<path d="M${from} ${y + 0.5}H${to}" stroke="${escape(ink)}"/>`),
+		group('ltr', plate.dir === 'rtl' ? 'end' : 'start', 600, [
+			text(plate.address, captionInset, lastLine, plate, plain)
+		]),
+		shore &&
+			group(plate.dir, 'end', 500, [text(shore, width - scoreInset, lastLine, plate, display)])
 	].join('');
 };
 
@@ -265,7 +243,6 @@ export const sharePicture = (
 	const pencil = file.streets.filter((street) => !lit.has(street.code));
 	const ink = file.streets.filter((street) => lit.has(street.code));
 	const project = projection(file.streets, ink);
-	const { frame, width, height } = look;
 	return [
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
 		`<defs><style>${fonts}</style>`,
@@ -291,8 +268,8 @@ export const sharePicture = (
 			inkWidth(ink.length)
 		),
 		'</g>',
-		`<rect x="${frame + 0.5}" y="${frame + 0.5}" width="${width - 2 * frame - 1}" height="${height - 2 * frame - 1}" fill="none" stroke="${escape(tokens.ink)}" stroke-width="1"/>`,
-		`<path d="M${frame} ${mapBottom + 0.5}H${width - frame}" stroke="${escape(tokens.ink)}" stroke-width="1"/>`,
+		`<rect x="${frame + 0.5}" y="${frame + 0.5}" width="${width - 2 * frame - 1}" height="${height - 2 * frame - 1}" fill="none" stroke="${escape(tokens.ink)}"/>`,
+		`<path d="M${frame} ${mapBottom + 0.5}H${width - frame}" stroke="${escape(tokens.ink)}"/>`,
 		caption(plate, tokens),
 		'</svg>'
 	].join('');
