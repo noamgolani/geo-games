@@ -163,6 +163,7 @@ jobs:
             data:
               - 'data/**'
               - 'static/*.json'
+              - 'src/lib/ink.ts'
               - '.github/workflows/checks.yml'
             speed:
               - 'src/**'
