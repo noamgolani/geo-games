@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { pageFunctions } from 'lighthouse/core/lib/page-functions.js';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { traced } from './page.ts';
 
@@ -77,5 +78,7 @@ export const measure = async (page: Page, path: string, act: () => Promise<void>
 		scriptMs: scriptTimeMs(events, 'interaction start', 'interaction end')
 	};
 };
+
+export const cpuIndex = (page: Page) => page.evaluate(pageFunctions.computeBenchmarkIndex);
 
 export type Measured = Awaited<ReturnType<typeof measure>>;
