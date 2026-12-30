@@ -1,6 +1,6 @@
 import type { Areas } from './stamps';
 import { type PlaceFile, shores } from './places';
-import { outlines, type Sand, sandsIn } from './sand';
+import { edgesIn, outlines, type Sand, sandsIn } from './sand';
 import type { Street, StreetFile } from './streets';
 import { en, he } from './later-strings.ts';
 import type { PictureTokens } from './tokens';
@@ -13,6 +13,7 @@ const look = {
 	pencil: 0.6,
 	ink: { one: 9, tenfold: 2 },
 	coast: 1.5,
+	joint: 5,
 	hatch: { gap: 10, line: 1.5 },
 	score: { inset: 60, count: { size: 144, y: 1214 }, unit: { size: 38, y: 1278 } },
 	scoreAboveNeighbourhoods: {
@@ -98,10 +99,10 @@ const trace = (lines: Point[][], project: Project) =>
 		.map((line) => `M${line.map((point) => project(point).join(' ')).join('L')}`)
 		.join('');
 
-const stroke = (d: string, color: string, width: number) =>
+const stroke = (d: string, color: string, width: number, cap = 'round') =>
 	d === ''
 		? ''
-		: `<path d="${d}" fill="none" stroke="${escape(color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+		: `<path d="${d}" fill="none" stroke="${escape(color)}" stroke-width="${width}" stroke-linecap="${cap}" stroke-linejoin="round"/>`;
 
 const text = (
 	content: string,
@@ -113,13 +114,15 @@ const text = (
 	`<text x="${plate.dir === 'rtl' ? look.width - inset : inset}" y="${y}" font-size="${size}" font-family="${escape(font)}">${escape(content)}</text>`;
 
 const sand = (
-	sands: Sand[],
+	waters: PlaceFile | undefined,
 	project: Project,
 	tokens: PictureTokens,
 	codes: number[],
 	ink: number,
 	awake: number[]
 ) => {
+	const sands = sandsIn(waters);
+	const inked = edgesIn(waters).filter(({ id }) => codes.includes(id));
 	const fill = (some: Sand[], color: string) =>
 		some.length > 0 ? `<path d="${trace(outlines(some), project)}" fill="${escape(color)}"/>` : '';
 	const places = (kind: 'beach' | 'shore', isAwake: boolean) =>
@@ -128,14 +131,19 @@ const sand = (
 		);
 	return [
 		stroke(
-			trace(outlines(sands.filter(({ id }) => codes.includes(id))), project),
+			trace(
+				inked.flatMap(({ geometry }) => geometry.coordinates),
+				project
+			),
 			tokens.named,
-			ink
+			ink,
+			'butt'
 		),
 		fill(places('beach', false), tokens.sand),
 		fill(places('beach', true), tokens.awakeSand),
 		fill(places('shore', false), tokens.shore),
-		fill(places('shore', true), tokens.awakeShore)
+		fill(places('shore', true), tokens.awakeShore),
+		stroke(trace(waters?.joints ?? [], project), tokens.paper, look.joint)
 	].join('');
 };
 
@@ -162,7 +170,7 @@ const sea = (
 		`<path d="${trace(shore.rivers.flat(), project)}" fill="${escape(tokens.water)}"/>`,
 		beaches && (beaches.named > 0 || neighbourhoods.length > 0)
 			? sand(
-					sandsIn(waters),
+					waters,
 					project,
 					tokens,
 					beaches.codes,

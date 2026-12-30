@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { inkLayers } from './ink';
 import { type PlaceFile, unpackPlaces } from './places';
-import { beachLabels, jointsIn, sandsIn } from './sand';
+import { beachLabels, edgesIn, jointsIn, sandsIn } from './sand';
 import { byZoom, mapTokens } from './tokens';
 
 const declared = new Map(
@@ -51,9 +51,34 @@ test('naming a beach or a port swaps the pencil on its edge for ink by feature s
 	expect(paint('beach-ink')?.['line-opacity' as never]).toEqual(when('named', 1, 0));
 	expect(paint('beach-ink')?.['line-color' as never]).toBe(tokens.named);
 	expect(['beach-pencil', 'beach-ink'].map((id) => filterOf(id))).toEqual([
-		['has', 'code'],
-		['has', 'code']
+		['has', 'edge'],
+		['has', 'edge']
 	]);
+});
+
+test('the edge of a shore place is left open along its joints, so no ink curls round the paper break', () => {
+	const joints = new Set(cityPlaces.joints.flat().map(String));
+	const edges = edgesIn(cityPlaces);
+	expect(edges.map(({ id }) => id)).toEqual(sandsIn(cityPlaces).map(({ id }) => id));
+	const jointEnds = edges
+		.flatMap(({ geometry }) => geometry.coordinates)
+		.flatMap((piece) =>
+			piece
+				.slice(1)
+				.map(
+					(point, index) => [piece[index], point].filter((end) => joints.has(String(end))).length
+				)
+		);
+	expect(Math.max(...jointEnds)).toBe(1);
+	const gordon = edges.filter(({ id }) => id === 4).flatMap(({ geometry }) => geometry.coordinates);
+	expect(
+		gordon.map((piece) => [piece.at(0), piece.at(-1)].map((end) => joints.has(String(end))))
+	).toEqual([
+		[true, true],
+		[true, true]
+	]);
+	const caps = ['beach-pencil', 'beach-ink', 'beach-joint'].map((id) => layerOf(id)?.layout);
+	expect(caps.map((layout) => layout?.['line-cap' as never])).toEqual(['butt', 'butt', 'round']);
 });
 
 test('a beach and a port get their colour back with their neighbourhood, by feature state, and keep it when named', () => {
@@ -94,7 +119,7 @@ test.each([
 );
 
 test('a joint is a break in the paper colour, drawn only along the joints', () => {
-	expect(filterOf('beach-joint')).toEqual(['!', ['has', 'code']]);
+	expect(filterOf('beach-joint')).toEqual(['has', 'joint']);
 	expect(paint('beach-joint')?.['line-color' as never]).toBe(tokens.paper);
 	expect(paint('beach-joint')?.['line-width' as never]).toEqual(
 		byZoom([
@@ -109,7 +134,14 @@ test('a joint is a break in the paper colour, drawn only along the joints', () =
 	expect(jointsIn(missing).geometry.coordinates).toEqual([]);
 });
 
-test('at whole-city zoom the sand spreads 3 px inland, a named edge shows 1.8 px outside it, and close up both keep their true shape', () => {
+const edgeOf = (beach: number, port: number) => [
+	'case',
+	['==', ['get', 'edge'], 'beach'],
+	beach,
+	port
+];
+
+test('at whole-city zoom the sand spreads 3 px inland, a named edge shows 1.8 px outside a beach and 1.2 px outside a port, and close up both keep their true shape', () => {
 	expect(paint('beach-spread')?.['line-width' as never]).toEqual(
 		byZoom([
 			[11, 3],
@@ -131,14 +163,25 @@ test('at whole-city zoom the sand spreads 3 px inland, a named edge shows 1.8 px
 		17,
 		['literal', [0, 0]]
 	]);
-	expect(paint('beach-ink')?.['line-width' as never]).toEqual(
-		byZoom([
-			[11, 2 * 1.8 + 3],
-			[13, 2 * 1.8 + 1],
-			[15, 2 * 2.6],
-			[17, 2 * 4.2]
-		])
-	);
+	expect(paint('beach-ink')?.['line-width' as never]).toEqual([
+		'interpolate',
+		['exponential', 1.5],
+		['zoom'],
+		11,
+		edgeOf(2 * 1.8 + 3, 2 * 1.2 + 3),
+		13,
+		edgeOf(2 * 1.8 + 1, 2 * 1.8 + 1),
+		15,
+		edgeOf(2 * 2.6, 2 * 2.6),
+		17,
+		edgeOf(2 * 4.2, 2 * 4.2)
+	]);
+});
+
+test('at whole-city zoom the named edge of a port is thinner than a beach has, and heavier than its pencil', () => {
+	expect(tokens.portNamedWidth).toEqual([[11, 1.2], ...tokens.beachNamedWidth.slice(1)]);
+	expect(tokens.beachNamedWidth).toContainEqual([11, 1.8]);
+	expect(tokens.beachUnnamedWidth).toContainEqual([11, 0.7]);
 });
 
 const whole = sandsIn(cityPlaces);

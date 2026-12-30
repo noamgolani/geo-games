@@ -160,7 +160,7 @@ test.describe('the look of the beaches', () => {
 		await mapMatches(page, 'port-named.png', 'device');
 	});
 
-	test('a beach and a port named on the whole coast, with the same ink edge', async ({ page }) => {
+	test('a beach and a port named on the whole coast, the port thinner', async ({ page }) => {
 		await guessStreet(page, 'חוף גורדון');
 		await guessStreet(page, 'חוף נמל תל אביב');
 		await lookAt(page, [34.742, 32.034, 34.795, 32.148]);
