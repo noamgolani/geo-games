@@ -19,8 +19,8 @@
 	let dialog: HTMLDialogElement | undefined = $state.raw();
 	let shareText: HTMLElement | undefined = $state.raw();
 	let sharing:
-		| { preview: string; alt: string; download: string; text: string; png: File; native: boolean }
-		| undefined = $state.raw();
+		(Awaited<ReturnType<typeof picture>> & { download: string; native: boolean }) | undefined =
+		$state.raw();
 	let copied = $state(false);
 
 	const english = $derived(t() === en);
@@ -46,16 +46,12 @@
 		if (!reachedList?.open) reachedList?.showModal();
 	};
 
-	export const share = async ({ svg, png, alt, message }: Awaited<ReturnType<typeof picture>>) => {
+	export const share = async (drawn: Awaited<ReturnType<typeof picture>>) => {
 		if (sharing) return;
-		const native = 'canShare' in navigator && navigator.canShare({ files: [png] });
 		sharing = {
-			preview: svg,
-			alt,
-			download: URL.createObjectURL(png),
-			text: message,
-			png,
-			native
+			...drawn,
+			download: URL.createObjectURL(drawn.png),
+			native: 'canShare' in navigator && navigator.canShare({ files: [drawn.png] })
 		};
 		copied = false;
 		await tick();
@@ -70,14 +66,14 @@
 	const sendPicture = async () => {
 		if (!sharing) return;
 		try {
-			await navigator.share({ files: [sharing.png], text: sharing.text });
+			await navigator.share({ files: [sharing.png], text: sharing.message });
 			dialog?.close();
 		} catch {}
 	};
 
 	const copy = async () => {
 		try {
-			await navigator.clipboard.writeText(sharing?.text ?? '');
+			await navigator.clipboard.writeText(sharing?.message ?? '');
 			copied = true;
 		} catch {
 			if (shareText) getSelection()?.selectAllChildren(shareText);
@@ -92,16 +88,23 @@
 
 <dialog
 	bind:this={moveQuestion}
-	onclose={moving.close}
+	onclose={() => moving.close()}
 	aria-labelledby="move-title"
 	aria-describedby="move-body"
 >
 	<h2 id="move-title">{word(moving.question?.title)}</h2>
 	<p id="move-body" aria-live="polite">{word(moving.question?.body)}</p>
-	{#each moving.question?.choices ?? [] as { label, danger, primary, act } (label.en)}
-		<button type="button" class:confirm={danger} class:primary onclick={act}>{word(label)}</button>
+	{#each moving.question?.choices ?? [] as choice (choice.label.en)}
+		<button
+			type="button"
+			class:confirm={choice.danger}
+			class:primary={choice.primary}
+			onclick={() => choice.act()}
+		>
+			{word(choice.label)}
+		</button>
 	{/each}
-	<button type="button" autofocus onclick={moving.close}>
+	<button type="button" autofocus onclick={() => moving.close()}>
 		{word(moving.question?.close)}
 	</button>
 </dialog>
@@ -115,10 +118,10 @@
 	</div>
 	<p>{words.reached_rule}</p>
 	<ul>
-		{#each rows as { name, named, total, count } (name)}
-			<li class:partial={named < total} style:--share="{(named / total) * 100}%">
-				<bdi>{name}</bdi>
-				<span class="count">{count}</span>
+		{#each rows as row (row.name)}
+			<li class:partial={row.named < row.total} style:--share="{(row.named / row.total) * 100}%">
+				<bdi>{row.name}</bdi>
+				<span class="count">{row.count}</span>
 			</li>
 		{/each}
 	</ul>
@@ -126,8 +129,8 @@
 
 <dialog bind:this={dialog} onclose={closed} aria-label={t().share}>
 	{#if sharing}
-		<img src={sharing.preview} alt={sharing.alt} />
-		<p bind:this={shareText} class="text">{sharing.text}</p>
+		<img src={sharing.svg} alt={sharing.alt} />
+		<p bind:this={shareText} class="text">{sharing.message}</p>
 		<p class="copied" aria-live="polite">{copied ? words.copied : ''}</p>
 		<div class="actions">
 			{#if sharing.native}

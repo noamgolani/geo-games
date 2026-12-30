@@ -680,16 +680,21 @@ def neighbourhoods(streets: list[dict], raw: dict, names: list[dict]) -> dict:
         code: union_all([Polygon(ring) for ring in feature["geometry"]["rings"]])
         for code, feature in source.items()
     }
-    found = []
+    labels = []
     for row in names:
         lon, lat = TO_WGS84.transform(*maximum_inscribed_circle(areas[int(row["code"])]).coords[0])
-        label = [round(lon, LABEL_DECIMALS), round(lat, LABEL_DECIMALS)]
-        found.append({"code": int(row["code"]), "he": row["he"], "en": row["en"], "label": label})
+        labels.append([round(lon, LABEL_DECIMALS), round(lat, LABEL_DECIMALS)])
     belongs = []
     for street in streets:
         lines = transform(MultiLineString(street["lines"]), TO_GRID.transform, interleaved=False)
         belongs.append(members(lines, street["km"] * 1000, areas))
-    return {"neighbourhoods": found, "streets": belongs}
+    return {
+        "codes": [int(row["code"]) for row in names],
+        "he": [row["he"] for row in names],
+        "en": [row["en"] for row in names],
+        "label": labels,
+        "streets": belongs,
+    }
 
 
 def clean(raw: dict, overrides: dict[int, list[str]], scoring: dict, city: Polygon) -> dict:

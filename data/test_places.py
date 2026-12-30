@@ -605,9 +605,7 @@ def committed_areas() -> dict[int, list[Polygon]]:
 def test_the_committed_areas_fill_the_city_once_and_stay_out_of_the_sea() -> None:
     sea, _, city, *_ = [union_all(to_grid(found)) for found in committed_places()["features"]]
     found = committed_areas()
-    assert set(found) == {
-        place["code"] for place in committed("neighbourhoods.json")["neighbourhoods"]
-    }
+    assert set(found) == set(committed("neighbourhoods.json")["codes"])
     parts = [part for rings in found.values() for part in rings]
     assert all(part.is_valid for part in parts)
     whole = union_all(parts)
@@ -619,9 +617,9 @@ def test_the_committed_areas_fill_the_city_once_and_stay_out_of_the_sea() -> Non
 
 def test_the_committed_areas_hold_their_own_name_label_parks_and_shore_places() -> None:
     found = {code: union_all(parts) for code, parts in committed_areas().items()}
-    for place in committed("neighbourhoods.json")["neighbourhoods"]:
-        label = Point(TO_GRID.transform(*place["label"]))
-        assert found[place["code"]].contains(label), place["en"]
+    named = committed("neighbourhoods.json")
+    for code, en, place in zip(named["codes"], named["en"], named["label"], strict=True):
+        assert found[code].contains(Point(TO_GRID.transform(*place))), en
     packed = committed("areas.json")
     green = to_grid(committed_places()["features"][3])
     for park, owner in zip(green, packed["parks"], strict=True):
