@@ -36,6 +36,7 @@ A pull request that changes pictures costs one retake and one full run when done
 - Lighthouse, at phone settings, scores accessibility or best practices below 95, or largest contentful paint is above 2.5 s;
 - with the processor slowed 4x, five guesses in a row take a median over 100 ms from Enter to the new score, or a mean over 360 ms of script time;
 - five guesses that each complete a neighbourhood, so that its area changes colour, go over the same limits (NOA-111);
+- the usual five guesses with the phone keyboard open, so that the typing layout shows, go over the same limits (NOA-124);
 - the first wrong guess on a fresh page, which builds the second lookup for doubled ו and י, takes over 360 ms of script time (NOA-90);
 - a language switch takes over 100 ms of script time.
 
