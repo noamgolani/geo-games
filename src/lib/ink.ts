@@ -144,7 +144,13 @@ const labelLayer = (tokens: MapTokens): LayerSpecification => ({
 	layout: {
 		'symbol-placement': 'line',
 		'symbol-spacing': 300,
-		'text-field': ['get', 'he'],
+		'text-field': [
+			'step',
+			['zoom'],
+			['case', ['>', ['to-number', ['get', 'he'], 0], 0], '', ['get', 'he']],
+			15,
+			['get', 'he']
+		],
 		'text-font': [labelFont],
 		'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 15, 14],
 		'text-offset': [0, 1]
