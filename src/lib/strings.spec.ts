@@ -44,7 +44,7 @@ test('a port reads by its plain name, and after its street says it is the one on
 	expect(`${he.beach(port)}${he.found_beach(0, 3, 27)}`).toBe('נמל תל אביב · קו החוף 3/27');
 	expect(`${en.beach(port)}${en.found_beach(0, 3, 27)}`).toBe('Tel Aviv Port · shore 3 of 27');
 	expect(`${he.also_beach}${he.beach(port, true)}`).toBe(' · וגם נמל תל אביב על קו החוף');
-	expect(`${en.also_beach}${en.beach(port, true)}`).toBe(' · and Tel Aviv Port on the shore');
+	expect(`${en.also_beach}${en.beach(port, true)}`).toBe(' · and Tel Aviv Port shore');
 	expect(he.beach(frishman, true)).toBe('חוף פרישמן');
 });
 

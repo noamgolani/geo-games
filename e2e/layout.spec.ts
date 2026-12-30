@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { bounds } from '../src/lib/limits';
 import { unpack } from '../src/lib/streets';
-import { camera, expectInside } from './map';
+import { camera, expectInside, settled as settledCamera } from './map';
 import {
 	coverWithKeyboard,
 	guessStreet,
@@ -34,6 +34,8 @@ test('while the keyboard is open', async ({ page }) => {
 	await page.getByRole('button', { name: 'הבנתי' }).click();
 	await guessStreet(page, 'דיזנגוף');
 	await openKeyboard(page);
+	await settledCamera(page);
+	await allInView(page, 'דיזנגוף');
 	await matchesPicture(page, 'keyboard-open.png');
 });
 
@@ -81,6 +83,14 @@ for (const { locale, dismiss, suffix } of [
 				expect((await camera(page)).zoom).toBeGreaterThan(9);
 				if (left === 350) await matchesPicture(page, `keyboard-small-phone${suffix}.png`);
 			});
+
+		test('a wrong guess while typing', async ({ page }) => {
+			await page.getByRole('button', { name: dismiss }).click();
+			await openKeyboard(page, 350);
+			await guessStreet(page, 'Via Dolorosa');
+			await expect(page.getByRole('textbox')).toHaveValue('');
+			await matchesPicture(page, `keyboard-wrong-guess${suffix}.png`);
+		});
 	});
 }
 

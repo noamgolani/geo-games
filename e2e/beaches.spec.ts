@@ -7,7 +7,7 @@ import {
 	redrawn,
 	settled as settledCamera
 } from './map';
-import { guessStreet, mapMatches, matchesPicture, settled } from './play';
+import { guessStreet, mapMatches, matchesPicture, openKeyboard, settled } from './play';
 
 const nothing = '0 ק״מ, 0% מהעיר, 0 מתוך 2,445 רחובות';
 
@@ -108,6 +108,19 @@ test.describe('an English browser', () => {
 		await expect(line).toHaveText('Frishman · 1.1 km · and Frishman beach');
 		await guessStreet(page, 'Hilton beach');
 		await expect(line).toHaveText('Hilton beach and 1 more · shore 3 of 27');
+	});
+
+	test('the longest line stays on one line while typing at 360 pixels', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 640 });
+		await page.addInitScript(() => localStorage.setItem('note', 'dismissed'));
+		await open(page);
+		await openKeyboard(page, 350);
+		await guessStreet(page, 'נמל תל אביב');
+		const line = page.locator('form p');
+		await expect(line).toHaveText('Namel Tel Aviv · 0.5 km · and Tel Aviv Port shore');
+		expect((await line.boundingBox())?.height).toBe(24);
+		await settledCamera(page);
+		await matchesPicture(page, 'keyboard-longest-line-english.png');
 	});
 });
 

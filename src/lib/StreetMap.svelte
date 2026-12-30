@@ -199,7 +199,7 @@
 		const [target, tokens] = [map, inked];
 		pen += 1;
 		if (penDown) lift(target);
-		const { streets: codes, beaches: shore, stamps: stamped = [] } = focus;
+		const { streets: codes, beaches: shore, stamps: stamped = [], quiet } = focus;
 		const streets = file.streets.filter((street) => codes.includes(street.code));
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
 		if (streets.length === 0 && sand.length === 0) return;
@@ -228,7 +228,7 @@
 		}
 		const own = pen;
 		const begin = () => {
-			if (own === pen && streets.length > 0) draw(target, tokens, streets, drawOn);
+			if (own === pen && !quiet && streets.length > 0) draw(target, tokens, streets, drawOn);
 		};
 		if (!camera || comfortable) {
 			begin();

@@ -97,6 +97,7 @@
 
 	onMount(() =>
 		watchKeyboard((height, top) => {
+			if (height > 0 && height < (typing || Infinity)) focus = { ...focus, quiet: true };
 			typing = height;
 			pannedBy = top;
 		})
@@ -843,6 +844,10 @@
 		:global(.typing form p) {
 			min-block-size: var(--space-5);
 			padding-block: 0;
+		}
+
+		:global(.typing .strip) {
+			translate: 0 -2px;
 		}
 
 		:global(.typing .title),
