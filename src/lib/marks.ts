@@ -116,5 +116,6 @@ export const keepClearLayer: LayerSpecification = {
 		'symbol-spacing': 10,
 		'icon-image': 'keep-clear',
 		'icon-overlap': 'always'
-	}
+	},
+	paint: { 'icon-opacity': 0 }
 };
