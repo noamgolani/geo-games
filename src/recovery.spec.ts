@@ -1,102 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import { expect, test } from 'vitest';
+import { appOf, streets, total, visit } from './recovery-visit.ts';
 
-const script = /<script>(.*?)<\/script>/su.exec(readFileSync('src/app.html', 'utf8'))?.[1] ?? '';
-const appOf = (version: string) => `./_app/immutable/entry/app.${version}.js`;
-const streets = '/_app/immutable/assets/streets.4rNlPuHW.json';
-const pageOf = (version: string) =>
-	`<link rel="preload" href="${streets}" as="fetch"><link href="${appOf(version)}" rel="modulepreload">`;
-
-type Visit = {
-	event?: string;
-	linked?: boolean;
-	map?: 'drawn' | 'failed';
-	stays?: boolean;
-	served?: string;
-	filesOk?: boolean;
-	missing?: string;
-	missingFor?: number;
-	waits?: number[];
-	offline?: boolean;
-	storage?: Map<string, string>;
-	blocked?: boolean;
-};
-
-const network =
-	({
-		served,
-		filesOk,
-		missing,
-		offline
-	}: Pick<Visit, 'served' | 'filesOk' | 'missing' | 'offline'>) =>
-	(url: string) =>
-		offline
-			? Promise.reject(new TypeError('Failed to fetch'))
-			: Promise.resolve({
-					ok: url === 'https://game.test/' || (filesOk && url !== missing),
-					text: () => Promise.resolve(pageOf(served ?? ''))
-				});
-
-const total = (waits: number[]) => waits.reduce((sum, wait) => sum + wait, 0);
-
-const timer = (waits: number[]) => (done: () => void, wait: number) => {
-	waits.push(wait);
-	setTimeout(done, 0);
-};
-
-const link = { getAttribute: () => appOf('one') };
-
-const visit = async ({
-	event = 'unhandledrejection',
-	linked = true,
-	map,
-	stays = false,
-	served = 'one',
-	filesOk = true,
-	missing,
-	missingFor = 0,
-	waits = [],
-	offline = false,
-	storage = new Map<string, string>(),
-	blocked = false
-}: Visit) => {
-	const handlers = new Map<string, () => void>();
-	const button = { addEventListener: () => {} };
-	const notice = { hidden: true, querySelector: () => button };
-	const found = new Map<string, object>([
-		['.unloaded', notice],
-		...(linked ? [['link[href*="/entry/app."]', link] as const] : []),
-		...(map ? [['.map', { hasAttribute: () => map === 'failed' }] as const] : [])
-	]);
-	let reloads = 0;
-	const context = {
-		document: { querySelector: (selector: string) => found.get(selector) ?? null },
-		location: { href: 'https://game.test/', reload: () => (reloads += 1) },
-		AbortSignal,
-		Event,
-		dispatchEvent: () => !stays,
-		setTimeout: timer(waits),
-		fetch: (url: string) =>
-			network({ served, filesOk: filesOk && total(waits) >= missingFor, missing, offline })(url),
-		addEventListener: (name: string, handler: () => void) => handlers.set(name, handler)
-	};
-	Object.defineProperty(context, 'sessionStorage', {
-		get: () => {
-			if (blocked) throw new Error('storage blocked');
-			return {
-				getItem: (key: string) => storage.get(key) ?? null,
-				setItem: (key: string, value: string) => storage.set(key, value)
-			};
-		}
-	});
-	runInNewContext(script, context);
-	handlers.get(event)?.();
-	await new Promise((done) => {
-		setTimeout(done, 40);
-	});
-	return { reloads, told: !notice.hidden };
-};
+const reloadedOnce = () => new Map([['reloaded', appOf('one')]]);
 
 test('a page that keeps failing reloads after 1 second, again after 6, and then says so', async () => {
 	const storage = new Map<string, string>();
@@ -122,6 +27,46 @@ test('it does not reload into a page whose files are missing, or with no network
 	expect(await visit({ missing: appOf('one') })).toEqual({ reloads: 0, told: true });
 	expect(await visit({ missing: streets })).toEqual({ reloads: 0, told: true });
 	expect(await visit({ offline: true })).toEqual({ reloads: 0, told: true });
+});
+
+test('files that stay missing give the notice after 8 seconds and no reload, and it looks until 53', async () => {
+	const waits: number[] = [];
+	const toldAt: number[] = [];
+	expect(await visit({ filesOk: false, waits, toldAt })).toEqual({ reloads: 0, told: true });
+	expect(toldAt).toEqual([8000]);
+	expect(waits).toEqual([1000, 2000, 5000, 15_000, 30_000]);
+});
+
+test('files that arrive behind the notice load the game', async () => {
+	const toldAt: number[] = [];
+	const waits: number[] = [];
+	expect(await visit({ missingFor: 20_000, waits, toldAt })).toEqual({ reloads: 1, told: true });
+	expect(toldAt).toEqual([8000]);
+	expect(total(waits)).toBe(23_000);
+});
+
+test('the second reload waits for the files this page asked for, or for the end of the gap', async () => {
+	const late = 'https://game.test/_app/immutable/chunks/map.js';
+	const page = { missing: late, asked: [late, 'https://game.test/favicon.svg'] };
+	const waits: number[] = [];
+	const toldAt: number[] = [];
+	expect(await visit({ ...page, storage: reloadedOnce(), waits, toldAt })).toEqual({
+		reloads: 1,
+		told: true
+	});
+	expect(toldAt).toEqual([6000]);
+	expect(total(waits)).toBe(51_000);
+	const soon: number[] = [];
+	await visit({ asked: [late], storage: reloadedOnce(), waits: soon });
+	expect(soon).toEqual([6000]);
+});
+
+test('a running game looks no longer than 8 seconds', async () => {
+	const event = 'vite:preloadError';
+	const waits: number[] = [];
+	const gone = { event, map: 'drawn', served: 'two', filesOk: false, waits } as const;
+	expect(await visit(gone)).toEqual({ reloads: 0, told: false });
+	expect(waits).toEqual([1000, 2000, 5000]);
 });
 
 test('it looks after 1, 3 and 8 seconds, so files missing for 6 seconds still load', async () => {
