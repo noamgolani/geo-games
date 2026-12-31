@@ -26,8 +26,6 @@ export type PackedStreets = {
 	rest: string;
 };
 
-const bytes = (text: string) => new TextEncoder().encode(text);
-
 const damaged = () => new Error('A data file is damaged');
 
 export const numbers = (packed: string) => {
@@ -35,7 +33,7 @@ export const numbers = (packed: string) => {
 	let total = 0;
 	let value = 0;
 	let scale = 1;
-	const codes = bytes(packed);
+	const codes = new TextEncoder().encode(packed);
 	for (let at = 0; at < codes.length; at += 1) {
 		const code = codes[at] ?? 0;
 		const digit = code > 92 ? code - 36 : code - 35;
@@ -53,15 +51,14 @@ export const numbers = (packed: string) => {
 	return found;
 };
 
-export const linesOf = (counts: number[], steps: number[], rest = '') => {
-	const sixths = bytes(rest);
+export const linesOf = (counts: number[], steps: number[], rest: number[] = []) => {
 	let points = 0;
 	let drawn = 0;
 	for (const count of counts) {
 		points += Math.abs(count);
 		if (count < 0) drawn -= count;
 	}
-	if (2 * points !== steps.length || 2 * drawn !== sixths.length) throw damaged();
+	if (2 * points !== steps.length || drawn !== rest.length) throw damaged();
 	let used = 0;
 	let fine = 0;
 	let lng = 0;
@@ -82,11 +79,10 @@ export const linesOf = (counts: number[], steps: number[], rest = '') => {
 			}
 			if (count > 0) line.push([lng / 1e5, lat / 1e5]);
 			else {
-				line.push([
-					(lng * 10 + (sixths[fine] ?? 0) - 53) / 1e6,
-					(lat * 10 + (sixths[fine + 1] ?? 0) - 53) / 1e6
-				]);
-				fine += 2;
+				const sixths = rest[fine] ?? 0;
+				const moreLng = Math.round(sixths / 10);
+				line.push([(lng * 10 + moreLng) / 1e6, (lat * 10 + sixths - 10 * moreLng) / 1e6]);
+				fine += 1;
 			}
 		}
 		used = end;
@@ -102,7 +98,7 @@ export const unpack = (packed: PackedStreets): StreetFile => {
 		numbers(packed.lines),
 		numbers(packed.points)
 	];
-	const lines = linesOf(points, steps, packed.rest);
+	const lines = linesOf(points, steps, numbers(packed.rest));
 	const hebrew = packed.he.split(',');
 	const english = packed.en.split(',');
 	const lengths = [codeSteps.length, metres.length, counts.length, english.length];

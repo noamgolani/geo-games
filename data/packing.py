@@ -51,13 +51,17 @@ def pack_lines(lines: list) -> tuple[list[int], str, str]:
             east, north = (x - lng, y - lat) if at else (0, 0)
             lng, lat = x, y
             if not surveyed:
-                rest += [str((value + FINE // 2) % FINE) for value in point]
-    return counts, pack_numbers(steps), "".join(rest)
+                more_x, more_y = ((value + FINE // 2) % FINE - FINE // 2 for value in point)
+                rest.append(more_x * FINE + more_y)
+    return counts, pack_numbers(steps), pack_numbers(rest)
 
 
-def unpack_lines(counts: list[int], steps: str, rest: str = "") -> list:
+NO_NUMBERS = pack_numbers([])
+
+
+def unpack_lines(counts: list[int], steps: str, rest: str = NO_NUMBERS) -> list:
     pairs = itertools.batched(unpack_numbers(steps), 2, strict=True)
-    digits = itertools.batched((int(digit) - FINE // 2 for digit in rest), 2, strict=True)
+    sixths = iter(unpack_numbers(rest))
     lines = []
     lng = lat = 0
     for count in counts:
@@ -68,9 +72,12 @@ def unpack_lines(counts: list[int], steps: str, rest: str = "") -> list:
             lng, lat = lng + east, lat + north
             if at == 0:
                 east = north = 0
-            more_x, more_y = next(digits) if count < 0 else (0, 0)
+            more_x, more_y = divmod((next(sixths) if count < 0 else 0) + FINE // 2, FINE)
             line.append(
-                [(lng * FINE + more_x) / (UNITS * FINE), (lat * FINE + more_y) / (UNITS * FINE)]
+                [
+                    (lng * FINE + more_x) / (UNITS * FINE),
+                    (lat * FINE + more_y - FINE // 2) / (UNITS * FINE),
+                ]
             )
         lines.append(line)
     return lines

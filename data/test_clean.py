@@ -119,7 +119,7 @@ def test_the_packed_file_holds_short_texts_and_unpacks_to_the_same_streets() -> 
         "lines": "%')",
         "points": "&'''",
         "steps": "v~yxz`xx~vvZ#7$wz-7#}uz'~uu$#~uu.~uuu}x'",
-        "rest": "5545",
+        "rest": "#66",
     }
     assert unpack(packed) == street_file
 
