@@ -44,18 +44,22 @@ const onNewPage = async () => {
 	return (await import('./share')).picture;
 };
 
+type Answer = () => Response | Promise<Response>;
+
+const never = () => new Promise<Response>(() => {});
+
 const shared = async (
-	places: () => Response = () => new Response(readFileSync('static/places.json')),
+	places: Answer = () => new Response(readFileSync('static/places.json')),
 	canDraw = true,
 	progress: Progress = run,
-	shown = score
+	shown = score,
+	areas: Answer = () => new Response('{}')
 ) => {
 	vi.stubGlobal('fetch', (url: string) =>
-		Promise.resolve(url).then((path) =>
-			path.includes('places.json')
-				? places()
-				: new Response(path.includes('areas.json') ? '{}' : `font ${path}`)
-		)
+		Promise.resolve(url).then((path) => {
+			if (path.includes('places.json')) return places();
+			return path.includes('areas.json') ? areas() : new Response(`font ${path}`);
+		})
 	);
 	vi.stubGlobal('dispatchEvent', vi.fn());
 	vi.stubGlobal('FileReader', Reader);
@@ -160,6 +164,22 @@ test.each([
 	expect(vi.mocked(dispatchEvent).mock.calls.map(([{ type }]) => type)).toEqual([
 		'vite:preloadError'
 	]);
+});
+
+test('with the coast and shapes files hanging the picture is shared after 4 s, only without what they add', async () => {
+	vi.useFakeTimers({ toFake: ['setTimeout'] });
+	const done = vi.fn<() => void>();
+	const result = shared(never, true, run, { ...score, neighbourhoods: [16] }, never).finally(done);
+	await vi.waitUntil(() => vi.getTimerCount() === 2, { interval: 1 });
+	await vi.advanceTimersByTimeAsync(3900);
+	expect(done).not.toHaveBeenCalled();
+	await vi.advanceTimersByTimeAsync(100);
+	vi.useRealTimers();
+	const { drawing, png } = await result;
+	expect(png.type).toBe('image/png');
+	expect(drawing).toContain(`>${plate.count}<`);
+	expect(drawing).not.toContain(sea);
+	expect(drawing).not.toContain(`fill="${declared.get('--awake')}"`);
 });
 
 test('a browser that cannot make the png says so instead of sharing an empty file', async () => {
