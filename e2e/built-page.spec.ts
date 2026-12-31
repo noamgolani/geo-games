@@ -20,6 +20,32 @@ test('search engines get a description, one address and a valid robots.txt', () 
 	expect(readFileSync('build/robots.txt', 'utf8')).toBe('User-agent: *\nAllow: /\n');
 });
 
+test('a chat that shows a link preview gets every tag, and only the preview names the picture', () => {
+	const page = readFileSync('build/index.html', 'utf8');
+	const tags = [
+		...page.matchAll(/<meta\s+(?:property|name)="((?:og|twitter):[^"]+)"\s+content="([^"]*)"/gu)
+	].map(([, name, content]) => [name, content]);
+	const [, description] = /<meta\s+name="description"\s+content="([^"]*)"/u.exec(page) ?? [];
+	expect(tags).toEqual([
+		['og:title', he.title],
+		['og:description', description],
+		['og:url', 'https://rehov.app/'],
+		['og:type', 'website'],
+		['og:locale', 'he_IL'],
+		['og:locale:alternate', 'en_US'],
+		['og:image', 'https://rehov.app/preview.png'],
+		['og:image:type', 'image/png'],
+		['og:image:width', '1200'],
+		['og:image:height', '630'],
+		['og:image:alt', he.map_label],
+		['twitter:card', 'summary_large_image']
+	]);
+	expect(page.split('preview.png')).toHaveLength(2);
+	expect(existsSync('build/preview.png')).toBe(true);
+	const scripts = globSync('build/**/*.js').map((file) => readFileSync(file, 'utf8'));
+	expect(scripts.filter((script) => script.includes('preview.png'))).toEqual([]);
+});
+
 test('the page carries every beach and shore place, so the game asks for no page data', () => {
 	const page = readFileSync('build/index.html', 'utf8');
 	const [, packed = ''] = /<body[^>]* data-beaches="([^"]*)"/u.exec(page) ?? [];
