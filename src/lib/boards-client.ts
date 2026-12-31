@@ -90,13 +90,17 @@ const ask = async (request: Request): Promise<Answer> => {
 	}
 };
 
+let entering: Promise<unknown> | undefined;
+
 export const enter = async (
 	entry: Entry
 ): Promise<{ board: string } | { problem: Refusal | Failure }> => {
 	if (nicknameOf(entry.nickname) === undefined) return { problem: 'nickname' };
 	const secret = savedSecret() ?? newSecret();
 	if (secret === undefined) return { problem: 'storage' };
-	const { board = '', refused, failed } = await ask({ ...entry, secret });
+	const asking = ask({ ...entry, secret });
+	entering = Promise.all([entering, asking]);
+	const { board = '', refused, failed } = await asking;
 	const problem = refused ?? failed;
 	if (problem) return { problem };
 	if (!linkFormat.test(linkTo(board))) return { problem: 'unreachable' };
@@ -125,6 +129,7 @@ export const sendScore = async (score: readonly number[]) => {
 export const hasSecret = () => savedSecret() !== undefined;
 
 const quit = async (request: Request): Promise<Failure | undefined> => {
+	await entering;
 	const { left, refused, failed } = await ask({ ...request, secret: savedSecret() });
 	if (refused === 'gone') return;
 	if (!Number.isSafeInteger(left)) return failed ?? 'unreachable';
