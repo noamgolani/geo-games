@@ -60,13 +60,7 @@ export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
 	source: 'stamps',
 	layout: {
 		'symbol-sort-key': ['-', ['get', 'total']],
-		'text-field': [
-			'step',
-			['zoom'],
-			['case', ['get', 'crowded'], '', ['get', 'name']],
-			12,
-			['get', 'name']
-		],
+		'text-field': ['step', ['zoom'], ['get', 'far'], 12, ['get', 'name']],
 		'text-font': [labelFont],
 		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 10, 12, 11.5, 13, 15, 15, 19],
 		'text-max-width': 8,
@@ -94,7 +88,7 @@ export const stampFeatures = (stamps: Stamp[]) => {
 				if (!crowded) kept.push(label);
 				return {
 					type: 'Feature' as const,
-					properties: { name, total, crowded },
+					properties: { name, total, far: crowded ? '' : name },
 					geometry: { type: 'Point' as const, coordinates: label }
 				};
 			})

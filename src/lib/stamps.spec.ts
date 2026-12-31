@@ -36,7 +36,7 @@ test('a name stands on the label point of its neighbourhood', () => {
 	expect(stampFeatures([maozAviv]).features).toEqual([
 		{
 			type: 'Feature',
-			properties: { name: 'מעוז אביב', total: 5, crowded: false },
+			properties: { name: 'מעוז אביב', total: 5, far: 'מעוז אביב' },
 			geometry: { type: 'Point', coordinates: [34.8139, 32.1114] }
 		}
 	]);
@@ -80,15 +80,15 @@ test('at city view a name gives way to a larger neighbourhood close to it, and s
 	const beside: Stamp = { code: 38, name: 'קטנה', label: [34.775, 32.065], total: 20 };
 	const further: Stamp = { code: 40, name: 'רחוקה', label: [34.79, 32.065], total: 10 };
 	const { features } = stampFeatures([beside, further, neveTzedek]);
-	expect(features.map(({ properties }) => [properties.name, properties.crowded])).toEqual([
-		['נוה צדק', false],
-		['קטנה', true],
-		['רחוקה', false]
+	expect(features.map(({ properties }) => [properties.name, properties.far])).toEqual([
+		['נוה צדק', 'נוה צדק'],
+		['קטנה', ''],
+		['רחוקה', 'רחוקה']
 	]);
 	expect(stampLayer(tokens).layout?.['text-field']).toEqual([
 		'step',
 		['zoom'],
-		['case', ['get', 'crowded'], '', ['get', 'name']],
+		['get', 'far'],
 		12,
 		['get', 'name']
 	]);

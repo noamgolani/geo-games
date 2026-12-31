@@ -10,7 +10,8 @@ import {
 	matchesPicture,
 	nameAll,
 	openKeyboard,
-	settled
+	settled,
+	shareScreenMatches
 } from './play';
 
 test.beforeEach(async ({ page }) => {
@@ -53,9 +54,9 @@ const boxOf = async (page: Page, selector: string) => {
 	return { top: box?.y ?? NaN, bottom: (box?.y ?? NaN) + (box?.height ?? NaN), ...box };
 };
 
-for (const { locale, dismiss, suffix } of [
-	{ locale: 'he-IL', dismiss: 'הבנתי', suffix: '' },
-	{ locale: 'en-US', dismiss: 'Got it', suffix: '-english' }
+for (const { locale, dismiss, share, suffix } of [
+	{ locale: 'he-IL', dismiss: 'הבנתי', share: 'שיתוף', suffix: '' },
+	{ locale: 'en-US', dismiss: 'Got it', share: 'Share', suffix: '-english' }
 ]) {
 	test.describe(`a keyboard that covers the page, as on an iPhone, in ${locale}`, () => {
 		test.use({ locale, viewport: { width: 390, height: 844 } });
@@ -93,6 +94,10 @@ for (const { locale, dismiss, suffix } of [
 			await guessStreet(page, 'Via Dolorosa');
 			await expect(page.getByRole('textbox')).toHaveValue('Via Dolorosa');
 			await matchesPicture(page, `keyboard-wrong-guess${suffix}.png`);
+		});
+
+		test('the share window on a small phone', async ({ page }) => {
+			await shareScreenMatches(page, share, `share-small-phone${suffix}.png`);
 		});
 	});
 }
@@ -145,6 +150,10 @@ test.describe('a landscape phone', () => {
 		await expect(page.getByRole('status')).toContainText('3 מתוך 15 רחובות');
 		await matchesPicture(page, 'landscape-few-named.png');
 	});
+
+	test('the share window in landscape', async ({ page }) => {
+		await shareScreenMatches(page, 'שיתוף', 'landscape-share.png');
+	});
 });
 
 test.describe('a landscape phone in English', () => {
@@ -159,6 +168,10 @@ test.describe('a landscape phone in English', () => {
 		await expect(page.getByRole('status')).toContainText('3 of 15 streets');
 		await matchesPicture(page, 'landscape-few-named-english.png');
 	});
+
+	test('the share window in landscape in English', async ({ page }) => {
+		await shareScreenMatches(page, 'Share', 'landscape-share-english.png');
+	});
 });
 
 test.describe('a desktop window', () => {
@@ -167,6 +180,10 @@ test.describe('a desktop window', () => {
 	test('after a correct guess on a desktop', async ({ page }) => {
 		await guessStreet(page, 'דיזנגוף');
 		await matchesPicture(page, 'desktop.png');
+	});
+
+	test('the share window on a desktop', async ({ page }) => {
+		await shareScreenMatches(page, 'שיתוף', 'desktop-share.png');
 	});
 });
 
@@ -181,6 +198,10 @@ test.describe('a desktop window in English', () => {
 	test('after a correct guess on a desktop in English', async ({ page }) => {
 		await guessStreet(page, 'דיזנגוף');
 		await matchesPicture(page, 'desktop-english.png');
+	});
+
+	test('the share window on a desktop in English', async ({ page }) => {
+		await shareScreenMatches(page, 'Share', 'desktop-share-english.png');
 	});
 });
 

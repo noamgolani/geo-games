@@ -12,11 +12,9 @@ const capitals = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 const alphabet = `${capitals}${capitals.toLowerCase()}012345678-9_`;
 
-const orders = Array.from({ length: 16 }, (_, order) => order);
-
 const numberBits = (value: number, order: number): string => {
 	const binary = (value + 2 ** order).toString(2);
-	return '0'.repeat(binary.length - 1 - order) + binary;
+	return binary.padStart(2 * binary.length - 1 - order, '0');
 };
 
 const listBits = (codes: number[]): string => {
@@ -28,12 +26,11 @@ const listBits = (codes: number[]): string => {
 			last = code;
 			return gap;
 		});
-	const [shortest = ''] = orders
-		.map(
-			(order) =>
-				order.toString(2).padStart(4, '0') + gaps.map((gap) => numberBits(gap, order)).join('')
-		)
-		.toSorted((a, b) => a.length - b.length);
+	const [shortest = ''] = Array.from(
+		{ length: 16 },
+		(_, order) =>
+			order.toString(2).padStart(4, '0') + gaps.map((gap) => numberBits(gap, order)).join('')
+	).toSorted((a, b) => a.length - b.length);
 	return numberBits(codes.length, 0) + shortest;
 };
 

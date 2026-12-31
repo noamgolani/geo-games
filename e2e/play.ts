@@ -75,10 +75,21 @@ export const mapMatches = async (page: Page, name: string, scale: 'css' | 'devic
 	await expect(page.locator('.map')).toHaveScreenshot(name, { scale });
 };
 
-export const shareMatchesPicture = async (page: Page, name: string, picture: string) => {
+const openShare = async (page: Page, name: string) => {
 	await page.getByRole('button', { name }).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByRole('img')).toHaveJSProperty('complete', true);
+	return dialog;
+};
+
+export const shareScreenMatches = async (page: Page, name: string, picture: string) => {
+	await guessStreet(page, 'דיזנגוף');
+	await openShare(page, name);
+	await matchesPicture(page, picture);
+};
+
+export const shareMatchesPicture = async (page: Page, name: string, picture: string) => {
+	const dialog = await openShare(page, name);
 	await page.evaluate(async () => {
 		await document.fonts.ready;
 	});

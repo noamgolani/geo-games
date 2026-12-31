@@ -13,6 +13,8 @@ export const handle: Handle = ({ event, resolve }) =>
 	resolve(event, {
 		transformPageChunk: ({ html }) =>
 			html
+				.replaceAll(/(?<=>)\n\s+(?=<)|\n\t+(?=\/>)/gu, '')
+				.replaceAll(/\n\t+(?=\w+=")/gu, ' ')
 				.replace('%streets%', streetsUrl)
 				.replace('%beaches%', () => beaches)
 				.replace(/<script>.*?<\/script>/su, () => `<script>${FIRST_SCRIPT}</script>`)
