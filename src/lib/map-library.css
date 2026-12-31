@@ -24,16 +24,13 @@
 	touch-action: none;
 }
 
-.maplibregl-crosshair .maplibregl-interactive,
-.maplibregl-crosshair .maplibregl-interactive:active {
+.maplibregl-crosshair .maplibregl-interactive {
 	cursor: crosshair;
 }
 
 .maplibregl-boxzoom {
 	position: absolute;
 	inset: 0 auto auto 0;
-	inline-size: 0;
-	block-size: 0;
 	background: #fff;
 	border: 2px dotted #202020;
 	opacity: 0.5;

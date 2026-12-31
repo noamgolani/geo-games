@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { en, he as hebrew } from '../src/lib/later-strings';
 import { bounds } from '../src/lib/limits';
 import { unpack } from '../src/lib/streets';
 import { camera, expectInside, settled as settledCamera, topOnMap } from './map';
@@ -136,6 +137,33 @@ test.describe('tapping the text box', () => {
 });
 
 const landscape = { width: 915, height: 412 };
+const shareFits = async (page: Page, words: typeof en) => {
+	const dialog = page.getByRole('dialog');
+	const hidden = () => dialog.evaluate((box) => box.scrollHeight - box.clientHeight);
+	expect(await hidden()).toBe(0);
+	await dialog.locator('.actions button').last().click();
+	await page.evaluate(() => {
+		Object.defineProperty(navigator, 'canShare', { value: () => true });
+	});
+	await page.locator('footer .primary').click();
+	await expect(dialog.locator('.actions > *')).toHaveCount(4);
+	expect(await hidden()).toBe(0);
+
+	const longest = words.share_text(612.3, 99.9, 1288, 'https://geo-games.pages.dev', true, 27);
+	await dialog.locator('.text').evaluate((text, message) => {
+		text.textContent = message;
+	}, longest);
+	const fitsAt = async (size: typeof landscape) => {
+		await page.setViewportSize(size);
+		await expect(dialog.locator('.text')).toHaveText(longest);
+		expect(await hidden()).toBe(0);
+		await expect(dialog.getByRole('button', { name: words.move })).toBeInViewport({ ratio: 1 });
+	};
+	await fitsAt(landscape);
+	await fitsAt({ width: 740, height: 340 });
+	await fitsAt({ width: 568, height: 320 });
+};
+
 const few = 'דיזנגוף,אלנבי,רוטשילד';
 
 test.describe('a landscape phone', () => {
@@ -153,6 +181,7 @@ test.describe('a landscape phone', () => {
 
 	test('the share window in landscape', async ({ page }) => {
 		await shareScreenMatches(page, 'שיתוף', 'landscape-share.png');
+		await shareFits(page, hebrew);
 	});
 });
 
@@ -171,6 +200,7 @@ test.describe('a landscape phone in English', () => {
 
 	test('the share window in landscape in English', async ({ page }) => {
 		await shareScreenMatches(page, 'Share', 'landscape-share-english.png');
+		await shareFits(page, en);
 	});
 });
 
