@@ -1,6 +1,7 @@
 import { type Matcher, newProgress, type Progress, union } from './engine';
 import { joined, linkOf, runIn, type Unreadable } from './run-link';
 import { en, enFound, he, heFound } from './later-strings';
+import { loadBoards } from './moving.svelte.ts';
 
 export type Words = { he: string; en: string; failed?: boolean };
 export type Choice = { label: Words; danger?: boolean; primary?: boolean; act: () => void };
@@ -110,7 +111,7 @@ const choosing = (
 };
 
 const openBoards = async (lookup: Matcher, link: string, ownRun: (hard?: boolean) => Progress) =>
-	(await import('./boards.ts')).open(link, lookup, ownRun, linkOf);
+	(await loadBoards()).open(link, lookup, ownRun, linkOf);
 
 export const arrive = (
 	lookup: Matcher,

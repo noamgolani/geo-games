@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { cityTotals } from './boards-rules.ts';
-import { totalsOf } from './boards.ts';
+import { totalsOf } from './boards-score.ts';
 import { matcher, newProgress, unpack } from './engine.ts';
 
 const lookup = matcher(unpack(JSON.parse(readFileSync('static/streets.json', 'utf8'))));

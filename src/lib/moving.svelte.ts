@@ -4,6 +4,7 @@ import {
 	type Progress,
 	progressKey,
 	saveProgress,
+	type StreetFile,
 	union
 } from './engine';
 import type { Question, Screen, Words } from './run-move';
@@ -82,6 +83,19 @@ export const keepUp = (game: () => Game) => {
 	addEventListener('storage', (event) => follow(game, event));
 	addEventListener('pageshow', (event) => catchUp(game, event));
 };
+
+export const loadBoards = () => import('./boards.ts');
+
+export const keepScore = (
+	file: Pick<StreetFile, 'streets'>,
+	load: () => Promise<Pick<typeof import('./boards.ts'), 'keepSending'>> = loadBoards
+) =>
+	readSaved('boards-sent') === null
+		? undefined
+		: load().then(
+				(boards) => boards.keepSending(file),
+				() => {}
+			);
 
 const putInAddress = (address: string) => {
 	if (address !== '') history.replaceState(history.state, '', address);

@@ -58,6 +58,12 @@ export const play = async (page: Page, database = boardsDatabase(), site = home,
 export const keepSecret = (page: Page) =>
 	page.addInitScript((secret) => localStorage.setItem('boards-secret', secret), own);
 
+export const hide = (page: Page) =>
+	page.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
+
 export const openBoards = (page: Page, name = 'לוח חברים') =>
 	page.getByRole('button', { name }).click();
 

@@ -30,7 +30,8 @@
 		switchLanguage,
 		t
 	} from '#lib/language.svelte.ts';
-	import { firstUse, keepUp, mover, readSaved, unloaded, type Words } from '#lib/moving.svelte.ts';
+	import { firstUse, keepScore, keepUp, mover, readSaved, unloaded } from '#lib/moving.svelte.ts';
+	import type { Words } from '#lib/moving.svelte.ts';
 	import { fetchStreets } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
@@ -124,6 +125,7 @@
 		if (early) apply();
 		prepareHardMode();
 		void moving.open();
+		if (BOARDS) whenIdle(() => keepScore(loaded));
 	});
 
 	let early = false;

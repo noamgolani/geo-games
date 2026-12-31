@@ -201,7 +201,7 @@
 			{#if reading}
 				{#each words.kept as part (part)}
 					{@const [before, after] = part.split(strings.contact)}
-					<p style:color="var(--ink)">
+					<p style:color="var(--ink)" style:white-space="pre-line">
 						{before}{#if after !== undefined}<bdi style:white-space="nowrap">
 								{strings.contact}
 							</bdi>{after}{/if}
