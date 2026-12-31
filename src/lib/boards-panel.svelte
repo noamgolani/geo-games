@@ -390,7 +390,7 @@
 			<ul>
 				{#each boards as { board, names, members: people } (board)}
 					{@const label = labelParts(t(), names, people)}
-					<li style:--share="0">
+					<li style:--share="0%">
 						<button
 							type="button"
 							aria-label={plainLabel(label)}
