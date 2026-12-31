@@ -219,7 +219,7 @@ test('the alternative text says what the plate says, and leaves out what is not 
 	expect(altOf(hebrew)).toBe('12 רחובות · 27.8 ק״מ · 3.7% מהעיר');
 	const beaches = { total: 27, codes: [4, 10, 24] };
 	expect(altOf({ ...english, neighbourhoods: [16, 20], beaches })).toBe(
-		'12 streets · 27.8 ק״מ · 3.7% מהעיר · 2 whole neighbourhoods · Shore: 3 of 27'
+		'12 streets · 27.8 ק״מ · 3.7% מהעיר · 2 complete neighbourhoods · Shore: 3 of 27'
 	);
 });
 
@@ -290,7 +290,7 @@ test('a plate says how many neighbourhoods are whole, and without any is the pla
 		waters,
 		''
 	);
-	expect(many).toContain('>17 whole neighbourhoods</text>');
+	expect(many).toContain('>17 complete neighbourhoods</text>');
 });
 
 const draw = () => sharePicture(file, [102, 104], english, tokens, waters, '');
