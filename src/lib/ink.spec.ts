@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import type {
 	FillLayerSpecification,
 	LayerSpecification,
-	LineLayerSpecification
+	LineLayerSpecification,
+	Map as MapLibre
 } from 'maplibre-gl';
 import { expect, test } from 'vitest';
-import { cubicBezier, drying, inkLayers, lines, mapStyle, penWidths, wetInk } from './ink';
+import { cubicBezier, drying, inkLayers, lines, mapStyle, penWidths, wetInk, wetPen } from './ink';
 import { ground, type PlaceFile, unpackPlaces } from './places';
 import { type Street, unpack } from './streets';
 import { byZoom, mapTokens } from './tokens';
@@ -29,6 +30,24 @@ test('a settled pen stroke is exactly as wide as the other named streets', () =>
 test('wet ink is 1.7 times the ink width with a casing 4 px wider', () => {
 	expect(penWidths(tokens, 1.7).ink).toEqual(byZoom(tokens.namedWidth, 1.7));
 	expect(penWidths(tokens, 1.7).casing).toEqual(byZoom(tokens.namedWidth, 1.7, 4));
+});
+
+test('the last pen width ends at once, and the widths before it glide as before', () => {
+	const changes: string[] = [];
+	const target: Pick<MapLibre, 'setPaintProperty'> = {
+		setPaintProperty: (layer, name, value) => {
+			changes.push(`${layer} ${name} ${JSON.stringify(value)}`);
+			return target as MapLibre;
+		}
+	};
+	wetPen(target as MapLibre, tokens, 1.2);
+	wetPen(target as MapLibre, tokens, 1, 0);
+	expect(changes.filter((change) => change.includes('transition'))).toEqual([
+		'pen line-width-transition {"duration":300}',
+		'pen-casing line-width-transition {"duration":300}',
+		'pen line-width-transition {"duration":0}',
+		'pen-casing line-width-transition {"duration":0}'
+	]);
 });
 
 test('the easing curve starts at 0, ends at 1 and front-loads the motion', () => {

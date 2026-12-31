@@ -13,7 +13,7 @@ const pencilWidth = 0.6;
 const oneStreetInk = 9;
 const tenfoldInk = 2;
 const coastWidth = 1.5;
-const jointWidth = 5;
+const jointWidth = (ink: number) => (3 * ink) / 5;
 const hatchGap = 10;
 const hatchLine = 1.5;
 
@@ -145,8 +145,19 @@ const sand = (
 		fill('beach', true, tokens.awakeSand),
 		fill('shore', false, tokens.shore),
 		fill('shore', true, tokens.awakeShore),
-		stroke(trace(waters?.joints ?? [], project), tokens.paper, jointWidth)
+		stroke(trace(waters?.joints ?? [], project), tokens.paper, jointWidth(ink))
 	].join('');
+};
+
+const jointsOf = (waters: PlaceFile | undefined, codes: number[]) => {
+	const corners = new Set(
+		outlines(sandsIn(waters).filter(({ id }) => codes.includes(id)))
+			.flat()
+			.map(String)
+	);
+	return (waters?.joints ?? []).filter((joint) =>
+		joint.some((point) => corners.has(String(point)))
+	);
 };
 
 const sea = (
@@ -182,7 +193,8 @@ const sea = (
 						.map(([beach]) => beach)
 				)
 			: '',
-		stroke(trace(shore.coast, project), tokens.ink, coastWidth)
+		stroke(trace(shore.coast, project), tokens.ink, coastWidth),
+		stroke(trace(jointsOf(waters, beaches?.codes ?? []), project), tokens.paper, jointWidth(ink))
 	].join('');
 };
 

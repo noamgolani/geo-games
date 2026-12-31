@@ -103,6 +103,13 @@ button:focus-visible,
 	outline-offset: 2px;
 }
 
+.strip:focus-visible {
+	margin-inline: calc(-1 * var(--space-2));
+	padding-inline: var(--space-2);
+	outline: var(--focus-ring);
+	outline-offset: -3px;
+}
+
 form {
 	display: flex;
 	flex-direction: column;

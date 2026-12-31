@@ -104,16 +104,36 @@ test.describe('with the permission given', () => {
 	});
 });
 
+test.describe('on the real city', () => {
+	test.use({ permissions: ['geolocation'], geolocation: inCity });
+
+	test('the dot stands out among the streets of the real city, in English', async ({ page }) => {
+		await page.unroute('**/streets.*.json');
+		await page.reload();
+		await settled(page);
+		await page.getByRole('button', { name: 'English' }).click();
+		await guessStreet(page, 'Dizengoff');
+		await page.getByRole('button', { name: 'Show my location' }).click();
+		await expect(page.getByText('The blue dot is you')).toBeVisible();
+		await settledCamera(page);
+		await expect.poll(() => dots(page)).toBeGreaterThan(0);
+		await matchesPicture(page, 'location-among-streets-english.png');
+	});
+});
+
 test.describe('with the player outside the city', () => {
 	test.use({ permissions: ['geolocation'], geolocation: outside });
 
 	test('a line says so and the map stays', async ({ page }) => {
 		const before = await settledCamera(page);
 		await button(page).click();
-		await expect(page.getByText('אתם מחוץ למפה')).toBeVisible();
+		const line = page.getByText('אתם מחוץ למפה');
+		await expect(line).toBeVisible();
+		await expect(line).toHaveCSS('color', 'rgb(92, 87, 77)');
 		expect(await settledCamera(page)).toEqual(before);
 		expect(await dots(page)).toBe(0);
 		await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
+		await matchesPicture(page, 'location-outside.png');
 	});
 });
 
@@ -122,8 +142,11 @@ test.describe('with the permission refused', () => {
 
 	test('a line says so and the button can be tried again', async ({ page }) => {
 		await button(page).click();
-		await expect(page.getByText('המיקום לא התקבל. בדקו את ההרשאה ונסו שוב')).toBeVisible();
+		const line = page.getByText('המיקום לא התקבל. בדקו את ההרשאה ונסו שוב');
+		await expect(line).toBeVisible();
+		await expect(line).toHaveCSS('color', 'rgb(29, 28, 25)');
 		await expect(button(page)).toBeEnabled();
+		await matchesPicture(page, 'location-refused.png');
 		await button(page).click();
 		await expect.poll(() => page.evaluate(() => globalThis.asked.length)).toBe(2);
 	});

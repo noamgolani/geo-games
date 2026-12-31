@@ -2,7 +2,7 @@ import { type Matcher, newProgress, type Progress, union } from './engine';
 import { joined, linkOf, runIn, type Unreadable } from './run-link';
 import { enFound, heFound } from './Dialogs.svelte';
 
-export type Words = { he: string; en: string };
+export type Words = { he: string; en: string; failed?: boolean };
 export type Choice = { label: Words; danger?: boolean; primary?: boolean; act: () => void };
 export type Question = { title: Words; body: Words; choices: Choice[]; close: Words };
 export type Screen = {

@@ -255,16 +255,16 @@ test('a plate shows a port in light grey, and keeps the grey inside the same ink
 	expect([unnamed, both].map((svg) => inkedEdges(svg))).toEqual([2, 3]);
 });
 
-test('a plate breaks the shore in the paper colour wherever two places touch, over the ink and under the coast', () => {
+test('a plate breaks the shore in the paper colour wherever two places touch, and cuts the coast only beside a named one', () => {
 	const svg = withBeaches([4]);
 	const breaks = [
-		...svg.matchAll(/<path d="([^"]*)" fill="none" stroke="#ebe4d3" stroke-width="5"/gu)
+		...svg.matchAll(/<path d="([^"]*)" fill="none" stroke="#ebe4d3" stroke-width="5.4"/gu)
 	];
-	expect(breaks.map(([, d = '']) => d.split('M').length - 1)).toEqual([26]);
-	const at = svg.indexOf('stroke="#ebe4d3"');
-	expect(at).toBeGreaterThan(svg.indexOf('stroke="#1d1c19" stroke-width="9"'));
-	expect(at).toBeGreaterThan(svg.indexOf('fill="#c4beb2"'));
-	expect(at).toBeLessThan(svg.indexOf('stroke="#1d1c19" stroke-width="1.5"'));
+	expect(breaks.map(([, d = '']) => d.split('M').length - 1)).toEqual([26, 2]);
+	const parts = ['"#1d1c19" stroke-width="9"', '"#c4beb2"', '"#ebe4d3" s', 'stroke-width="1.5"'];
+	const order = [...parts.map((part) => svg.indexOf(part)), svg.lastIndexOf('"#ebe4d3" s')];
+	expect(order[0]).toBeGreaterThan(0);
+	expect(order).toEqual(order.toSorted((a, b) => a - b));
 });
 
 test('a plate with no named beach is the plate as it was', () => {

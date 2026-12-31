@@ -48,10 +48,10 @@ const areas = areasOf(
 	tokens
 );
 
-const drawn = (neighbourhoods: number[], codes = [10, 24]) =>
+const drawn = (neighbourhoods: number[], codes = [10, 24], named = [101]) =>
 	sharePicture(
 		unpack(sample),
-		[101],
+		named,
 		{
 			title: 'T',
 			count: '1',
@@ -97,4 +97,15 @@ test('an awake neighbourhood shows the shore before any beach is named', () => {
 	expect(fills(drawn([16], []), tokens.awakeSand)).toBe(1);
 	expect(fills(drawn([16], []), tokens.shore)).toBe(1);
 	expect(fills(drawn([], []), tokens.sand)).toBe(0);
+});
+
+const breaks = (named: number[]) =>
+	[...drawn([], [4], named).matchAll(/ stroke="([^"]*)" stroke-width="([^"]*)"/gu)]
+		.filter(([, color]) => color === tokens.paper)
+		.map(([, , thickness]) => Number(thickness));
+
+test('the paper break between two beaches gets thinner together with the ink', () => {
+	const everyStreet = unpack(sample).streets.map(({ code }) => code);
+	expect(breaks([101])).toEqual([5.4, 5.4]);
+	expect(Math.max(...breaks(everyStreet))).toBeLessThan(5.4);
 });

@@ -63,6 +63,7 @@ test('the shore row says so when the shapes did not load, and works once they do
 	await shoreRow.click();
 	await expect(page.getByRole('dialog')).toBeHidden();
 	await expect(line).toBeVisible();
+	await expect(line).toHaveCSS('color', 'rgb(29, 28, 25)');
 	missing = false;
 	const arrived = page.waitForResponse('**/areas.*.json');
 	await listButton(page).click();
