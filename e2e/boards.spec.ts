@@ -110,7 +110,7 @@ test('a failure is never shown as an empty list, and trying again brings the boa
 	await page.route('**/api/boards', (route) => route.fulfill({ status: 429 }));
 	const retry = page.getByRole('button', { name: 'ניסיון נוסף' });
 	await retry.click();
-	await expect(page.getByText('נסו שוב עוד רגע.', { exact: true })).toBeVisible();
+	await expect(page.getByText('הפעולה לא הצליחה. נסו שוב עוד רגע.')).toBeVisible();
 	await page.unroute('**/api/boards');
 	await retry.click();
 	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText('דנה');

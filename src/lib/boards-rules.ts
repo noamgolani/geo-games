@@ -11,7 +11,11 @@ export const randomText = (bytes: number): string =>
 const mostDigits = 4;
 
 export const nicknameOf = (typed: string): string | undefined => {
-	const name = typed.normalize('NFKC').replaceAll(/ +/gu, ' ').replaceAll(/^ | $/gu, '');
+	const name = typed
+		.normalize('NFKC')
+		.replaceAll('’', "'")
+		.replaceAll(/ +/gu, ' ')
+		.replaceAll(/^ | $/gu, '');
 	const digits = name.match(/\d/gu) ?? [];
 	return /^[א-תA-Za-z\d '׳״-]{1,20}$/u.test(name) &&
 		/[א-תA-Za-z]/u.test(name) &&
