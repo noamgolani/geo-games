@@ -102,6 +102,7 @@ export const enter = async (
 	const problem = refused ?? failed;
 	if (problem) return { problem };
 	if (!linkFormat.test(linkTo(board))) return { problem: 'unreachable' };
+	remember(secretKey, secret);
 	inBoards(true);
 	return { board };
 };

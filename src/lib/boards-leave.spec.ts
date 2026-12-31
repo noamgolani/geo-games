@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { erase, leave, sendScore } from './boards-client.ts';
+import { enter, erase, leave, sendScore } from './boards-client.ts';
 
 const key = 'boards-secret';
 const kept = 'A'.repeat(43);
@@ -9,6 +9,20 @@ const serverSays = (answer: () => Response) => {
 	const asked = vi.fn<typeof fetch>(() => Promise.resolve(answer()));
 	vi.stubGlobal('fetch', asked);
 	return asked;
+};
+
+const serverWaits = (answer: { boards: true; saved?: boolean; board?: string }) => {
+	const waiting: (() => void)[] = [];
+	vi.stubGlobal(
+		'fetch',
+		() =>
+			new Promise((done) => {
+				waiting.push(() => done(Response.json(answer)));
+			})
+	);
+	return () => {
+		for (const done of waiting) done();
+	};
 };
 
 beforeEach(() => {
@@ -78,17 +92,26 @@ test('leaving a board the server no longer knows is done, and keeps the secret',
 
 test('a score confirmed after the data was deleted leaves nothing in the browser', async () => {
 	const saved = memberOf();
-	const waiting: (() => void)[] = [];
-	serverSays(() => Response.json({ boards: true, saved: true })).mockImplementationOnce(
-		() =>
-			new Promise((done) => {
-				waiting.push(() => done(Response.json({ boards: true, saved: true })));
-			})
-	);
+	const answer = serverWaits({ boards: true, saved: true });
 	const sent = sendScore([2, 300, 0, 0]);
 	serverSays(() => Response.json({ boards: true, left: 0 }));
 	await erase();
-	for (const answer of waiting) answer();
+	answer();
 	await sent;
 	expect([...saved]).toEqual([['game', 'kept']]);
 });
+
+test.each(quits)(
+	'a board entered while %s was on its way keeps the secret, so the player can still delete',
+	async (_, quit) => {
+		const saved = memberOf();
+		const answer = serverWaits({ boards: true, board });
+		const entered = enter({ action: 'join', board, nickname: 'Dana', score: [1, 200, 0, 0] });
+		serverSays(() => Response.json({ boards: true, left: 0 }));
+		await quit();
+		expect(saved.has(key)).toBe(false);
+		answer();
+		expect(await entered).toEqual({ board });
+		expect(Object.fromEntries(saved)).toEqual({ game: 'kept', [key]: kept, 'boards-sent': '' });
+	}
+);
