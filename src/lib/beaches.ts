@@ -8,7 +8,14 @@ import {
 } from './english';
 import { addName, clean, key, type Names, noNames } from './names';
 
-export type Beach = { code: number; he: string; en: string; other: string[]; shore: boolean };
+export type Beach = {
+	code: number;
+	he: string;
+	en: string;
+	other: string[];
+	shore: boolean;
+	garden?: boolean;
+};
 
 type Places = { features: { properties: Partial<Beach> & { kind: string } }[] };
 
@@ -29,7 +36,11 @@ export const unpackBeaches = (packed: string): Beach[] =>
 		return { code: Number(code), he, en, other, shore: shore === '1' };
 	});
 
-export type BeachNames = { hebrew: Names; english: Names; all: Spelled[] };
+export type BeachNames = {
+	hebrew: Names;
+	english: Names;
+	all: (Spelled & Pick<Beach, 'garden'>)[];
+};
 
 type BeachGuess = { only: boolean; codes: number[] };
 
@@ -63,12 +74,15 @@ export const beachGuess = (beaches: BeachNames, text: string): BeachGuess => {
 		(latin
 			? beaches.english.full.get(key(guessKeys(bare)))
 			: beaches.hebrew.full.get(key(clean(bare)))) ?? [];
-	const codes = latin
+	const found = latin
 		? secondCheck(
 				bare,
 				beaches.all.filter((beach) => whole.includes(beach.code)),
 				[]
 			).map((beach) => beach.code)
 		: whole;
+	const codes = said
+		? found.filter((code) => !beaches.all.some((beach) => beach.code === code && beach.garden))
+		: found;
 	return { only: said && codes.length > 0, codes };
 };

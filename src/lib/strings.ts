@@ -20,7 +20,7 @@ const enMore = (more: number) => (more > 0 ? ` and ${more} more` : '');
 export const he = {
 	title: 'תל אביב בעל פה',
 	street_name: 'שם רחוב, חוף או נמל',
-	street_placeholder: 'הקלידו שם של רחוב, חוף או נמל',
+	street_placeholder: 'הקלידו רחוב, חוף, נמל או גן',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${heDecimal.format(km)} ק״מ, ${heDecimal.format(percent)}% מהעיר, ${heCount.format(named)} מתוך ${heCount.format(total)} רחובות`,
 	score_cells: (km: number, percent: number, named: number, total: number) => [
@@ -30,12 +30,15 @@ export const he = {
 	],
 	found: (more: number, km: number) => `${heMore(more)} · ${heDecimal.format(km)} ק״מ`,
 	name: (street: Street) => street.he,
-	beach: ({ he: name, shore }: Beach, afterStreet = false) =>
-		`${shore ? '' : 'חוף '}${name}${shore && afterStreet ? ' על קו החוף' : ''}`,
+	beach: ({ he: name, shore, garden }: Beach, afterStreet: string | boolean = false) => {
+		if (garden) return name === afterStreet ? 'הגן עצמו' : name;
+		return `${shore ? '' : 'חוף '}${name}${shore && afterStreet ? ' על קו החוף' : ''}`;
+	},
 	also_beach: ' · וגם ',
 	more_beaches: heMore,
-	found_beach: (more: number, named: number, total: number) =>
-		`${heMore(more)} · קו החוף ${named}/${total}`,
+	found_beach: (more: number, named: number, total: number, garden = false) =>
+		`${heMore(more)} · ${garden ? 'גנים' : 'קו החוף'} ${named}/${total}`,
+	reached_gardens: 'גנים ופארקים',
 	beach_apart: (more: number) => `${heMore(more)} · הרחוב עוד לא נוגע`,
 	again: 'כבר מצאתם את ',
 	missed: 'אין רחוב, חוף או נמל בשם הזה',
@@ -67,7 +70,7 @@ export const he = {
 export const en: typeof he = {
 	title: 'Tel\u{A0}Aviv by heart',
 	street_name: 'Street, beach or port',
-	street_placeholder: 'Type a street, beach or port',
+	street_placeholder: 'Street, beach, port or park',
 	score: (km: number, percent: number, named: number, total: number) =>
 		`${enDecimal.format(km)} km, ${enDecimal.format(percent)}% of the city, ${enCount.format(named)} of ${enCount.format(total)} streets`,
 	score_cells: (km: number, percent: number, named: number, total: number) => [
@@ -77,12 +80,13 @@ export const en: typeof he = {
 	],
 	found: (more: number, km: number) => `${enMore(more)} · ${enDecimal.format(km)} km`,
 	name: englishName,
-	beach: ({ en: name, shore }: Beach, afterStreet = false) =>
-		`${name}${shore ? (afterStreet ? ' on the shore' : '') : ' beach'}`,
+	beach: ({ en: name, shore, garden }: Beach, afterStreet: string | boolean = false) =>
+		garden ? name : `${name}${shore ? (afterStreet ? ' on the shore' : '') : ' beach'}`,
 	also_beach: ' · and ',
 	more_beaches: enMore,
-	found_beach: (more: number, named: number, total: number) =>
-		`${enMore(more)} · shore ${named} of ${total}`,
+	found_beach: (more: number, named: number, total: number, garden = false) =>
+		`${enMore(more)} · ${garden ? 'gardens' : 'shore'} ${named} of ${total}`,
+	reached_gardens: 'Gardens and parks',
 	beach_apart: (more: number) => `${enMore(more)} · street not touching yet`,
 	again: 'Already named: ',
 	missed: 'No such street, beach or port',

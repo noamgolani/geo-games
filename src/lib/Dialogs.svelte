@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { areaPoints } from './area-points.ts';
+	import { gardens as allGardens } from './gardens.ts';
 	import { en, t } from './language.svelte.ts';
 	import * as later from './later-strings.ts';
 	import type { mover, Words } from './moving.svelte.ts';
@@ -20,10 +21,11 @@
 		reached: Neighbourhood[];
 		beaches: number;
 		shore: number;
+		gardens: number;
 		areas?: AreaFile | null;
 		visit: (points: [number, number][]) => void;
 	};
-	let { moving, reached, beaches, shore, areas, visit }: Props = $props();
+	let { moving, reached, beaches, shore, gardens, areas, visit }: Props = $props();
 
 	let reachedList: HTMLDialogElement | undefined = $state.raw();
 	let moveQuestion: HTMLDialogElement | undefined = $state.raw();
@@ -38,7 +40,14 @@
 	const words = $derived(english ? later.en : later.he);
 	const word = (line: Words | undefined) => (english ? line?.en : line?.he);
 
-	const rows = $derived(
+	const gardenRow = $derived({
+		set: undefined,
+		name: t().reached_gardens,
+		share: gardens / allGardens.length,
+		count: words.reached_count(gardens, allGardens.length)
+	});
+
+	const sets = $derived(
 		[undefined, ...reached].map((set) => {
 			const { named, total } = set ?? { named: beaches, total: shore };
 			return {
@@ -49,6 +58,8 @@
 			};
 		})
 	);
+
+	const rows = $derived(gardens > 0 ? [...sets.slice(0, 1), gardenRow, ...sets.slice(1)] : sets);
 
 	if (BOARDS) addEventListener('boards', async () => (await import('./boards.ts')).open());
 
@@ -136,7 +147,7 @@
 					disabled={!row.set && areas === undefined}
 					onclick={() => {
 						reachedList?.close();
-						visit(areaPoints(areas, row.set));
+						visit(row === gardenRow ? allGardens.map(({ at }) => at) : areaPoints(areas, row.set));
 					}}
 				>
 					<bdi>{row.name}</bdi>
