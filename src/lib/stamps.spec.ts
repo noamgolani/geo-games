@@ -60,6 +60,22 @@ test('a name is ink with no frame, at every zoom, and gives way to a larger neig
 	expect(layout?.['symbol-sort-key']).toEqual(['-', ['get', 'total']]);
 });
 
+test('a name is smaller while the whole city is in view, never under 10 px, and as large as before from zoom 13', () => {
+	expect(stampLayer(tokens).layout?.['text-size']).toEqual([
+		'interpolate',
+		['linear'],
+		['zoom'],
+		11,
+		10,
+		12,
+		11.5,
+		13,
+		15,
+		15,
+		19
+	]);
+});
+
 test('at city view a name gives way to a larger neighbourhood close to it, and shows from zoom 12', () => {
 	const beside: Stamp = { code: 38, name: 'קטנה', label: [34.775, 32.065], total: 20 };
 	const further: Stamp = { code: 40, name: 'רחוקה', label: [34.79, 32.065], total: 10 };
@@ -83,7 +99,8 @@ test('a landmark icon claims its room before a name, which steps above or below 
 	expect(inkLayers(tokens).at(-1)?.id).toBe('marks');
 	expect(stampLayer(tokens).layout).toMatchObject({
 		'text-variable-anchor': ['center', 'top', 'bottom'],
-		'text-radial-offset': 0.5
+		'text-radial-offset': ['step', ['zoom'], 0.9, 13, 0.5],
+		'text-padding': ['step', ['zoom'], 0, 13, 2]
 	});
 });
 
