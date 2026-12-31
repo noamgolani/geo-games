@@ -36,7 +36,7 @@ test('a name stands on the label point of its neighbourhood', () => {
 	expect(stampFeatures([maozAviv]).features).toEqual([
 		{
 			type: 'Feature',
-			properties: { name: 'מעוז אביב', total: 5, crowded: false },
+			properties: { name: 'מעוז אביב', total: 5, far: 'מעוז אביב' },
 			geometry: { type: 'Point', coordinates: [34.8139, 32.1114] }
 		}
 	]);
@@ -80,15 +80,15 @@ test('at city view a name gives way to a larger neighbourhood close to it, and s
 	const beside: Stamp = { code: 38, name: 'קטנה', label: [34.775, 32.065], total: 20 };
 	const further: Stamp = { code: 40, name: 'רחוקה', label: [34.79, 32.065], total: 10 };
 	const { features } = stampFeatures([beside, further, neveTzedek]);
-	expect(features.map(({ properties }) => [properties.name, properties.crowded])).toEqual([
-		['נוה צדק', false],
-		['קטנה', true],
-		['רחוקה', false]
+	expect(features.map(({ properties }) => [properties.name, properties.far])).toEqual([
+		['נוה צדק', 'נוה צדק'],
+		['קטנה', ''],
+		['רחוקה', 'רחוקה']
 	]);
 	expect(stampLayer(tokens).layout?.['text-field']).toEqual([
 		'step',
 		['zoom'],
-		['case', ['get', 'crowded'], '', ['get', 'name']],
+		['get', 'far'],
 		12,
 		['get', 'name']
 	]);
@@ -161,21 +161,23 @@ const opened = () => {
 	const awake = new Map<string, unknown>();
 	const layers: [string, string | undefined][] = [];
 	const calls = { state: 0, names: 0 };
-	const target: Pick<MapLibre, 'addSource' | 'addLayer' | 'getSource' | 'setFeatureState'> = {
-		addSource: () => target as MapLibre,
-		addLayer({ id }, before) {
-			layers.push([id, before]);
-			return target as MapLibre;
-		},
-		getSource() {
-			calls.names += 1;
-		},
-		setFeatureState({ source, id }, state) {
-			calls.state += 1;
-			awake.set(`${source} ${id}`, state.awake);
-			return target as MapLibre;
-		}
-	};
+	const target: Pick<MapLibre, 'addSource' | 'addLayer' | 'getSource' | 'setFeatureState' | 'on'> =
+		{
+			on: () => ({ unsubscribe: () => {} }),
+			addSource: () => target as MapLibre,
+			addLayer({ id }, before) {
+				layers.push([id, before]);
+				return target as MapLibre;
+			},
+			getSource() {
+				calls.names += 1;
+			},
+			setFeatureState({ source, id }, state) {
+				calls.state += 1;
+				awake.set(`${source} ${id}`, state.awake);
+				return target as MapLibre;
+			}
+		};
 	const draw = openStamps(target as MapLibre, tokens, cityAreas, parks);
 	return { draw, awake, layers, calls };
 };

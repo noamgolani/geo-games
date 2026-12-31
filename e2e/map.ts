@@ -45,6 +45,12 @@ export const landmarkLabels = (page: Page) =>
 			.map(({ properties }) => String(properties.label));
 	});
 
+export const hiddenNames = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return JSON.stringify(map.getPaintProperty('mark-labels', 'text-opacity') ?? '');
+	});
+
 export const landmarkNames = (page: Page) =>
 	page.locator('.map').evaluate(async (element) => {
 		const { map } = element as HTMLElement & { map: Map };

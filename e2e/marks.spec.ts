@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { redrawn } from './map';
-import { matchesPicture } from './play';
+import { areasReady, centreOn, hiddenNames, landmarkLabels, redrawn } from './map';
+import { mapMatches, matchesPicture } from './play';
 
 const settled = async (page: Page) => {
 	await page.evaluate(async () => {
@@ -54,3 +54,43 @@ test('every landmark mark, drawn in pencil and in ink', async ({ page }) => {
 	await redrawn(page);
 	await matchesPicture(page, 'landmark-marks.png');
 });
+
+for (const { locale, name, suffix } of [
+	{ locale: 'he-IL', name: 'אוניברסיטת תל אביב', suffix: '' },
+	{ locale: 'en-US', name: 'Tel Aviv University', suffix: '-english' }
+])
+	test.describe(`a landmark name at the edge of the screen in ${locale}`, () => {
+		test.use({ locale });
+
+		test('it is hidden while the edge cuts it, and comes back when the map moves', async ({
+			page
+		}) => {
+			const mark: [number, number] = [34.78, 32.08];
+			const [lon, lat] = mark;
+			const landmark = {
+				id: 'tel-aviv-university',
+				he: 'אוניברסיטת תל אביב',
+				en: 'Tel Aviv University',
+				lon,
+				lat,
+				respectful: false,
+				labelGate: [],
+				near: []
+			};
+			await page.route('**/landmarks.*.json', (route) => route.fulfill({ json: [landmark] }));
+			await page.reload();
+			await areasReady(page);
+			await page.locator('.note button').click();
+			const width = await page.locator('.map').evaluate((map) => map.clientWidth);
+			const beside = (width / 2 - 20) * (360 / (512 * 2 ** 15));
+			await centreOn(page, [lon - beside, lat], 15);
+			await redrawn(page);
+			await expect.poll(() => hiddenNames(page)).toContain(name);
+			await mapMatches(page, `landmark-name-cut${suffix}.png`);
+			await centreOn(page, mark, 15);
+			await redrawn(page);
+			await expect.poll(() => landmarkLabels(page)).toEqual([name]);
+			await expect.poll(() => hiddenNames(page)).not.toContain(name);
+			await mapMatches(page, `landmark-name-whole${suffix}.png`);
+		});
+	});
