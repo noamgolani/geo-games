@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { tapsFor } from './gboard.ts';
+import { tapsFor, tapWord } from './gboard.ts';
 
 const node = (
 	label: string,
@@ -30,4 +30,30 @@ test('a key that is not listed stops the run and shows what the dump holds', () 
 		/keys: d\. It holds:[\s\S]*Delete \| \[920,1960\][\s\S]*com\.android\.chrome \| {2}\| d/u
 	);
 	expect(() => tapsFor('', 'q')).toThrow('keys: q Enter. It holds:\n0 characters');
+});
+
+const keyboard = (heard: number) => {
+	const tapped: string[] = [];
+	return {
+		tapped,
+		tap: (letter: string) => {
+			tapped.push(letter);
+			return Promise.resolve('');
+		},
+		held: () => Promise.resolve(tapped.slice(0, heard).join(''))
+	};
+};
+
+test('each letter waits for the one before it', async () => {
+	const all = keyboard(3);
+	await expect(tapWord(all, 'diz', ['d', 'i', 'z'])).resolves.toMatch(/^d \d+ ms, i \d+ ms, z/u);
+	expect(all.tapped).toEqual(['d', 'i', 'z']);
+});
+
+test('a lost letter is named and nothing is tapped after it', async () => {
+	const deaf = keyboard(1);
+	await expect(tapWord(deaf, 'diz', ['d', 'i', 'z'], 0)).rejects.toThrow(
+		'letter 2 of "diz" (i), but the text box holds "d", not "di"'
+	);
+	expect(deaf.tapped).toEqual(['d', 'i']);
 });

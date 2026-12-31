@@ -1,3 +1,5 @@
+import { until } from './phone.ts';
+
 const nodesIn = (dump: string) =>
 	[...dump.matchAll(/<node [^>]*>/gu)].map(([node]) => {
 		const value = (name: string) => new RegExp(` ${name}="([^"]*)"`, 'u').exec(node)?.[1] ?? '';
@@ -40,4 +42,32 @@ export const tapsFor = (dump: string, name: string) => {
 			`The screen dump does not list these Gboard keys: ${missing.join(' ')}. It holds:\n${holds(dump)}`
 		);
 	return { letters: letters.flatMap((key) => key?.tap ?? []), enter: enter.tap };
+};
+
+type Keyboard = { tap: (command: string) => Promise<string>; held: () => Promise<string | null> };
+
+export const tapWord = async (
+	{ tap, held }: Keyboard,
+	name: string,
+	letters: string[],
+	seconds = 10
+) => {
+	const times: string[] = [];
+	for (const [at, command] of letters.entries()) {
+		const started = Date.now();
+		const wanted = name.slice(0, at + 1);
+		await tap(command);
+		await until(
+			`"${wanted}" in the text box`,
+			async () => (await held()) === wanted,
+			seconds
+		).catch(async (error) => {
+			throw new Error(
+				`Gboard was tapped once on letter ${at + 1} of "${name}" (${command}), but the text box holds "${await held()}", not "${wanted}"`,
+				{ cause: error }
+			);
+		});
+		times.push(`${name[at]} ${Date.now() - started} ms`);
+	}
+	return times.join(', ');
 };
