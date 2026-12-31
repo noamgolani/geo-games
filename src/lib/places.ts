@@ -205,17 +205,20 @@ const mouth = (coast: Point[], rivers: Point[][][]) => {
 	return { coast: [coast], rivers };
 };
 
+export const placeOf = (
+	places: PlaceFile | undefined,
+	wanted: PlaceFile['features'][number]['properties']['kind']
+) => places?.features.find(({ properties: { kind } }) => kind === wanted);
+
 export const shores = (places: PlaceFile | undefined) => {
-	const outline = (kind: 'sea' | 'water' | 'park') =>
-		places?.features.find((feature) => feature.properties.kind === kind)?.geometry;
 	const polygons = (kind: 'water' | 'park') => {
-		const found = outline(kind);
+		const found = placeOf(places, kind)?.geometry;
 		const single = found?.type === 'Polygon' ? [found.coordinates] : [];
 		return found?.type === 'MultiPolygon' ? found.coordinates : single;
 	};
 	const rivers = polygons('water');
 	const parks = polygons('park');
-	const sea = outline('sea');
+	const sea = placeOf(places, 'sea')?.geometry;
 	if (sea?.type !== 'Polygon') return { parks, rivers, coast: [], land: undefined };
 	const shore = land(coastline(sea.coordinates[0] ?? []));
 	return { parks, ...mouth(shore.coast, rivers), land: shore.land };
@@ -228,7 +231,7 @@ const piece = <Geometry>(kind: string, geometry: Geometry) => ({
 });
 
 export const ground = (places?: PlaceFile, shore = shores(places)) => {
-	const city = places?.features.find((feature) => feature.properties.kind === 'city');
+	const city = placeOf(places, 'city');
 	return {
 		type: 'FeatureCollection' as const,
 		features: [

@@ -8,36 +8,28 @@ const typeWords = new Set(
 	)
 );
 
-const consonants: [string, string][] = [
-	['B', 'b v w ב'],
-	['K', 'ck ch kh k q c כ ך ק ח'],
-	['S', 'sh ts tz s z ס ש צ ץ ז'],
-	['T', 'th t ט ת'],
-	['P', 'ph p f פ ף'],
-	['G', 'g j ג'],
-	['L', 'l ל'],
-	['M', 'm מ ם'],
-	['N', 'n נ ן'],
-	['R', 'r ר'],
-	['D', 'd ד'],
-	['KS', 'x']
-];
+const consonants = {
+	B: 'b v w ב',
+	K: 'ck ch kh k q c כ ך ק ח',
+	S: 'sh ts tz s z ס ש צ ץ ז',
+	T: 'th t ט ת',
+	P: 'ph p f פ ף',
+	G: 'g j ג',
+	L: 'l ל',
+	M: 'm מ ם',
+	N: 'n נ ן',
+	R: 'r ר',
+	D: 'd ד',
+	KS: 'x'
+};
 
 const sounds = new Map(
-	consonants.flatMap(([sound, letters]) =>
+	Object.entries(consonants).flatMap(([sound, letters]) =>
 		letters.split(' ').map((letter): [string, string] => [letter, sound])
 	)
 );
 
-const vowels = new Map([
-	['a', 'A'],
-	['e', 'E'],
-	['i', 'E'],
-	['y', 'E'],
-	['o', 'O'],
-	['u', 'O'],
-	['h', 'H']
-]);
+const vowels = new Map(Object.entries({ a: 'A', e: 'E', i: 'E', y: 'E', o: 'O', u: 'O', h: 'H' }));
 
 const squeeze = (key: string): string =>
 	/([A-Z])\1|TS/u.test(key)

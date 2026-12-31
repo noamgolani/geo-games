@@ -9,26 +9,24 @@ const rounding = {
 	roundingMode: 'trunc'
 } as const;
 
-export const heDecimal = new Intl.NumberFormat('he', rounding);
-export const enDecimal = new Intl.NumberFormat('en', rounding);
-export const heCount = new Intl.NumberFormat('he');
-export const enCount = new Intl.NumberFormat('en');
+export const decimal = new Intl.NumberFormat('en', rounding);
+export const counted = new Intl.NumberFormat('en');
 
 const heMore = (more: number) => (more > 0 ? ` ועוד ${more}` : '');
 const enMore = (more: number) => (more > 0 ? ` and ${more} more` : '');
+
+export const inOneLine = (cells: string[][]) => cells.map((cell) => cell.join(' ')).join(', ');
 
 export const he = {
 	title: 'תל אביב בעל פה',
 	street_name: 'שם רחוב, חוף או נמל',
 	street_placeholder: 'הקלידו שם של רחוב, חוף או נמל',
-	score: (km: number, percent: number, named: number, total: number) =>
-		`${heDecimal.format(km)} ק״מ, ${heDecimal.format(percent)}% מהעיר, ${heCount.format(named)} מתוך ${heCount.format(total)} רחובות`,
 	score_cells: (km: number, percent: number, named: number, total: number) => [
-		[heDecimal.format(km), 'ק״מ'],
-		[`${heDecimal.format(percent)}%`, 'מהעיר'],
-		[heCount.format(named), `מתוך ${heCount.format(total)} רחובות`]
+		[decimal.format(km), 'ק״מ'],
+		[`${decimal.format(percent)}%`, 'מהעיר'],
+		[counted.format(named), `מתוך ${counted.format(total)} רחובות`]
 	],
-	found: (more: number, km: number) => `${heMore(more)} · ${heDecimal.format(km)} ק״מ`,
+	found: (more: number, km: number) => `${heMore(more)} · ${decimal.format(km)} ק״מ`,
 	name: (street: Street) => street.he,
 	beach: ({ he: name, shore }: Beach, afterStreet = false) =>
 		`${shore ? '' : 'חוף '}${name}${shore && afterStreet ? ' על קו החוף' : ''}`,
@@ -61,21 +59,20 @@ export const he = {
 	start_over_body: 'כל מה שמצאתם במצב הזה יימחק.',
 	start_over_yes: 'למחוק ולהתחיל',
 	cancel: 'ביטול',
-	share: 'שיתוף'
+	share: 'שיתוף',
+	friends_board: 'לוח חברים'
 };
 
 export const en: typeof he = {
 	title: 'Tel\u{A0}Aviv by heart',
 	street_name: 'Street, beach or port',
 	street_placeholder: 'Type a street, beach or port',
-	score: (km: number, percent: number, named: number, total: number) =>
-		`${enDecimal.format(km)} km, ${enDecimal.format(percent)}% of the city, ${enCount.format(named)} of ${enCount.format(total)} streets`,
 	score_cells: (km: number, percent: number, named: number, total: number) => [
-		[enDecimal.format(km), 'km'],
-		[`${enDecimal.format(percent)}%`, 'of the city'],
-		[enCount.format(named), `of ${enCount.format(total)} streets`]
+		[decimal.format(km), 'km'],
+		[`${decimal.format(percent)}%`, 'of the city'],
+		[counted.format(named), `of ${counted.format(total)} streets`]
 	],
-	found: (more: number, km: number) => `${enMore(more)} · ${enDecimal.format(km)} km`,
+	found: (more: number, km: number) => `${enMore(more)} · ${decimal.format(km)} km`,
 	name: englishName,
 	beach: ({ en: name, shore }: Beach, afterStreet = false) =>
 		`${name}${shore ? (afterStreet ? ' on the shore' : '') : ' beach'}`,
@@ -108,5 +105,6 @@ export const en: typeof he = {
 	start_over_body: 'Everything you named in this mode will be cleared.',
 	start_over_yes: 'Clear and start',
 	cancel: 'Cancel',
-	share: 'Share'
+	share: 'Share',
+	friends_board: 'Friends board'
 };

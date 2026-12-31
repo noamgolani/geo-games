@@ -81,7 +81,6 @@ export default defineConfig({
 									tags: ['$initial'],
 									priority: 2
 								},
-								{ name: 'boards', test: /src.lib.boards/u, priority: 3 },
 								{ name: 'payload', test: /client.payload/u, priority: 2 },
 								{
 									name: 'kit',

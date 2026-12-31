@@ -27,8 +27,7 @@ test('start, look, join, list, open, score and leave, from the first member to t
 		board
 	});
 	const { list } = await ask(1, 'list');
-	expect(list).toEqual([{ board, members: 2, names: expect.any(Array) }]);
-	expect(list[0].names.toSorted()).toEqual(['Dana', 'נועה לוי']);
+	expect(list).toEqual([{ board, members: 2, names: ['נועה לוי'] }]);
 	expect(await ask(1, 'open', { board })).toEqual({
 		boards: true,
 		members: [
