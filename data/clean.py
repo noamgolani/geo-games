@@ -713,6 +713,9 @@ def neighbourhoods(
         labels.append([round(lon, LABEL_DECIMALS), round(lat, LABEL_DECIMALS)])
     belongs = []
     for street in streets:
+        if street["he"].isdigit():
+            belongs.append([])
+            continue
         lines = transform(MultiLineString(street["lines"]), TO_GRID.transform, interleaved=False)
         belongs.append(members(lines, street["km"] * 1000, areas))
     return {

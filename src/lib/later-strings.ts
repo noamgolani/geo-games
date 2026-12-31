@@ -34,7 +34,8 @@ export const he = {
 	copied: 'הטקסט הועתק',
 	move: 'העברה למכשיר אחר',
 	close: 'סגירה',
-	reached_rule: 'שכונה נכנסת לרשימה כשמצאתם חצי מהרחובות שלה.',
+	reached_rule:
+		'שכונה נכנסת לרשימה כשמצאתם חצי מהרחובות שלה. רחובות שהם רק מספר, כמו 355, לא נדרשים להשלמה.',
 	reached_count: (named: number, total: number) => `${named} מתוך ${total}`,
 	shore_count: (named: number, total: number) => `${named} מתוך ${total} מקומות`
 };
@@ -64,7 +65,8 @@ export const en: typeof he = {
 	copied: 'Text copied',
 	move: 'Move to another device',
 	close: 'Close',
-	reached_rule: 'A neighbourhood joins the list once you have named half its streets.',
+	reached_rule:
+		'A neighbourhood joins the list once you have named half its streets. Streets that only have a number, like 355, are not needed to complete a neighbourhood.',
 	reached_count: (named: number, total: number) => `${named} of ${total}`,
 	shore_count: (named: number, total: number) => `${named} of ${total} places`
 };
