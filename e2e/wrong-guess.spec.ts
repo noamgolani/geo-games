@@ -42,3 +42,31 @@ test('the same wrong word sent again is said again to a screen reader', async ({
 	await expect.poll(() => first?.evaluate((shown) => shown.isConnected)).toBe(false);
 	await expect(line).toBeVisible();
 });
+
+test('starting over empties the box of a wrong word', async ({ page }) => {
+	const box = page.getByRole('textbox');
+	await guessStreet(page, 'דיזנגוף');
+	await guessStreet(page, 'אין רחוב כזה');
+	await expect(box).toHaveValue('אין רחוב כזה');
+	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
+	await page.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
+	await expect(page.getByRole('status')).toContainText(' 0 מתוך ');
+	await expect(box).toHaveValue('');
+	await expect(box).toBeFocused();
+});
+
+test('switching the mode empties the box of a wrong word, and leaves the focus on the switch', async ({
+	page
+}) => {
+	const box = page.getByRole('textbox');
+	const mode = page.getByRole('checkbox', { name: 'מצב קשה' });
+	await guessStreet(page, 'אין רחוב כזה');
+	await expect(box).toHaveValue('אין רחוב כזה');
+	await mode.check();
+	await expect(box).toHaveValue('');
+	await expect(mode).toBeFocused();
+	await guessStreet(page, 'אין רחוב כזה');
+	await expect(box).toHaveValue('אין רחוב כזה');
+	await mode.uncheck();
+	await expect(box).toHaveValue('');
+});
