@@ -63,6 +63,11 @@ h1 {
 	font: var(--type-title);
 }
 
+header a {
+	color: inherit;
+	text-underline-offset: 4px;
+}
+
 button,
 .actions a {
 	min-block-size: var(--target);
