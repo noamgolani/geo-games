@@ -77,19 +77,6 @@ test('start-up on 3 fresh pages with a 4x slower processor', async ({ browser },
 	]);
 });
 
-test('first drawn map on slow 4G with a 4x slower processor', async ({ browser }, testInfo) => {
-	test.setTimeout(120_000);
-	const runs: Awaited<ReturnType<typeof slowLoad>>[] = [];
-	for (let run = 0; run < 3; run += 1) runs.push(await slowLoad(browser, testInfo));
-	const times = (mark: string) => runs.map((marks) => marks[mark] ?? Infinity);
-	await verdict('First load, slow 4G and 4x slower processor, 3 fresh pages', [
-		shown('First text painted, median (ms)', median(times('first-contentful-paint'))),
-		shown('A guess is accepted, median (ms)', median(times('can guess'))),
-		shown('Map visible with its streets, median (ms)', median(times('map visible'))),
-		...times('map visible').map((ms, index) => shown(`Map visible, page ${index + 1} (ms)`, ms))
-	]);
-});
-
 const interaction = (scriptLimitMs: number, measured: Measured) => [
 	atMost('Script time (ms)', measured.scriptMs, scriptLimitMs, true),
 	atMost('Longest task (ms)', measured.longestTaskMs, 200, false),
@@ -273,4 +260,17 @@ test('switching language with a 4x slower processor', async ({ browser }, testIn
 	);
 	await expect(page.getByLabel('Street, beach or port')).toBeVisible();
 	await verdict('Language switch, 4x slower processor', interaction(30, measured));
+});
+
+test('first drawn map on slow 4G with a 4x slower processor', async ({ browser }, testInfo) => {
+	test.setTimeout(120_000);
+	const runs: Awaited<ReturnType<typeof slowLoad>>[] = [];
+	for (let run = 0; run < 3; run += 1) runs.push(await slowLoad(browser, testInfo));
+	const times = (mark: string) => runs.map((marks) => marks[mark] ?? Infinity);
+	await verdict('First load, slow 4G and 4x slower processor, 3 fresh pages', [
+		shown('First text painted, median (ms)', median(times('first-contentful-paint'))),
+		shown('A guess is accepted, median (ms)', median(times('can guess'))),
+		shown('Map visible with its streets, median (ms)', median(times('map visible'))),
+		...times('map visible').map((ms, index) => shown(`Map visible, page ${index + 1} (ms)`, ms))
+	]);
 });
