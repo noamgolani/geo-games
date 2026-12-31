@@ -22,6 +22,7 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 		'--output=html',
 		'--output=json',
 		`--output-path=${output}`,
+		'--save-assets',
 		'--quiet'
 	]).finally(() => browser.close());
 	const lhr: Result = JSON.parse(await readFile(`${output}.report.json`, 'utf8'));

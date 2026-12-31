@@ -51,7 +51,7 @@ The first guess that leaves out the article ה on a fresh page (`ירקון`), w
 
 The first load on slow 4G with the processor slowed 4x is reported and has no limit yet (NOA-128): the median time of three fresh pages until the first text, until a guess is accepted and until the map is drawn with its streets. The network and the marks are those of the budget measurement below.
 
-Total blocking time, time to interactive and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`. Each case of five guesses also records the runner's CPU index, measured after the guesses with the slowdown still on; it never changes the result.
+Total blocking time, time to interactive and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact, which also holds the trace of the Lighthouse run (`lighthouse-0.trace.json`), so a high paint reading can be explained afterwards. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`. Each case of five guesses also records the runner's CPU index, measured after the guesses with the slowdown still on; it never changes the result.
 
 ## Size limits and coverage floor
 
