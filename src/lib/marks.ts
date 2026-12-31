@@ -46,11 +46,11 @@ const markIcon = (drawing: string, ink: string, paper: string) => {
 
 export const addMarkImages = (target: Map, tokens: MapTokens) => {
 	for (const [name, drawing] of [['point', point], ...Object.entries(drawings)])
-		for (const [tone, ink] of [
-			['ink', tokens.named],
-			['pencil', tokens.unnamed]
+		for (const [tone, ink, disc] of [
+			['ink', tokens.named, tokens.halo],
+			['pencil', tokens.unnamed, tokens.paper]
 		]) {
-			const icon = markIcon(drawing, ink, tokens.paper);
+			const icon = markIcon(drawing, ink, disc);
 			if (icon) target.addImage(`mark-${name}-${tone}`, icon, { pixelRatio: 2 });
 		}
 	target.addImage('keep-clear', { width: 6, height: 6, data: new Uint8Array(6 * 6 * 4) });

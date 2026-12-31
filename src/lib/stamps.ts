@@ -70,15 +70,16 @@ export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
 			['get', 'name']
 		],
 		'text-font': [labelFont],
-		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 19],
+		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 10, 12, 11.5, 13, 15, 15, 19],
 		'text-max-width': 8,
 		'text-variable-anchor': ['center', 'top', 'bottom'],
-		'text-radial-offset': 0.5
+		'text-radial-offset': ['step', ['zoom'], 0.9, 13, 0.5],
+		'text-padding': ['step', ['zoom'], 0, 13, 2]
 	},
 	paint: {
 		'text-color': tokens.named,
 		'text-halo-color': tokens.awake,
-		'text-halo-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 4.5]
+		'text-halo-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 13, 3.5, 15, 4.5]
 	}
 });
 

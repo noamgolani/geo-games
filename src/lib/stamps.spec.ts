@@ -50,14 +50,32 @@ test('a name is ink with no frame, at every zoom, and gives way to a larger neig
 		'interpolate',
 		['linear'],
 		['zoom'],
-		11,
-		2.5,
+		10,
+		2,
+		13,
+		3.5,
 		15,
 		4.5
 	]);
 	expect(layout).not.toHaveProperty('icon-image');
 	expect(layout).not.toHaveProperty('text-allow-overlap');
 	expect(layout?.['symbol-sort-key']).toEqual(['-', ['get', 'total']]);
+});
+
+test('a name is smaller while the whole city is in view, never under 10 px, and as large as before from zoom 13', () => {
+	expect(stampLayer(tokens).layout?.['text-size']).toEqual([
+		'interpolate',
+		['linear'],
+		['zoom'],
+		11,
+		10,
+		12,
+		11.5,
+		13,
+		15,
+		15,
+		19
+	]);
 });
 
 test('at city view a name gives way to a larger neighbourhood close to it, and shows from zoom 12', () => {
@@ -83,7 +101,8 @@ test('a landmark icon claims its room before a name, which steps above or below 
 	expect(inkLayers(tokens).at(-1)?.id).toBe('marks');
 	expect(stampLayer(tokens).layout).toMatchObject({
 		'text-variable-anchor': ['center', 'top', 'bottom'],
-		'text-radial-offset': 0.5
+		'text-radial-offset': ['step', ['zoom'], 0.9, 13, 0.5],
+		'text-padding': ['step', ['zoom'], 0, 13, 2]
 	});
 });
 
