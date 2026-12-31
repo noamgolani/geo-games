@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import type { PackedStreets } from '../src/lib/streets';
 import { areasReady } from './map';
 import { separateBoxes } from './play';
+
+const packedStreets: PackedStreets = JSON.parse(readFileSync('static/streets.json', 'utf8'));
 
 const mapDrawn = (page: Page) =>
 	expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
@@ -123,6 +127,47 @@ test('a street file that stays missing leads to the notice within 15 seconds', a
 	await expect(page.getByRole('alert')).toContainText('המשחק לא נטען', { timeout: 15_000 });
 	expect(loads).toHaveLength(1);
 });
+
+for (const [state, answer] of [
+	['is gone', { status: 404, contentType: 'text/html', body: '<!doctype html>' }],
+	['has another format', { json: { ...packedStreets, rest: packedStreets.rest.repeat(2) } }]
+] as const)
+	test(`a page from before a deploy whose street file ${state} opens the new version with the saved run`, async ({
+		page
+	}) => {
+		const loads = countLoads(page);
+		const refused: string[] = [];
+		const saved = JSON.stringify({ named: [854, 842, 994, 902], beaches: [] });
+		await page.addInitScript((run) => {
+			if (!sessionStorage.getItem('reloaded')) localStorage.setItem('geo-games:progress', run);
+		}, saved);
+		await page.route(/\/$|\.js$/u, async (route) => {
+			const request = route.request();
+			if (
+				loads.length > 1 ||
+				(request.resourceType() === 'fetch' && !request.url().endsWith('.js'))
+			)
+				return route.continue();
+			const response = await route.fetch();
+			const body = (await response.text()).replaceAll(
+				/streets\.[\w-]+\.json/gu,
+				'streets.before.json'
+			);
+			await route.fulfill({ response, body });
+		});
+		await page.route('**/streets.before.json', (route) => {
+			refused.push(route.request().url());
+			return route.fulfill(answer);
+		});
+		await page.goto('/');
+		await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
+		await mapDrawn(page);
+		await expect(page.getByRole('status')).toContainText(' 4 מתוך 2,445 ');
+		await expect(page.getByRole('alert')).toBeHidden();
+		expect(refused).not.toEqual([]);
+		expect(loads).toHaveLength(2);
+		expect(await page.evaluate(() => localStorage.getItem('geo-games:progress'))).toBe(saved);
+	});
 
 test('a running game whose data file is gone reloads when a new version is out', async ({
 	page
