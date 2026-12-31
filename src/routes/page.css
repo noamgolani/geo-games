@@ -589,7 +589,7 @@ li button {
 
 li::after {
 	content: '';
-	inline-size: var(--share);
+	inline-size: clamp(0%, (var(--share) - 1%) * 99, var(--share));
 	margin-block-end: -1px;
 	border-block-end: 3px solid var(--ink);
 }
