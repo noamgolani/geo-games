@@ -1,5 +1,8 @@
 <script module lang="ts">
 	export { en, enFound, he, heFound } from './later-strings.ts';
+	export { arrive, depart } from './run-move.ts';
+
+	declare const BOARDS: boolean;
 </script>
 
 <script lang="ts">
@@ -46,6 +49,8 @@
 			};
 		})
 	);
+
+	if (BOARDS) addEventListener('boards', async () => (await import('./boards.ts')).open());
 
 	export const list = () => {
 		if (!reachedList?.open) reachedList?.showModal();

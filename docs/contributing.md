@@ -53,7 +53,8 @@ Total blocking time, time to interactive and longest task are reported but never
 
 ## Size limits and coverage floor
 
-- After the speed tests, the Speed job runs `node tools/speed/check-sizes.ts` on the built site. It prints the brotli size of each group of files and fails when one is over its limit in `speed/size-limits.json`. The limits are the sizes of 2026-12-26 plus 2%. A pull request that needs more raises the number in that file and says why; one that saves bytes lowers it. To check locally, run `npm run build` first.
+- After the speed tests, the Speed job runs `node tools/speed/check-sizes.ts` on the built site. It prints the brotli size of each group of files and fails when one is over its limit in `speed/size-limits.json`. The limits are the sizes of 2026-12-26 plus 2%. A pull request that needs more raises the number in that file and says why; one that saves bytes lowers it. To check locally, run `npm run build:boards && npm run build` first.
+- It checks a second build too, with boards on (`build-boards/`). There the first load may differ from the ordinary build by 10 bytes a group, because the hashed file names differ. Board code has its own limit, `Boards`, outside the first load.
 - It compresses with brotli quality 4, which gives a first load within 1% of what Cloudflare sends. Fonts count uncompressed, as they are served.
 - `npm test -- --coverage`, which the Unit tests job runs, fails when coverage of `src/` falls below the thresholds in `vite.config.ts`. Raise them when coverage rises.
 
@@ -169,11 +170,11 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 
 ## Parts loaded on first use
 
-The dialogs for sharing, the sets list and run links (`src/lib/Dialogs.svelte`), the share picture (`src/lib/share.ts`) and the location (`src/lib/here.svelte.ts`) load when first used, through `firstUse` in `src/lib/first-use.svelte.ts`. A failed load shows one line under the box and is not remembered, so the next use tries again. Import them only with `import()`; words that only they use go in `src/lib/later-strings.ts`, or in the module itself. Those modules take the words from `Dialogs.svelte`, which passes them on, so the words are built into its file: one more small file would cost about 90 bytes and a request. `src/lib/stamps.ts` passes on `neighbourhoodSets` for the same reason. The dialogs' styles stay in `src/routes/page.css`, so a new dialog needs no second style file.
+The dialogs for sharing, the sets list and run links (`src/lib/Dialogs.svelte`), the share picture (`src/lib/share.ts`) and the location (`src/lib/here.svelte.ts`) load when first used, through `firstUse` in `src/lib/first-use.svelte.ts`. A failed load shows one line under the box and is not remembered, so the next use tries again. Import them only with `import()`; words that only they use go in `src/lib/later-strings.ts`, or in the module itself. Those modules take the words from `Dialogs.svelte`, which passes them on, so the words are built into its file: one more small file would cost about 90 bytes and a request. It passes on `src/lib/run-move.ts` too, which is only ever used with the dialogs. `src/lib/awake.ts` passes on what the woken neighbourhoods and the tree dots need, for the same reason. The dialogs' styles stay in `src/routes/page.css`, so a new dialog needs no second style file.
 
 ## Run links
 
-`src/lib/run-link.ts` packs a run into the address after `#` (`#run=1…`, NOA-102) and reads it back. The `1` is the packing version. A link is accepted only if packing the run it holds gives the same link again, so any change to what `linkOf` writes breaks every older link: raise the version with it. Load the module with `import()` when it is needed, never at the top of the page. `src/lib/run-move.ts` holds the questions and their words and is loaded the same way; `src/lib/moving.svelte.ts` is the small part every visitor loads. It takes the link out of the address before anything else runs, so keep it ahead of the visit counter.
+`src/lib/run-link.ts` packs a run into the address after `#` (`#run=1…`, NOA-102) and reads it back. The `1` is the packing version. A link is accepted only if packing the run it holds gives the same link again, so any change to what `linkOf` writes breaks every older link: raise the version with it. `src/lib/run-move.ts` uses it and holds the questions and their words. Both load with the dialogs, never at the top of the page; `src/lib/moving.svelte.ts` is the small part every visitor loads. It takes the link out of the address before anything else runs, so keep it ahead of the visit counter.
 
 ## Failed guesses
 
@@ -185,3 +186,21 @@ Built but switched off (NOA-90): `countingMisses` in `src/lib/visits.ts` is `fal
 - Never add a Wrangler configuration file: it could connect a pull request's preview to the live database. The Deploy job and a unit test refuse one.
 - The note promises 8 days, but old rows are deleted only when a new miss is counted. When counting is switched off or stops, the owner empties the table: Cloudflare > D1 > `geo-games-misses` > Console, run `DELETE FROM misses;`.
 - Anyone can forge these counts. A person checks every spelling before it goes into the data files, and no script may read this table and write to them.
+
+## Boards
+
+Private leaderboards by link (NOA-185), being built and switched off. `BOARDS` in `vite.config.ts` is true only when the build runs with `BOARDS=on`, as `npm run build:boards` does. That build goes to `build-boards/`, which nothing deploys. With boards off, `build/` holds no board code; a test in `e2e/built-page.spec.ts` checks it.
+
+- Keep board code in files whose names start with `src/lib/boards`: the build puts them in one file of their own, which the size check finds by the text `/api/boards`. Put `if (BOARDS)` in script code, not in a Svelte template, which leaves bytes behind.
+- No button opens boards yet. In a build with boards on, a `boards` event on the window does, once the share or list dialog has loaded.
+- `server/functions/api/boards.ts` is the Function, kept in `server/` for the same reason as the one above. Its tests use SQLite in memory (`server/local-database.ts`), and so does `e2e/boards.spec.ts`, which plays the build with boards on as `https://rehov.app`.
+- To run the Function in Cloudflare's own local server, with its data outside the repository and no Cloudflare account:
+
+  ```
+  npm ci --ignore-scripts --prefix tools/deploy
+  npm run build:boards
+  cd server
+  ../tools/deploy/node_modules/.bin/wrangler pages dev ../build-boards --d1 BOARDS=local --persist-to "${TMPDIR:-/tmp}/geo-games-d1"
+  ```
+
+  The Function answers only `rehov.app`, so a request to this local address gets its refusal, `{"boards":false}`.

@@ -1,6 +1,6 @@
 import { type Matcher, newProgress, type Progress, union } from './engine';
 import { joined, linkOf, runIn, type Unreadable } from './run-link';
-import { en, enFound, he, heFound } from './Dialogs.svelte';
+import { en, enFound, he, heFound } from './later-strings';
 
 export type Words = { he: string; en: string; failed?: boolean };
 export type Choice = { label: Words; danger?: boolean; primary?: boolean; act: () => void };

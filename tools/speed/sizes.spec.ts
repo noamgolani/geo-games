@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { checkSizes, groupSizes } from './sizes.ts';
+import { checkSizes, groupSizes, limitsWithBoards } from './sizes.ts';
 
 const file = (path: string, bytes: number, text = '') => ({ path, bytes, text });
 
@@ -54,4 +54,23 @@ it('leaves out a stylesheet that is written into the page, and counts one that i
 	const link = '<link href="./_app/immutable/assets/style.css" rel="stylesheet"';
 	expect(groupSizes([file('index.html', 1, `${link} disabled>`), sheet]).get(page)).toBe(1);
 	expect(groupSizes([file('index.html', 1, `${link}>`), sheet]).get(page)).toBe(11);
+});
+
+it('counts board code on its own, outside the first load, unless the page loads it at the start', () => {
+	const code = file('_app/immutable/chunks/boards.js', 5, 'fetch(`/api/boards`)');
+	const apart = groupSizes([file('index.html', 1), code]);
+	expect([apart.get('Boards'), apart.get('First load, total')]).toEqual([5, 1]);
+	const early = groupSizes([file('index.html', 1, code.path), code]);
+	expect([early.get('Boards'), early.get('First load, total')]).toEqual([undefined, 6]);
+});
+
+it('holds the first load with boards on to its size with boards off, give or take 10 bytes', () => {
+	const limits = { 'App scripts': 200, Fonts: 105, 'Scripts loaded later': 50, Boards: 7 };
+	const without = new Map(Object.entries({ 'App scripts': 100, Fonts: 100 }));
+	expect(limitsWithBoards(limits, without)).toEqual({
+		'App scripts': 110,
+		Fonts: 105,
+		'Scripts loaded later': 50,
+		Boards: 7
+	});
 });
