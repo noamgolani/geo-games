@@ -1,4 +1,4 @@
-import type { Matcher, Progress } from './engine';
+import { type Matcher, type Progress, union } from './engine';
 import type { Question, Screen, Words } from './run-move';
 
 type Game = {
@@ -22,22 +22,20 @@ const unopened = {
 
 type Tell = (line: Words, run?: Progress, again?: () => void) => void;
 
-const holds = (run: Progress, part: Progress) =>
-	part.named.every((code) => run.named.includes(code)) &&
-	part.beaches.every((code) => run.beaches.includes(code));
-
 const ownRun = (game: () => Game) => (hard: boolean) => {
 	const { shown, other, saved } = game();
 	const open = hard === shown.hard ? shown : other;
 	const kept = saved?.(hard);
-	return kept && !holds(open, kept) ? kept : open;
+	const run = kept ? union(open, kept) : open;
+	const grown = run.named.length > open.named.length || run.beaches.length > open.beaches.length;
+	return grown ? run : open;
 };
 
 const refreshed = (game: () => Game) => {
 	const { shown, other, show } = game();
 	for (const open of [shown, other]) {
 		const own = ownRun(game)(open.hard);
-		if (own !== open && holds(own, open)) show?.(own);
+		if (own !== open) show?.(own);
 	}
 	return ownRun(game);
 };
