@@ -96,7 +96,7 @@ export const en: typeof he = {
 	bring: 'Take my game there',
 	invited: 'Got a link to a board? Open it to join.',
 	joined: 'You joined the board.',
-	lost: 'No answer came back. If your board was created, it is here. If not, try again.',
+	lost: 'No answer came back. If your board was started, it is here. If not, try again.',
 	nickname: 'Your nickname',
 	longest: 'Up to 20 characters',
 	toBoard: 'To the board',
@@ -126,9 +126,9 @@ export const en: typeof he = {
 	},
 	members: (count) =>
 		count === 1 ? 'This board has 1 member.' : `This board has ${count} members.`,
-	enter: { start: 'Create the board', join: 'Join' },
-	send: 'Send the link',
-	copy: 'Copy the link',
+	enter: { start: 'Start the board', join: 'Join' },
+	send: 'Send link',
+	copy: 'Copy link',
 	copied: 'Link copied.',
 	blocked: 'The browser blocked that. Try again.',
 	keep: 'What we keep',
@@ -157,7 +157,7 @@ export const en: typeof he = {
 		ready: 'Send the link to friends. Anyone with the link can see the board and join it.',
 		full: 'This board already has 50 members. You can join if someone leaves, or start a new board.',
 		gone: 'This board no longer exists.',
-		cut: 'This link is damaged or cut. Ask your friend to send it again.',
+		cut: 'This link is damaged or incomplete. Ask your friend to send it again.',
 		version:
 			'This link was made in another version of the game. Reload the page and open the link from your message again.',
 		elsewhere: 'Friends boards are only on rehov.app.',
@@ -169,7 +169,7 @@ export const en: typeof he = {
 		nickname:
 			"Up to 20 characters: Hebrew or English letters, spaces, hyphens, apostrophes (') and up to 4 digits.",
 		taken: 'That nickname is taken',
-		boards: 'You are already in 10 boards, the most allowed.',
+		boards: 'You are in 10 boards, the most allowed. Leave one to join another.',
 		day: 'We have reached the limit of joins for today. Try again tomorrow.',
 		network: 'Too many joins from this network today. Try again tomorrow.'
 	}

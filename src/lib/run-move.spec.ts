@@ -54,7 +54,7 @@ test('a device with no run in the link’s mode loads it without a question', ()
 test('a device with a run is asked, and each answer does only what it says', () => {
 	const { asked, said } = opened(linkFor(allenby), dizengoff);
 	expect(said).toEqual([]);
-	expect(labels(asked[0])).toEqual(['Join both games', 'Clear and replace']);
+	expect(labels(asked[0])).toEqual(['Combine both games', 'Clear and replace']);
 	expect(asked[0]?.choices.map(({ primary }) => primary)).toEqual([true, undefined]);
 	expect(asked[0]?.body.en).toBe(
 		'Here: 1 street. In the link: 1 street and 1 shore place. Replacing clears the game that is here.'
@@ -99,7 +99,7 @@ test('a hard-mode link looks only at the hard run, and says why it cannot be joi
 
 test('a refused link says one line that holds none of its text, and loads nothing', () => {
 	const older = 'This link was made for an older map';
-	const damaged = 'This link is damaged or cut. Copy it again';
+	const damaged = 'This link is damaged or incomplete. Copy it again.';
 	for (const [link, line] of [
 		['#run=2AAAA', older],
 		['#run=', older],
@@ -185,7 +185,7 @@ test('a hard-mode join that stopped being possible while the question was open a
 	const linked = play(true, 'דיזנגוף');
 	const here = { run: play(true, 'בן יהודה') };
 	arrive(lookup, linkFor(linked), () => here.run, shown);
-	expect(labels(shown.asked[0])).toEqual(['Join both games', 'Clear and replace']);
+	expect(labels(shown.asked[0])).toEqual(['Combine both games', 'Clear and replace']);
 	here.run = play(true, 'אלנבי');
 	shown.asked[0]?.choices[0]?.act();
 	expect(shown.said).toEqual([]);

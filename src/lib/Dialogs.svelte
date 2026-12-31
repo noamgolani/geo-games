@@ -79,6 +79,7 @@
 	};
 
 	const copy = async () => {
+		copied = false;
 		try {
 			await navigator.clipboard.writeText(sharing?.message ?? '');
 			copied = true;

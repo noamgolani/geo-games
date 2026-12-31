@@ -24,7 +24,7 @@ export type { Words } from './run-move';
 
 export const unloaded: Words = {
 	he: 'הטעינה נכשלה. נסו שוב',
-	en: 'That did not load. Try again',
+	en: 'That did not load. Try again.',
 	failed: true
 };
 

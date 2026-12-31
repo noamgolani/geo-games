@@ -50,7 +50,7 @@
 	let said: '' | 'moved' | 'undrawn' | ReturnType<typeof answer> = $state('');
 	let found: Street[] = $state.raw([]);
 	let sand: Beach[] = $state.raw([]);
-	let apart = $state(false);
+	let apart: ReturnType<typeof guess>['apart'] = $state.raw([]);
 	let focus: Focus = $state.raw({ streets: [], beaches: [] });
 	let box: HTMLInputElement | undefined = $state();
 	let lookup: Matcher | undefined;
@@ -142,7 +142,7 @@
 		moment = undefined;
 		box?.focus();
 		const isNew = result.added.length > 0 || result.beaches.added.length > 0;
-		apart = result.apart.length > 0;
+		apart = result.apart;
 		said = answer(result);
 		if (said === 'apart') {
 			text = '';
@@ -360,7 +360,7 @@
 					{:else if said === 'undrawn'}
 						<Text of={(s) => s.undrawn} />
 					{:else if said === 'apart'}
-						<Text of={(s) => s.apart} />
+						{#key apart}<Text of={(s) => s.apart} />{/key}
 					{:else if said === 'again'}
 						<Text of={(s) => s.again} /><bdi>
 							{found[0] ? t().name(found[0]) : t().beach(sand[0])}
@@ -368,7 +368,7 @@
 					{:else if said === 'beach'}
 						<bdi>{t().beach(sand[0])}</bdi><Text
 							of={(s) =>
-								apart
+								apart.length > 0
 									? s.beach_apart(sand.length - 1)
 									: s.found_beach(sand.length - 1, beaches.length, allBeaches.length)}
 						/>
