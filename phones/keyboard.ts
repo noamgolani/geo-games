@@ -2,7 +2,16 @@ import { mkdirSync } from 'node:fs';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { en, he } from '../src/lib/strings.ts';
 import { dizengoff, locate } from './location.ts';
-import { pictures, publish, screen, settled, until, type Phone, type Picture } from './phone.ts';
+import {
+	pictures,
+	publish,
+	screen,
+	settled,
+	textInBox,
+	until,
+	type Phone,
+	type Picture
+} from './phone.ts';
 import { share } from './share.ts';
 import { faults, mapInView, wrongGuessFaults } from './verdict.ts';
 
@@ -68,10 +77,27 @@ export const forgetAndChooseHebrew = () => {
 	document.querySelector<HTMLElement>('#guess')?.blur();
 	localStorage.clear();
 	localStorage.setItem('language', 'he');
+	document.documentElement.dataset.old = '';
 };
 
-export const inHebrew = () =>
+const inHebrew = () =>
 	document.documentElement.lang === 'he' && document.querySelector('.map') !== null;
+
+const languageNow = () => ({
+	saved: localStorage.getItem('language'),
+	shown: document.documentElement.lang,
+	openedAgain: !('old' in document.documentElement.dataset)
+});
+
+export const openInHebrew = async (phone: Phone) => {
+	await phone.open();
+	try {
+		await until('the page is in Hebrew', () => phone.run(inHebrew));
+	} catch (error) {
+		const found = JSON.stringify(await phone.run(languageNow).catch(String));
+		throw new Error(`The page did not open in Hebrew: ${found}`, { cause: error });
+	}
+};
 
 export const score = () => document.querySelector('output')?.textContent?.trim();
 
@@ -142,7 +168,8 @@ const play = async (phone: Phone, language: keyof typeof languages) => {
 		});
 	} catch (error) {
 		await picture('failed').catch(console.error);
-		throw error;
+		const left = await phone.run(textInBox).catch(String);
+		throw new Error(`Failed in ${language} with "${left}" in the text box`, { cause: error });
 	}
 };
 
@@ -152,8 +179,7 @@ export const playInBothLanguages = async (phone: Phone) => {
 	const found = await play(phone, 'en');
 	await phone.run(forgetAndChooseHebrew);
 	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
-	await phone.open();
-	await until('the page is in Hebrew', () => phone.run(inHebrew));
+	await openInHebrew(phone);
 	found.push(...(await play(phone, 'he')), ...(await locate(phone)), ...(await share(phone)));
 	if (found.length > 0) throw new Error(found.join('; '));
 };

@@ -163,14 +163,14 @@ export const en: typeof he = {
 		elsewhere: 'Friends boards are only on rehov.app.',
 		unreachable: "Boards can't be reached. Try again in a moment. Your game is saved here.",
 		offline: "You are offline, so boards can't be reached. Your game goes on and is saved here.",
-		busy: 'That did not work. Try again in a moment.',
-		again: 'That did not work. Try again in a moment.',
-		storage: 'This browser does not save data for this site, and boards need that.',
+		busy: "That didn't work. Try again in a moment.",
+		again: "That didn't work. Try again in a moment.",
+		storage: "This browser doesn't save data for this site, and boards need that.",
 		nickname:
 			"Up to 20 characters: Hebrew or English letters, spaces, hyphens, apostrophes (') and up to 4 digits.",
 		taken: 'That nickname is taken',
-		boards: 'You are in 10 boards, the most allowed. Leave one to join another.',
-		day: 'We have reached the limit of joins for today. Try again tomorrow.',
-		network: 'Too many joins from this network today. Try again tomorrow.'
+		boards: 'You are in 10 boards, the most allowed. Leave one first.',
+		day: 'No more players can start or join a board today. Try again tomorrow.',
+		network: 'No more players on this network can start or join a board today. Try again tomorrow.'
 	}
 };

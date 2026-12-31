@@ -34,6 +34,11 @@ export const screen = () => {
 	};
 };
 
+export const textInBox = () => {
+	const box = document.activeElement;
+	return box instanceof HTMLInputElement ? box.value : null;
+};
+
 const mapStill = () => {
 	const element = document.querySelector<HTMLElement & { map?: Map }>('.map');
 	return Boolean(element?.map) && element?.ariaBusy === 'false' && !element.map?.isMoving();

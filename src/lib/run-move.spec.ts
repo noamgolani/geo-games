@@ -93,7 +93,7 @@ test('a hard-mode link looks only at the hard run, and says why it cannot be joi
 	const { asked } = opened(linkFor(play(true, 'אלנבי')), newProgress(), own);
 	expect(asked[0]?.title.en).toContain('hard mode');
 	expect(labels(asked[0])).toEqual(['Clear and replace']);
-	expect(asked[0]?.body.en).toContain('would not all touch');
+	expect(asked[0]?.body.en).toContain("wouldn't all touch");
 	expect(opened(linkFor(play(true, 'אלנבי')), dizengoff).asked).toEqual([]);
 });
 
