@@ -11,6 +11,7 @@ export type Phone = {
 	tapTextBox: () => Promise<void>;
 	keyboardShown: () => Promise<boolean>;
 	type: (name: string) => Promise<void>;
+	tapKeys?: (name: string) => Promise<void>;
 	swipeUp: () => Promise<void>;
 	leaveApp: (meanwhile: () => Promise<boolean>) => Promise<void>;
 	screenshot: () => Promise<Buffer>;
