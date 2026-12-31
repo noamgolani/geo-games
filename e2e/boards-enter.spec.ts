@@ -113,6 +113,27 @@ for (const { locale, words, suffix } of both)
 		});
 	});
 
+for (const { locale, words } of both)
+	test.describe(`typing a nickname, in ${locale}`, () => {
+		test.use({ locale, viewport: { width: 412, height: 783 } });
+
+		test('the button to join stays in view when a keyboard takes the lower half', async ({
+			page
+		}) => {
+			const database = boardsDatabase();
+			await play(page, database, home, await boardWith(database, ['דנה', 'Maya']));
+			const dialog = page.getByRole('dialog', { name: words.titles.join });
+			const box = dialog.getByRole('textbox', { name: words.nickname });
+			await box.click();
+			await page.setViewportSize({ width: 412, height: 423 });
+			await expect(dialog.getByRole('button', { name: words.enter.join })).toBeInViewport({
+				ratio: 0.95
+			});
+			await expect(box).toBeInViewport({ ratio: 1 });
+			await expect(box).toBeFocused();
+		});
+	});
+
 for (const { locale, words, suffix } of both)
 	test.describe(`a link that cannot be joined, in ${locale}`, () => {
 		test.use({ locale, viewport: { width: 360, height: 740 } });
