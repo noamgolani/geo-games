@@ -291,6 +291,16 @@ header svg {
 	font: var(--type-plaque);
 }
 
+.whole {
+	animation: none;
+	pointer-events: auto;
+}
+
+.whole button {
+	margin-block-start: var(--space-2);
+	padding-inline: var(--space-5);
+}
+
 .typing .plaque {
 	display: flex;
 	align-items: baseline;
