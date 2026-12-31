@@ -81,8 +81,8 @@
 			total: set.total
 		}))
 	);
-
 	const tally = $derived(file && score(file, progress));
+	const whole = $derived(tally?.named === tally?.total && beaches.length === allBeaches.length);
 	let busy = $state(false);
 	let panel: Panel | undefined = $state.raw();
 
@@ -176,7 +176,7 @@
 			streets: result.matched,
 			beaches: result.beaches.matched,
 			added: { streets: result.added, beaches: result.beaches.added },
-			stamps: moment?.complete.map((set) => set.label)
+			stamps: (whole ? complete : moment?.complete)?.map((set) => set.label)
 		};
 	};
 
@@ -457,7 +457,15 @@
 		{/if}
 		<div class="moment" aria-live="polite">
 			{#key moment}
-				{#if moment?.complete[0]}
+				{#if moment && whole}
+					<div class="plaque whole" {@attach () => box?.blur()}>
+						<p class="plaque-name">{t().whole_city}</p>
+						<p>{t().all_streets(namedStreets.length + beaches.length)}</p>
+						<button type="button" class="primary" onclick={share}>
+							<Text of={(s) => s.share} />
+						</button>
+					</div>
+				{:else if moment?.complete[0]}
 					<div class="plaque">
 						{#if moment.complete.length === 1}
 							<p class="plaque-name"><bdi>{word(moment.complete[0])}</bdi></p>
