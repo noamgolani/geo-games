@@ -126,7 +126,10 @@ try {
 							`type == "XCUIElementTypeKey" AND name ==[c] "${letter}"`
 						);
 				else await call('POST', `${await find(...textBox)}/value`, { text: name });
-				await tap('-ios predicate string', 'type == "XCUIElementTypeButton" AND name ==[c] "go"');
+				await tap(
+					'-ios predicate string',
+					'type == "XCUIElementTypeButton" AND (name ==[c] "go" OR name ==[c] "return")'
+				);
 			}),
 		swipeUp: () =>
 			native(async () => {

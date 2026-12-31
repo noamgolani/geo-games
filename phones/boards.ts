@@ -129,6 +129,7 @@ const join = async ({ phone, site, picture }: Player, link: string) => {
 	await showing(phone, 'the invitation again', (now) => isJoin(now) && now.scrolled === 0);
 	const typing = await openKeyboard(phone);
 	await picture('08-join-keyboard');
+	await phone.run(emptyNickname);
 	await phone.type('dana');
 	const taken = await still(phone, 'the nickname is taken', ({ text }) =>
 		text.includes(words.lines.taken)
