@@ -1,14 +1,12 @@
-import { nicknameOf, plainName, removal, secretFormat } from '../../../src/lib/boards-rules.ts';
+import { nicknameOf, plainName, secretFormat } from '../../../src/lib/boards-rules.ts';
 import { hashOf, type Moment } from '../../board-day.ts';
 import {
 	enter,
 	erase,
 	invitation,
-	isStarter,
 	leave,
 	list,
 	open,
-	remove,
 	type Score,
 	send
 } from '../../board-store.ts';
@@ -59,24 +57,6 @@ const sending = async (moment: Moment, player: string, sent: Asked['score']): Pr
 	return saved === undefined ? gone : { saved };
 };
 
-const opening = async (moment: Moment, player: string, board: string): Promise<Answer> => {
-	const members = await open(moment, player, board);
-	if (members.length === 0) return gone;
-	return removal ? { members, starter: await isStarter(moment, player, board) } : { members };
-};
-
-const removing = async (
-	moment: Moment,
-	player: string,
-	board: string,
-	{ nickname = '' }: Asked
-): Promise<Answer> => {
-	if (!removal) return;
-	return (await remove(moment, player, board, plainName(String(nickname))))
-		? { removed: true }
-		: gone;
-};
-
 const answerTo = async (moment: Moment, address: string, asked: Asked): Promise<Answer> => {
 	const board = boardFormat.test(String(asked.board)) ? String(asked.board) : '';
 	if (asked.action === 'look') {
@@ -93,8 +73,10 @@ const answerTo = async (moment: Moment, address: string, asked: Asked): Promise<
 			return board === '' ? gone : entering(moment, player, address, asked, board);
 		case 'list':
 			return { list: await list(moment, player) };
-		case 'open':
-			return opening(moment, player, board);
+		case 'open': {
+			const members = await open(moment, player, board);
+			return members.length === 0 ? gone : { members };
+		}
 		case 'score':
 			return sending(moment, player, asked.score);
 		case 'leave': {
@@ -103,8 +85,6 @@ const answerTo = async (moment: Moment, address: string, asked: Asked): Promise<
 		}
 		case 'erase':
 			return { left: await erase(moment, player) };
-		case 'remove':
-			return removing(moment, player, board, asked);
 	}
 };
 

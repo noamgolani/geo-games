@@ -16,9 +16,7 @@ type Answer = {
 	refused?: Refusal;
 	list?: Listed[];
 	members?: number | Member[];
-	starter?: boolean;
 	left?: number;
-	removed?: boolean;
 	saved?: boolean;
 	board?: string;
 	failed?: Failure;
@@ -35,7 +33,7 @@ type Request = Partial<Omit<Entry, 'action'>> & { action: string; secret?: strin
 
 export type Visit =
 	| { view: 'list'; boards: Listed[] }
-	| { view: 'board'; members: Member[]; starter: boolean }
+	| { view: 'board'; members: Member[] }
 	| { view: 'join'; members: number }
 	| { view: 'full' | 'gone' | 'cut' | 'version' | Failure };
 
@@ -140,20 +138,14 @@ export const leave = (board: string) => quit({ action: 'leave', board });
 
 export const erase = () => quit({ action: 'erase' });
 
-export const remove = async (board: string, nickname: string): Promise<Failure | undefined> => {
-	const secret = savedSecret();
-	const { removed, refused, failed } = await ask({ action: 'remove', secret, board, nickname });
-	return removed === true || refused === 'gone' ? undefined : (failed ?? 'unreachable');
-};
-
 const opened = async (board: string): Promise<Visit> => {
 	const secret = savedSecret();
 	if (secret === undefined) return { view: 'gone' };
-	const { members, starter, refused, failed } = await ask({ action: 'open', secret, board });
+	const { members, refused, failed } = await ask({ action: 'open', secret, board });
 	if (refused) return { view: 'gone' };
 	if (!Array.isArray(members) || members.length === 0) return { view: failed ?? 'unreachable' };
 	inBoards(true);
-	return { view: 'board', members, starter: starter === true };
+	return { view: 'board', members };
 };
 
 const invited = async (board: string): Promise<Visit> => {

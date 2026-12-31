@@ -1,6 +1,3 @@
-import { kept as removalKept } from './boards-removal.ts';
-import { removal } from './boards-rules.ts';
-
 export const contact = 'address-not-chosen@example.invalid';
 
 export const he = {
@@ -53,7 +50,6 @@ export const he = {
 		'כדי למנוע ניצול לרעה אנחנו שומרים גם קוד שנוצר מכתובת הרשת שלכם, וכמה פעמים השתמשו בו באותו יום כדי ליצור לוח או להצטרף ללוח. שניהם נמחקים אחרי אותו יום, בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס אליו. את הכתובת עצמה אנחנו לא שומרים. חברת Cloudflare, שמפעילה את השרת שלנו, רואה אותה כשאתם מתחברים.',
 		'אם במשך 6 חודשים לא תיצרו לוח, לא תצטרפו ללוח, לא תיכנסו ללוח ולא תשלחו תוצאה, הנתונים שלכם יימחקו בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס אליו.',
 		'עזיבת לוח מוחקת את הכינוי שלכם בו. ״מחיקת הנתונים שלי״ מסירה אתכם מכל הלוחות ומוחקת את הכינוי ואת התוצאה שלכם. היא פועלת רק בדפדפן הזה. אם המכשיר יאבד או שנתוני הדפדפן יימחקו, לא נוכל לבדוק אילו נתונים הם שלכם, ולכן הם יישארו עד שיעברו 6 החודשים.',
-		...(removal ? [removalKept.he] : []),
 		`אי אפשר למחוק נתונים באימייל. שאלות: ${contact}`
 	],
 	titles: {
@@ -141,7 +137,6 @@ export const en: typeof he = {
 		'To stop abuse, we also keep a code made from your network address, and how many times it was used to start or join a board that day. Both are deleted after that day, the next time anyone starts, joins or opens a board. We do not store the address itself. Cloudflare, which runs our server, sees it when you connect.',
 		"If you don't start, join or open a board or send a score for 6 months, your data is deleted the next time anyone starts, joins or opens a board.",
 		"Leaving a board deletes your nickname there. “Delete my data” removes you from all boards and deletes your nickname and score. It works only in this browser. If you lose the device or clear the browser's data, we can't check which data is yours, so it stays until the 6 months pass.",
-		...(removal ? [removalKept.en] : []),
 		`We can't delete data by email. Questions: ${contact}`
 	],
 	titles: {

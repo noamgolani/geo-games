@@ -132,7 +132,7 @@ test('only a secret of exactly 256 bits in the link alphabet is accepted, and on
 	expect(players).toEqual([
 		expect.objectContaining({ id: expect.stringMatching(/^[\da-f]{64}$/u) })
 	]);
-	expect(boards).toEqual([{ id: board, members: 1, starter: players?.[0]?.id, removed: '' }]);
+	expect(boards).toEqual([{ id: board, members: 1, starter: players?.[0]?.id }]);
 	expect(JSON.stringify(rows())).not.toContain(secret);
 });
 

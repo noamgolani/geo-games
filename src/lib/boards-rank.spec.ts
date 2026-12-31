@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { dayText, ranked, titleNames } from './boards-rank.ts';
-import { removing } from './boards-removal.ts';
-import { removal } from './boards-rules.ts';
 
 const member = (nickname: string, metres: number, own = false) => ({
 	nickname,
@@ -43,19 +41,4 @@ test('a board is titled with the same two names as in the list, while they are i
 	expect(titleNames(many, ['Maya', 'Dana'])).toEqual(['Maya', 'Dana']);
 	expect(titleNames(many, ['Gone', 'Maya'])).toEqual(['Maya', 'Dana']);
 	expect(titleNames([member('Shira', 1, true)])).toEqual([]);
-});
-
-test('removal is switched off, and when on it asks who, then once more by name', () => {
-	expect(removal).toBe(false);
-	const ask = vi.fn<Parameters<typeof removing>[0]['ask']>();
-	const attempt = vi.fn<Parameters<typeof removing>[0]['attempt']>();
-	removing({ english: true, board: 'b', members, ask, attempt }).act();
-	const who = ask.mock.calls[0]?.[0];
-	expect(who?.choices.map(({ text }) => text)).toEqual(['\u2068Dana\u2069', '\u2068Yossi\u2069']);
-	who?.choices[1]?.act();
-	const sure = ask.mock.calls[1]?.[0];
-	expect(sure?.title).toBe('Remove \u2068Yossi\u2069 from the board?');
-	expect(attempt).not.toHaveBeenCalled();
-	sure?.choices[0]?.act();
-	expect(attempt).toHaveBeenCalledOnce();
 });

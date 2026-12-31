@@ -196,7 +196,6 @@ Private leaderboards by link (NOA-185), being built and switched off. `BOARDS` i
 - Keep board code in files whose names start with `src/lib/boards`: the build puts them in one file of their own, because nothing else imports them, which the size check finds by the text `/api/boards`. The build with boards on drops the lists of files Vite would preload (`modulePreload` in `vite.config.ts`), since the page already asks for all of them, which makes room for the line that starts sending scores. Put `if (BOARDS)` in script code, not in a Svelte template, which leaves bytes behind.
 - The button that opens boards is in both builds, hidden when boards are off, so that both first loads are the same length. The rest loads at the first tap, when a board link (`#board=1` and 22 characters) is opened, or, for a player who is in a board, when the browser is idle after the streets have loaded. Give board screens no stylesheet of their own, which would go into the page: use the game's classes, or `style:` on the element.
 - `src/lib/boards-score.ts` sends the score of a player who is in a board: when the game opens, every 2 minutes and when the page is hidden, and only if it differs from the last one the Function confirmed. That one is `boards-sent` in the browser's storage, empty until the first is confirmed and missing for a player in no board. It reads the saved runs, so nothing of it runs in a guess.
-- Whether the player who started a board can remove others is not decided. It is built and switched off by `removal` in `src/lib/boards-rules.ts`, which the page and the Function both read. While it is off, the Function refuses `remove` and the built page holds nothing of `src/lib/boards-removal.ts`.
 - The contact address in the privacy text is `contact` in `src/lib/boards-strings.ts`. It is a placeholder that reaches nobody: put the real one there before boards are switched on.
 - `server/functions/api/boards.ts` is the Function, kept in `server/` for the same reason as the one above. Its tests use SQLite in memory (`server/local-database.ts`), and so does `e2e/boards.spec.ts`, which plays the build with boards on as `https://rehov.app`. Its tables are in `server/create-board-tables.sql`.
 - One address takes every request: a POST with JSON of at most 1 KB, `{ action, secret, board, nickname, score }`, each action with only the fields it needs. A score is four whole numbers: streets, metres, then the same two for hard mode.
@@ -211,7 +210,6 @@ Private leaderboards by link (NOA-185), being built and switched off. `BOARDS` i
   | `score`  | `secret`, `score`             | `saved`, false when it came too soon after the last       |
   | `leave`  | `secret`, `board`             | `left`, how many boards the player is still in            |
   | `erase`  | `secret`                      | `left`, 0: no board, nickname or score is kept            |
-  | `remove` | `secret`, `board`, `nickname` | `removed`; refused while `removal` is off                 |
 
   A refusal is `boards: false` with status 403. `refused` says why when the player can act on it: `gone`, `nickname`, `taken`, `full`, `boards`, `member`, `day`, `network` or `again`.
 

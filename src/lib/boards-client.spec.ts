@@ -206,7 +206,7 @@ test('a link to a board the device is in opens the board, with no question about
 	saved.set(key, kept);
 	const members = [{ nickname: 'Dana', own: true, day: '2027-01-10', score: [1, 200, 0, 0] }];
 	const asked = serverSays(() => Response.json({ boards: true, members }));
-	expect(await visit(linkTo(board))).toEqual({ view: 'board', members, starter: false });
+	expect(await visit(linkTo(board))).toEqual({ view: 'board', members });
 	expect(bodies(asked)).toEqual([['/api/boards', { action: 'open', secret: kept, board }]]);
 	expect(saved.get('boards-sent')).toBe('');
 });

@@ -14,8 +14,6 @@
 	} from './boards-client.ts';
 	import { labelParts, plainLabel } from './boards-label.ts';
 	import { ranked, titleNames } from './boards-rank.ts';
-	import { removing } from './boards-removal.ts';
-	import { removal } from './boards-rules.ts';
 	import * as strings from './boards-strings.ts';
 	import Table from './boards-table.svelte';
 	import { en, t } from './language.svelte.ts';
@@ -25,11 +23,7 @@
 
 	type Problem = Exclude<Refusal | Failure, 'member'>;
 
-	type Question = {
-		title: string;
-		line: string;
-		choices: { text: string; danger?: boolean; act: () => void }[];
-	};
+	type Question = 'leave' | 'erase';
 
 	const home = 'https://rehov.app/';
 
@@ -42,10 +36,8 @@
 	let boards: Listed[] = $state.raw([]);
 	let count = $state(0);
 	let members: Member[] = $state.raw([]);
-	let starter = $state(false);
 	let mine = $state(false);
-	let question: Question | undefined = $state.raw();
-	let back: View = 'list';
+	let question = $state<Question>('leave');
 	let top: HTMLElement | undefined = $state.raw();
 	let pinned = $state(0);
 	let nickname = $state('');
@@ -68,8 +60,9 @@
 			: [
 					{
 						text:
-							(view === 'question' && question?.title) ||
-							(titles[view] ?? words.titles[mine ? 'list' : 'join'])
+							view === 'question'
+								? words[question].title
+								: (titles[view] ?? words.titles[mine ? 'list' : 'join'])
 					}
 				]
 	);
@@ -77,7 +70,7 @@
 	const message = $derived(view === 'ready' || view === 'full' || view === 'question');
 	const opening = $derived(view === 'loading' && mine && link !== '#board');
 	const line = $derived.by(() => {
-		if (view === 'question') return problem ? words.lines[problem] : question?.line;
+		if (view === 'question') return problem ? words.lines[problem] : words[question].line;
 		if (view === 'join' || view === 'board') return '';
 		return words.lines[opening ? 'opening' : view];
 	});
@@ -112,7 +105,7 @@
 		}
 		if (found.view === 'board') {
 			members = ranked(found.members, score());
-			({ view, starter } = found);
+			view = found.view;
 			mine = true;
 			await tick();
 			pinned = (top?.offsetHeight ?? 1) - 1;
@@ -125,58 +118,23 @@
 	};
 
 	const ask = (asked: Question) => {
-		if (view !== 'question') back = view;
 		question = asked;
 		go('question');
 	};
 
-	const attempt = async (
-		work: () => Promise<Failure | undefined>,
-		done: string,
-		next = '#board'
-	) => {
+	const confirm = async () => {
 		if (sending) return;
 		sending = true;
 		problem = undefined;
 		const now = turn;
-		const failed = await work();
+		const failed = await (question === 'leave' ? leave(link.slice(linkTo('').length)) : erase());
 		if (now !== turn) return;
 		sending = false;
 		problem = failed;
 		if (failed) return;
-		void load(next, true);
-		said = done;
+		void load('#board', true);
+		said = words[question].done;
 	};
-
-	const asking = (
-		{ open, title, line: body, yes, done }: (typeof words)['leave'],
-		work: () => Promise<Failure | undefined>
-	) => ({
-		text: open,
-		act: () =>
-			ask({
-				title,
-				line: body,
-				choices: [{ text: yes, danger: true, act: () => void attempt(work, done) }]
-			})
-	});
-
-	const actions = $derived([
-		...(removal && starter && members.length > 1
-			? [
-					removing({
-						english: t() === en,
-						board: link.slice(linkTo('').length),
-						members,
-						ask,
-						attempt: (work, done) => void attempt(work, done, link)
-					})
-				]
-			: []),
-		asking(words.leave, () => leave(link.slice(linkTo('').length)))
-	]);
-
-	const erasing = $derived(asking(words.erase, erase));
 
 	const submit = async (event: SubmitEvent) => {
 		event.preventDefault();
@@ -378,12 +336,16 @@
 	{:else if ['offline', 'busy', 'unreachable', 'storage'].includes(view)}
 		<button type="button" class="primary" onclick={() => load()}>{words.retry}</button>
 	{:else if view === 'question'}
-		{#each question?.choices as { text, danger, act } (text)}
-			<button type="button" class:confirm={danger} aria-busy={danger && sending} onclick={act}>
-				{text}
-			</button>
-		{/each}
-		<button type="button" disabled={sending} onclick={() => go(back)}>{t().cancel}</button>
+		<button type="button" class="confirm" aria-busy={sending} onclick={confirm}>
+			{words[question].yes}
+		</button>
+		<button
+			type="button"
+			disabled={sending}
+			onclick={() => go(question === 'leave' ? 'board' : 'list')}
+		>
+			{t().cancel}
+		</button>
 	{:else if view === 'board'}
 		<div class="actions" style:margin-block-start="var(--space-2)">
 			<button
@@ -402,16 +364,14 @@
 		{#if members.length > 1}
 			<p style:margin-block="var(--space-4)">{words.report}{@render mail()}</p>
 		{/if}
-		{#each actions as { text, act } (text)}
-			<button
-				type="button"
-				style:grid-column="1 / -1"
-				style:margin-block="var(--space-2) 0"
-				onclick={act}
-			>
-				{text}
-			</button>
-		{/each}
+		<button
+			type="button"
+			style:grid-column="1 / -1"
+			style:margin-block="var(--space-2) 0"
+			onclick={() => ask('leave')}
+		>
+			{words.leave.open}
+		</button>
 	{:else if view === 'cut'}
 		<button type="button" class="primary" onclick={() => dialog?.close()}>{words.close}</button>
 	{:else if view === 'version'}
@@ -454,8 +414,8 @@
 		{/if}
 		{#if view === 'list' && hasSecret()}
 			<div style:margin-block-start="var(--space-5)" style:text-align="center">
-				<button type="button" class="link" style:margin-inline="0" onclick={erasing.act}>
-					{erasing.text}
+				<button type="button" class="link" style:margin-inline="0" onclick={() => ask('erase')}>
+					{words.erase.open}
 				</button>
 			</div>
 		{/if}

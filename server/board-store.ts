@@ -35,13 +35,12 @@ const startVerdict = `CASE ${limits} ELSE 'in' END`;
 
 const joinVerdict = `CASE
 	WHEN NOT EXISTS (SELECT 1 FROM boards WHERE id = :board) THEN 'gone'
-	WHEN (SELECT instr(removed, :player) FROM boards WHERE id = :board) > 0 THEN 'gone'
 	WHEN ${here} THEN 'member'
 	WHEN (SELECT members FROM boards WHERE id = :board) >= ${mostMembers} THEN 'full'
 	WHEN EXISTS (SELECT 1 FROM members WHERE board = :board AND plain = :plain) THEN 'taken'
 	${limits} ELSE 'in' END`;
 
-const newBoard = `INSERT INTO boards (id, members, starter) SELECT :board, 1, :player WHERE ${won}`;
+const newBoard = `INSERT INTO boards SELECT :board, 1, :player WHERE ${won}`;
 
 const oneMore = `UPDATE boards SET members = members + 1 WHERE id = :board AND ${won}`;
 
@@ -210,39 +209,4 @@ export const erase = async (moment: Moment, player: string): Promise<number> => 
 		])
 	);
 	return 0;
-};
-
-const started = 'EXISTS (SELECT 1 FROM boards WHERE id = :board AND starter = :player)';
-
-export const isStarter = async (
-	moment: Moment,
-	player: string,
-	board: string
-): Promise<boolean> => {
-	const [found] = await moment.database.batch<{ yes: number }>(
-		statements(moment, { player, board }, [`SELECT ${started} AS yes`])
-	);
-	return found?.results[0]?.yes === 1;
-};
-
-export const remove = async (
-	moment: Moment,
-	player: string,
-	board: string,
-	plain: string
-): Promise<boolean> => {
-	if (!(await isMember(moment, player))) return false;
-	const other = `(SELECT player FROM members
-		WHERE board = :board AND plain = :plain AND player <> :player AND ${started})`;
-	const [found] = await moment.database.batch<{ yes: number }>(
-		statements(moment, { player, board, plain }, [
-			`SELECT ${other} IS NOT NULL AS yes`,
-			`UPDATE boards SET members = members - 1, removed = removed || ${other}
-			WHERE id = :board AND ${other} IS NOT NULL`,
-			`DELETE FROM players WHERE id = ${other}
-			AND (SELECT COUNT(*) FROM members WHERE player = players.id) = 1`,
-			`DELETE FROM members WHERE board = :board AND player = ${other}`
-		])
-	);
-	return found?.results[0]?.yes === 1;
 };
