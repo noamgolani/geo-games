@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { inkLayers } from './ink';
-import { type PlaceFile, unpackPlaces } from './places';
+import { inkLayers, mapStyle } from './ink';
+import { ground as groundOf, marks, type PlaceFile, unpackPlaces } from './places';
 import { beachLabels, edgesIn, jointsIn, sandsIn } from './sand';
 import { byZoom, mapTokens } from './tokens';
 
@@ -35,6 +35,23 @@ test('a beach lies above the parks and the water, under the coast, the streets a
 		'coast'
 	]);
 	expect(ids.indexOf('coast')).toBeLessThan(ids.indexOf('pencil'));
+});
+
+test('the first style already holds the ground, the beaches, the landmarks and the colour outside the city', () => {
+	const landmarks = JSON.parse(
+		readFileSync(new URL('../../static/landmarks.json', import.meta.url), 'utf8')
+	);
+	const first = {
+		ground: groundOf(cityPlaces).features,
+		beach: [...sandsIn(cityPlaces), ...edgesIn(cityPlaces), jointsIn(cityPlaces)],
+		marks: marks(landmarks, new Set(), false)
+	};
+	const { sources, layers } = mapStyle([], tokens, tokens.outside, first);
+	for (const [id, features] of Object.entries(first)) {
+		expect(features).not.toEqual([]);
+		expect(sources[id]).toMatchObject({ data: { type: 'FeatureCollection', features } });
+	}
+	expect(layers.find(({ id }) => id === 'land')?.paint).toEqual({ 'fill-color': tokens.outside });
 });
 
 type Shown = boolean | number | string | Shown[];

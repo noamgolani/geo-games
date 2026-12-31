@@ -67,24 +67,29 @@
 
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-	const drawPlaces = async (target: Map, tokens: MapTokens) => {
-		addMarkImages(target, tokens);
-		const places = await fetchPlaces();
+	let labelled = '';
+
+	const labels = () => [
+		...marks(landmarks, new Set(named), t() === en, awake),
+		...beachLabels(sands, new Set(beaches), t() === en)
+	];
+
+	const firstDrawing = async (tokens: MapTokens) => {
+		const [places, spots = []] = await Promise.all([fetchPlaces(), fetchLandmarks()]);
 		const shore = shores(places);
-		target.getSource<GeoJSONSource>('ground')?.setData(ground(places, shore));
-		sands = sandsIn(places);
-		target.getSource<GeoJSONSource>('beach')?.setData({
-			type: 'FeatureCollection',
-			features: [...sands, ...edgesIn(places), jointsIn(places)]
-		});
 		const city = placeOf(places, 'city');
-		if (city) {
-			target.setPaintProperty('land', 'fill-color', tokens.outside);
-			if (city.geometry.type === 'Polygon') border = city.geometry.coordinates;
-		}
-		sea = shore.land !== undefined;
-		parks = shore.parks;
-		landmarks = (await fetchLandmarks()) ?? [];
+		[landmarks, sands, parks] = [spots, sandsIn(places), shore.parks];
+		const features = labels();
+		labelled = JSON.stringify(features);
+		return {
+			sea: shore.land !== undefined,
+			edge: city?.geometry.type === 'Polygon' ? city.geometry.coordinates : undefined,
+			style: mapStyle(file.streets, tokens, city ? tokens.outside : tokens.paper, {
+				ground: ground(places, shore).features,
+				beach: [...sands, ...edgesIn(places), jointsIn(places)],
+				marks: features
+			})
+		};
 	};
 
 	let pen = 0;
@@ -139,9 +144,9 @@
 		let created: Map | undefined;
 		let removed = false;
 		const load = async () => {
-			const Map = await mapLibrary(container);
-			if (removed) return;
 			const tokens = mapTokens(getComputedStyle(container));
+			const [Map, first] = await Promise.all([mapLibrary(container), firstDrawing(tokens)]);
+			if (removed) return;
 			const city = bounds(file.streets.flatMap((street) => street.lines));
 			created = new Map({
 				container,
@@ -153,7 +158,7 @@
 				attributionControl: false,
 				fadeDuration: still() ? 0 : 300,
 				locale: { 'Map.Title': t().map_label },
-				style: mapStyle(file.streets, tokens)
+				style: first.style
 			});
 			created.touchZoomRotate.disableRotation();
 			const surface = created.getCanvasContainer();
@@ -167,11 +172,11 @@
 				if (created)
 					container.style.backgroundPositionY = `${created.project(hatchAnchor).y % 5}px`;
 			};
-			created.once('style.load', () => {
-				inked = tokens;
-				map = created;
+			created.once('style.load', ({ target }) => {
+				addMarkImages(target, tokens);
+				[inked, map] = [tokens, target];
+				[border, sea] = [first.edge, first.sea];
 				shiftHatch();
-				if (created) void drawPlaces(created, tokens);
 			});
 			created.on('move', shiftHatch);
 			created.on('render', () => (busy = true));
@@ -255,14 +260,9 @@
 		}
 	});
 
-	let labelled = '';
-
 	$effect(() => {
 		if (!map) return;
-		const features = [
-			...marks(landmarks, new Set(named), t() === en, awake),
-			...beachLabels(sands, new Set(beaches), t() === en)
-		];
+		const features = labels();
 		const latest = JSON.stringify(features);
 		if (latest === labelled) return;
 		labelled = latest;
@@ -304,9 +304,9 @@
 </script>
 
 <svelte:head>
-	<link rel="preload" href={workerUrl} as="fetch" crossorigin="anonymous" />
 	<link rel="preload" href={placesUrl} as="fetch" crossorigin="anonymous" />
 	<link rel="preload" href={landmarksUrl} as="fetch" crossorigin="anonymous" />
+	<link rel="preload" href={workerUrl} as="fetch" crossorigin="anonymous" />
 </svelte:head>
 
 <svelte:window ononline={() => (online += 1)} />
