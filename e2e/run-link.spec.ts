@@ -146,6 +146,46 @@ test('a link whose script did not load says so, and a tap on the line opens it',
 	expect(await saved(page)).toEqual(before);
 });
 
+test('an old empty tab shows the saved run when a link adds nothing to it', async ({ page }) => {
+	await visit(page);
+	await page.evaluate(
+		(key) => localStorage.setItem(key, '{"named":[101],"beaches":[]}'),
+		keys.normal
+	);
+	const before = await saved(page);
+	await openHash(page, new URL(dizengoffLink).hash);
+	await expect(page.getByText('המשחק מהקישור כבר נמצא כאן')).toBeVisible();
+	await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+	expect(await saved(page)).toEqual(before);
+});
+
+test('a link that arrives while the share picture is made keeps its question on top', async ({
+	page
+}) => {
+	await visit(page);
+	await guessStreet(page, 'אבן גבירול');
+	await page.evaluate(() => {
+		const { convertToBlob } = OffscreenCanvas.prototype;
+		OffscreenCanvas.prototype.convertToBlob = async function (options) {
+			document.documentElement.dataset.drawing = 'true';
+			await new Promise((resolve) => {
+				addEventListener('drawn', resolve, { once: true });
+			});
+			return convertToBlob.call(this, options);
+		};
+	});
+	const share = page.getByRole('button', { name: 'שיתוף' });
+	await share.click();
+	await expect(page.locator('html')).toHaveAttribute('data-drawing', 'true');
+	await openHash(page, new URL(dizengoffLink).hash);
+	await expect(question(page)).toBeVisible();
+	await page.evaluate(() => dispatchEvent(new Event('drawn')));
+	await expect(page.locator('footer button[aria-busy="false"]')).toHaveCount(1);
+	await expect(page.locator('dialog[open]')).toHaveCount(1);
+	await question(page).getByRole('button', { name: 'ביטול' }).click();
+	await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
 test.describe('a small phone in English', () => {
 	test.use({ locale: 'en-US', viewport: { width: 360, height: 640 } });
 

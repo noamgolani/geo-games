@@ -60,7 +60,8 @@
 		};
 		copied = false;
 		await tick();
-		dialog?.showModal();
+		if (moving.question) closed();
+		else dialog?.showModal();
 	};
 
 	$effect(() => {

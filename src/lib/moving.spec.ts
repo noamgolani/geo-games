@@ -1,12 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
-import { guess, matcher, type Matcher, newProgress } from './engine';
+import {
+	guess,
+	loadProgress,
+	matcher,
+	type Matcher,
+	newProgress,
+	type Progress,
+	unpack
+} from './engine';
 import { mover } from './moving.svelte';
 import { linkOf } from './run-link';
 import type { Screen } from './run-move';
-import { unpack } from './streets';
 
-const lookup = matcher(unpack(JSON.parse(readFileSync('static/streets.json', 'utf8'))));
+const file = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
+const lookup = matcher(file);
 const { progress: run } = guess(lookup, newProgress(), 'דיזנגוף');
 const link = linkOf(lookup, run) ?? 'refused';
 
@@ -82,6 +90,44 @@ test('a link opened in an old tab asks when a newer run was saved since the tab 
 	await vi.waitFor(() => expect(moving.question?.choices).toHaveLength(2));
 	expect(moving.question?.body.en).toContain('Here: 1 street.');
 	expect(tell).not.toHaveBeenCalled();
+});
+
+const other = newProgress(true);
+
+const reading = (text: string) => (hard: boolean) => loadProgress(file, text, hard);
+
+test.each([
+	['another tab started over', '{"named":[],"beaches":[]}'],
+	['the saved text is damaged', '{"named":[1']
+])('an old tab that still shows a run asks before a link replaces it when %s', async (_, text) => {
+	visit(link);
+	const shown = guess(lookup, newProgress(), 'אלנבי').progress;
+	const tell = vi.fn<Screen['say']>();
+	const show = vi.fn<(run: Progress) => void>();
+	const moving = mover(() => ({ lookup, shown, other, saved: reading(text), show }), tell);
+	moving.take();
+	await vi.waitFor(() => expect(moving.question?.choices).toHaveLength(2));
+	expect(moving.question?.body.en).toContain('Here: 1 street.');
+	expect(show).not.toHaveBeenCalled();
+	expect(tell).not.toHaveBeenCalled();
+});
+
+const savedRun = (hard: boolean) => [run][Number(hard)];
+
+test('an old tab shows the saved run when the link adds nothing, unless its own run would be lost', async () => {
+	const allenby = guess(lookup, newProgress(), 'אלנבי').progress;
+	const shows = async (shown: Progress) => {
+		visit(link);
+		const tell = vi.fn<Screen['say']>();
+		const show = vi.fn<(newer: Progress) => void>();
+		mover(() => ({ lookup, shown, other, saved: savedRun, show }), tell).take();
+		await vi.waitFor(() => expect(tell).toHaveBeenCalledOnce());
+		expect(tell.mock.calls[0]?.[0].en).toBe('The game from the link is already here');
+		expect(tell.mock.calls[0]?.[1]).toBeUndefined();
+		return show.mock.calls;
+	};
+	expect(await shows(newProgress())).toEqual([[run]]);
+	expect(await shows(allenby)).toEqual([]);
 });
 
 test('a street named while the question is open is in the joined run', async () => {
