@@ -13,6 +13,30 @@ export const he = {
 	lost: 'לא הגיעה תשובה. אם הלוח נוצר, הוא מופיע כאן. אם לא, נסו שוב.',
 	nickname: 'הכינוי שלכם',
 	longest: 'עד 20 תווים',
+	toBoard: 'אל הלוח',
+	refresh: 'רענון',
+	place: 'מקום',
+	name: 'כינוי',
+	changed: 'התוצאה השתנתה',
+	normal: 'רגיל',
+	rest: 'רחובות · %',
+	you: 'אתם',
+	none: 'אין תוצאה',
+	report: 'לדיווח על כינוי: ',
+	leave: {
+		open: 'עזיבת הלוח',
+		title: 'לעזוב את הלוח?',
+		line: 'הכינוי שלכם יימחק מהלוח. אם זה הלוח האחרון שלכם, גם התוצאה תימחק מהשרת. המשחק במכשיר הזה לא ישתנה.',
+		yes: 'לעזוב',
+		done: 'עזבתם את הלוח.'
+	},
+	erase: {
+		open: 'מחיקת הנתונים שלי',
+		title: 'למחוק את הנתונים שלכם?',
+		line: 'תוסרו מכל הלוחות, והכינוי והתוצאה שלכם יימחקו מהשרת. אי אפשר לבטל את המחיקה. המשחק במכשיר הזה לא ישתנה.',
+		yes: 'למחוק',
+		done: 'הכינוי והתוצאה שלכם נמחקו.'
+	},
 	members: (count: number) => (count === 1 ? 'בלוח הזה משתתף אחד.' : `בלוח הזה ${count} משתתפים.`),
 	enter: { start: 'יצירת הלוח', join: 'הצטרפות' },
 	send: 'שליחת הקישור',
@@ -25,8 +49,8 @@ export const he = {
 		'בדפדפן הזה שמור קוד סודי שמראה שהנתונים הם שלכם. אצלנו נשמר רק עותק מעורבל שלו.',
 		'כדי למנוע ניצול לרעה אנחנו שומרים גם קוד שנוצר מכתובת הרשת שלכם, וכמה פעמים השתמשו בו באותו יום כדי ליצור לוח או להצטרף ללוח. שניהם נמחקים אחרי אותו יום, בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס אליו. את הכתובת עצמה אנחנו לא שומרים. חברת Cloudflare, שמפעילה את השרת שלנו, רואה אותה כשאתם מתחברים.',
 		'אם במשך 6 חודשים לא תיצרו לוח, לא תצטרפו ללוח, לא תיכנסו ללוח ולא תשלחו תוצאה, הנתונים שלכם יימחקו בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס אליו.',
-		'עזיבת לוח מוחקת את הכינוי שלכם בו. עזיבת הלוח האחרון שלכם מוחקת גם את התוצאה.',
-		`שאלות: ${contact}.`
+		'עזיבת לוח מוחקת את הכינוי שלכם בו. ״מחיקת הנתונים שלי״ מסירה אתכם מכל הלוחות ומוחקת את הכינוי ואת התוצאה שלכם. היא פועלת רק בדפדפן הזה. אם המכשיר יאבד או שנתוני הדפדפן יימחקו, לא נוכל לבדוק אילו נתונים הם שלכם, ולכן הם יישארו עד שיעברו 6 החודשים.',
+		`אי אפשר למחוק נתונים באימייל. שאלות: ${contact}`
 	],
 	titles: {
 		list: 'הלוחות שלי',
@@ -34,13 +58,13 @@ export const he = {
 		join: 'הצטרפות ללוח',
 		ready: 'הלוח מוכן',
 		full: 'הלוח מלא',
-		gone: 'הצטרפות ללוח',
 		cut: 'הצטרפות ללוח',
 		version: 'הצטרפות ללוח'
 	},
 	lines: {
 		list: 'אין לכם עדיין לוח. פתחו לוח, שלחו את הקישור לחברים, וראו מי מכיר יותר רחובות.',
 		loading: 'טוענים את הלוחות',
+		opening: 'טוענים את הלוח',
 		start:
 			'כל מי שיש לו את הקישור יכול להצטרף ללוח ולראות את הכינוי שלכם, את התוצאה ואת היום שבו היא השתנתה לאחרונה. התוצאה נשלחת כשיוצרים לוח או מצטרפים ללוח, וגם בזמן המשחק. אל תכתבו את השם המלא שלכם.',
 		ready: 'שלחו את הקישור לחברים. כל מי שיש לו את הקישור יכול לראות את הלוח ולהצטרף אליו.',
@@ -75,6 +99,30 @@ export const en: typeof he = {
 	lost: 'No answer came back. If your board was created, it is here. If not, try again.',
 	nickname: 'Your nickname',
 	longest: 'Up to 20 characters',
+	toBoard: 'To the board',
+	refresh: 'Refresh',
+	place: 'Place',
+	name: 'Nickname',
+	changed: 'Score changed',
+	normal: 'Normal',
+	rest: 'streets · %',
+	you: 'you',
+	none: 'No score',
+	report: 'To report a nickname: ',
+	leave: {
+		open: 'Leave this board',
+		title: 'Leave this board?',
+		line: 'Your nickname will be deleted from the board. If this is your last board, your score will also be deleted from the server. The game on this device will not change.',
+		yes: 'Leave',
+		done: 'You left the board.'
+	},
+	erase: {
+		open: 'Delete my data',
+		title: 'Delete your data?',
+		line: "You will be removed from all boards, and your nickname and score will be deleted from the server. This can't be undone. The game on this device will not change.",
+		yes: 'Delete',
+		done: 'Your nickname and score were deleted.'
+	},
 	members: (count) =>
 		count === 1 ? 'This board has 1 member.' : `This board has ${count} members.`,
 	enter: { start: 'Create the board', join: 'Join' },
@@ -88,8 +136,8 @@ export const en: typeof he = {
 		'This browser holds a secret code that shows the data is yours. We keep only a scrambled copy of it.',
 		'To stop abuse, we also keep a code made from your network address, and how many times it was used to start or join a board that day. Both are deleted after that day, the next time anyone starts, joins or opens a board. We do not store the address itself. Cloudflare, which runs our server, sees it when you connect.',
 		"If you don't start, join or open a board or send a score for 6 months, your data is deleted the next time anyone starts, joins or opens a board.",
-		'Leaving a board deletes your nickname there. Leaving your last board also deletes your score.',
-		`Questions: ${contact}.`
+		"Leaving a board deletes your nickname there. “Delete my data” removes you from all boards and deletes your nickname and score. It works only in this browser. If you lose the device or clear the browser's data, we can't check which data is yours, so it stays until the 6 months pass.",
+		`We can't delete data by email. Questions: ${contact}`
 	],
 	titles: {
 		list: 'My boards',
@@ -97,13 +145,13 @@ export const en: typeof he = {
 		join: 'Join a board',
 		ready: 'Your board is ready',
 		full: 'This board is full',
-		gone: 'Join a board',
 		cut: 'Join a board',
 		version: 'Join a board'
 	},
 	lines: {
 		list: 'You have no board yet. Start one, send the link to friends, and see who knows more streets.',
 		loading: 'Loading your boards',
+		opening: 'Loading the board',
 		start:
 			"Anyone with the link can join this board and see your nickname, your score and the day it last changed. Your score is sent when you start or join, and while you play. Don't use your full name.",
 		ready: 'Send the link to friends. Anyone with the link can see the board and join it.',

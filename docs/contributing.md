@@ -209,6 +209,7 @@ Private leaderboards by link (NOA-185), being built and switched off. `BOARDS` i
   | `open`   | `secret`, `board`             | `members`, each with `nickname`, `own`, `day` and `score` |
   | `score`  | `secret`, `score`             | `saved`, false when it came too soon after the last       |
   | `leave`  | `secret`, `board`             | `left`, how many boards the player is still in            |
+  | `erase`  | `secret`                      | `left`, 0: no board, nickname or score is kept            |
 
   A refusal is `boards: false` with status 403. `refused` says why when the player can act on it: `gone`, `nickname`, `taken`, `full`, `boards`, `member`, `day`, `network` or `again`.
 

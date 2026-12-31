@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import type { Member } from '../src/lib/boards-client.ts';
+import { progressKey, saveProgress, unpack } from '../src/lib/engine.ts';
 import { onRequest } from '../server/functions/api/boards.ts';
 import { localDatabase } from '../server/local-database.ts';
 import { en, he } from '../src/lib/boards-strings.ts';
@@ -58,6 +60,29 @@ export const play = async (page: Page, database = boardsDatabase(), site = home,
 export const keepSecret = (page: Page) =>
 	page.addInitScript((secret) => localStorage.setItem('boards-secret', secret), own);
 
+export const keepRuns = (page: Page, normal: number, hard: number) => {
+	const { streets } = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
+	const runs = [normal, hard].map((count, at) => [
+		progressKey(at === 1),
+		saveProgress({
+			named: streets.slice(0, count).map(({ code }) => code),
+			beaches: [],
+			hard: at === 1
+		})
+	]);
+	return page.addInitScript((kept) => {
+		for (const [key = '', run = ''] of kept)
+			if (localStorage.getItem(key) === null) localStorage.setItem(key, run);
+	}, runs);
+};
+
+export const madeUp = `#board=1${'A'.repeat(22)}`;
+
+export const follow = (page: Page, link: string) =>
+	page.evaluate((hash) => {
+		location.hash = hash;
+	}, link);
+
 export const hide = (page: Page) =>
 	page.evaluate(() => {
 		Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
@@ -85,7 +110,7 @@ export const both = [
 	}
 ];
 
-type Said = { boards?: boolean; members?: number; refused?: string };
+type Said = { boards?: boolean; members?: number | Member[]; refused?: string };
 
 export const serverSays = async (page: Page, answer: Said, status = 200) => {
 	await page.unroute('**/api/boards');

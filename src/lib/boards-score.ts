@@ -33,6 +33,8 @@ export const keepSending = (file: Pick<StreetFile, 'streets'>) => {
 		void sendScore(score);
 	};
 	document.addEventListener('visibilitychange', send);
-	setInterval(send, pause);
+	setInterval(() => {
+		if (document.visibilityState !== 'hidden') send();
+	}, pause);
 	send();
 };

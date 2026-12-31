@@ -33,6 +33,8 @@ const serverSays = (answer: () => Response) => {
 	return asked;
 };
 
+const goneAnswer = () => Response.json({ boards: false, refused: 'gone' }, { status: 403 });
+
 const bodies = (asked: ReturnType<typeof serverSays>) =>
 	asked.mock.calls.map(([address, options]) => [address, JSON.parse(String(options?.body))]);
 
@@ -194,17 +196,40 @@ test.each([
 test('a link asks only for the number of members when the device has no secret', async () => {
 	const saved = working();
 	const asked = serverSays(() => Response.json({ boards: true, members: 5 }));
-	expect(await visit(linkTo(board))).toEqual({ view: 'join', board, members: 5 });
+	expect(await visit(linkTo(board))).toEqual({ view: 'join', members: 5 });
 	expect(bodies(asked)).toEqual([['/api/boards', { action: 'look', board }]]);
 	expect(saved.size).toBe(0);
 });
 
-test('a link to a board the device is in goes to the list, with no question about joining', async () => {
+test('a link to a board the device is in opens the board, with no question about joining', async () => {
+	const saved = working();
+	saved.set(key, kept);
+	const members = [{ nickname: 'Dana', own: true, day: '2027-01-10', score: [1, 200, 0, 0] }];
+	const asked = serverSays(() => Response.json({ boards: true, members }));
+	expect(await visit(linkTo(board))).toEqual({ view: 'board', members });
+	expect(bodies(asked)).toEqual([['/api/boards', { action: 'open', secret: kept, board }]]);
+	expect(saved.get('boards-sent')).toBe('');
+});
+
+test('a board the device is not in asks about joining, unless it was one of its own', async () => {
 	working().set(key, kept);
-	const list = [{ board, members: 3, names: ['Dana', 'Yossi'] }];
-	const asked = serverSays(() => Response.json({ boards: true, list }));
-	expect(await visit(linkTo(board))).toEqual({ view: 'list', boards: list });
-	expect(asked).toHaveBeenCalledOnce();
+	const asked = serverSays(goneAnswer);
+	asked.mockImplementationOnce(() => Promise.resolve(goneAnswer()));
+	asked.mockImplementationOnce(() => Promise.resolve(Response.json({ boards: true, members: 5 })));
+	expect(await visit(linkTo(board))).toEqual({ view: 'join', members: 5 });
+	expect(asked).toHaveBeenCalledTimes(2);
+	expect(await visit(linkTo(board), true)).toEqual({ view: 'gone' });
+	expect(asked).toHaveBeenCalledTimes(3);
+});
+
+test.each([
+	['no members', () => Response.json({ boards: true, members: [] })],
+	['a number of members', () => Response.json({ boards: true, members: 5 })],
+	['a web page', () => new Response('<!doctype html>')]
+])('%s is never shown as a board', async (_, answer) => {
+	working().set(key, kept);
+	serverSays(answer);
+	expect(await visit(linkTo(board), true)).toEqual({ view: 'unreachable' });
 });
 
 test.each([

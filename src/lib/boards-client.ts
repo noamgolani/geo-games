@@ -4,6 +4,8 @@ import { readSaved } from './saved.ts';
 
 export type Listed = { board: string; members: number; names: string[] };
 
+export type Member = { nickname: string; own: boolean; day: string; score: number[] };
+
 export type Failure = 'storage' | 'offline' | 'busy' | 'unreachable';
 
 export type Refusal =
@@ -13,7 +15,8 @@ type Answer = {
 	boards?: boolean;
 	refused?: Refusal;
 	list?: Listed[];
-	members?: number;
+	members?: number | Member[];
+	left?: number;
 	saved?: boolean;
 	board?: string;
 	failed?: Failure;
@@ -30,7 +33,8 @@ type Request = Partial<Omit<Entry, 'action'>> & { action: string; secret?: strin
 
 export type Visit =
 	| { view: 'list'; boards: Listed[] }
-	| { view: 'join'; board: string; members: number }
+	| { view: 'board'; members: Member[] }
+	| { view: 'join'; members: number }
 	| { view: 'full' | 'gone' | 'cut' | 'version' | Failure };
 
 export const linkTo = (board: string) => `#board=1${board}`;
@@ -96,6 +100,7 @@ export const enter = async (
 	const problem = refused ?? failed;
 	if (problem) return { problem };
 	if (!linkFormat.test(linkTo(board))) return { problem: 'unreachable' };
+	remember(secretKey, secret);
 	inBoards(true);
 	return { board };
 };
@@ -114,23 +119,50 @@ export const sendScore = async (score: readonly number[]) => {
 	if (secret === undefined || readSaved(sentKey) === `${score}`) return;
 	const { saved, refused } = await ask({ action: 'score', secret, score });
 	if (refused === 'gone') inBoards(false);
-	else if (saved === true) remember(sentKey, `${score}`);
+	else if (saved === true && savedSecret() === secret) remember(sentKey, `${score}`);
+};
+
+export const hasSecret = () => savedSecret() !== undefined;
+
+const quit = async (request: Request): Promise<Failure | undefined> => {
+	const { left, refused, failed } = await ask({ ...request, secret: savedSecret() });
+	if (refused === 'gone') return;
+	if (!Number.isSafeInteger(left)) return failed ?? 'unreachable';
+	if (left === 0) {
+		localStorage.removeItem(secretKey);
+		inBoards(false);
+	}
+};
+
+export const leave = (board: string) => quit({ action: 'leave', board });
+
+export const erase = () => quit({ action: 'erase' });
+
+const opened = async (board: string): Promise<Visit> => {
+	const secret = savedSecret();
+	if (secret === undefined) return { view: 'gone' };
+	const { members, refused, failed } = await ask({ action: 'open', secret, board });
+	if (refused) return { view: 'gone' };
+	if (!Array.isArray(members) || members.length === 0) return { view: failed ?? 'unreachable' };
+	inBoards(true);
+	return { view: 'board', members };
 };
 
 const invited = async (board: string): Promise<Visit> => {
-	const { members = 0, refused, failed } = await ask({ action: 'look', board });
+	const { members, refused, failed } = await ask({ action: 'look', board });
 	if (refused) return { view: 'gone' };
-	if (failed || !(members > 0)) return { view: failed ?? 'unreachable' };
-	return members < mostMembers ? { view: 'join', board, members } : { view: 'full' };
+	const count = Number(members);
+	if (failed || !(count > 0)) return { view: failed ?? 'unreachable' };
+	return count < mostMembers ? { view: 'join', members: count } : { view: 'full' };
 };
 
-export const visit = async (link: string): Promise<Visit> => {
+export const visit = async (link: string, mine = false): Promise<Visit> => {
+	if (link === '#board') {
+		const boards = await myBoards();
+		return Array.isArray(boards) ? { view: 'list', boards } : { view: boards };
+	}
 	const board = linkFormat.exec(link)?.groups?.board;
-	if (link !== '#board' && board === undefined)
-		return { view: /^#board=(?:1|$)/u.test(link) ? 'cut' : 'version' };
-	const boards = await myBoards();
-	if (!Array.isArray(boards)) return { view: boards };
-	return board === undefined || boards.some((mine) => mine.board === board)
-		? { view: 'list', boards }
-		: invited(board);
+	if (board === undefined) return { view: /^#board=(?:1|$)/u.test(link) ? 'cut' : 'version' };
+	const found = await opened(board);
+	return found.view === 'gone' && !mine ? invited(board) : found;
 };

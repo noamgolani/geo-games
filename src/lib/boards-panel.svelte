@@ -1,20 +1,29 @@
 <script lang="ts">
 	import {
 		enter,
+		erase,
 		type Failure,
+		hasSecret,
+		leave,
 		linkTo,
 		type Listed,
+		type Member,
 		type Refusal,
 		visit,
 		type Visit
 	} from './boards-client.ts';
 	import { labelParts, plainLabel } from './boards-label.ts';
+	import { ranked, titleNames } from './boards-rank.ts';
 	import * as strings from './boards-strings.ts';
+	import Table from './boards-table.svelte';
 	import { en, t } from './language.svelte.ts';
+	import { tick } from 'svelte';
 
-	type View = Visit['view'] | 'loading' | 'start' | 'ready' | 'elsewhere';
+	type View = Visit['view'] | 'loading' | 'start' | 'ready' | 'elsewhere' | 'question';
 
 	type Problem = Exclude<Refusal | Failure, 'member'>;
+
+	type Question = 'leave' | 'erase';
 
 	const home = 'https://rehov.app/';
 
@@ -25,21 +34,46 @@
 	let link = $state('');
 	let game = $state('');
 	let boards: Listed[] = $state.raw([]);
-	let members = $state(0);
+	let count = $state(0);
+	let members: Member[] = $state.raw([]);
+	let mine = $state(false);
+	let question = $state<Question>('leave');
+	let top: HTMLElement | undefined = $state.raw();
+	let pinned = $state(0);
 	let nickname = $state('');
 	let problem = $state<Problem>();
 	let sending = $state(false);
 	let reading = $state(false);
-	let said = $state<'joined' | 'lost' | 'copied' | 'blocked'>();
+	let said = $state('');
 	let score: () => number[];
 	let turn = 0;
 
 	const words = $derived(t() === en ? strings.en : strings.he);
 	const titles: Partial<Record<View, string>> = $derived(words.titles);
-	const title = $derived(titles[view] ?? words.titles[link === '#board' ? 'list' : 'join']);
+	const parts = $derived(
+		view === 'board'
+			? labelParts(
+					t(),
+					titleNames(members, boards.find(({ board }) => linkTo(board) === link)?.names),
+					members.length
+				)
+			: [
+					{
+						text:
+							view === 'question'
+								? words[question].title
+								: (titles[view] ?? words.titles[mine ? 'list' : 'join'])
+					}
+				]
+	);
 	const form = $derived(view === 'start' || view === 'join' ? view : undefined);
-	const message = $derived(view === 'ready' || view === 'full');
-	const line = $derived(view === 'join' ? '' : words.lines[view]);
+	const message = $derived(view === 'ready' || view === 'full' || view === 'question');
+	const opening = $derived(view === 'loading' && mine && link !== '#board');
+	const line = $derived.by(() => {
+		if (view === 'question') return problem ? words.lines[problem] : words[question].line;
+		if (view === 'join' || view === 'board') return '';
+		return words.lines[opening ? 'opening' : view];
+	});
 	const wrongName = $derived(problem === 'nickname' || problem === 'taken');
 
 	const go = (next: View) => {
@@ -48,24 +82,58 @@
 		problem = undefined;
 		sending = false;
 		reading = false;
-		said = undefined;
+		said = '';
 		heading?.focus();
 	};
 
-	const load = async (address = link) => {
+	const load = async (address = link, own = mine) => {
+		const again = view === 'board' && address === link;
 		link = address;
-		go('loading');
-		const mine = turn;
-		const found = await visit(link);
-		if (mine !== turn) return;
-		const news = said;
+		mine = own;
+		if (again) {
+			turn += 1;
+			sending = true;
+			said = '';
+		} else go('loading');
+		const now = turn;
+		const found = await visit(link, mine);
+		if (now !== turn) return;
+		sending = false;
 		if (found.view === 'list') {
 			({ view, boards } = found);
 			return;
 		}
+		if (found.view === 'board') {
+			members = ranked(found.members, score());
+			view = found.view;
+			mine = true;
+			await tick();
+			pinned = (top?.offsetHeight ?? 1) - 1;
+			return;
+		}
+		const news = said;
 		go(found.view);
 		said = news;
-		if (found.view === 'join') members = found.members;
+		if (found.view === 'join') count = found.members;
+	};
+
+	const ask = (asked: Question) => {
+		question = asked;
+		go('question');
+	};
+
+	const confirm = async () => {
+		if (sending) return;
+		sending = true;
+		problem = undefined;
+		const now = turn;
+		const failed = await (question === 'leave' ? leave(link.slice(linkTo('').length)) : erase());
+		if (now !== turn) return;
+		sending = false;
+		problem = failed;
+		if (failed) return;
+		void load('#board', true);
+		said = words[question].done;
 	};
 
 	const submit = async (event: SubmitEvent) => {
@@ -73,32 +141,32 @@
 		if (sending || !form) return;
 		sending = true;
 		problem = undefined;
-		const mine = turn;
+		const now = turn;
 		const board = form === 'join' ? link.slice(linkTo('').length) : undefined;
 		const entered = await enter({ action: form, board, nickname, score: score() });
-		if (mine !== turn) return;
+		if (now !== turn) return;
 		sending = false;
 		const refused = 'problem' in entered ? entered.problem : undefined;
 		if (refused === 'gone' || refused === 'full') go(refused);
 		else if (refused === 'unreachable' && form === 'start') {
-			await load('#board');
-			if (view === 'list' && turn === mine + 1) said = 'lost';
+			await load('#board', true);
+			if (view === 'list' && turn === now + 1) said = words.lost;
 		} else if (refused && refused !== 'member') problem = refused;
 		else if ('board' in entered && form === 'start') {
 			link = linkTo(entered.board);
 			go('ready');
 		} else {
-			void load('#board');
-			said = 'joined';
+			void load(link, true);
+			said = words.joined;
 		}
 	};
 
 	const copy = async () => {
 		try {
 			await navigator.clipboard.writeText(home + link);
-			said = 'copied';
+			said = words.copied;
 		} catch {
-			said = 'blocked';
+			said = words.blocked;
 		}
 	};
 
@@ -106,16 +174,17 @@
 		try {
 			await navigator.share({ url: home + link });
 		} catch (error) {
-			if (!(error instanceof DOMException && error.name === 'AbortError')) said = 'blocked';
+			if (!(error instanceof DOMException && error.name === 'AbortError')) said = words.blocked;
 		}
 	};
 
 	export const show = (address: string, scores: () => number[], run: string) => {
 		score = scores;
 		game = run;
-		if (location.origin + '/' === home) void load(address);
+		if (location.origin + '/' === home) void load(address, address === '#board');
 		else {
 			link = address;
+			mine = address === '#board';
 			go('elsewhere');
 		}
 		if (dialog?.open) return;
@@ -124,9 +193,19 @@
 	};
 </script>
 
+{#snippet mail()}
+	<a href="mailto:{strings.contact}" style:color="inherit">
+		<bdi style:white-space="nowrap">{strings.contact}</bdi>
+	</a>
+{/snippet}
+
 <dialog class:sets={!message} bind:this={dialog} aria-labelledby="boards-title">
-	<div class:sets-top={!message}>
-		<h2 id="boards-title" tabindex="-1" style:outline="none" bind:this={heading}>{title}</h2>
+	<div class:sets-top={!message} bind:this={top}>
+		<h2 id="boards-title" tabindex="-1" style:outline="none" bind:this={heading}>
+			{#each parts as { text, name } (text)}
+				{#if name}<bdi>{text}</bdi>{:else}{text}{/if}
+			{/each}
+		</h2>
 		{#if !message}
 			<button type="button" class="link" bind:this={closing} onclick={() => dialog?.close()}>
 				{words.close}
@@ -135,9 +214,9 @@
 	</div>
 	<div aria-live="polite">
 		{#if said}
-			<p style:color="var(--ink)">{words[said]}</p>
+			<p style:color="var(--ink)">{said}</p>
 		{/if}
-		{#if !form && (view !== 'list' || boards.length === 0)}
+		{#if line && (view !== 'list' || boards.length === 0) && !form}
 			<p style:color="var(--ink)" style:margin-block="var(--space-1) var(--space-4)">
 				{line}
 			</p>
@@ -145,7 +224,7 @@
 	</div>
 	{#if form}
 		{#if form === 'join'}
-			<p>{words.members(members)}</p>
+			<p>{words.members(count)}</p>
 		{/if}
 		<form
 			id="boards-form"
@@ -200,11 +279,17 @@
 			</button>
 			{#if reading}
 				{#each words.kept as part (part)}
-					{@const [before, after] = part.split(strings.contact)}
-					<p style:color="var(--ink)" style:white-space="pre-line">
-						{before}{#if after !== undefined}<bdi style:white-space="nowrap">
-								{strings.contact}
-							</bdi>{after}{/if}
+					{@const [before = '', after] = part.split(strings.contact)}
+					<p style:color="var(--ink)">
+						{#each before.split('\n') as item (item)}
+							<span
+								style:display={part.includes('\n') ? 'block' : undefined}
+								style:margin-block-end="var(--space-1)"
+							>
+								{item}
+							</span>
+						{/each}
+						{#if after !== undefined}{@render mail()}{/if}
 					</p>
 				{/each}
 			{/if}
@@ -229,9 +314,9 @@
 		<button
 			type="button"
 			style:grid-column={'share' in navigator ? '1 / -1' : undefined}
-			onclick={() => load('#board')}
+			onclick={() => load(link, true)}
 		>
-			{words.titles.list}
+			{words.toBoard}
 		</button>
 	{:else if view === 'elsewhere'}
 		<div class="actions">
@@ -250,6 +335,43 @@
 		</div>
 	{:else if ['offline', 'busy', 'unreachable', 'storage'].includes(view)}
 		<button type="button" class="primary" onclick={() => load()}>{words.retry}</button>
+	{:else if view === 'question'}
+		<button type="button" class="confirm" aria-busy={sending} onclick={confirm}>
+			{words[question].yes}
+		</button>
+		<button
+			type="button"
+			disabled={sending}
+			onclick={() => go(question === 'leave' ? 'board' : 'list')}
+		>
+			{t().cancel}
+		</button>
+	{:else if view === 'board'}
+		<div class="actions" style:margin-block-start="var(--space-2)">
+			<button
+				type="button"
+				class:primary={members.length === 1}
+				style:flex-basis="0"
+				onclick={'share' in navigator ? send : copy}
+			>
+				{'share' in navigator ? words.send : words.copy}
+			</button>
+			<button type="button" style:flex-basis="0" aria-busy={sending} onclick={() => load()}>
+				{words.refresh}
+			</button>
+		</div>
+		<Table {members} {words} top={pinned} />
+		{#if members.length > 1}
+			<p style:margin-block="var(--space-4)">{words.report}{@render mail()}</p>
+		{/if}
+		<button
+			type="button"
+			style:grid-column="1 / -1"
+			style:margin-block="var(--space-2) 0"
+			onclick={() => ask('leave')}
+		>
+			{words.leave.open}
+		</button>
 	{:else if view === 'cut'}
 		<button type="button" class="primary" onclick={() => dialog?.close()}>{words.close}</button>
 	{:else if view === 'version'}
@@ -257,12 +379,16 @@
 	{:else}
 		{#if view === 'list' && boards.length > 0}
 			<ul>
-				{#each boards as { board, names, members: count } (board)}
-					{@const parts = labelParts(t(), names, count)}
+				{#each boards as { board, names, members: people } (board)}
+					{@const label = labelParts(t(), names, people)}
 					<li style:--share="0">
-						<button type="button" aria-label={plainLabel(parts)}>
+						<button
+							type="button"
+							aria-label={plainLabel(label)}
+							onclick={() => load(linkTo(board), true)}
+						>
 							<span>
-								{#each parts as { text, name } (text)}
+								{#each label as { text, name } (text)}
 									{#if name}<bdi>{text}</bdi>{:else}{text}{/if}
 								{/each}
 							</span>
@@ -273,9 +399,26 @@
 			</ul>
 			<p style:margin-block="var(--space-4)">{words.invited}</p>
 		{/if}
-		<button type="button" class="primary" disabled={view === 'loading'} onclick={() => go('start')}>
-			{words.start}
-		</button>
+		{#if !opening}
+			<button
+				type="button"
+				class="primary"
+				disabled={view === 'loading'}
+				onclick={() => go('start')}
+			>
+				{words.start}
+			</button>
+		{/if}
+		{#if view === 'gone' && mine}
+			<button type="button" onclick={() => load('#board', true)}>{words.titles.list}</button>
+		{/if}
+		{#if view === 'list' && hasSecret()}
+			<div style:margin-block-start="var(--space-5)" style:text-align="center">
+				<button type="button" class="link" style:margin-inline="0" onclick={() => ask('erase')}>
+					{words.erase.open}
+				</button>
+			</div>
+		{/if}
 		{#if view === 'full'}
 			<button type="button" onclick={() => dialog?.close()}>{words.close}</button>
 		{/if}

@@ -152,6 +152,20 @@ test('while playing, a changed score goes out once in two minutes and once when 
 	expect(scores(asked).slice(2)).toEqual([[...scoreOf(3), 0, 0]]);
 });
 
+test('a hidden page sends once, and not again every two minutes', async () => {
+	const page = member();
+	page.name(1);
+	const asked = serverSays(() => Response.json({ boards: true, saved: false }));
+	await openGame();
+	page.name(2);
+	await page.hide();
+	expect(asked).toHaveBeenCalledTimes(2);
+	await vi.advanceTimersByTimeAsync(10 * minute);
+	expect(asked).toHaveBeenCalledTimes(2);
+	await page.comeBack();
+	expect(asked).toHaveBeenCalledTimes(3);
+});
+
 test('starting over and playing in hard mode reach the board with the next send', async () => {
 	const page = member();
 	page.name(3);

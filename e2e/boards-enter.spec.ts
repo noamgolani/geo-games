@@ -5,15 +5,15 @@ import {
 	boardsDatabase,
 	boardWith,
 	both,
+	follow,
 	home,
 	keepSecret,
+	madeUp,
 	openBoards,
 	play,
 	serverSays
 } from './boards-play.ts';
 import { guessStreet, matchesPicture } from './play.ts';
-
-const madeUp = `#board=1${'A'.repeat(22)}`;
 
 const withShareSheet = (page: Page) =>
 	page.addInitScript(() => {
@@ -25,11 +25,6 @@ const withShareSheet = (page: Page) =>
 			}
 		});
 	});
-
-const follow = (page: Page, link: string) =>
-	page.evaluate((hash) => {
-		location.hash = hash;
-	}, link);
 
 const widths = [360, 412];
 
@@ -57,8 +52,8 @@ for (const { locale, words, entry, nickname, suffix } of both)
 					/^https:\/\/rehov\.app\/#board=1[\w-]{22}$/u
 				);
 				await expect(dialog).not.toContainText('#board');
-				await dialog.getByRole('button', { name: words.titles.list }).click();
-				await expect(dialog.getByRole('listitem')).toHaveCount(1);
+				await dialog.getByRole('button', { name: words.toBoard }).click();
+				await expect(dialog.getByRole('row')).toHaveCount(2);
 			});
 		});
 
@@ -67,7 +62,7 @@ for (const { locale, words, nickname, suffix } of both)
 		test.describe(`joining in ${locale} at ${width} pixels`, () => {
 			test.use({ locale, viewport: { width, height: 740 } });
 
-			test('a link is joined with a nickname, and the board is in the list', async ({ page }) => {
+			test('a link is joined with a nickname, and the board opens', async ({ page }) => {
 				const database = boardsDatabase();
 				const link = await boardWith(database, ['דנה', 'Maya']);
 				await play(page, database, home, link);
@@ -76,7 +71,10 @@ for (const { locale, words, nickname, suffix } of both)
 				await expect(page).toHaveURL(`${home}/`);
 				await matchesPicture(page, `board-join-${width}${suffix}.png`);
 				await dialog.getByRole('button', { name: words.keep }).click();
-				await expect(dialog.getByText(words.kept[0] ?? '')).toBeVisible();
+				const items = (words.kept[0] ?? '').split('\n');
+				await expect(
+					dialog.getByRole('paragraph').filter({ hasText: items[0] }).locator('span')
+				).toHaveText(items);
 				await matchesPicture(page, `board-join-kept-${width}${suffix}.png`);
 				const box = dialog.getByRole('textbox', { name: words.nickname });
 				await box.fill('maya');
@@ -87,9 +85,9 @@ for (const { locale, words, nickname, suffix } of both)
 				await box.fill(nickname);
 				await matchesPicture(page, `board-nickname-${width}${suffix}.png`);
 				await box.press('Enter');
-				const list = page.getByRole('dialog', { name: words.titles.list });
-				await expect(list.getByText(words.joined)).toBeVisible();
-				await expect(list.getByRole('listitem')).toHaveCount(1);
+				const board = page.getByRole('dialog');
+				await expect(board.getByText(words.joined)).toBeVisible();
+				await expect(board.getByRole('row')).toHaveCount(5);
 				await matchesPicture(page, `board-joined-${width}${suffix}.png`);
 			});
 
@@ -175,15 +173,15 @@ for (const { locale, words, suffix } of both)
 		});
 	});
 
-test('a link to a board the player is in goes to the list without asking', async ({ page }) => {
+test('a link to a board the player is in opens it without asking', async ({ page }) => {
 	const database = boardsDatabase();
 	const link = await boardWith(database, ['דנה']);
 	await keepSecret(page);
 	await play(page, database, home, link);
-	const list = page.getByRole('dialog', { name: he.titles.list });
-	await expect(list.getByRole('listitem')).toHaveText('דנה');
-	await expect(list.getByRole('textbox')).toHaveCount(0);
-	await expect(list.getByText(he.joined)).toHaveCount(0);
+	const board = page.getByRole('dialog', { name: 'דנה' });
+	await expect(board.getByRole('row')).toHaveCount(3);
+	await expect(board.getByRole('textbox')).toHaveCount(0);
+	await expect(board.getByText(he.joined)).toHaveCount(0);
 });
 
 test('starting sends the score, and without a share sheet the link is copied', async ({
@@ -206,7 +204,7 @@ test('starting sends the score, and without a share sheet the link is copied', a
 		nickname: 'שירה',
 		score: [1, expect.any(Number), 0, 0]
 	});
-	await expect(dialog.getByRole('button')).toHaveText([he.copy, he.titles.list]);
+	await expect(dialog.getByRole('button')).toHaveText([he.copy, he.toBoard]);
 	await dialog.getByRole('button', { name: he.copy }).click();
 	await expect(dialog.getByText(he.copied)).toBeVisible();
 	await matchesPicture(page, 'board-ready-copied.png');

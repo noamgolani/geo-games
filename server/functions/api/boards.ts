@@ -1,6 +1,15 @@
 import { nicknameOf, plainName, secretFormat } from '../../../src/lib/boards-rules.ts';
 import { hashOf, type Moment } from '../../board-day.ts';
-import { enter, invitation, leave, list, open, type Score, send } from '../../board-store.ts';
+import {
+	enter,
+	erase,
+	invitation,
+	leave,
+	list,
+	open,
+	type Score,
+	send
+} from '../../board-store.ts';
 import { networkOf } from '../../network.ts';
 import { bodyOf, fromOurPage } from '../../own-request.ts';
 import type { Database } from './misses.ts';
@@ -74,6 +83,8 @@ const answerTo = async (moment: Moment, address: string, asked: Asked): Promise<
 			const left = await leave(moment, player, board);
 			return left === undefined ? gone : { left };
 		}
+		case 'erase':
+			return { left: await erase(moment, player) };
 	}
 };
 

@@ -197,3 +197,16 @@ export const leave = async (
 	const [was] = done;
 	return was?.results[0]?.found === 1 ? done.at(-1)?.results[0]?.found : undefined;
 };
+
+export const erase = async (moment: Moment, player: string): Promise<number> => {
+	const own = '(SELECT board FROM members WHERE player = :player)';
+	await moment.database.batch(
+		statements(moment, { player }, [
+			`UPDATE boards SET members = members - 1, starter = NULLIF(starter, :player) WHERE id IN ${own}`,
+			`DELETE FROM boards WHERE members = 0 AND id IN ${own}`,
+			'DELETE FROM members WHERE player = :player',
+			'DELETE FROM players WHERE id = :player'
+		])
+	);
+	return 0;
+};
