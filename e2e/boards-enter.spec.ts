@@ -69,7 +69,10 @@ for (const { locale, words, nickname, suffix } of both)
 				const box = dialog.getByRole('textbox', { name: words.nickname });
 				await box.fill('maya');
 				await box.press('Enter');
-				await expect(dialog.getByText(words.lines.taken)).toBeVisible();
+				await expect(dialog.getByText(words.lines.taken)).toBeInViewport({ ratio: 1 });
+				await expect(dialog.getByRole('button', { name: words.enter.join })).toBeInViewport({
+					ratio: 0.95
+				});
 				await expect(box).toHaveValue('maya');
 				await matchesPicture(page, `board-taken-${width}${suffix}.png`);
 				await box.fill(nickname);

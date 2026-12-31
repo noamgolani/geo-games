@@ -69,7 +69,7 @@
 	const message = $derived(view === 'ready' || view === 'full' || view === 'question');
 	const line = $derived.by(() => {
 		if (view === 'question') return problem ? words.lines[problem] : words[question].line;
-		if (view === 'join' || view === 'board' || opening) return '';
+		if (view === 'start' || view === 'join' || view === 'board' || opening) return '';
 		return words.lines[view];
 	});
 	const wrongName = $derived(problem === 'nickname' || problem === 'taken');
@@ -125,7 +125,7 @@
 		sending = true;
 		problem = undefined;
 		const now = turn;
-		const failed = await (question === 'leave' ? leave(link.slice(linkTo('').length)) : erase());
+		const failed = await (question === 'leave' ? leave(link.slice(-22)) : erase());
 		if (now !== turn) return;
 		sending = false;
 		problem = failed;
@@ -134,13 +134,15 @@
 		said = words[question].done;
 	};
 
+	const reach = () => dialog?.querySelector('form:focus-within .primary')?.scrollIntoView(false);
+
 	const submit = async (event: SubmitEvent) => {
 		event.preventDefault();
 		if (sending || !form) return;
 		sending = true;
 		problem = undefined;
 		const now = turn;
-		const board = form === 'join' ? link.slice(linkTo('').length) : undefined;
+		const board = form === 'join' ? link.slice(-22) : undefined;
 		const entered = await enter({ action: form, board, nickname, score: score() });
 		if (now !== turn) return;
 		sending = false;
@@ -149,8 +151,11 @@
 		else if (refused === 'unreachable' && form === 'start') {
 			await load('#board', true);
 			if (view === 'list' && turn === now + 1) said = words.lost;
-		} else if (refused && refused !== 'member') problem = refused;
-		else if ('board' in entered && form === 'start') {
+		} else if (refused && refused !== 'member') {
+			problem = refused;
+			await tick();
+			reach();
+		} else if ('board' in entered && form === 'start') {
 			link = linkTo(entered.board);
 			go('ready');
 		} else {
@@ -191,9 +196,7 @@
 	};
 </script>
 
-<svelte:window
-	onresize={() => dialog?.querySelector('form:focus-within .primary')?.scrollIntoView(false)}
-/>
+<svelte:window onresize={reach} />
 
 {#snippet mail()}
 	<a href="mailto:{strings.contact}" style:color="inherit">
@@ -218,7 +221,7 @@
 		{#if said}
 			<p style:color="var(--ink)">{said}</p>
 		{/if}
-		{#if line && (view !== 'list' || boards.length === 0) && !form}
+		{#if line && (view !== 'list' || boards.length === 0)}
 			<p style:color="var(--ink)" style:margin-block="var(--space-1) var(--space-4)">
 				{line}
 			</p>
@@ -281,6 +284,7 @@
 					aria-describedby="nickname-line"
 					aria-invalid={wrongName}
 					bind:value={nickname}
+					onfocus={reach}
 					oninput={() => (problem = undefined)}
 				/>
 			</div>
