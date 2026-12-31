@@ -195,6 +195,49 @@ for (const { locale, words } of both)
 		});
 	});
 
+for (const { locale, words, entry } of both)
+	test.describe(`a screen reader, after a press, in ${locale}`, () => {
+		test.use({ locale });
+
+		test('hears the board again when a refresh brings it back', async ({ page }) => {
+			const dialog = await show(page, few);
+			const heard = dialog.locator('[aria-live]');
+			await expect(heard).toHaveText(/דנה/u);
+			await page.unroute('**/api/boards');
+			const held = Promise.withResolvers<void>();
+			await page.route('**/api/boards', async (route) => {
+				await held.promise;
+				await route.fulfill({ json: { boards: true, members: few } });
+			});
+			await dialog.getByRole('button', { name: words.refresh }).click();
+			await expect(heard).toHaveText('');
+			held.resolve();
+			await expect(heard).toHaveText(/דנה/u);
+		});
+
+		test('hears that the list has opened', async ({ page }) => {
+			const database = boardsDatabase();
+			await boardWith(database, ['דנה']);
+			await keepSecret(page);
+			await play(page, database);
+			await openBoards(page, entry);
+			const dialog = page.getByRole('dialog', { name: words.titles.list });
+			await expect(dialog.locator('[aria-live]')).toHaveText(words.titles.list);
+		});
+
+		test('hears a second copy of the link', async ({ page, context }) => {
+			await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: home });
+			const dialog = await show(page, few);
+			const copy = dialog.getByRole('button', { name: words.copy });
+			await copy.click();
+			const line = dialog.getByText(words.copied);
+			const first = await line.elementHandle();
+			await copy.click();
+			await expect.poll(() => first?.evaluate((shown) => shown.isConnected)).toBe(false);
+			await expect(line).toBeVisible();
+		});
+	});
+
 test('a board opens from the list, asks again only at a refresh, and its link can be copied', async ({
 	page,
 	context
