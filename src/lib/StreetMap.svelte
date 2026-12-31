@@ -5,11 +5,11 @@
 
 <script lang="ts">
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
+	import { placeLabels, placesIn, stampsDrawn } from './gardens';
 	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawPen, drying, lines, mapStyle, wetInk, wetPen } from './ink';
 	import {
 		addMarkImages,
-		beachLabels,
 		edgesIn,
 		fetchAreas,
 		fetchLandmarks,
@@ -24,8 +24,6 @@
 		placeOf,
 		placesUrl,
 		type openStamps,
-		type Sand,
-		sandsIn,
 		shores,
 		type Stamp,
 		type treesOn
@@ -53,7 +51,8 @@
 	let parks: ReturnType<typeof shores>['parks'] | undefined = $state.raw();
 	let landmarks: Landmark[] = $state.raw([]);
 	let awake: Stamp[] = $state.raw([]);
-	let sands: Sand[] = $state.raw([]);
+	let stampNames = $state('');
+	let sands: ReturnType<typeof placesIn> = $state.raw([]);
 	let trees: ((street: Street) => ReturnType<typeof treesOn>) | undefined = $state.raw();
 
 	const padding = 24;
@@ -72,7 +71,7 @@
 		const places = await fetchPlaces();
 		const shore = shores(places);
 		target.getSource<GeoJSONSource>('ground')?.setData(ground(places, shore));
-		sands = sandsIn(places);
+		sands = placesIn(places, shore.parks);
 		target.getSource<GeoJSONSource>('beach')?.setData({
 			type: 'FeatureCollection',
 			features: [...sands, ...edgesIn(places), jointsIn(places)]
@@ -175,7 +174,7 @@
 			});
 			created.on('move', shiftHatch);
 			created.on('render', () => (busy = true));
-			created.on('idle', () => (busy = false));
+			created.on('idle', ({ target }) => ([busy, stampNames] = [false, stampsDrawn(target)]));
 			created.once('idle', onidle);
 		};
 		void load();
@@ -261,7 +260,7 @@
 		if (!map) return;
 		const features = [
 			...marks(landmarks, new Set(named), t() === en, awake),
-			...beachLabels(sands, new Set(beaches), t() === en)
+			...placeLabels(sands, new Set(beaches), t() === en, stampNames.split('\n'))
 		];
 		const latest = JSON.stringify(features);
 		if (latest === labelled) return;

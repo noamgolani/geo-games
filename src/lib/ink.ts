@@ -9,6 +9,7 @@ import type {
 	StyleSpecification
 } from 'maplibre-gl';
 import { beachLabelLayer, beachLayers } from './sand';
+import { gardenLabelLayer, gardenLayers } from './gardens';
 import { keepClearLayer, labelFont, markLabelLayer, markLayers, namedStreets } from './marks';
 import { kmPerDegree } from './limits';
 import { ground } from './places';
@@ -197,12 +198,14 @@ const along = (first: number, second: number, t: number) =>
 
 export const inkLayers = (tokens: MapTokens) => [
 	...placeLayers(tokens),
+	...gardenLayers(tokens),
 	...streetLayers(tokens),
 	markLabelLayer(tokens),
 	beachLabelLayer(tokens),
 	...penLayers(tokens),
 	keepClearLayer,
 	labelLayer(tokens),
+	gardenLabelLayer(tokens),
 	...markLayers()
 ];
 

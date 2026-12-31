@@ -5,7 +5,7 @@
 
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { areaPoints } from './area-points.ts';
+	import { allGardens, areaPoints } from './area-points.ts';
 	import type { Matcher, Progress } from './engine.ts';
 	import { en, t } from './language.svelte.ts';
 	import * as later from './later-strings.ts';
@@ -20,10 +20,11 @@
 		reached: Neighbourhood[];
 		beaches: number;
 		shore: number;
+		gardens: number;
 		areas?: AreaFile | null;
 		visit: (points: [number, number][]) => void;
 	};
-	let { moving, reached, beaches, shore, areas, visit }: Props = $props();
+	let { moving, reached, beaches, shore, gardens, areas, visit }: Props = $props();
 
 	let reachedList: HTMLDialogElement | undefined = $state.raw();
 	let moveQuestion: HTMLDialogElement | undefined = $state.raw();
@@ -38,7 +39,14 @@
 	const words = $derived(english ? later.en : later.he);
 	const word = (line: Words | undefined) => (english ? line?.en : line?.he);
 
-	const rows = $derived(
+	const gardenRow = $derived({
+		set: undefined,
+		name: t().reached_gardens,
+		share: gardens / allGardens.length,
+		count: words.reached_count(gardens, allGardens.length)
+	});
+
+	const sets = $derived(
 		[undefined, ...reached].map((set) => {
 			const { named, total } = set ?? { named: beaches, total: shore };
 			return {
@@ -49,6 +57,8 @@
 			};
 		})
 	);
+
+	const rows = $derived(gardens > 0 ? [...sets.slice(0, 1), gardenRow, ...sets.slice(1)] : sets);
 
 	export const boards = async (lookup: Matcher | undefined, run: Progress) => {
 		if (BOARDS) await (await import('./boards.ts')).open(run, () => lookup && linkOf(lookup, run));
@@ -124,7 +134,7 @@
 
 <dialog class="sets" bind:this={reachedList} aria-labelledby="reached-title">
 	<div class="sets-top">
-		<h2 id="reached-title">{t().reached}</h2>
+		<h2 id="reached-title">{gardens > 0 ? words.reached_with_gardens : t().reached}</h2>
 		<button type="button" class="link" onclick={() => reachedList?.close()}>
 			{words.close}
 		</button>
@@ -138,7 +148,7 @@
 					disabled={!row.set && areas === undefined}
 					onclick={() => {
 						reachedList?.close();
-						visit(areaPoints(areas, row.set));
+						visit(row === gardenRow ? allGardens.map(({ at }) => at) : areaPoints(areas, row.set));
 					}}
 				>
 					<bdi>{row.name}</bdi>

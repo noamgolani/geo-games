@@ -10,7 +10,11 @@ const kmApart = (one: Box, other: Box) => {
 	return Math.hypot(across * Math.cos((one[1] * Math.PI) / 180), along) * kmPerDegree;
 };
 
-export const mainMatch = (streets: Street[], sand: Sand[], added?: Focus['added']) => {
+export const mainMatch = (
+	streets: Street[],
+	sand: Pick<Sand, 'id' | 'geometry'>[],
+	added?: Focus['added']
+) => {
 	const [main, ...others] = [
 		...streets.map(({ code, km, lines }) => ({ isNew: added?.streets.includes(code), km, lines })),
 		...sand.map((beach) => ({

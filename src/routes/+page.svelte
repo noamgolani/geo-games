@@ -31,7 +31,7 @@
 		t
 	} from '#lib/language.svelte.ts';
 	import { firstUse, keepUp, mover, readSaved, unloaded, type Words } from '#lib/moving.svelte.ts';
-	import { fetchStreets } from '#lib/places.ts';
+	import { fetchStreets, foundIn, withGardens } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
@@ -40,7 +40,7 @@
 
 	type Panel = ReturnType<typeof import('#lib/Dialogs.svelte').default>;
 
-	const allBeaches = unpackBeaches(globalThis.document?.body.dataset.beaches ?? '');
+	const allBeaches = withGardens(unpackBeaches(globalThis.document?.body.dataset.beaches ?? ''));
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
@@ -66,6 +66,7 @@
 
 	const namedStreets = $derived(progress.named);
 	const beaches = $derived(progress.beaches);
+	const places = $derived(foundIn(beaches, allBeaches));
 	const unstarted = $derived(progress.named.length === 0);
 	const growing = $derived(progress.hard && !unstarted);
 
@@ -73,12 +74,7 @@
 	const complete = $derived(reached.filter((set) => set.complete));
 	const word = (words: Words | undefined) => (t() === en ? words?.en : words?.he) ?? '';
 	const stamps = $derived(
-		complete.map((set) => ({
-			code: set.code,
-			name: word(set.map),
-			label: set.label,
-			total: set.total
-		}))
+		complete.map(({ code, map, label, total }) => ({ code, name: word(map), label, total }))
 	);
 
 	const tally = $derived(file && score(file, progress));
@@ -284,10 +280,11 @@
 		try {
 			const [shown, drawing] = await Promise.all([openFree(), picturing.use(), loadSets(file)]);
 			if (!shown || !drawing) return;
+			const run = { ...progress, beaches: places.shore };
 			await shown.share(
-				await drawing.picture(file, progress, {
+				await drawing.picture(file, run, {
 					...tally,
-					shore: allBeaches.length,
+					shore: places.total,
 					neighbourhoods: complete.map(({ code }) => code),
 					english: t() === en
 				})
@@ -370,7 +367,7 @@
 							of={(s) =>
 								apart
 									? s.beach_apart(sand.length - 1)
-									: s.found_beach(sand.length - 1, beaches.length, allBeaches.length)}
+									: s.found_beach(sand.length - 1, ...places.line(sand[0]))}
 						/>
 					{:else if said === 'found'}
 						<bdi>{t().name(found[0])}</bdi><Text
@@ -380,7 +377,7 @@
 									found.reduce((sum, street) => sum + street.km, 0)
 								)}
 						/>{#if sand[0]}<Text of={(s) => s.also_beach} /><bdi>
-								{t().beach(sand[0], true)}
+								{t().beach(sand[0], t().name(found[0]))}
 							</bdi><Text of={(s) => s.more_beaches(sand.length - 1)} />{/if}
 					{:else if said === 'moved' && again}
 						<button
@@ -555,8 +552,9 @@
 		bind:this={panel}
 		{moving}
 		{reached}
-		beaches={beaches.length}
-		shore={allBeaches.length}
+		beaches={places.shore.length}
+		shore={places.total}
+		gardens={places.gardens}
 		{areas}
 		visit={(points) => {
 			if (!points[0]) return notLoaded();

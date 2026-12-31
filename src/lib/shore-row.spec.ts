@@ -17,6 +17,7 @@ const rowsPressable = (areas?: AreaFile | null) => {
 	const { body } = render(Dialogs, {
 		props: {
 			moving,
+			gardens: 0,
 			reached: [
 				{
 					code: 7,

@@ -12,6 +12,7 @@ export { addMarkImages } from './marks';
 export type { openStamps, Stamp } from './stamps';
 export type { treesOn } from './trees';
 export { mainMatch } from './main-match';
+export { foundIn, withGardens } from './gardens';
 export { beachLabels, edgesIn, jointsIn, outlines, type Sand, sandsIn } from './sand';
 
 export type Landmark = {
