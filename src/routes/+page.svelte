@@ -21,7 +21,7 @@
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
-	import { firstUse, follow, mover, readSaved, unloaded, type Words } from '#lib/moving.svelte.ts';
+	import { firstUse, keepUp, mover, readSaved, unloaded, type Words } from '#lib/moving.svelte.ts';
 	import { fetchStreets } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
@@ -31,9 +31,7 @@
 
 	type Panel = ReturnType<typeof import('#lib/Dialogs.svelte').default>;
 
-	let { data }: { data: { beaches: string } } = $props();
-
-	const allBeaches = $derived(unpackBeaches(data.beaches));
+	const allBeaches = unpackBeaches(globalThis.document?.body.dataset.beaches ?? '');
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
@@ -101,7 +99,7 @@
 	onMount(async () => {
 		start();
 		addEventListener('recover', (event) => moving.leave(event, panel !== undefined));
-		addEventListener('storage', (event) => follow(game, event));
+		keepUp(game);
 		moving.take();
 		const token = beaconTokens.get(location.hostname);
 		if (token) {
