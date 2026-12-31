@@ -15,6 +15,7 @@
 		firstPlaces,
 		fetchTrees,
 		ground,
+		hideCutNames,
 		jointsIn,
 		landmarksUrl,
 		type Landmark,
@@ -174,8 +175,8 @@
 			};
 			created.once('style.load', ({ target }) => {
 				addMarkImages(target, tokens);
-				[inked, map] = [tokens, target];
-				[border, sea] = [first.edge, first.sea];
+				hideCutNames(target);
+				[inked, map, border, sea] = [tokens, target, first.edge, first.sea];
 				shiftHatch();
 			});
 			created.on('move', shiftHatch);
