@@ -1,4 +1,4 @@
-import type { LayerSpecification } from 'maplibre-gl';
+import type { LayerSpecification, Map } from 'maplibre-gl';
 import type { Beach } from './beaches';
 import { labelFont } from './marks';
 import type { PlaceFile } from './places';
@@ -12,7 +12,6 @@ type Garden = {
 	en: string;
 	pieces: number[];
 	at: [number, number];
-	area?: number;
 };
 
 export const gardens: Garden[] = [
@@ -22,8 +21,7 @@ export const gardens: Garden[] = [
 		bare: 'הירקון',
 		en: 'Yarkon Park',
 		pieces: [17, 40, 49, 51, 52, 56, 80, 81, 82, 93],
-		at: [34.81, 32.0985],
-		area: 13
+		at: [34.8126, 32.10225]
 	},
 	{
 		code: 337,
@@ -135,7 +133,7 @@ export const gardens: Garden[] = [
 		bare: 'מאיר',
 		en: 'Meir Garden',
 		pieces: [104],
-		at: [34.7731, 32.07351]
+		at: [34.7733, 32.07306]
 	}
 ];
 
@@ -189,7 +187,7 @@ export const placeLabels = (
 	places: Place[],
 	named: Set<number>,
 	english: boolean,
-	awake: { code: number }[]
+	drawn: string[]
 ) => [
 	...beachLabels(
 		places.filter((place) => isSand(place)),
@@ -197,12 +195,28 @@ export const placeLabels = (
 		english
 	),
 	...gardens
-		.filter(({ code, area }) => named.has(code) && !awake.some((set) => set.code === area))
+		.filter(({ code, he, en }) => named.has(code) && !drawn.includes(english ? en : he))
 		.map(({ he, en, at, pieces }) => ({
 			type: 'Feature' as const,
 			properties: { garden: english ? en : he, large: pieces.length > 3 },
 			geometry: { type: 'Point' as const, coordinates: at }
 		}))
+];
+
+export const stampsDrawn = (map: Map) =>
+	map.getLayer('stamps')
+		? map
+				.queryRenderedFeatures({ layers: ['stamps'] })
+				.map(({ properties }) => String(properties['name']))
+				.toSorted()
+				.join('\n')
+		: '';
+
+const inkWidth = [
+	[11, 0.7],
+	[13, 1.5],
+	[15, 2.6],
+	[17, 4.2]
 ];
 
 const edge = (id: string, tokens: MapTokens, inked: boolean): LayerSpecification => ({
@@ -213,7 +227,7 @@ const edge = (id: string, tokens: MapTokens, inked: boolean): LayerSpecification
 	layout: { 'line-join': 'round' },
 	paint: {
 		'line-color': inked ? tokens.named : tokens.unnamed,
-		'line-width': byZoom(inked ? tokens.portNamedWidth : tokens.beachUnnamedWidth),
+		'line-width': byZoom(inked ? inkWidth : tokens.beachUnnamedWidth),
 		'line-opacity': inked ? ifState('named', 1, 0) : ifState('named', 0, 1)
 	}
 });
@@ -245,6 +259,6 @@ export const gardenLabelLayer = (tokens: MapTokens): LayerSpecification => ({
 	paint: {
 		'text-color': tokens.named,
 		'text-halo-color': tokens.halo,
-		'text-halo-width': 2
+		'text-halo-width': 3
 	}
 });

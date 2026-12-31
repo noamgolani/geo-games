@@ -202,10 +202,10 @@ export const inkLayers = (tokens: MapTokens) => [
 	...streetLayers(tokens),
 	markLabelLayer(tokens),
 	beachLabelLayer(tokens),
-	gardenLabelLayer(tokens),
 	...penLayers(tokens),
 	keepClearLayer,
 	labelLayer(tokens),
+	gardenLabelLayer(tokens),
 	...markLayers()
 ];
 

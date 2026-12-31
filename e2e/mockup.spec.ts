@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
-import { areasReady, lookAt, redrawn, settled as settledCamera } from './map';
+import type { Map } from 'maplibre-gl';
+import { areasReady, awake, lookAt, redrawn, settled as settledCamera, stampsOn } from './map';
 import { openWith, streetsOf } from './neighbourhoods';
 import { guessStreet, mapMatches, matchesPicture } from './play';
 
@@ -11,6 +12,7 @@ const alongTheYarkon: Box = [34.775, 32.085, 34.83, 32.115];
 const centre: Box = [34.755, 32.055, 34.785, 32.085];
 const many = [3, 8, 9, 10, 11, 12, 16, 19, 20, 22, 23, 27, 28, 29, 30, 32, 36, 37, 38, 39, 41, 42];
 const yarkonNeighbourhood = 13;
+const oldNorth = 30;
 const kingGeorge = ['דיזנגוף', "המלך ג'ורג'", 'בוגרשוב'];
 const someGardens = ['פארק הירקון', 'גן מאיר', "גן צ'רלס קלור", 'גן העצמאות', 'פארק דרום'];
 
@@ -19,19 +21,40 @@ const guessAll = (page: Page, names: string[]) =>
 
 const line = (page: Page) => page.locator('form p');
 
-const mapPicture = async (page: Page, box: Box, name: string) => {
+const showMap = async (page: Page, box: Box) => {
 	await areasReady(page);
 	await lookAt(page, box);
 	await settledCamera(page);
 	await redrawn(page);
-	await mapMatches(page, name, 'device');
 };
 
-const gardensBeside = (codes: number[], names: string[], box: Box, picture: string) =>
+const gardenNamesOn = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		return map
+			.queryRenderedFeatures({ layers: ['garden-labels'] })
+			.map(({ properties }) => String(properties.garden))
+			.toSorted();
+	});
+
+type Expected = { parkAwake?: boolean; stamps?: string[]; gardens?: string[] };
+
+const gardensBeside = (
+	codes: number[],
+	names: string[],
+	box: Box,
+	picture: string,
+	{ parkAwake, stamps = [], gardens }: Expected = {}
+) =>
 	test(`mock-up: ${picture}`, async ({ page }) => {
 		await openWith(page, streetsOf(codes));
 		await guessAll(page, names);
-		await mapPicture(page, box, `mockup-${picture}.png`);
+		await showMap(page, box);
+		if (parkAwake !== undefined)
+			expect(await awake(page, [yarkonNeighbourhood])).toHaveLength(Number(parkAwake));
+		expect(await stampsOn(page)).toEqual(expect.arrayContaining(stamps));
+		if (gardens) await expect.poll(() => gardenNamesOn(page)).toEqual(gardens.toSorted());
+		await mapMatches(page, `mockup-${picture}.png`, 'device');
 	});
 
 test.describe('on the map', () => {
@@ -47,15 +70,25 @@ test.describe('on the map', () => {
 		charlesClore,
 		'1e-named-garden-beside-a-named-beach'
 	);
-	gardensBeside(many, someGardens, wholeCity, '4a-names-whole-city');
-	gardensBeside(many, someGardens, alongTheYarkon, '4b-names-along-the-yarkon');
+	gardensBeside(many, someGardens, wholeCity, '4a-names-whole-city', {
+		parkAwake: true,
+		gardens: ['פארק הירקון']
+	});
 	gardensBeside(
-		[...many, yarkonNeighbourhood],
+		many.filter((code) => code !== oldNorth),
 		someGardens,
 		alongTheYarkon,
-		'4c-one-name-when-the-neighbourhood-has-it'
+		'4b-names-along-the-yarkon',
+		{ parkAwake: false, gardens: ['פארק הירקון'] }
 	);
-	gardensBeside(many, someGardens, centre, '4d-names-in-the-centre');
+	gardensBeside(many, someGardens, alongTheYarkon, '4c-one-name-when-the-neighbourhood-has-it', {
+		parkAwake: true,
+		stamps: ['פארק הירקון'],
+		gardens: []
+	});
+	gardensBeside(many, someGardens, centre, '4d-names-in-the-centre', {
+		gardens: ['גן מאיר', "גן צ'רלס קלור"]
+	});
 });
 
 test('mock-up: a name that names a garden', async ({ page }) => {

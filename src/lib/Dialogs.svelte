@@ -133,7 +133,7 @@
 
 <dialog class="sets" bind:this={reachedList} aria-labelledby="reached-title">
 	<div class="sets-top">
-		<h2 id="reached-title">{t().reached}</h2>
+		<h2 id="reached-title">{gardens > 0 ? words.reached_with_gardens : t().reached}</h2>
 		<button type="button" class="link" onclick={() => reachedList?.close()}>
 			{words.close}
 		</button>

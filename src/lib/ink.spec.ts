@@ -97,9 +97,9 @@ test('a landmark label is drawn under the ink and placed after the streets have 
 	expect(symbols.map((layer) => [layer.id, layer.source])).toEqual([
 		['mark-labels', 'marks'],
 		['beach-labels', 'marks'],
-		['garden-labels', 'marks'],
 		['keep-clear', 'named'],
 		['labels', 'named'],
+		['garden-labels', 'marks'],
 		['marks', 'marks']
 	]);
 	const ids = inkLayers(tokens).map((layer) => layer.id);

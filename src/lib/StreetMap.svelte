@@ -5,7 +5,7 @@
 
 <script lang="ts">
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
-	import { placeLabels, placesIn } from './gardens';
+	import { placeLabels, placesIn, stampsDrawn } from './gardens';
 	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawPen, drying, lines, mapStyle, wetInk, wetPen } from './ink';
 	import {
@@ -50,6 +50,7 @@
 	let parks: ReturnType<typeof shores>['parks'] | undefined = $state.raw();
 	let landmarks: Landmark[] = $state.raw([]);
 	let awake: Stamp[] = $state.raw([]);
+	let stampNames = $state('');
 	let sands: ReturnType<typeof placesIn> = $state.raw([]);
 	let trees: ((street: Street) => ReturnType<typeof treesOn>) | undefined = $state.raw();
 
@@ -172,7 +173,7 @@
 			});
 			created.on('move', shiftHatch);
 			created.on('render', () => (busy = true));
-			created.on('idle', () => (busy = false));
+			created.on('idle', ({ target }) => ([busy, stampNames] = [false, stampsDrawn(target)]));
 			created.once('idle', onidle);
 		};
 		void load();
@@ -261,7 +262,7 @@
 		if (!map) return;
 		const features = [
 			...marks(landmarks, new Set(named), t() === en, awake),
-			...placeLabels(sands, new Set(beaches), t() === en, awake)
+			...placeLabels(sands, new Set(beaches), t() === en, stampNames.split('\n'))
 		];
 		const latest = JSON.stringify(features);
 		if (latest === labelled) return;

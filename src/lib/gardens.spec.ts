@@ -37,17 +37,16 @@ test('a garden leaves the kilometres and the shore count alone', () => {
 	expect([shore, total, found]).toEqual([[], 27, 1]);
 });
 
-test('every garden has its own green, and its name gives way to a neighbourhood of the same name', () => {
+test('every garden has its own green, and its name gives way only while a neighbourhood of the same name is drawn', () => {
 	const lawns = placesIn(places, shores(places).parks);
 	for (const { code, pieces } of gardens)
 		expect(lawns.find(({ id }) => id === code)?.geometry.coordinates.flat()).toHaveLength(
 			pieces.length
 		);
-	const labels = (awake: { code: number }[]) =>
-		placeLabels(lawns, new Set([2825, 4]), false, awake);
+	const labels = (drawn: string[]) => placeLabels(lawns, new Set([2825, 4]), false, drawn);
 	expect(labels([]).map(({ properties }) => properties)).toEqual([
 		{ beach: 'גורדון' },
 		{ garden: 'פארק הירקון', large: true }
 	]);
-	expect(labels([{ code: 13 }])).toHaveLength(1);
+	expect(labels(['בבלי', 'פארק הירקון'])).toHaveLength(1);
 });
