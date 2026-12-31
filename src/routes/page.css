@@ -530,6 +530,10 @@ dialog p {
 	margin: 0 0 var(--space-5);
 }
 
+dialog [aria-live] > p:has(+ p) {
+	margin-block-end: var(--space-3);
+}
+
 dialog[open],
 dialog[open]::backdrop {
 	animation: appear var(--duration-dialog) var(--ease);
