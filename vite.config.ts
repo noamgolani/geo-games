@@ -8,8 +8,7 @@ import { defineConfig } from 'vitest/config';
 
 const [, recovery = ''] =
 	/<script>(.*?)<\/script>/su.exec(readFileSync('src/app.html', 'utf8')) ?? [];
-const language = readFileSync('src/language.js', 'utf8');
-const firstScript = minifySync('first.js', recovery + language).code.trim();
+const firstScript = minifySync('first.js', recovery).code.trim();
 const firstScriptHash = createHash('sha256').update(firstScript).digest('base64');
 
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
