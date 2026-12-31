@@ -33,6 +33,7 @@ const withoutTileDecoder = (): Plugin => ({
 });
 
 export default defineConfig({
+	preview: { cors: false },
 	worker: { plugins: () => [withoutTileDecoder()] },
 	plugins: [
 		withoutTileDecoder(),
