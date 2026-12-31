@@ -1,13 +1,18 @@
-import csv
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlparse
 
 import pytest
 from shapely import LineString, MultiPolygon, Point, Polygon, box, get_parts, union_all
 
-from clean import RETURN_METRES, TOLERANCE_METRES, clean_name, unpack
+from clean import (
+    RETURN_METRES,
+    TOLERANCE_METRES,
+    centre,
+    clean_name,
+    landmark_records,
+    unpack,
+)
 from packing import unpack_lines
 from places import (
     BEACH_DEPTH_METRES,
@@ -240,9 +245,9 @@ def row(east: float, north: float, gate: str = "", respectful: str = "false") ->
         "id": "spot",
         "he": "נקודה",
         "en": "Spot",
-        "lat": str(lat),
-        "lon": str(lon),
-        "source": "https://www.openstreetmap.org/node/1",
+        "lat": lat,
+        "lon": lon,
+        "source": "597:1",
         "respectful": respectful,
         "gate": gate,
         "neighbourhood": "",
@@ -411,12 +416,73 @@ def test_a_landmark_named_like_a_neighbourhood_points_at_it_and_lies_100_m_below
     assert pairs == {"kikar-hamedina": 34, "tel-aviv-university": 11}
 
 
-def test_every_landmark_source_is_an_https_address_kept_out_of_the_page() -> None:
-    with (DATA / "landmarks.csv").open(encoding="utf-8", newline="") as file:
-        sources = [row["source"] for row in csv.DictReader(file)]
-    assert len(sources) == 14
-    assert all(urlparse(source).scheme == "https" and urlparse(source).netloc for source in sources)
+def test_every_landmark_stands_on_the_municipal_record_it_cites() -> None:
+    records = landmark_records()
+    written = {
+        row["id"]: [
+            clean_name(records[source]["attributes"][key])
+            for source in row["source"].split("+")
+            for key in ("shem", "shem_pesel", "shem_mivne", "shem_shchuna")
+            if key in records[source].get("attributes", {})
+        ]
+        for row in rows(DATA / "landmarks.csv")
+    }
+    assert written == {
+        "central-bus-station": ["תחנה מרכזית חדשה"],
+        "jaffa-clock-tower": ["מגדל השעון - יפו"],
+        "hanging-orange-tree": ["עץ התפוז התלוי"],
+        "shalom-tower": ["מגדל שלום"],
+        "azrieli-towers": ["מרכז עזריאלי-מגדלי השלום"],
+        "luna-park": ["לונה פארק"],
+        "hatikva-market": ["שוק התקווה"],
+        "bloomfield": ["אצטדיון בלומפילד"],
+        "kikar-hamedina": ["כיכר המדינה"],
+        "atarim-square": ["כיכר אתרים"],
+        "tel-aviv-university": ['אוניברסיטת ת"א'],
+        "ben-gurion-headstand": [],
+        "hostages-square": ["מוזיאון תל אביב-יפו", "ספריית בית אריאלה", "בית משפו השלום"],
+    }
+    drawn = committed("landmarks.json")
+    for landmark, row in zip(drawn, rows(DATA / "landmarks.csv"), strict=True):
+        spot = Point(TO_GRID.transform(landmark["lon"], landmark["lat"]))
+        shapes = [records[source]["geometry"] for source in row["source"].split("+")]
+        assert spot.distance(Point(centre(*shapes))) < 1, row["id"]
+
+
+def test_the_headstand_stands_on_the_joint_of_the_two_beaches_it_cites() -> None:
+    cuts = rows(DATA / "shore_cuts.csv")
+    index = [(cut["south"], cut["north"]) for cut in cuts].index(("2", "10"))
+    joint = LineString([TO_GRID.transform(*spot) for spot in committed_places()["joints"][index]])
+    [headstand] = [
+        landmark
+        for landmark in committed("landmarks.json")
+        if landmark["id"] == "ben-gurion-headstand"
+    ]
+    assert Point(TO_GRID.transform(headstand["lon"], headstand["lat"])).distance(joint) < 1
+    shores = {row["code"]: row["en"] for row in rows(DATA / "shore.csv")}
+    assert (shores["2"], shores["10"]) == ("Bograshov", "Frishman")
+
+
+def test_no_landmark_comes_from_openstreetmap_and_no_source_reaches_the_page() -> None:
+    written = (DATA / "landmarks.csv").read_text(encoding="utf-8").lower()
+    assert "openstreetmap" not in written
+    assert "osm" not in written
     assert all("source" not in landmark for landmark in committed("landmarks.json"))
+
+
+def test_a_polygon_is_marked_at_the_centre_of_its_widest_part() -> None:
+    corner = [[0, 0], [0, 100], [100, 100], [100, 90], [10, 90], [10, 0], [0, 0]]
+    assert centre({"x": 3, "y": 4}) == (3, 4)
+    east, north = centre({"rings": [shell(0, 0, 40, 40)]})
+    assert (east, north) == pytest.approx((20, 20), abs=1)
+    assert Polygon(corner).contains(Point(centre({"rings": [corner]})))
+
+
+def test_several_buildings_are_marked_at_the_centre_of_the_open_space_between_them() -> None:
+    west, east, north = shell(0, 0, 10, 90), shell(90, 0, 100, 90), shell(0, 90, 100, 100)
+    spot = centre({"rings": [west]}, {"rings": [east]}, {"rings": [north]})
+    assert Point(spot).distance(box(0, 0, 10, 90)) > 38
+    assert Point(spot).distance(box(90, 0, 100, 90)) > 38
 
 
 def test_only_hostages_square_is_respectful() -> None:
