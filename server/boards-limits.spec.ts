@@ -55,11 +55,12 @@ test('a nickname is taken whatever its case, spaces and punctuation, also when t
 		ask(2, 'join', { board, nickname: "ג'וני" }),
 		ask(3, 'join', { board, nickname: 'ג׳וני' })
 	]);
-	expect(both).toEqual([{ boards: true, board }, refused('taken')]);
+	expect(both).toContainEqual({ boards: true, board });
+	expect(both).toContainEqual(refused('taken'));
 	const before = rows();
 	expect(await ask(4, 'join', { board, nickname: 'גוני' })).toEqual(refused('taken'));
 	expect(await ask(4, 'join', { board: 'A'.repeat(22) })).toEqual(refused('gone'));
-	expect(await ask(2, 'join', { board, nickname: 'other' })).toEqual(refused('member'));
+	expect(await ask(1, 'join', { board, nickname: 'other' })).toEqual(refused('member'));
 	expect(rows()).toEqual(before);
 	expect((await ask(4, 'start', { nickname: 'Dana Levi' })).boards).toBe(true);
 });
@@ -145,10 +146,24 @@ test('the address comes only from CF-Connecting-IP, and without a readable one n
 	expect(rows()).toEqual(before);
 });
 
-test('two first requests of a day share the one stored random value', async () => {
-	const { ask, all } = boardTables();
+test('two first requests of a day that both find no random value share the one stored', async () => {
+	const { ask, all, database } = boardTables();
+	const { batch } = database;
+	const reads = [1, 2].map(() => Promise.withResolvers<object[]>());
+	const held = vi.spyOn(database, 'batch');
+	for (const read of reads)
+		held.mockImplementationOnce(async (statements) => {
+			const found = await batch(statements);
+			read.resolve(found);
+			await Promise.all(reads.map(({ promise }) => promise));
+			return found;
+		});
 	const home = '198.51.100.7';
 	const both = await Promise.all([ask(1, 'start', {}, home), ask(2, 'start', {}, home)]);
+	expect(await Promise.all(reads.map(({ promise }) => promise))).toEqual([
+		[{ results: [] }],
+		[{ results: [] }]
+	]);
 	expect(both.filter(({ boards }) => boards)).toHaveLength(2);
 	expect(all('SELECT day, used, length(salt) AS size FROM budget')).toEqual([
 		{ day: '2027-01-10', used: 2, size: 43 }
