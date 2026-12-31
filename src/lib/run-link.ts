@@ -80,7 +80,9 @@ const piecesIn = (lookup: Matcher, named: number[]): Set<number>[][] => {
 		for (const code of piece)
 			for (const other of touching.get(code) ?? []) if (left.delete(other)) piece.add(other);
 		const at = network.get(first);
-		networks.set(at, [...(networks.get(at) ?? []), piece]);
+		const pieces = networks.get(at);
+		if (pieces) pieces.push(piece);
+		else networks.set(at, [piece]);
 	}
 	return [...networks.values()];
 };
@@ -104,9 +106,6 @@ const playable = (lookup: Matcher, { named, hard }: Progress): boolean =>
 export const linkOf = (lookup: Matcher, run: Progress): string | undefined =>
 	playable(lookup, run) ? packed(run) : undefined;
 
-const allIn = (codes: number[], places: { code: number }[]): boolean =>
-	codes.every((wanted) => places.some(({ code }) => code === wanted));
-
 export const runIn = (
 	lookup: Matcher,
 	link: string
@@ -119,8 +118,10 @@ export const runIn = (
 	const lists = listsIn(bits);
 	if (!lists) return { refused: 'cut' };
 	const [named, beaches] = lists;
-	if (!allIn(named, lookup.streets)) return { refused: 'street' };
-	if (!allIn(beaches, lookup.beaches.all)) return { refused: 'beach' };
+	const streets = new Set(lookup.streets.map(({ code }) => code));
+	if (!named.every((code) => streets.has(code))) return { refused: 'street' };
+	const shore = new Set(lookup.beaches.all.map(({ code }) => code));
+	if (!beaches.every((code) => shore.has(code))) return { refused: 'beach' };
 	const run = { named, beaches, hard: bits.startsWith('1') };
 	if (packed(run) !== link) return { refused: 'altered' };
 	return playable(lookup, run) ? { run } : { refused: 'apart' };

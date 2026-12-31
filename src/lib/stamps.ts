@@ -1,5 +1,4 @@
 import type { GeoJSONSource, LayerSpecification, Map, SymbolLayerSpecification } from 'maplibre-gl';
-import { hideCutNames } from './cut-names';
 import { labelFont } from './marks';
 import { ifState, type MapTokens } from './tokens';
 
@@ -107,7 +106,6 @@ export const openStamps = (target: Map, tokens: MapTokens, file: AreaFile, parks
 	target.addLayer(areaLayer, 'city-edge');
 	target.addSource('stamps', { type: 'geojson', data: stampFeatures([]) });
 	target.addLayer(stampLayer(tokens), 'marks');
-	hideCutNames(target);
 	let drawn: Stamp[] = [];
 	const wake = (stamps: Stamp[], awake: boolean) => {
 		for (const { code } of stamps) {

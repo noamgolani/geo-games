@@ -161,23 +161,21 @@ const opened = () => {
 	const awake = new Map<string, unknown>();
 	const layers: [string, string | undefined][] = [];
 	const calls = { state: 0, names: 0 };
-	const target: Pick<MapLibre, 'addSource' | 'addLayer' | 'getSource' | 'setFeatureState' | 'on'> =
-		{
-			on: () => ({ unsubscribe: () => {} }),
-			addSource: () => target as MapLibre,
-			addLayer({ id }, before) {
-				layers.push([id, before]);
-				return target as MapLibre;
-			},
-			getSource() {
-				calls.names += 1;
-			},
-			setFeatureState({ source, id }, state) {
-				calls.state += 1;
-				awake.set(`${source} ${id}`, state.awake);
-				return target as MapLibre;
-			}
-		};
+	const target: Pick<MapLibre, 'addSource' | 'addLayer' | 'getSource' | 'setFeatureState'> = {
+		addSource: () => target as MapLibre,
+		addLayer({ id }, before) {
+			layers.push([id, before]);
+			return target as MapLibre;
+		},
+		getSource() {
+			calls.names += 1;
+		},
+		setFeatureState({ source, id }, state) {
+			calls.state += 1;
+			awake.set(`${source} ${id}`, state.awake);
+			return target as MapLibre;
+		}
+	};
 	const draw = openStamps(target as MapLibre, tokens, cityAreas, parks);
 	return { draw, awake, layers, calls };
 };
