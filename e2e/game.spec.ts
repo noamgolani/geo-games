@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { unpack } from '../src/lib/streets';
 
-test('naming streets raises the score and a wrong guess clears the box', async ({ page }) => {
+test('naming streets raises the score and a wrong guess stays in the box', async ({ page }) => {
 	await page.goto('/');
 	const box = page.getByLabel('שם רחוב');
 	const score = page.getByRole('status');
@@ -21,7 +21,7 @@ test('naming streets raises the score and a wrong guess clears the box', async (
 	await box.fill('אין רחוב כזה');
 	await box.press('Enter');
 	await expect(page.getByText('אין רחוב, חוף או נמל בשם הזה')).toBeVisible();
-	await expect(box).toHaveValue('');
+	await expect(box).toHaveValue('אין רחוב כזה');
 	await expect(box).toBeFocused();
 	await expect(score).toHaveText('4.6 ק״מ, 0.6% מהעיר, 2 מתוך 2,445 רחובות');
 });
@@ -80,7 +80,7 @@ test('the how to play note stays after a wrong guess, closes on the first right 
 	await guessStreet(page, 'אין רחוב כזה');
 	await expect(page.getByText('אין רחוב, חוף או נמל בשם הזה')).toBeVisible();
 	await expect(note).toBeVisible();
-	await expect(page.getByLabel('שם רחוב')).toHaveValue('');
+	await expect(page.getByLabel('שם רחוב')).toHaveValue('אין רחוב כזה');
 	await guessStreet(page, 'דיזנגוף');
 	await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
 	await expect(note).toBeHidden();

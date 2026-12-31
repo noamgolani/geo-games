@@ -29,13 +29,12 @@ export const watchKeyboard = (tell: (height: number, top: number) => void) => {
 	return () => stop.abort();
 };
 
-export const shake = (box: HTMLElement | undefined, done: () => void) => {
+export const shake = (box: HTMLElement | undefined) => {
 	if (!box) return;
 	const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const tokens = getComputedStyle(box);
-	const motion = box.animate(still ? [] : { translate: ['0', '6px', '-6px', '6px', '0'] }, {
+	box.animate(still ? [] : { translate: ['0', '6px', '-6px', '6px', '0'] }, {
 		duration: milliseconds(tokens.getPropertyValue('--duration-shake')),
 		easing: tokens.getPropertyValue('--ease-shake')
 	});
-	motion.onfinish = done;
 };
