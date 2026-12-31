@@ -79,6 +79,7 @@ for (const { locale, name, suffix } of [
 			};
 			await page.route('**/landmarks.*.json', (route) => route.fulfill({ json: [landmark] }));
 			await page.reload();
+			await settled(page);
 			await areasReady(page);
 			await page.locator('.note button').click();
 			const width = await page.locator('.map').evaluate((map) => map.clientWidth);
