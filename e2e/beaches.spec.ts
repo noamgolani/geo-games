@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import type { Map } from 'maplibre-gl';
 import {
 	beachLabels,
 	camera,
@@ -21,6 +22,13 @@ const savedBeaches = (page: Page) =>
 	page.evaluate(
 		() => JSON.parse(localStorage.getItem('geo-games:progress') ?? '{"beaches":[]}').beaches
 	);
+
+const inkedShore = (page: Page) =>
+	page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: Map };
+		const codes = Array.from({ length: 27 }, (_, index) => index + 1);
+		return codes.filter((id) => map.getFeatureState({ source: 'beach', id })['named'] === true);
+	});
 
 test('a bare name shared by a street and a beach names both, in one line', async ({ page }) => {
 	await open(page);
@@ -45,9 +53,13 @@ test('a beach on its own leaves the score alone and is kept after a reload', asy
 	await settled(page);
 	await guessStreet(page, 'הצוק');
 	await expect(line).toHaveText('חוף הצוק הצפוני ועוד 1 · קו החוף 3/27');
+	const inked = await inkedShore(page);
+	expect(inked).toHaveLength(3);
+	expect(await savedBeaches(page)).toEqual(expect.arrayContaining(inked));
 	await page.getByRole('button', { name: 'התחלה מחדש' }).click();
 	await page.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
 	expect(await savedBeaches(page)).toEqual([]);
+	expect(await inkedShore(page)).toEqual([]);
 });
 
 test('a bare name shared by a street and a port names both, and the line says which is the shore', async ({

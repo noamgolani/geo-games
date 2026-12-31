@@ -5,6 +5,7 @@ import type {
 	FontFacesSpecification,
 	GeoJSONSourceSpecification,
 	LayerSpecification,
+	Map,
 	StyleSpecification
 } from 'maplibre-gl';
 import { beachLabelLayer, beachLayers } from './sand';
@@ -40,6 +41,22 @@ export const drawnUpTo = (color: string, progress: number): ExpressionSpecificat
 	Math.min(Math.max(progress, 0.001), 1),
 	'transparent'
 ];
+
+export const drawPen = (target: Map, tokens: MapTokens, drawn: number) => {
+	target.setPaintProperty('pen', 'line-gradient', drawnUpTo(tokens.named, drawn));
+	target.setPaintProperty('pen-casing', 'line-gradient', drawnUpTo(tokens.casing, drawn));
+};
+
+export const wetPen = (target: Map, tokens: MapTokens, wetness: number, duration = 300) => {
+	const widths = penWidths(tokens, wetness);
+	for (const [layer, width] of [
+		['pen', widths.ink],
+		['pen-casing', widths.casing]
+	] as const) {
+		target.setPaintProperty(layer, 'line-width-transition', { duration });
+		target.setPaintProperty(layer, 'line-width', width);
+	}
+};
 
 const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
 

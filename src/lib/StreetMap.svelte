@@ -6,7 +6,7 @@
 <script lang="ts">
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
 	import type { Locator } from './here.svelte.ts';
-	import { cubicBezier, drawnUpTo, drying, lines, mapStyle, penWidths, wetInk } from './ink';
+	import { cubicBezier, drawPen, drying, lines, mapStyle, wetInk, wetPen } from './ink';
 	import {
 		addMarkImages,
 		beachLabels,
@@ -85,17 +85,6 @@
 
 	let pen = 0;
 
-	const drawPen = (target: Map, tokens: MapTokens, drawn: number) => {
-		target.setPaintProperty('pen', 'line-gradient', drawnUpTo(tokens.named, drawn));
-		target.setPaintProperty('pen-casing', 'line-gradient', drawnUpTo(tokens.casing, drawn));
-	};
-
-	const wetPen = (target: Map, tokens: MapTokens, wetness: number) => {
-		const widths = penWidths(tokens, wetness);
-		target.setPaintProperty('pen', 'line-width', widths.ink);
-		target.setPaintProperty('pen-casing', 'line-width', widths.casing);
-	};
-
 	const hideInk = (target: Map, underPen: Street[]) => {
 		target.removeFeatureState({ source: 'named' });
 		for (const street of underPen)
@@ -124,12 +113,16 @@
 		const step = (now: number) => {
 			if (own !== pen) return;
 			const elapsed = now - start;
+			const moving = elapsed < drawing + tokens.settle;
 			if (elapsed < drawing) drawPen(target, tokens, ease(elapsed / drawing));
 			else if (inkStillWet) {
 				inkStillWet = false;
 				drawPen(target, tokens, 1);
-			} else wetPen(target, tokens, drying(ease, (elapsed - drawing) / tokens.settle));
-			if (elapsed < drawing + tokens.settle) {
+			} else {
+				const wetness = drying(ease, (elapsed - drawing) / tokens.settle);
+				wetPen(target, tokens, wetness, moving ? undefined : 0);
+			}
+			if (moving) {
 				requestAnimationFrame(step);
 				return;
 			}
@@ -207,10 +200,12 @@
 		const sand = shore.length > 0 ? sands.filter(({ id }) => shore.includes(id)) : [];
 		const guessed = streets.length + sand.length > 0;
 		if (!guessed && stamped.length === 0) return;
-		target.resize();
+		const box = target.getContainer();
+		const canvas = target.getCanvas();
+		if (canvas.clientWidth !== box.clientWidth || canvas.clientHeight !== box.clientHeight)
+			target.resize();
 		const drawOn = streets.some((street) => !shown.has(street.code));
 		const [west, south, east, north] = bounds([...mainMatch(streets, sand, added), stamped]);
-		const box = target.getContainer();
 		const edge = inset(48, box);
 		const bottom = inset(document.querySelector('.typing .here') ? 72 : 48, box);
 		const top = stamped.length > 0 ? underPlaque(box) : 0;
@@ -255,8 +250,12 @@
 
 	$effect(() => {
 		if (!map) return;
-		for (const { id } of sands)
-			map.setFeatureState({ source: 'beach', id }, { named: beaches.includes(id) });
+		for (const { id } of sands) {
+			const place = { source: 'beach', id };
+			const inInk = beaches.includes(id);
+			if (Boolean(map.getFeatureState(place)['named']) !== inInk)
+				map.setFeatureState(place, { named: inInk });
+		}
 	});
 
 	let labelled = '';
