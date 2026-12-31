@@ -54,7 +54,7 @@ const drawnImages = (canDraw = true) => {
 	return images;
 };
 
-test('every landmark has its own drawing, in ink once known and in pencil before', () => {
+test('every landmark has its own drawing, in ink on cream once known, and in pencil on the paper before', () => {
 	const images = drawnImages();
 	const paths = new Map<string, string>([['point', point], ...Object.entries(drawings)]);
 	const wanted = marks(landmarks, new Set(), false).map(({ properties }) => properties.drawing);
@@ -67,7 +67,7 @@ test('every landmark has its own drawing, in ink once known and in pencil before
 			path
 		});
 		expect(images.get(`mark-${drawing}-pencil`)).toEqual({
-			paper: tokens.halo,
+			paper: tokens.paper,
 			ink: tokens.unnamed,
 			path
 		});
