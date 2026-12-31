@@ -121,6 +121,22 @@ export const fetchPlaces = () => fetchData(placesUrl, unpackPlaces);
 
 export const fetchLandmarks = () => fetchData(landmarksUrl, (landmarks: Landmark[]) => landmarks);
 
+const patience = 4000;
+
+export const inTime = <Data, Library>(file: Promise<Data>, library: Promise<Library>) =>
+	Promise.race([
+		file,
+		library.then(
+			() =>
+				new Promise<undefined>((giveUp) => {
+					setTimeout(giveUp, patience);
+				})
+		)
+	]);
+
+export const firstPlaces = <Library>(library: Promise<Library>) =>
+	Promise.all([inTime(fetchPlaces(), library), inTime(fetchLandmarks(), library)]);
+
 type Point = [number, number];
 
 const edge = 1e-6;

@@ -12,8 +12,7 @@
 		beachLabels,
 		edgesIn,
 		fetchAreas,
-		fetchLandmarks,
-		fetchPlaces,
+		firstPlaces,
 		fetchTrees,
 		ground,
 		jointsIn,
@@ -74,8 +73,8 @@
 		...beachLabels(sands, new Set(beaches), t() === en)
 	];
 
-	const firstDrawing = async (tokens: MapTokens) => {
-		const [places, spots = []] = await Promise.all([fetchPlaces(), fetchLandmarks()]);
+	const firstDrawing = async (tokens: MapTokens, library: ReturnType<typeof mapLibrary>) => {
+		const [places, spots = []] = await firstPlaces(library);
 		const shore = shores(places);
 		const city = placeOf(places, 'city');
 		[landmarks, sands, parks] = [spots, sandsIn(places), shore.parks];
@@ -145,7 +144,8 @@
 		let removed = false;
 		const load = async () => {
 			const tokens = mapTokens(getComputedStyle(container));
-			const [Map, first] = await Promise.all([mapLibrary(container), firstDrawing(tokens)]);
+			const library = mapLibrary(container);
+			const [Map, first] = await Promise.all([library, firstDrawing(tokens, library)]);
 			if (removed) return;
 			const city = bounds(file.streets.flatMap((street) => street.lines));
 			created = new Map({
