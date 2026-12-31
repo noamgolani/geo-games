@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { chromium, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { Result } from 'lighthouse';
-import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { cpuIndex, measure, type Measured } from './measure.ts';
-import { areasReady, awake, mapIdle, openKeyboard, pageIdle, settled, traced } from './page.ts';
+import { areasReady, awake, mapIdle, openKeyboard, pageIdle, settled } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
+import { slowLoad, startUp } from './start-up.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
 const port = 9222;
@@ -64,28 +64,6 @@ const open = async (page: Page) => {
 	await pageIdle(page);
 };
 
-const startUp = async (page: Page, path: string) => {
-	await page.addInitScript(() => {
-		performance.mark('page start');
-		new MutationObserver((changes, observer) => {
-			if (
-				changes.some(
-					({ target }) => target instanceof Element && target.matches('.map[aria-busy="false"]')
-				)
-			) {
-				performance.mark('map idle');
-				observer.disconnect();
-			}
-		}).observe(document, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
-	});
-	const events = await traced(page, path, async () => {
-		await page.goto('/');
-		await page.evaluate(mapIdle);
-	});
-	await page.context().close();
-	return scriptTimeMs(events, 'page start', 'map idle');
-};
-
 test('start-up on 3 fresh pages with a 4x slower processor', async ({ browser }, testInfo) => {
 	test.setTimeout(120_000);
 	const runs: number[] = [];
@@ -96,6 +74,19 @@ test('start-up on 3 fresh pages with a 4x slower processor', async ({ browser },
 	await verdict('Start-up, 4x slower processor, 3 fresh pages', [
 		shown('Script time until the map is idle, median (ms)', median(runs)),
 		...runs.map((run, index) => shown(`Script time, page ${index + 1} (ms)`, run))
+	]);
+});
+
+test('first drawn map on slow 4G with a 4x slower processor', async ({ browser }, testInfo) => {
+	test.setTimeout(120_000);
+	const runs: Awaited<ReturnType<typeof slowLoad>>[] = [];
+	for (let run = 0; run < 3; run += 1) runs.push(await slowLoad(browser, testInfo));
+	const times = (mark: string) => runs.map((marks) => marks[mark] ?? Infinity);
+	await verdict('First load, slow 4G and 4x slower processor, 3 fresh pages', [
+		shown('First text painted, median (ms)', median(times('first-contentful-paint'))),
+		shown('A guess is accepted, median (ms)', median(times('can guess'))),
+		shown('Map visible with its streets, median (ms)', median(times('map visible'))),
+		...times('map visible').map((ms, index) => shown(`Map visible, page ${index + 1} (ms)`, ms))
 	]);
 });
 
