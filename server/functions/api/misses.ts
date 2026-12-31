@@ -1,4 +1,5 @@
 import { missText } from '../../../src/lib/miss-text.ts';
+import { bodyOf, fromOurPage } from '../../own-request.ts';
 
 export type Statement = {
 	bind: (...values: (string | number)[]) => Statement;
@@ -7,7 +8,7 @@ export type Statement = {
 
 export type Database = {
 	prepare: (sql: string) => Statement;
-	batch: (statements: Statement[]) => Promise<object[]>;
+	batch: <Row extends object>(statements: Statement[]) => Promise<{ results: Row[] }[]>;
 };
 
 const mostBytes = 4096;
@@ -20,25 +21,10 @@ const languages = new Set(['he', 'en']);
 
 const modes = new Set(['normal', 'hard']);
 
-const allowed = ({ method, url, headers }: Request): boolean =>
-	method === 'POST' &&
-	new URL(url).host === 'rehov.app' &&
-	headers.get('Origin') === 'https://rehov.app' &&
-	(headers.get('Sec-Fetch-Site') ?? 'same-origin') === 'same-origin' &&
-	headers.get('Sec-GPC') !== '1' &&
-	headers.get('DNT') !== '1';
-
-const bodyOf = async (request: Request): Promise<string> => {
-	const decoder = new TextDecoder();
-	let size = 0;
-	let body = '';
-	for await (const chunk of request.body ?? []) {
-		size += chunk.length;
-		if (size > mostBytes) return '';
-		body += decoder.decode(chunk, { stream: true });
-	}
-	return body + decoder.decode();
-};
+const allowed = (request: Request): boolean =>
+	fromOurPage(request) &&
+	request.headers.get('Sec-GPC') !== '1' &&
+	request.headers.get('DNT') !== '1';
 
 const missesIn = (body: string): Map<string, [string, string]> => {
 	const misses = new Map<string, [string, string]>();
@@ -54,7 +40,7 @@ const missesIn = (body: string): Map<string, [string, string]> => {
 };
 
 const count = async (request: Request, database: Database) => {
-	const misses = missesIn(await bodyOf(request));
+	const misses = missesIn(await bodyOf(request, mostBytes));
 	if (misses.size === 0) return;
 	const today = new Date().toISOString().slice(0, 10);
 	const reserved = await database

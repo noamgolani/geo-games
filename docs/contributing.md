@@ -193,7 +193,21 @@ Private leaderboards by link (NOA-185), being built and switched off. `BOARDS` i
 
 - Keep board code in files whose names start with `src/lib/boards`: the build puts them in one file of their own, which the size check finds by the text `/api/boards`. Put `if (BOARDS)` in script code, not in a Svelte template, which leaves bytes behind.
 - No button opens boards yet. In a build with boards on, a `boards` event on the window does, once the share or list dialog has loaded.
-- `server/functions/api/boards.ts` is the Function, kept in `server/` for the same reason as the one above. Its tests use SQLite in memory (`server/local-database.ts`), and so does `e2e/boards.spec.ts`, which plays the build with boards on as `https://rehov.app`.
+- `server/functions/api/boards.ts` is the Function, kept in `server/` for the same reason as the one above. Its tests use SQLite in memory (`server/local-database.ts`), and so does `e2e/boards.spec.ts`, which plays the build with boards on as `https://rehov.app`. Its tables are in `server/create-board-tables.sql`.
+- One address takes every request: a POST with JSON of at most 1 KB, `{ action, secret, board, nickname, score }`, each action with only the fields it needs. A score is four whole numbers: streets, metres, then the same two for hard mode.
+
+  | `action` | Needs                         | Answer with `boards: true`                                |
+  | -------- | ----------------------------- | --------------------------------------------------------- |
+  | `look`   | `board`                       | `members`, a number                                       |
+  | `start`  | `secret`, `nickname`, `score` | `board`, the new one                                      |
+  | `join`   | the same and `board`          | `board`                                                   |
+  | `list`   | `secret`                      | `list` of `board`, `members` and two `names`              |
+  | `open`   | `secret`, `board`             | `members`, each with `nickname`, `own`, `day` and `score` |
+  | `score`  | `secret`, `score`             | `saved`, false when it came too soon after the last       |
+  | `leave`  | `secret`, `board`             | `left`, how many boards the player is still in            |
+
+  A refusal is `boards: false` with status 403. `refused` says why when the player can act on it: `gone`, `nickname`, `taken`, `full`, `boards`, `member`, `day`, `network` or `again`.
+
 - To run the Function in Cloudflare's own local server, with its data outside the repository and no Cloudflare account:
 
   ```
