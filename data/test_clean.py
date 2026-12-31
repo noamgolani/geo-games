@@ -240,6 +240,20 @@ def test_a_municipal_english_name_is_kept_beside_an_override() -> None:
     ]
 
 
+def test_corrected_english_names_come_last_and_the_municipal_spelling_stays() -> None:
+    names = {street["code"]: street["en"] for street in city_streets()["streets"]}
+    corrected = {
+        435: ["HAKNESET KIKR", "Kikar HaKneset"],
+        939: ["H A'ARAD", "HaArad"],
+        3557: ["CYAYIN ABUL'AFIA", "Abulafia"],
+        3951: ["Dajanu Fouad Ismael DR", "Dajani Fouad Ismael"],
+        678: ["Uri Le ser", "Lesser Uri"],
+        234: ["IBESHITZ", "Eybeschutz"],
+        3066: ["ROMAN ROLAND", "Romain Rolland"],
+    }
+    assert {code: names[code] for code in corrected} == corrected
+
+
 def test_a_street_code_repeated_in_the_overrides_file_adds_each_name(tmp_path: Path) -> None:
     path = tmp_path / "overrides.csv"
     path.write_text(
