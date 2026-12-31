@@ -50,7 +50,7 @@ export const addMarkImages = (target: Map, tokens: MapTokens) => {
 			['ink', tokens.named],
 			['pencil', tokens.unnamed]
 		]) {
-			const icon = markIcon(drawing, ink, tokens.paper);
+			const icon = markIcon(drawing, ink, tokens.halo);
 			if (icon) target.addImage(`mark-${name}-${tone}`, icon, { pixelRatio: 2 });
 		}
 	target.addImage('keep-clear', { width: 6, height: 6, data: new Uint8Array(6 * 6 * 4) });

@@ -62,12 +62,12 @@ test('every landmark has its own drawing, in ink once known and in pencil before
 	for (const drawing of wanted) {
 		const path = paths.get(drawing);
 		expect(images.get(`mark-${drawing}-ink`)).toEqual({
-			paper: tokens.paper,
+			paper: tokens.halo,
 			ink: tokens.named,
 			path
 		});
 		expect(images.get(`mark-${drawing}-pencil`)).toEqual({
-			paper: tokens.paper,
+			paper: tokens.halo,
 			ink: tokens.unnamed,
 			path
 		});
