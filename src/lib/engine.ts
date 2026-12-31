@@ -246,13 +246,10 @@ export const loadProgress = (
 	hard = false,
 	beaches: Beach[] = []
 ): Progress => {
-	if (saved === null || saved.length > longestSaved) return newProgress(hard);
-	let parsed: { named?: unknown; beaches?: unknown } | null;
+	let parsed: { named?: unknown; beaches?: unknown } | null = null;
 	try {
-		parsed = JSON.parse(saved);
-	} catch {
-		return newProgress(hard);
-	}
+		if (saved && saved.length <= longestSaved) parsed = JSON.parse(saved);
+	} catch {}
 	if (!Array.isArray(parsed?.named)) return newProgress(hard);
 	const streets = sorted(parsed.named, file.streets);
 	const shore = sorted(Array.isArray(parsed.beaches) ? parsed.beaches : [], beaches);

@@ -1,9 +1,11 @@
 import { expect, test } from 'vitest';
 import { en, he } from './later-strings.ts';
-import { en as enScore, he as heScore } from './strings.ts';
+import { en as enScore, he as heScore, inOneLine } from './strings.ts';
 
 test('the share text and picture show the same figures as the score', () => {
-	expect(heScore.score(96.39, 13.07, 30, 2474)).toBe('96.3 ק״מ, 13% מהעיר, 30 מתוך 2,474 רחובות');
+	expect(inOneLine(heScore.score_cells(96.39, 13.07, 30, 2474))).toBe(
+		'96.3 ק״מ, 13% מהעיר, 30 מתוך 2,474 רחובות'
+	);
 	expect(he.share_text(96.39, 13.07, 30, 'https://example.com')).toBe(
 		'מצאתי 30 רחובות בתל אביב-יפו, 96.3 ק״מ (13% מהעיר). כמה אתם מכירים? https://example.com'
 	);
@@ -13,7 +15,7 @@ test('the share text and picture show the same figures as the score', () => {
 		km: '96.3 ק״מ',
 		percent: '13% מהעיר'
 	});
-	expect(enScore.score(96.39, 13.07, 30, 2474)).toBe(
+	expect(inOneLine(enScore.score_cells(96.39, 13.07, 30, 2474))).toBe(
 		'96.3 km, 13% of the city, 30 of 2,474 streets'
 	);
 	expect(en.share_text(96.39, 13.07, 30, 'https://example.com')).toBe(

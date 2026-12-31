@@ -83,7 +83,7 @@ const data = globSync('static/*.json').map((path) =>
 
 const needed = new Set(
 	[...typed, ...[...sources, ...data].join('')].filter(
-		(character) => !/[\p{Cc}\u0590-\u05FF\uFB1D-\uFB4F]/u.test(character)
+		(character) => !/[\p{Cc}\u2066-\u2069\u0590-\u05FF\uFB1D-\uFB4F]/u.test(character)
 	)
 );
 

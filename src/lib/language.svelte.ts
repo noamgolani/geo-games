@@ -1,6 +1,6 @@
 import { en, he } from './strings.ts';
 
-export { en, he } from './strings.ts';
+export { en, he, inOneLine } from './strings.ts';
 
 const tables = { he, en };
 

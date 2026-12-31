@@ -20,11 +20,6 @@ body {
 	text-align: center;
 }
 
-:root:lang(he) .unloaded [lang='en'],
-:root:lang(en) .unloaded [lang='he'] {
-	display: none;
-}
-
 body:has(.map:not([data-failed])) .unloaded {
 	display: none;
 }
@@ -158,8 +153,7 @@ form {
 	align-items: center;
 	padding-inline: var(--space-4);
 	color: var(--ink-muted);
-	border: var(--border-control);
-	border-color: transparent;
+	border: 1.5px solid transparent;
 	font: var(--type-field);
 	pointer-events: none;
 }
@@ -218,12 +212,12 @@ form bdi {
 	border-inline-start: var(--border-rule);
 }
 
-.score p:nth-of-type(3) {
+.score p:nth-of-type(3),
+.reached {
 	grid-area: 1 / 3;
 }
 
 .reached {
-	grid-area: 1 / 3;
 	display: flex;
 	justify-content: flex-end;
 	padding: var(--space-3) var(--space-4);
@@ -249,19 +243,20 @@ header svg {
 	transform: scaleX(-1);
 }
 
-.here {
+.here,
+.moment {
 	position: absolute;
 	z-index: 1;
 	inset-block-start: calc(100% + var(--space-3));
+}
+
+.here {
 	inset-inline-end: max(var(--space-4), env(safe-area-inset-right));
 	display: grid;
 	place-items: center;
 }
 
 .moment {
-	position: absolute;
-	z-index: 1;
-	inset-block-start: calc(100% + var(--space-3));
 	inset-inline: var(--space-4);
 	display: flex;
 	justify-content: center;
@@ -683,7 +678,8 @@ li::after {
 		border-block: 0 var(--border-control);
 	}
 
-	.here {
+	.here,
+	.moment {
 		inset-block-start: var(--space-4);
 	}
 
@@ -692,7 +688,6 @@ li::after {
 	}
 
 	.moment {
-		inset-block-start: var(--space-4);
 		inset-inline: calc(var(--panel) + var(--space-4)) var(--space-4);
 	}
 
@@ -719,7 +714,6 @@ img {
 
 .text {
 	margin: var(--space-3) 0 0;
-	user-select: text;
 }
 
 .copied {

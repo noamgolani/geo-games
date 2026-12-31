@@ -1,5 +1,13 @@
 export const cityTotals = { streets: 2445, metres: 732_229 };
 
+export const secretFormat = /^[\w-]{42}[AEIMQUYcgkosw048]$/u;
+
+export const randomText = (bytes: number): string =>
+	btoa(String.fromCodePoint(...crypto.getRandomValues(new Uint8Array(bytes))))
+		.replaceAll('+', '-')
+		.replaceAll('/', '_')
+		.replaceAll('=', '');
+
 const mostDigits = 4;
 
 export const nicknameOf = (typed: string): string | undefined => {

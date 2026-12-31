@@ -192,8 +192,8 @@ Built but switched off (NOA-90): `countingMisses` in `src/lib/visits.ts` is `fal
 
 Private leaderboards by link (NOA-185), being built and switched off. `BOARDS` in `vite.config.ts` is true only when the build runs with `BOARDS=on`, as `npm run build:boards` does. That build goes to `build-boards/`, which nothing deploys. With boards off, `build/` holds no board code; a test in `e2e/built-page.spec.ts` checks it.
 
-- Keep board code in files whose names start with `src/lib/boards`: the build puts them in one file of their own, which the size check finds by the text `/api/boards`. Put `if (BOARDS)` in script code, not in a Svelte template, which leaves bytes behind.
-- No button opens boards yet. In a build with boards on, a `boards` event on the window does, once the share or list dialog has loaded.
+- Keep board code in files whose names start with `src/lib/boards`: the build puts them in one file of their own, because nothing else imports them, which the size check finds by the text `/api/boards`. Put `if (BOARDS)` in script code, not in a Svelte template, which leaves bytes behind.
+- The button that opens boards is in both builds, hidden when boards are off, so that both first loads are the same length. The rest loads at the first tap. Give board screens no stylesheet of their own, which would go into the page: use the game's classes, or `style:` on the element.
 - `server/functions/api/boards.ts` is the Function, kept in `server/` for the same reason as the one above. Its tests use SQLite in memory (`server/local-database.ts`), and so does `e2e/boards.spec.ts`, which plays the build with boards on as `https://rehov.app`. Its tables are in `server/create-board-tables.sql`.
 - One address takes every request: a POST with JSON of at most 1 KB, `{ action, secret, board, nickname, score }`, each action with only the fields it needs. A score is four whole numbers: streets, metres, then the same two for hard mode.
 
@@ -202,7 +202,7 @@ Private leaderboards by link (NOA-185), being built and switched off. `BOARDS` i
   | `look`   | `board`                       | `members`, a number                                       |
   | `start`  | `secret`, `nickname`, `score` | `board`, the new one                                      |
   | `join`   | the same and `board`          | `board`                                                   |
-  | `list`   | `secret`                      | `list` of `board`, `members` and two `names`              |
+  | `list`   | `secret`                      | `list` of `board`, `members` and up to two other `names`  |
   | `open`   | `secret`, `board`             | `members`, each with `nickname`, `own`, `day` and `score` |
   | `score`  | `secret`, `score`             | `saved`, false when it came too soon after the last       |
   | `leave`  | `secret`, `board`             | `left`, how many boards the player is still in            |

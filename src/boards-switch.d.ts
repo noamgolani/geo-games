@@ -1,0 +1,1 @@
+declare const BOARDS: boolean;
