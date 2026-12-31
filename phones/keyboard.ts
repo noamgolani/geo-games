@@ -85,7 +85,7 @@ export const openInHebrew = async (phone: Phone) => {
 	try {
 		await until('the page is in Hebrew', () => phone.run(inHebrew));
 	} catch (error) {
-		const found = JSON.stringify(await phone.run(languageNow));
+		const found = JSON.stringify(await phone.run(languageNow).catch(String));
 		throw new Error(`The page did not open in Hebrew: ${found}`, { cause: error });
 	}
 };
