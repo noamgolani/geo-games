@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { he } from '../src/lib/boards-strings.ts';
+import { contact, he } from '../src/lib/boards-strings.ts';
 import {
 	boardCode,
 	boardsDatabase,
@@ -104,6 +104,26 @@ for (const { locale, words, nickname, suffix } of both)
 				await expect(page.getByRole('dialog', { name: words.titles.start })).toBeVisible();
 			});
 		});
+
+for (const { locale, words, suffix } of both)
+	test.describe(`reading what is kept, in ${locale}`, () => {
+		test.use({ locale, viewport: { width: 360, height: 740 } });
+
+		test('the end of the text and the button to join can be scrolled to', async ({ page }) => {
+			const database = boardsDatabase();
+			await play(page, database, home, await boardWith(database, ['דנה', 'Maya']));
+			const dialog = page.getByRole('dialog', { name: words.titles.join });
+			await dialog.getByRole('button', { name: words.keep }).click();
+			await dialog.evaluate((element) => {
+				element.scrollTop = element.scrollHeight;
+			});
+			await expect(dialog.getByText(contact)).toBeInViewport({ ratio: 1 });
+			await expect(dialog.getByRole('button', { name: words.enter.join })).toBeInViewport({
+				ratio: 1
+			});
+			await matchesPicture(page, `board-join-kept-end${suffix}.png`);
+		});
+	});
 
 for (const { locale, words, suffix } of both)
 	test.describe(`a link that cannot be joined, in ${locale}`, () => {

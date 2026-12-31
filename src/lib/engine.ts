@@ -241,7 +241,7 @@ const sorted = (saved: unknown[], places: { code: number }[]) => {
 };
 
 export const loadProgress = (
-	file: StreetFile,
+	file: Pick<StreetFile, 'streets'>,
 	saved: string | null,
 	hard = false,
 	beaches: Beach[] = []

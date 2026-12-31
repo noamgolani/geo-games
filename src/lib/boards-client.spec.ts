@@ -16,7 +16,8 @@ const storage = (put: (saved: Map<string, string>, name: string, value: string) 
 	const saved = new Map<string, string>();
 	vi.stubGlobal('localStorage', {
 		getItem: (name: string) => saved.get(name) ?? null,
-		setItem: (name: string, value: string) => put(saved, name, value)
+		setItem: (name: string, value: string) => put(saved, name, value),
+		removeItem: (name: string) => saved.delete(name)
 	});
 	return saved;
 };
@@ -146,6 +147,27 @@ test('a nickname the rules refuse is stopped on the device, with no secret and n
 	expect(await enter({ ...start, nickname: '12345' })).toEqual({ problem: 'nickname' });
 	expect(asked).not.toHaveBeenCalled();
 	expect(saved.size).toBe(0);
+});
+
+test('entering a board, or finding one in the list, marks the device as a member until none is left', async () => {
+	const saved = working();
+	serverSays(() => Response.json({ boards: false, refused: 'full' }, { status: 403 }));
+	await enter(start);
+	expect(saved.has('boards-sent')).toBe(false);
+	serverSays(() => Response.json({ boards: true, board }));
+	await enter(start);
+	expect(saved.get('boards-sent')).toBe('');
+	saved.set('boards-sent', '1,200,0,0');
+	const list = [{ board, members: 1, names: [] }];
+	serverSays(() => Response.json({ boards: true, list }));
+	await mine();
+	expect(saved.get('boards-sent')).toBe('1,200,0,0');
+	saved.delete('boards-sent');
+	await mine();
+	expect(saved.get('boards-sent')).toBe('');
+	serverSays(() => Response.json({ boards: true, list: [] }));
+	await mine();
+	expect(saved.has('boards-sent')).toBe(false);
 });
 
 test('an answer without a readable board is not taken for success', async () => {

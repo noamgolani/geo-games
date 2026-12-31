@@ -10,7 +10,7 @@ export const he = {
 	bring: 'העברת המשחק לשם',
 	invited: 'קיבלתם קישור ללוח? פתחו אותו כדי להצטרף.',
 	joined: 'הצטרפתם ללוח.',
-	lost: 'לא הגיעה תשובה. אם הלוח נפתח, הוא מופיע כאן.',
+	lost: 'לא הגיעה תשובה. אם הלוח נוצר, הוא מופיע כאן. אם לא, נסו שוב.',
 	nickname: 'הכינוי שלכם',
 	longest: 'עד 20 תווים',
 	members: (count: number) => (count === 1 ? 'בלוח הזה משתתף אחד.' : `בלוח הזה ${count} משתתפים.`),
@@ -21,10 +21,10 @@ export const he = {
 	blocked: 'הדפדפן חסם את הפעולה. נסו שוב.',
 	keep: 'מה אנחנו שומרים',
 	kept: [
-		'את הכינוי שלכם, וגם צורה פשוטה שלו כדי לזהות כפילויות. את התוצאה ומתי השתנתה לאחרונה. באילו לוחות אתם משתתפים, ואילו מהם יצרתם. את היום האחרון שבו יצרתם לוח, הצטרפתם ללוח, נכנסתם ללוח או שלחתם תוצאה. בלי אימייל, בלי מיקום ובלי רשימת הרחובות שלכם.',
+		'את הכינוי שלכם, וגם צורה פשוטה שלו כדי לזהות כפילויות.\nאת התוצאה ומתי השתנתה לאחרונה.\nבאילו לוחות אתם משתתפים, ואילו מהם יצרתם.\nאת היום האחרון שבו יצרתם לוח, הצטרפתם ללוח, נכנסתם ללוח או שלחתם תוצאה.\nבלי אימייל, בלי מיקום ובלי רשימת הרחובות שלכם.',
 		'בדפדפן הזה שמור קוד סודי שמראה שהנתונים הם שלכם. אצלנו נשמר רק עותק מעורבל שלו.',
-		'כדי למנוע ניצול לרעה אנחנו שומרים גם קוד שנוצר מכתובת הרשת שלכם, וכמה פעמים יצרו איתו לוח או הצטרפו ללוח באותו יום. שניהם נמחקים אחרי אותו יום, בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס ללוח. את הכתובת עצמה אנחנו לא שומרים. חברת Cloudflare, שמפעילה את השרת שלנו, רואה אותה כשאתם מתחברים.',
-		'אם במשך 6 חודשים לא תיצרו לוח, לא תצטרפו ללוח, לא תיכנסו ללוח ולא תשלחו תוצאה, הנתונים שלכם יימחקו בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס ללוח.',
+		'כדי למנוע ניצול לרעה אנחנו שומרים גם קוד שנוצר מכתובת הרשת שלכם, וכמה פעמים השתמשו בו באותו יום כדי ליצור לוח או להצטרף ללוח. שניהם נמחקים אחרי אותו יום, בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס אליו. את הכתובת עצמה אנחנו לא שומרים. חברת Cloudflare, שמפעילה את השרת שלנו, רואה אותה כשאתם מתחברים.',
+		'אם במשך 6 חודשים לא תיצרו לוח, לא תצטרפו ללוח, לא תיכנסו ללוח ולא תשלחו תוצאה, הנתונים שלכם יימחקו בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס אליו.',
 		'עזיבת לוח מוחקת את הכינוי שלכם בו. עזיבת הלוח האחרון שלכם מוחקת גם את התוצאה.',
 		`שאלות: ${contact}.`
 	],
@@ -42,7 +42,7 @@ export const he = {
 		list: 'אין לכם עדיין לוח. פתחו לוח, שלחו את הקישור לחברים, וראו מי מכיר יותר רחובות.',
 		loading: 'טוענים את הלוחות',
 		start:
-			'כל מי שיש לו את הקישור יכול להצטרף ללוח ולראות את הכינוי שלכם, את התוצאה ואת היום שבו היא השתנתה לאחרונה. התוצאה נשלחת כשיוצרים לוח או מצטרפים ללוח. אל תכתבו את השם המלא שלכם.',
+			'כל מי שיש לו את הקישור יכול להצטרף ללוח ולראות את הכינוי שלכם, את התוצאה ואת היום שבו היא השתנתה לאחרונה. התוצאה נשלחת כשיוצרים לוח או מצטרפים ללוח, וגם בזמן המשחק. אל תכתבו את השם המלא שלכם.',
 		ready: 'שלחו את הקישור לחברים. כל מי שיש לו את הקישור יכול לראות את הלוח ולהצטרף אליו.',
 		full: 'בלוח הזה כבר יש 50 משתתפים. אפשר להצטרף אם מישהו עוזב, או לפתוח לוח חדש.',
 		gone: 'הלוח הזה כבר לא קיים.',
@@ -72,7 +72,7 @@ export const en: typeof he = {
 	bring: 'Take my game there',
 	invited: 'Got a link to a board? Open it to join.',
 	joined: 'You joined the board.',
-	lost: 'No answer came back. If your board was created, it is here.',
+	lost: 'No answer came back. If your board was created, it is here. If not, try again.',
 	nickname: 'Your nickname',
 	longest: 'Up to 20 characters',
 	members: (count) =>
@@ -84,7 +84,7 @@ export const en: typeof he = {
 	blocked: 'The browser blocked that. Try again.',
 	keep: 'What we keep',
 	kept: [
-		'Your nickname, also in a simplified form to spot duplicates. Your score and when it last changed. Which boards you are in, and which you started. The last day you started, joined or opened a board, or sent a score. No email, no location, no list of your streets.',
+		'Your nickname, also in a simplified form to spot duplicates.\nYour score and when it last changed.\nWhich boards you are in, and which you started.\nThe last day you started, joined or opened a board, or sent a score.\nNo email, no location, no list of your streets.',
 		'This browser holds a secret code that shows the data is yours. We keep only a scrambled copy of it.',
 		'To stop abuse, we also keep a code made from your network address, and how many times it was used to start or join a board that day. Both are deleted after that day, the next time anyone starts, joins or opens a board. We do not store the address itself. Cloudflare, which runs our server, sees it when you connect.',
 		"If you don't start, join or open a board or send a score for 6 months, your data is deleted the next time anyone starts, joins or opens a board.",
@@ -105,13 +105,13 @@ export const en: typeof he = {
 		list: 'You have no board yet. Start one, send the link to friends, and see who knows more streets.',
 		loading: 'Loading your boards',
 		start:
-			"Anyone with the link can join this board and see your nickname, your score and the day it last changed. Your score is sent when you start or join. Don't use your full name.",
+			"Anyone with the link can join this board and see your nickname, your score and the day it last changed. Your score is sent when you start or join, and while you play. Don't use your full name.",
 		ready: 'Send the link to friends. Anyone with the link can see the board and join it.',
 		full: 'This board already has 50 members. You can join if someone leaves, or start a new board.',
 		gone: 'This board no longer exists.',
-		cut: 'This link is damaged or cut. Ask for it to be sent again.',
+		cut: 'This link is damaged or cut. Ask your friend to send it again.',
 		version:
-			'This link was made in another version of the game. Reload the page and open the link in the message again.',
+			'This link was made in another version of the game. Reload the page and open the link from your message again.',
 		elsewhere: 'Friends boards are only on rehov.app.',
 		unreachable: "Boards can't be reached. Try again in a moment. Your game is saved here.",
 		offline: "You are offline, so boards can't be reached. Your game goes on and is saved here.",

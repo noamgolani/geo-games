@@ -1,4 +1,6 @@
 import { nicknameOf, randomText, secretFormat } from './boards-rules.ts';
+import { remember } from './language.svelte.ts';
+import { readSaved } from './saved.ts';
 
 export type Listed = { board: string; members: number; names: string[] };
 
@@ -12,6 +14,7 @@ type Answer = {
 	refused?: Refusal;
 	list?: Listed[];
 	members?: number;
+	saved?: boolean;
 	board?: string;
 	failed?: Failure;
 };
@@ -38,6 +41,8 @@ const mostMembers = 50;
 
 const secretKey = 'boards-secret';
 
+const sentKey = 'boards-sent';
+
 const longestWait = 10_000;
 
 const savedSecret = (): string | undefined => {
@@ -57,12 +62,18 @@ const newSecret = (): string | undefined => {
 	return savedSecret() === made ? made : undefined;
 };
 
+const inBoards = (some: boolean) => {
+	if (!some) localStorage.removeItem(sentKey);
+	else if (readSaved(sentKey) === null) remember(sentKey, '');
+};
+
 const ask = async (request: Request): Promise<Answer> => {
 	if (!navigator.onLine) return { failed: 'offline' };
 	try {
 		const response = await fetch('/api/boards', {
 			method: 'POST',
 			body: JSON.stringify(request),
+			keepalive: true,
 			signal: AbortSignal.timeout(longestWait)
 		});
 		if (response.status === 429) return { failed: 'busy' };
@@ -84,14 +95,26 @@ export const enter = async (
 	const { board = '', refused, failed } = await ask({ ...entry, secret });
 	const problem = refused ?? failed;
 	if (problem) return { problem };
-	return linkFormat.test(linkTo(board)) ? { board } : { problem: 'unreachable' };
+	if (!linkFormat.test(linkTo(board))) return { problem: 'unreachable' };
+	inBoards(true);
+	return { board };
 };
 
 const myBoards = async (): Promise<Listed[] | Failure> => {
 	const secret = savedSecret();
 	if (secret === undefined) return [];
 	const answer = await ask({ action: 'list', secret });
-	return answer.failed ?? (Array.isArray(answer.list) ? answer.list : 'unreachable');
+	if (!Array.isArray(answer.list)) return answer.failed ?? 'unreachable';
+	inBoards(answer.list.length > 0);
+	return answer.list;
+};
+
+export const sendScore = async (score: readonly number[]) => {
+	const secret = savedSecret();
+	if (secret === undefined || readSaved(sentKey) === `${score}`) return;
+	const { saved, refused } = await ask({ action: 'score', secret, score });
+	if (refused === 'gone') inBoards(false);
+	else if (saved === true) remember(sentKey, `${score}`);
 };
 
 const invited = async (board: string): Promise<Visit> => {
