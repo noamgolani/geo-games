@@ -136,7 +136,9 @@ test('a link whose script did not load says so, and a tap on the line opens it',
 	expect(await saved(page)).toEqual(before);
 	await matchesPicture(page, 'move-not-loaded.png');
 	await line.press('Enter');
-	await expect(page.getByLabel('שם רחוב')).toBeFocused();
+	const strip = page.locator('.strip[tabindex="-1"]');
+	await expect(strip).toBeFocused();
+	await expect(strip).toHaveCSS('outline-style', 'solid');
 	await expect(line).toBeVisible();
 	await page.unroute(scripts);
 	await line.click();
