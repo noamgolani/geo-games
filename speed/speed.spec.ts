@@ -153,7 +153,7 @@ for (const { guesses, names, scriptLimitMs, enforced, complete, dot, keyboard } 
 	{
 		guesses: '5 guesses that each name a street and a new shore place',
 		names: ['גאולה', 'טרומפלדור', 'נמל יפו', 'נמל תל אביב', 'רדינג'],
-		scriptLimitMs: 360,
+		scriptLimitMs: 340,
 		enforced: false,
 		complete: [],
 		dot: false,

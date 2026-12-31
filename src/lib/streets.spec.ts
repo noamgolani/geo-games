@@ -12,7 +12,7 @@ const packed = {
 	lines: "%')",
 	points: "&'''",
 	steps: "v~yxz`xx~vvZ#7$wz-7#}uz'~uu$#~uu.~uuu}x'",
-	rest: '5545'
+	rest: '#66'
 };
 
 test('a packed file unpacks to its streets, with every point where it was', () => {
@@ -60,7 +60,7 @@ test('the columns of a packed file are read by name, in any order', () => {
 });
 
 test('a line keeps the pace of its last step, and a drawn curve has a sixth decimal', () => {
-	expect(linesOf([3, -2], numbers("~uuuy`~uuuwZ~.##~.}B}.##~u}~zx'"), '5561')).toStrictEqual([
+	expect(linesOf([3, -2], numbers("~uuuy`~uuuwZ~.##~.}B}.##~u}~zx'"), [0, 6])).toStrictEqual([
 		[
 			[34.7, 32.1],
 			[34.701, 32.1],
@@ -92,7 +92,7 @@ test.each(['codes', 'he', 'en', 'metres', 'lines', 'points', 'steps', 'rest'] as
 	}
 );
 
-test.each(['codes', 'metres', 'lines', 'points', 'steps'] as const)(
+test.each(['codes', 'metres', 'lines', 'points', 'steps', 'rest'] as const)(
 	'a file with one wrong number in its %s is refused',
 	(field) => {
 		const middle = Math.floor(city[field].length / 2);

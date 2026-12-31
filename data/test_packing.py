@@ -23,5 +23,5 @@ def test_only_a_line_with_a_sixth_decimal_stores_that_decimal() -> None:
     drawn = [[34.76759, 32.05958], [34.767595, 32.059576], [34.767604, 32.05957]]
     points, steps, rest = pack_lines([surveyed, drawn])
     assert points == [3, -3]
-    assert len(rest) == 6
+    assert unpack_numbers(rest) == [0, -54, 40]
     assert unpack_lines(points, steps, rest) == [surveyed, drawn]

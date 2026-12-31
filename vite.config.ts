@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { minifySync } from 'vite';
+import { minifySync, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 const [, recovery = ''] =
@@ -16,8 +16,26 @@ const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).
 
 const boards = process.env.BOARDS === 'on';
 
+const withoutTileDecoder = (): Plugin => ({
+	name: 'without-tile-decoder',
+	apply: 'build',
+	transform: {
+		filter: { id: /maplibre-gl(-worker)?\.mjs$/u },
+		handler(code) {
+			const smaller = code.replaceAll(
+				/[\w.]+\.encoding===`mlt`\?new \w+\([\w.]+\)(\.layers)?:/gu,
+				''
+			);
+			if (smaller === code) this.error('The MapLibre Tile decoder is not where it was');
+			return { code: smaller, map: null };
+		}
+	}
+});
+
 export default defineConfig({
+	worker: { plugins: () => [withoutTileDecoder()] },
 	plugins: [
+		withoutTileDecoder(),
 		sveltekit({
 			compilerOptions: {
 				cssHash: ({ name }) => name.replace('+', ''),
