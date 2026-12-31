@@ -1,17 +1,22 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { beachesIn } from '../src/lib/beaches';
 import { areasReady, redrawn, settled as settledCamera } from './map';
 import { openWith, streets } from './neighbourhoods';
 import { guessStreet, matchesPicture } from './play';
 
 const last = 'נתיבי איילון';
 const others = streets.filter(({ he }) => he !== last).map(({ code }) => code);
+const shore = beachesIn(JSON.parse(readFileSync('static/places.json', 'utf8'))).map(
+	({ code }) => code
+);
 
 for (const { locale, city, count, suffix } of [
-	{ locale: 'he-IL', city: 'תל אביב-יפו', count: 'כל 2,445 השמות נמצאו', suffix: '' },
+	{ locale: 'he-IL', city: 'תל אביב-יפו', count: 'כל 2,472 השמות נמצאו', suffix: '' },
 	{
 		locale: 'en-US',
 		city: 'Tel Aviv-Yafo',
-		count: 'All 2,445 names found',
+		count: 'All 2,472 names found',
 		suffix: '-english'
 	}
 ])
@@ -23,6 +28,13 @@ for (const { locale, city, count, suffix } of [
 			test.use({ locale, viewport: { width, height } });
 
 			test('one plate for the whole city, with and without a button', async ({ page }) => {
+				await page.addInitScript(
+					(progress) => {
+						localStorage.setItem('mode', 'normal');
+						localStorage.setItem('geo-games:progress', progress);
+					},
+					JSON.stringify({ named: others, beaches: shore })
+				);
 				await openWith(page, others);
 				await expect(page.locator('.reached')).toBeVisible();
 				await areasReady(page);

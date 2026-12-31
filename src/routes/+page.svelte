@@ -82,7 +82,7 @@
 		}))
 	);
 	const tally = $derived(file && score(file, progress));
-	const whole = $derived(tally !== undefined && tally.named === tally.total);
+	const whole = $derived(tally?.named === tally?.total && beaches.length === allBeaches.length);
 	let busy = $state(false);
 	let panel: Panel | undefined = $state.raw();
 
@@ -460,7 +460,7 @@
 				{#if moment && whole}
 					<div class="plaque whole" {@attach () => box?.blur()}>
 						<p class="plaque-name">{t().whole_city}</p>
-						<p>{t().all_streets(tally?.total ?? 0)}</p>
+						<p>{t().all_streets(namedStreets.length + beaches.length)}</p>
 						<button type="button" class="primary" onclick={share}>
 							<Text of={(s) => s.share} />
 						</button>
