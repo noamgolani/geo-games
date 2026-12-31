@@ -59,6 +59,12 @@ export default defineConfig({
 									name: 'svelte',
 									test: /node_modules.(svelte|esm-env)/u,
 									tags: ['$initial'],
+									priority: 2
+								},
+								{ name: 'payload', test: /client.payload/u, priority: 2 },
+								{
+									name: 'kit',
+									test: /@sveltejs.kit.src.(?!runtime.(client.(entry|payload)|components))/u,
 									priority: 1
 								},
 								{ name: 'game', test: /src.(lib|routes)/u, tags: ['$initial'] }

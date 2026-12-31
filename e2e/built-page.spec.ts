@@ -1,4 +1,5 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { en, he } from '../src/lib/strings.ts';
 
@@ -16,6 +17,17 @@ test('search engines get a description, one address and a valid robots.txt', () 
 		'<link rel="canonical" href="https://rehov.app/" />'
 	]);
 	expect(readFileSync('build/robots.txt', 'utf8')).toBe('User-agent: *\nAllow: /\n');
+});
+
+test('the start script fills the page data before SvelteKit, which reads it once, can run', () => {
+	const start = globSync('build/_app/immutable/entry/start.*.js');
+	const first = new Set(start);
+	for (const file of first)
+		for (const [, path = ''] of readFileSync(file, 'utf8').matchAll(/(?:from|import)"(\.[^"]+)"/gu))
+			first.add(join(file, '..', path));
+	expect(first.size).toBeGreaterThan(2);
+	const readers = [...first].filter((file) => readFileSync(file, 'utf8').includes('/payload.'));
+	expect(readers).toEqual(start);
 });
 
 test('an unknown address gets the not found page, because 404.html is at the top of the site', () => {
