@@ -6,9 +6,11 @@ type Game = {
 	shown: Progress;
 	other: Progress;
 	saved?: (hard: boolean) => Progress | undefined;
+	show?: (run: Progress) => void;
 };
 
 export { firstUse } from './first-use.svelte.ts';
+export { readSaved } from './saved.ts';
 export type { Words } from './run-move';
 
 export const unloaded = { he: 'הטעינה נכשלה. נסו שוב', en: 'That did not load. Try again' };
@@ -20,9 +22,24 @@ const unopened = {
 
 type Tell = (line: Words, run?: Progress, again?: () => void) => void;
 
+const holds = (run: Progress, part: Progress) =>
+	part.named.every((code) => run.named.includes(code)) &&
+	part.beaches.every((code) => run.beaches.includes(code));
+
 const ownRun = (game: () => Game) => (hard: boolean) => {
 	const { shown, other, saved } = game();
-	return saved?.(hard) ?? (hard === shown.hard ? shown : other);
+	const open = hard === shown.hard ? shown : other;
+	const kept = saved?.(hard);
+	return kept && !holds(open, kept) ? kept : open;
+};
+
+const refreshed = (game: () => Game) => {
+	const { shown, other, show } = game();
+	for (const open of [shown, other]) {
+		const own = ownRun(game)(open.hard);
+		if (own !== open && holds(own, open)) show?.(own);
+	}
+	return ownRun(game);
 };
 
 const takeLink = () => {
@@ -65,7 +82,7 @@ export const mover = (game: () => Game, tell: Tell) => {
 		if (link === '' || !game().lookup) return;
 		const moves = await load(link, tell, take, unopened);
 		const { lookup } = game();
-		if (lookup && link) moves?.arrive(lookup, link, ownRun(game), screen);
+		if (lookup && link) moves?.arrive(lookup, link, refreshed(game), screen);
 	};
 
 	const take = () => {

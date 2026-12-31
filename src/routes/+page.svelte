@@ -20,7 +20,7 @@
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
-	import { firstUse, mover, unloaded, type Words } from '#lib/moving.svelte.ts';
+	import { firstUse, mover, readSaved, unloaded, type Words } from '#lib/moving.svelte.ts';
 	import { fetchStreets } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
@@ -78,14 +78,6 @@
 	let panel: Panel | undefined = $state.raw();
 
 	const word = (words: Words | undefined) => (t() === en ? words?.en : words?.he);
-
-	const readSaved = (key: string) => {
-		try {
-			return localStorage.getItem(key);
-		} catch {
-			return null;
-		}
-	};
 
 	const save = () => {
 		remember(progressKey(progress.hard), saveProgress(progress));
@@ -212,7 +204,12 @@
 	const saved = (hard: boolean, kept = readSaved(progressKey(hard))) =>
 		file && kept !== null ? loadProgress(file, kept, hard, allBeaches) : undefined;
 
-	const moving = mover(() => ({ lookup, shown: progress, other: otherMode, saved }), say);
+	const show = (run: typeof progress) => {
+		if (run.hard === progress.hard) progress = run;
+		else otherMode = run;
+	};
+
+	const moving = mover(() => ({ lookup, shown: progress, other: otherMode, saved, show }), say);
 
 	const notLoaded = () => say(unloaded);
 
