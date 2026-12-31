@@ -54,7 +54,7 @@ Total blocking time, time to interactive and longest task are reported but never
 ## Size limits and coverage floor
 
 - After the speed tests, the Speed job runs `node tools/speed/check-sizes.ts` on the built site. It prints the brotli size of each group of files and fails when one is over its limit in `speed/size-limits.json`. The limits are the sizes of 2026-12-26 plus 2%. A pull request that needs more raises the number in that file and says why; one that saves bytes lowers it. To check locally, run `npm run build:boards && npm run build` first.
-- It checks a second build too, with boards on (`build-boards/`). There the first load may differ from the ordinary build by 10 bytes a group, because the hashed file names differ. Board code has its own limit, `Boards`, outside the first load.
+- It checks a second build too, with boards on (`build-boards/`). There no group of the first load may be longer than in the ordinary build. That check counts bytes before compression, because the hashed file names differ and compress a few bytes better or worse. Board code has its own limit, `Boards`, outside the first load.
 - It compresses with brotli quality 4, which gives a first load within 1% of what Cloudflare sends. Fonts count uncompressed, as they are served.
 - `npm test -- --coverage`, which the Unit tests job runs, fails when coverage of `src/` falls below the thresholds in `vite.config.ts`. Raise them when coverage rises.
 
