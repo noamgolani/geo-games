@@ -14,7 +14,7 @@ test('each data file is asked for once, by the hashed name the page was built wi
 	const map = page.locator('.map');
 	await expect(map).toHaveClass(/sea/u, { timeout: 15_000 });
 	await expect(map).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
-	await expect(page.locator('link[rel="preload"][as="fetch"]')).toHaveCount(4);
+	await expect(page.locator('link[rel="preload"][as="fetch"]')).toHaveCount(6);
 	await areasReady(page);
 	await expect.poll(() => downloads.length).toBe(6);
 	expect(downloads.toSorted()).toEqual(
@@ -40,7 +40,7 @@ test('the map library is asked for before the map is on the page', async ({ page
 	expect(asked.library).toBeLessThan(asked.worker);
 });
 
-test('the landmark drawings and the neighbourhood areas are asked for before the map first rests', async ({
+test('the landmark drawings are on the map when it loads, and the neighbourhood files are asked for before its style is ready', async ({
 	page
 }) => {
 	await page.addInitScript(() => {
@@ -52,7 +52,7 @@ test('the landmark drawings and the neighbourhood areas are asked for before the
 				map.once('load', () => {
 					performance.mark('map load', { detail: map.hasImage('mark-point-ink') });
 				});
-				map.once('idle', () => performance.mark('first idle'));
+				map.once('style.load', () => performance.mark('style ready'));
 			}
 		});
 	});
@@ -61,15 +61,15 @@ test('the landmark drawings and the neighbourhood areas are asked for before the
 	await areasReady(page);
 	const seen = await page.evaluate(() => {
 		const load = performance.getEntriesByName('map load')[0];
-		const areas = performance
-			.getEntriesByType('resource')
-			.find(({ name }) => name.includes('/areas.'));
+		const files = performance.getEntriesByType('resource');
+		const asked = (file: string) =>
+			files.find(({ name }) => name.includes(file))?.startTime ?? Infinity;
 		return {
 			drawings: load instanceof PerformanceMark && load.detail,
-			areas: areas?.startTime ?? Infinity,
-			idle: performance.getEntriesByName('first idle')[0]?.startTime ?? 0
+			neighbourhoods: Math.max(asked('/areas.'), asked('/trees.')),
+			style: performance.getEntriesByName('style ready')[0]?.startTime ?? 0
 		};
 	});
 	expect(seen.drawings).toBe(true);
-	expect(seen.areas).toBeLessThan(seen.idle);
+	expect(seen.neighbourhoods).toBeLessThan(seen.style);
 });

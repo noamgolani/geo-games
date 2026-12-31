@@ -15,14 +15,13 @@
 		fetchLandmarks,
 		fetchPlaces,
 		fetchTrees,
+		firstDrawing,
 		ground,
 		jointsIn,
-		landmarksUrl,
 		type Landmark,
 		mainMatch,
 		marks,
 		placeOf,
-		placesUrl,
 		type openStamps,
 		type Sand,
 		sandsIn,
@@ -135,7 +134,10 @@
 		requestAnimationFrame(step);
 	};
 
+	const awakeScript = () => import('./awake.ts');
+
 	const mount = (container: HTMLElement) => {
+		awakeScript().catch(() => {});
 		let created: Map | undefined;
 		let removed = false;
 		const load = async () => {
@@ -286,7 +288,7 @@
 		const [target, tokens, lawns, latest] = [map, inked, parks, stamps, online];
 		const open = async () => {
 			const [{ openStamps, treesOn }, areas, gaps] = await Promise.all([
-				import('./awake.ts'),
+				awakeScript(),
 				fetchAreas(),
 				fetchTrees()
 			]);
@@ -304,9 +306,9 @@
 </script>
 
 <svelte:head>
-	<link rel="preload" href={workerUrl} as="fetch" crossorigin="anonymous" />
-	<link rel="preload" href={placesUrl} as="fetch" crossorigin="anonymous" />
-	<link rel="preload" href={landmarksUrl} as="fetch" crossorigin="anonymous" />
+	{#each [workerUrl, ...firstDrawing] as href (href)}
+		<link rel="preload" {href} as="fetch" crossorigin="anonymous" />
+	{/each}
 </svelte:head>
 
 <svelte:window ononline={() => (online += 1)} />

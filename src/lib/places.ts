@@ -7,7 +7,7 @@ import { drawings } from './marks';
 import type { AreaFile } from './stamps';
 import { linesOf, numbers, type PackedStreets, unpack } from './streets';
 
-export { landmarksUrl, placesUrl };
+export const firstDrawing = [placesUrl, landmarksUrl, areasUrl, treesUrl];
 export { addMarkImages } from './marks';
 export type { openStamps, Stamp } from './stamps';
 export type { treesOn } from './trees';
