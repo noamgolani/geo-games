@@ -1,0 +1,94 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { erase, leave, sendScore } from './boards-client.ts';
+
+const key = 'boards-secret';
+const kept = 'A'.repeat(43);
+const board = 'B'.repeat(21) + 'A';
+
+const serverSays = (answer: () => Response) => {
+	const asked = vi.fn<typeof fetch>(() => Promise.resolve(answer()));
+	vi.stubGlobal('fetch', asked);
+	return asked;
+};
+
+beforeEach(() => {
+	vi.stubGlobal('navigator', { onLine: true });
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+const quits = [
+	['leaving', () => leave(board), { action: 'leave', secret: kept, board }],
+	['deleting my data', erase, { action: 'erase', secret: kept }]
+] as const;
+
+const memberOf = () => {
+	const saved = new Map<string, string>();
+	vi.stubGlobal('localStorage', {
+		getItem: (name: string) => saved.get(name) ?? null,
+		setItem: (name: string, value: string) => saved.set(name, value),
+		removeItem: (name: string) => saved.delete(name)
+	});
+	return saved.set(key, kept).set('boards-sent', '1,200,0,0').set('game', 'kept');
+};
+
+test.each(quits)(
+	'%s removes the secret and the last score only when the server says no board is left',
+	async (_, quit, body) => {
+		const saved = memberOf();
+		const asked = serverSays(() => Response.json({ boards: true, left: 1 }));
+		expect(await quit()).toBeUndefined();
+		expect(asked.mock.calls.map(([, options]) => JSON.parse(String(options?.body)))).toEqual([
+			body
+		]);
+		expect([...saved.keys()]).toEqual([key, 'boards-sent', 'game']);
+		serverSays(() => Response.json({ boards: true, left: 0 }));
+		expect(await quit()).toBeUndefined();
+		expect([...saved]).toEqual([['game', 'kept']]);
+	}
+);
+
+test.each(quits)(
+	'%s changes nothing after a failed or unclear answer, and says so',
+	async (_, quit) => {
+		const saved = memberOf();
+		const before = [...saved];
+		serverSays(() => Response.json({ boards: true }));
+		expect(await quit()).toBe('unreachable');
+		serverSays(() => Response.json({ boards: true, left: '0' }));
+		expect(await quit()).toBe('unreachable');
+		serverSays(() => new Response('<!doctype html>'));
+		expect(await quit()).toBe('unreachable');
+		serverSays(() => new Response('', { status: 429 }));
+		expect(await quit()).toBe('busy');
+		vi.stubGlobal('navigator', { onLine: false });
+		expect(await quit()).toBe('offline');
+		expect([...saved]).toEqual(before);
+	}
+);
+
+test('leaving a board the server no longer knows is done, and keeps the secret', async () => {
+	const saved = memberOf();
+	serverSays(() => Response.json({ boards: false, refused: 'gone' }, { status: 403 }));
+	expect(await leave(board)).toBeUndefined();
+	expect(saved.get(key)).toBe(kept);
+});
+
+test('a score confirmed after the data was deleted leaves nothing in the browser', async () => {
+	const saved = memberOf();
+	const waiting: (() => void)[] = [];
+	serverSays(() => Response.json({ boards: true, saved: true })).mockImplementationOnce(
+		() =>
+			new Promise((done) => {
+				waiting.push(() => done(Response.json({ boards: true, saved: true })));
+			})
+	);
+	const sent = sendScore([2, 300, 0, 0]);
+	serverSays(() => Response.json({ boards: true, left: 0 }));
+	await erase();
+	for (const answer of waiting) answer();
+	await sent;
+	expect([...saved]).toEqual([['game', 'kept']]);
+});

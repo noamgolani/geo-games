@@ -1,5 +1,7 @@
 export const cityTotals = { streets: 2445, metres: 732_229 };
 
+export const removal = false;
+
 export const secretFormat = /^[\w-]{42}[AEIMQUYcgkosw048]$/u;
 
 export const randomText = (bytes: number): string =>

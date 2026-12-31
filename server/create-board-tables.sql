@@ -1,5 +1,5 @@
 CREATE TABLE players (id TEXT PRIMARY KEY, seen TEXT NOT NULL, scored INTEGER NOT NULL, streets INTEGER NOT NULL, metres INTEGER NOT NULL, hard_streets INTEGER NOT NULL, hard_metres INTEGER NOT NULL) WITHOUT ROWID;
-CREATE TABLE boards (id TEXT PRIMARY KEY, members INTEGER NOT NULL, starter TEXT) WITHOUT ROWID;
+CREATE TABLE boards (id TEXT PRIMARY KEY, members INTEGER NOT NULL, starter TEXT, removed TEXT NOT NULL DEFAULT '') WITHOUT ROWID;
 CREATE TABLE members (board TEXT NOT NULL, player TEXT NOT NULL, nickname TEXT NOT NULL, plain TEXT NOT NULL, PRIMARY KEY (board, player)) WITHOUT ROWID;
 CREATE UNIQUE INDEX names ON members (board, plain);
 CREATE INDEX memberships ON members (player);
