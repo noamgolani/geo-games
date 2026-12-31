@@ -71,7 +71,10 @@ for (const { locale, words, nickname, suffix } of both)
 				await expect(page).toHaveURL(`${home}/`);
 				await matchesPicture(page, `board-join-${width}${suffix}.png`);
 				await dialog.getByRole('button', { name: words.keep }).click();
-				await expect(dialog.getByText(words.kept[0] ?? '')).toBeVisible();
+				const items = (words.kept[0] ?? '').split('\n');
+				await expect(
+					dialog.getByRole('paragraph').filter({ hasText: items[0] }).locator('span')
+				).toHaveText(items);
 				await matchesPicture(page, `board-join-kept-${width}${suffix}.png`);
 				const box = dialog.getByRole('textbox', { name: words.nickname });
 				await box.fill('maya');
