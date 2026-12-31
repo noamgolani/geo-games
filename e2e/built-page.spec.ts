@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { beachesIn, unpackBeaches } from '../src/lib/beaches.ts';
 import { en, he } from '../src/lib/strings.ts';
 
 test('the built page holds the how to play note in both languages before any script runs', () => {
@@ -17,6 +18,15 @@ test('search engines get a description, one address and a valid robots.txt', () 
 		'<link rel="canonical" href="https://rehov.app/" />'
 	]);
 	expect(readFileSync('build/robots.txt', 'utf8')).toBe('User-agent: *\nAllow: /\n');
+});
+
+test('the page carries every beach and shore place, so the game asks for no page data', () => {
+	const page = readFileSync('build/index.html', 'utf8');
+	const [, packed = ''] = /<body[^>]* data-beaches="([^"]*)"/u.exec(page) ?? [];
+	const text = packed.replaceAll('&quot;', '"').replaceAll('&amp;', '&');
+	const places = JSON.parse(readFileSync('static/places.json', 'utf8'));
+	expect(unpackBeaches(text)).toEqual(beachesIn(places));
+	expect(existsSync('build/__data.json')).toBe(false);
 });
 
 test('the start script fills the page data before SvelteKit, which reads it once, can run', () => {

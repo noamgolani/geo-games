@@ -31,9 +31,7 @@
 
 	type Panel = ReturnType<typeof import('#lib/Dialogs.svelte').default>;
 
-	let { data }: { data: { beaches: string } } = $props();
-
-	const allBeaches = $derived(unpackBeaches(data.beaches));
+	const allBeaches = unpackBeaches(globalThis.document?.body.dataset.beaches ?? '');
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
