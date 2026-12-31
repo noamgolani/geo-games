@@ -31,7 +31,7 @@ from shapely import (
 )
 from shapely.geometry import mapping, shape
 
-from clean import DECIMALS, unpack
+from clean import DECIMALS, read_landmarks, unpack
 from packing import UNITS, pack_lines, pack_numbers, unpack_lines
 
 DATA = Path(__file__).parent
@@ -321,7 +321,7 @@ def landmarks(spots: list[dict], streets: list[dict], city: Polygon, sea: Polygo
         codes_by_name.setdefault(street["he"], []).append(street["code"])
     result = []
     for row in spots:
-        lon, lat = round(float(row["lon"]), DECIMALS), round(float(row["lat"]), DECIMALS)
+        lon, lat = round(row["lon"], DECIMALS), round(row["lat"], DECIMALS)
         point = Point(TO_GRID.transform(lon, lat))
         if not city.contains(point) or sea.contains(point):
             msg = f"{row['id']} is outside the city or in the sea"
@@ -563,7 +563,7 @@ def build() -> dict[str, dict | list]:
     return {
         "places.json": pack_places(place_file),
         "areas.json": area_file,
-        "landmarks.json": landmarks(rows(DATA / "landmarks.csv"), streets, city, shapes["sea"]),
+        "landmarks.json": landmarks(read_landmarks(), streets, city, shapes["sea"]),
         "trees.json": trees(rows(DATA / "boulevards.csv"), streets),
     }
 

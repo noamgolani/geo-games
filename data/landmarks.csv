@@ -1,15 +1,14 @@
-id,he,en,lat,lon,source,respectful,gate,neighbourhood
-central-bus-station,התחנה המרכזית,Central bus station,32.05540,34.77945,https://www.openstreetmap.org/way/230605310,false,,
-ben-gurion-headstand,עמידת הראש,The headstand,32.07884,34.76656,https://www.openstreetmap.org/node/5594903075,false,,
-hostages-square,כיכר החטופים,Hostages Square,32.07700,34.78715,https://www.openstreetmap.org/relation/15690217,true,,
-jaffa-clock-tower,מגדל השעון,Clock tower,32.05507,34.75627,https://www.openstreetmap.org/way/640627236,false,,
-hanging-orange-tree,העץ המרחף,The hanging orange tree,32.05307,34.75283,https://www.openstreetmap.org/node/3774173479,false,,
-uri-geller-spoon,הכפית של אורי גלר,Uri Geller's spoon,32.05313,34.75162,https://www.openstreetmap.org/node/7685729955,false,,
-shalom-tower,מגדל שלום,Shalom Tower,32.06424,34.76970,https://www.openstreetmap.org/way/90837257,false,,
-azrieli-towers,מגדלי עזריאלי,Azrieli towers,32.07462,34.79159,https://www.openstreetmap.org/way/90723265,false,,
-luna-park,לונה פארק,Luna Park,32.10659,34.81208,https://www.openstreetmap.org/way/35208625,false,,
-hatikva-market,שוק התקווה,Hatikva market,32.05273,34.79044,https://www.openstreetmap.org/way/643412733,false,התקוה,
-bloomfield,בלומפילד,Bloomfield,32.05176,34.76157,https://www.openstreetmap.org/way/1019033128,false,,
-kikar-hamedina,כיכר המדינה,Kikar HaMedina,32.08683,34.78985,https://www.openstreetmap.org/way/26260278,false,המדינה,34
-atarim-square,כיכר אתרים,Atarim Square,32.08560,34.76971,https://www.openstreetmap.org/relation/13658562,false,נמיר- אתרים,
-tel-aviv-university,אוניברסיטת תל אביב,Tel Aviv University,32.11300,34.80490,https://www.openstreetmap.org/relation/17483735,false,,11
+id,he,en,source,respectful,gate,neighbourhood
+central-bus-station,התחנה המרכזית,Central bus station,597:102,false,,
+ben-gurion-headstand,עמידת הראש,The headstand,shore_cuts:2-10,false,,
+hostages-square,כיכר החטופים,Hostages Square,843:24820+843:24818+843:25230,true,,
+jaffa-clock-tower,מגדל השעון,Clock tower,597:116,false,,
+hanging-orange-tree,העץ המרחף,The hanging orange tree,606:68,false,,
+shalom-tower,מגדל שלום,Shalom Tower,843:19552,false,,
+azrieli-towers,מגדלי עזריאלי,Azrieli towers,597:44,false,,
+luna-park,לונה פארק,Luna Park,597:191,false,,
+hatikva-market,שוק התקווה,Hatikva market,597:379,false,התקוה,
+bloomfield,בלומפילד,Bloomfield,597:106,false,,
+kikar-hamedina,כיכר המדינה,Kikar HaMedina,597:8,false,המדינה,34
+atarim-square,כיכר אתרים,Atarim Square,597:11,false,נמיר- אתרים,
+tel-aviv-university,אוניברסיטת תל אביב,Tel Aviv University,511:11,false,,11
