@@ -42,6 +42,18 @@ test('mock-up: landmark discs on awake ground beside the park', async ({ page })
 	await picture(page, streetsOf(many), universityAndLunaPark, 'mockup-disc-university.png');
 });
 
+test('mock-up: the same two landmarks with the paper disc of today', async ({ page }) => {
+	await page.addInitScript(() => {
+		const { prototype } = OffscreenCanvasRenderingContext2D;
+		const fill: () => void = prototype.fill;
+		prototype.fill = function (this: OffscreenCanvasRenderingContext2D) {
+			this.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--paper');
+			fill.call(this);
+		};
+	});
+	await picture(page, streetsOf(many), universityAndLunaPark, 'mockup-disc-university-today.png');
+});
+
 test.describe('in English', () => {
 	test.use({ locale: 'en-US' });
 
