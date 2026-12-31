@@ -362,7 +362,7 @@
 					{:else if said === 'apart'}
 						{#key apart}<Text of={(s) => s.apart} />{/key}
 					{:else if said === 'again'}
-						<Text of={(s) => s.again} /><bdi>
+						{#key apart}<Text of={(s) => s.again} />{/key}<bdi>
 							{found[0] ? t().name(found[0]) : t().beach(sand[0])}
 						</bdi>
 					{:else if said === 'beach'}

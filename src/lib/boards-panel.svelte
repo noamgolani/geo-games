@@ -94,6 +94,7 @@
 			turn += 1;
 			sending = true;
 			said = '';
+			arrived = false;
 		} else go('loading');
 		const now = turn;
 		const found = await visit(link, mine);
@@ -101,6 +102,7 @@
 		sending = false;
 		if (found.view === 'list') {
 			({ view, boards } = found);
+			arrived = true;
 			return;
 		}
 		if (found.view === 'board') {
@@ -171,6 +173,7 @@
 	};
 
 	const copy = async () => {
+		said = '';
 		try {
 			await navigator.clipboard.writeText(home + link);
 			said = words.copied;
