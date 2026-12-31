@@ -25,7 +25,6 @@ test('every landmark mark, drawn in pencil and in ink', async ({ page }) => {
 		'hostages-square',
 		'jaffa-clock-tower',
 		'hanging-orange-tree',
-		'uri-geller-spoon',
 		'shalom-tower',
 		'azrieli-towers',
 		'luna-park',

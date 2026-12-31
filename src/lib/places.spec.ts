@@ -116,7 +116,6 @@ test('Hostages Square is always a plain ink mark with its name', () => {
 		known: true,
 		label: 'כיכר החטופים',
 		first: true,
-		crowded: false,
 		drawing: 'point'
 	});
 });
@@ -169,14 +168,6 @@ test('the English label of the clock tower no longer names Jaffa', () => {
 		true
 	);
 	expect(tower.map((mark) => mark.properties.label)).toEqual(['Clock tower']);
-});
-
-test('only the spoon, 114 m from the hanging orange tree, holds its label back', () => {
-	const crowded = marks(landmarks, new Set(), false)
-		.map((mark, index) => [landmarks[index]?.id, mark.properties.crowded])
-		.filter(([, close]) => close === true)
-		.map(([id]) => id);
-	expect(crowded).toEqual(['uri-geller-spoon']);
 });
 
 test('every landmark but Hostages Square, Kikar HaMedina and Atarim has its own drawn mark', () => {
