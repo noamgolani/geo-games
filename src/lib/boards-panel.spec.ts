@@ -3,15 +3,12 @@ import { expect, test } from 'vitest';
 import Panel from './boards-panel.svelte';
 import { contact, en, he } from './boards-strings.ts';
 
-test('before an answer the panel names itself, says it is loading and offers nothing it cannot do', () => {
+test('before an answer the panel names itself, says a board is loading and offers only to close', () => {
 	const { body } = render(Panel);
 	expect(body).toMatch(/<dialog[^>]* aria-labelledby="boards-title"/u);
-	expect(body).toMatch(new RegExp(`<h2 id="boards-title"[^>]*>[^/]*${he.titles.join}`, 'u'));
-	expect(body).toContain(he.lines.loading);
-	expect(body).toMatch(new RegExp(`<button[^>]* disabled[^>]*>${he.start}</button>`, 'u'));
+	expect(body).toMatch(new RegExp(`<h2 id="boards-title"[^>]*>[^/]*${he.opening}`, 'u'));
+	expect(body.match(/<button/gu)).toHaveLength(1);
 	expect(body).toContain(he.close);
-	expect(body).not.toContain(he.erase.open);
-	expect(body).not.toContain('<form');
 });
 
 test.each([

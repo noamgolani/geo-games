@@ -12,7 +12,8 @@ import {
 	madeUp,
 	openBoards,
 	play,
-	serverSays
+	serverSays,
+	withShareSheet
 } from './boards-play.ts';
 import { matchesPicture } from './play.ts';
 
@@ -26,11 +27,13 @@ const few: Member[] = [
 	{ nickname: 'סבתא של איתי', own: false, day: '2026-12-19', score: [1, 260, 1, 260] }
 ];
 
-const names = ['דנה', 'יוסי', 'Maya', 'גל מהצפון', 'השכנה מהקומה השלישית', 'Dan R', 'נועה 7'];
+const names =
+	'דנה, יוסי, Maya, גל מהצפון, השכנה מהקומה השלי, Dan R, נועה, איתי, תמר, אבא של רוני, Yael, עומר, מיכל, Tom, שחר, הדס, רון מפלורנטין, Lior K, ענבל, גיא, סבא משה, Ella, עידו, מאיה כהן, Ben, ליאור, טל ודנה, Adam, אורי, קרן, סבתא של איתי, הילה, Sarah, אסף, יעל מיפו, Gili, ניר, רותם, הדוד מחולון, Alma, שי, נטע, Michael, אלון, דפנה, Roni, עדי, ברק, Shani, זוהר'.split(
+		', '
+	);
 
-const fifty: Member[] = Array.from({ length: 50 }, (_, at) => {
+const fifty: Member[] = names.map((nickname, at) => {
 	const streets = at < 30 ? 2445 - at * 60 : 60 - at;
-	const nickname = `${names[at % names.length]?.slice(0, 17)} ${at}`;
 	const score = [
 		streets,
 		streets * 299,
@@ -136,13 +139,30 @@ for (const { locale, words, suffix } of both)
 			await dialog.getByRole('button', { name: words.titles.list }).click();
 			await expect(dialog.getByText(words.lines.unreachable)).toBeVisible();
 		});
+	});
 
-		test('while a board loads, only that is said', async ({ page }) => {
+for (const { locale, words, suffix } of both)
+	test.describe(`a board on a narrow phone, in ${locale}`, () => {
+		test.use({ locale, viewport: { width: 360, height: 740 } });
+
+		test('with a share sheet, the link is sent from the board', async ({ page }) => {
+			await withShareSheet(page);
+			const dialog = await show(page, few);
+			await matchesPicture(page, `board-share${suffix}.png`);
+			await dialog.getByRole('button', { name: words.send }).click();
+			await expect(page.locator('html')).toHaveAttribute('data-shared', `${home}/${madeUp}`);
+		});
+
+		test('while a board loads, only that is said, with nothing to press but close', async ({
+			page
+		}) => {
 			await keepSecret(page);
 			await play(page);
 			await page.route('**/api/boards', () => {});
 			await follow(page, madeUp);
-			await expect(page.getByRole('dialog').getByText(words.lines.loading)).toBeVisible();
+			const dialog = page.getByRole('dialog', { name: words.opening });
+			await expect(dialog.getByRole('button')).toHaveText([words.close]);
+			await expect(dialog.getByRole('heading')).toBeFocused();
 			await matchesPicture(page, `board-loading${suffix}.png`);
 		});
 	});

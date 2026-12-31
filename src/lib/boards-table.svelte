@@ -58,12 +58,17 @@
 					style:color="var(--ink-muted)"
 				>
 					<span role="cell" style:line-height="23px">{index + 1}</span>
-					<span role="rowheader" style:overflow-wrap="anywhere">
-						<bdi style:color="var(--ink)" style:font="var(--type-title)">{nickname}</bdi>
+					<span role="rowheader" style:overflow-wrap="anywhere" style:word-spacing="var(--space-1)">
+						<bdi
+							style:color="var(--ink)"
+							style:font="var(--type-title)"
+							style:word-spacing="normal"
+						>
+							{nickname}
+						</bdi>
 						{#if own}
 							<b
 								style:display="inline-block"
-								style:margin-inline-start="var(--space-1)"
 								style:padding-inline="6px"
 								style:color="var(--ink)"
 								style:border="var(--border-rule)"
@@ -72,7 +77,9 @@
 								{words.you}
 							</b>
 						{/if}
-						<span style:display="block">{dayText(day, t() === en)}</span>
+						<span style:display="block" style:word-spacing="normal">
+							{dayText(day, t() === en)}
+						</span>
 					</span>
 					{#each modes as mode, at (mode)}
 						{@const [length, share, streets] = cells(score.slice(at * 2))}

@@ -3,13 +3,11 @@ import {
 	boardsDatabase,
 	boardWith,
 	both,
-	follow,
 	home,
 	keepRuns,
 	keepSecret,
 	openBoards,
-	play,
-	serverSays
+	play
 } from './boards-play.ts';
 import { matchesPicture } from './play.ts';
 
@@ -76,17 +74,29 @@ for (const { locale, words, entry, suffix } of both)
 			});
 		});
 
-test('leaving one of two boards keeps the secret and the other board', async ({ page }) => {
-	const database = boardsDatabase();
-	const link = await boardWith(database, ['דנה']);
-	await boardWith(database, []);
-	await keepSecret(page);
-	await play(page, database);
-	await follow(page, link);
-	const dialog = page.getByRole('dialog');
-	await dialog.getByRole('button', { name: 'עזיבת הלוח' }).click();
-	await dialog.getByRole('button', { name: 'לעזוב' }).click();
-	await expect(dialog.getByRole('listitem')).toHaveCount(1);
-	expect(await kept(page)).toHaveProperty('boards-secret');
-	await serverSays(page, {});
-});
+for (const { locale, words, suffix } of both)
+	test.describe(`the messages after leaving and deleting, in ${locale}`, () => {
+		test.use({ locale, viewport: { width: 360, height: 740 } });
+
+		test('leaving one of two boards keeps the secret and the other board, until all is deleted', async ({
+			page
+		}) => {
+			const database = boardsDatabase();
+			const link = await boardWith(database, ['דנה']);
+			await boardWith(database, ['Maya']);
+			await keepSecret(page);
+			await play(page, database, home, link);
+			const dialog = page.getByRole('dialog');
+			await dialog.getByRole('button', { name: words.leave.open }).click();
+			await dialog.getByRole('button', { name: words.leave.yes, exact: true }).click();
+			await expect(dialog.getByText(words.leave.done)).toBeVisible();
+			await expect(dialog.getByRole('listitem')).toHaveCount(1);
+			expect(await kept(page)).toHaveProperty('boards-secret');
+			await matchesPicture(page, `board-left${suffix}.png`);
+			await dialog.getByRole('button', { name: words.erase.open }).click();
+			await dialog.getByRole('button', { name: words.erase.yes, exact: true }).click();
+			await expect(dialog.getByText(words.erase.done)).toBeVisible();
+			await expect(dialog.getByText(words.lines.list)).toBeVisible();
+			await matchesPicture(page, `board-erased${suffix}.png`);
+		});
+	});
