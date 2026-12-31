@@ -244,8 +244,8 @@ export const playBoards = async (phone: Phone, site: BoardsSite) => {
 		});
 		if (found.length > 0) throw new Error(found.join('; '));
 	} catch (error) {
-		await tellTaps(phone, 'boards');
 		await picture('failed').catch(console.error);
+		await tellTaps(phone, 'boards');
 		throw error;
 	}
 };
