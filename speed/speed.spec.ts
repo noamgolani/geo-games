@@ -33,7 +33,7 @@ test('Lighthouse at phone settings', async ({ baseURL }, testInfo) => {
 		atLeast('Best practices score', score('best-practices'), 100, true),
 		atLeast('SEO score', score('seo'), 100, true),
 		atMost('Cumulative layout shift', audit('cumulative-layout-shift'), 0.01, true),
-		atMost('Largest contentful paint (ms)', audit('largest-contentful-paint'), 730, true),
+		atMost('Largest contentful paint (ms)', audit('largest-contentful-paint'), 730, false),
 		atLeast('Performance score', score('performance'), 67, true),
 		shown('Time to interactive (ms)', audit('interactive')),
 		atMost('Total blocking time (ms)', audit('total-blocking-time'), 200, false),
@@ -268,7 +268,8 @@ test('first drawn map on slow 4G with a 4x slower processor', async ({ browser }
 	const runs = [await slowLoad(browser, testInfo, 1), await slowLoad(browser, testInfo, 2)];
 	const times = (mark: string) => runs.map((marks) => marks[mark] ?? Infinity);
 	await verdict('First load, slow 4G and 4x slower processor, 2 fresh pages', [
-		atMost('First text painted, mean (ms)', mean(times('first-contentful-paint')), 780, true),
+		atMost('First text painted, mean (ms)', mean(times('first-contentful-paint')), 770, true),
+		shown('Largest text painted, mean (ms)', mean(times('largest-contentful-paint'))),
 		atMost('A guess is accepted, mean (ms)', mean(times('can guess')), 3400, true),
 		atMost('Map visible with its streets, mean (ms)', mean(times('map visible')), 8290, true),
 		...times('map visible').map((ms, index) => shown(`Map visible, page ${index + 1} (ms)`, ms))

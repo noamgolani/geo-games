@@ -37,6 +37,17 @@ const timeline = async (page: Page) => ({
 	tasks: await longTasks(page, Infinity)
 });
 
+const largestPaint = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<number>((done) => {
+				new PerformanceObserver((list) => {
+					done(list.getEntries().at(-1)?.startTime ?? Infinity);
+				}).observe({ type: 'largest-contentful-paint', buffered: true });
+				setTimeout(done, 1000, Infinity);
+			})
+	);
+
 export const slowLoad = async (browser: Browser, testInfo: TestInfo, visit: number) => {
 	const context = await browser.newContext(testInfo.project.use);
 	const page = await open(context, true);
@@ -46,7 +57,9 @@ export const slowLoad = async (browser: Browser, testInfo: TestInfo, visit: numb
 		undefined,
 		{ timeout: 30_000 }
 	);
-	const marks = await firstMarks(page);
+	const marks = Object.assign(await firstMarks(page), {
+		'largest-contentful-paint': await largestPaint(page)
+	});
 	const path = testInfo.outputPath(`timeline-${visit}.json`);
 	await writeFile(path, JSON.stringify(await timeline(page), null, '\t'));
 	await context.close();
