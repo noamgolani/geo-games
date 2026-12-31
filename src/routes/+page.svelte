@@ -68,6 +68,7 @@
 	const namedStreets = $derived(progress.named);
 	const beaches = $derived(progress.beaches);
 	const unstarted = $derived(progress.named.length === 0);
+	const blank = $derived(unstarted && beaches.length === 0);
 	const growing = $derived(progress.hard && !unstarted);
 
 	const reached = $derived(reachedBy(namedStreets));
@@ -180,6 +181,7 @@
 		startOverQuestion?.close();
 		show(newProgress(progress.hard));
 		save();
+		box?.focus();
 	};
 
 	const switchMode = () => {
@@ -502,7 +504,7 @@
 			</button>
 		</aside>
 		<div class="actions">
-			<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
+			<button type="button" disabled={blank} onclick={() => startOverQuestion?.showModal()}>
 				<Text of={(s) => s.start_over} />
 			</button>
 			<button type="button" hidden={!BOARDS} disabled={!file} onclick={moving.boards}>
@@ -512,7 +514,7 @@
 				type="button"
 				class="primary"
 				onclick={share}
-				disabled={!tally}
+				disabled={blank}
 				aria-disabled={busy}
 				aria-busy={busy}
 			>
