@@ -288,7 +288,7 @@
 		const [target, tokens, lawns, latest] = [map, inked, parks, stamps, online];
 		const open = async () => {
 			const [{ openStamps, treesOn }, areas, gaps] = await Promise.all([
-				import('./stamps'),
+				import('./awake.ts'),
 				fetchAreas(),
 				fetchTrees()
 			]);

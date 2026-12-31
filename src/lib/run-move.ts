@@ -1,6 +1,6 @@
 import { type Matcher, newProgress, type Progress, union } from './engine';
 import { joined, linkOf, runIn, type Unreadable } from './run-link';
-import { enFound, heFound } from './Dialogs.svelte';
+import { en, enFound, he, heFound } from './Dialogs.svelte';
 
 export type Words = { he: string; en: string; failed?: boolean };
 export type Choice = { label: Words; danger?: boolean; primary?: boolean; act: () => void };
@@ -19,11 +19,7 @@ const older = {
 	en: 'This link was made for an older map'
 };
 
-const unreadable: Record<Unreadable, Words> = {
-	'too long': damaged,
-	alphabet: damaged,
-	cut: damaged,
-	altered: damaged,
+const unreadable: Partial<Record<Unreadable, Words>> = {
 	version: older,
 	street: older,
 	beach: older,
@@ -47,8 +43,8 @@ const loaded = { he: 'המשחק מהקישור נטען', en: 'The game from th
 const already = { he: 'המשחק מהקישור כבר נמצא כאן', en: 'The game from the link is already here' };
 const together = { he: 'שני המשחקים חוברו', en: 'The two games are joined' };
 
-const move = { he: 'העברה למכשיר אחר', en: 'Move to another device' };
-const close = { he: 'סגירה', en: 'Close' };
+const move = { he: he.move, en: en.move };
+const close = { he: he.close, en: en.close };
 const cancel = { he: 'ביטול', en: 'Cancel' };
 
 const ready = {
@@ -120,7 +116,7 @@ export const arrive = (
 ) => {
 	const read = runIn(lookup, link);
 	if ('refused' in read) {
-		say(unreadable[read.refused]);
+		say(unreadable[read.refused] ?? damaged);
 		return;
 	}
 	const { run } = read;

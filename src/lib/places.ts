@@ -9,7 +9,8 @@ import { linesOf, numbers, type PackedStreets, unpack } from './streets';
 
 export { landmarksUrl, placesUrl };
 export { addMarkImages } from './marks';
-export type { openStamps, Stamp, treesOn } from './stamps';
+export type { openStamps, Stamp } from './stamps';
+export type { treesOn } from './trees';
 export { mainMatch } from './main-match';
 export { beachLabels, edgesIn, jointsIn, outlines, type Sand, sandsIn } from './sand';
 
