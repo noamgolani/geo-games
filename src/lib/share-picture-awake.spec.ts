@@ -62,7 +62,7 @@ const drawn = (neighbourhoods: number[], codes = [10, 24], named = [101]) =>
 			dir: 'ltr',
 			english: true,
 			neighbourhoods,
-			beaches: { named: codes.length, total: 27, codes }
+			beaches: { total: 27, codes }
 		},
 		tokens,
 		waters,

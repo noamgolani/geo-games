@@ -48,8 +48,6 @@ const openHash = (page: Page, hash: string) =>
 
 const scripts = '**/_app/immutable/**/*.js';
 
-const failedLine = (page: Page) => page.getByRole('button', { name: 'הטעינה נכשלה. נסו שוב' });
-
 const question = (page: Page) => page.getByRole('dialog', { name: 'כבר יש' });
 
 test.beforeEach(async ({ context, page }) => {
@@ -250,7 +248,7 @@ test.describe('a small phone in English', () => {
 	});
 });
 
-test('moving to another device says so when its script did not load, and a tap tries again', async ({
+test('moving to another device needs no further script once the share dialog is open', async ({
 	page
 }) => {
 	await visit(page);
@@ -260,9 +258,6 @@ test('moving to another device says so when its script did not load, and a tap t
 	await expect(move).toBeVisible();
 	await page.route(scripts, (route) => route.abort());
 	await move.click();
-	await expect(failedLine(page)).toBeVisible();
-	await page.unroute(scripts);
-	await failedLine(page).click();
 	await expect(page.getByRole('dialog', { name: 'העברה למכשיר אחר' })).toBeVisible();
 });
 

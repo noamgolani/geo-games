@@ -4,7 +4,7 @@ import rehovLatin from './fonts/rehov-sans-latin-600.woff2?url';
 import type { Progress } from './engine.ts';
 import { en, he } from './Dialogs.svelte';
 import { fetchAreas, fetchPlaces, shores } from './places.ts';
-import { type Areas, areasOf } from './stamps.ts';
+import { areasOf } from './awake.ts';
 import { altOf, type PlateText, sharePicture } from './share-picture.ts';
 import type { StreetFile } from './streets.ts';
 import { pictureTokens } from './tokens.ts';
@@ -43,7 +43,7 @@ export const picture = async (
 	const plate: PlateText = {
 		title: words.title,
 		...words.share_picture(km, percent, named, hard),
-		beaches: { named: beaches.length, total: shore, codes: beaches },
+		beaches: { total: shore, codes: beaches },
 		neighbourhoods,
 		address: location.host,
 		dir: english ? 'ltr' : 'rtl',
@@ -59,7 +59,7 @@ export const picture = async (
 	]);
 	const tokens = pictureTokens(getComputedStyle(document.documentElement));
 	const areas = neighbourhoods.length > 0 ? await fetchAreas() : undefined;
-	const draw = (colours?: Areas) =>
+	const draw = (colours?: ReturnType<typeof areasOf>) =>
 		sharePicture(file, codes, plate, tokens, waters, fonts.join(''), colours);
 	const drawn = () => {
 		try {

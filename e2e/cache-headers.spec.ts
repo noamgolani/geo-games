@@ -7,7 +7,7 @@ test('the built site gives a long cache to hashed files only, and a missing one 
 		file.replace(/^build/u, '').replace(/\/index\.html$/u, '/')
 	);
 	expect(files).toEqual(expect.arrayContaining(['/', '/404.html']));
-	for (const name of ['streets', 'places', 'areas', 'neighbourhoods', 'landmarks'])
+	for (const name of ['streets', 'places', 'areas', 'neighbourhoods', 'landmarks', 'trees'])
 		expect(files).toContainEqual(
 			expect.stringMatching(new RegExp(`^/_app/immutable/assets/${name}\\.[\\w-]{8}\\.json$`, 'u'))
 		);

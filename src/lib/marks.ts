@@ -98,10 +98,15 @@ export const markLabelLayer = (tokens: MapTokens): LayerSpecification => ({
 	}
 });
 
+export const namedStreets = {
+	source: 'named',
+	filter: ['!', ['has', 'zoom']] satisfies ExpressionSpecification
+};
+
 export const keepClearLayer: LayerSpecification = {
 	id: 'keep-clear',
 	type: 'symbol',
-	source: 'named',
+	...namedStreets,
 	minzoom: 13,
 	layout: {
 		'symbol-placement': 'line',

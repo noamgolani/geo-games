@@ -95,7 +95,7 @@ const putBack = (link: string) => {
 };
 
 const load = (link: string, tell: Tell, again: () => void, line = unloaded) =>
-	import('./run-move.ts').catch((): undefined => {
+	import('./Dialogs.svelte').catch((): undefined => {
 		putBack(link);
 		tell(line, undefined, again);
 	});

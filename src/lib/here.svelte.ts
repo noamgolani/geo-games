@@ -55,8 +55,9 @@ const watching = (live: (id: number) => boolean, found: PositionCallback, lost: 
 };
 
 const drawHere = (target: Map, tokens: MapTokens, at?: Point) => {
+	const data = { type: 'MultiPoint' as const, coordinates: at ? [at] : [] };
 	if (at && !target.getSource('here')) {
-		target.addSource('here', { type: 'geojson', data: { type: 'MultiPoint', coordinates: [] } });
+		target.addSource('here', { type: 'geojson', data });
 		target.addLayer({
 			id: 'here',
 			type: 'circle',
@@ -69,9 +70,7 @@ const drawHere = (target: Map, tokens: MapTokens, at?: Point) => {
 			}
 		});
 	}
-	target
-		.getSource<GeoJSONSource>('here')
-		?.setData({ type: 'MultiPoint', coordinates: at ? [at] : [] });
+	target.getSource<GeoJSONSource>('here')?.setData(data);
 };
 
 export const locator = (border: () => Point[][], say: (line?: Words) => void) => {
