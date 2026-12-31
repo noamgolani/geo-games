@@ -7,7 +7,8 @@ import {
 	newProgress,
 	type Progress,
 	progressKey,
-	saveProgress
+	saveProgress,
+	union
 } from './engine';
 import { unpack } from './streets';
 
@@ -35,6 +36,26 @@ test('saved progress names streets by code', () => {
 
 test('a saved code that is not in the street file is ignored', () => {
 	expect(loadProgress(file, '{"named":[101,2226,104]}').named).toEqual([101, 104]);
+});
+
+test('streets and shore places from a newer file stay in the saved run until it is cleared', () => {
+	const newer = loadProgress(file, '{"named":[9001,101],"beaches":[77]}');
+	const { progress } = guess(lookup, newer, 'אלנבי');
+	const text = '{"named":[101,104,9001],"beaches":[77]}';
+	expect(saveProgress(progress)).toBe(text);
+	expect(saveProgress(loadProgress(file, text))).toBe(text);
+	expect(saveProgress(union(play('אלנבי'), newer))).toBe('{"named":[104,101,9001],"beaches":[77]}');
+	const other = loadProgress(file, '{"named":[9002]}');
+	expect(saveProgress(union(newer, other))).toBe('{"named":[101,9001,9002],"beaches":[77]}');
+});
+
+test('codes from a newer file never make a saved run too long to load', () => {
+	const strange = Array.from({ length: 16_600 }, (_, index) => 10_000 + index);
+	const full = loadProgress(file, JSON.stringify({ named: strange }));
+	expect(full.unknown?.named).toHaveLength(16_600);
+	const { progress } = guess(lookup, full, 'דיזנגוף');
+	const grown = { ...progress, beaches: strange.slice(0, 200) };
+	expect(loadProgress(file, saveProgress(grown)).named).toEqual([101]);
 });
 
 test('saved codes that are not whole street codes, or repeat, are ignored', () => {
@@ -142,7 +163,8 @@ test('a data refresh keeps every street the file still has in both runs, touchin
 		expect(loadProgress(file, saved, hard)).toEqual({
 			named: [101, 107],
 			beaches: [],
-			hard
+			hard,
+			unknown: { named: [2226], beaches: [] }
 		});
 });
 

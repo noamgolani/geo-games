@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { guessStreet, matchesPicture, settled } from './play';
 
 const sample = 'src/lib/sample-streets.json';
@@ -159,12 +159,43 @@ test('an old empty tab shows the saved run when a link adds nothing to it', asyn
 	expect(await saved(page)).toEqual(before);
 });
 
-test('a guess in an old tab keeps the streets another tab saved', async ({ context, page }) => {
-	await visit(page);
-	await guessStreet(page, 'דיזנגוף');
+const anotherTab = async (context: BrowserContext) => {
 	await context.route('**/streets.*.json', (route) => route.fulfill({ path: sample }));
 	const second = await context.newPage();
 	await visit(second);
+	return second;
+};
+
+test('a run cleared in one tab does not come back with the next street in another', async ({
+	context,
+	page
+}) => {
+	await visit(page);
+	await guessStreet(page, 'דיזנגוף');
+	const second = await anotherTab(context);
+	await guessStreet(second, 'אבן גבירול');
+	const score = page.getByRole('status');
+	await expect(score).toContainText(' 2 מתוך ');
+	await second.getByRole('button', { name: 'התחלה מחדש' }).click();
+	await second.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
+	await expect(score).toContainText(' 0 מתוך ');
+	await guessStreet(page, 'אלנבי');
+	await expect(score).toContainText(' 1 מתוך ');
+	await expect(second.getByRole('status')).toContainText(' 1 מתוך ');
+	await guessStreet(second, 'אבן גבירול');
+	await expect(score).toContainText(' 2 מתוך ');
+	await openHash(second, new URL(dizengoffLink).hash);
+	await question(second).getByRole('button', { name: 'למחוק ולהחליף' }).click();
+	await expect(score).toContainText(' 1 מתוך ');
+	await guessStreet(page, 'בן יהודה');
+	await expect(score).toContainText(' 2 מתוך ');
+	expect(await saved(second)).toEqual(['{"named":[101,102],"beaches":[]}', null]);
+});
+
+test('a guess in an old tab keeps the streets another tab saved', async ({ context, page }) => {
+	await visit(page);
+	await guessStreet(page, 'דיזנגוף');
+	const second = await anotherTab(context);
 	await guessStreet(second, 'אבן גבירול');
 	await expect(second.getByRole('status')).toContainText(' 2 מתוך ');
 	await guessStreet(page, 'אלנבי');
