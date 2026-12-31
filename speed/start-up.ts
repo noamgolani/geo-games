@@ -1,6 +1,7 @@
+import { writeFile } from 'node:fs/promises';
 import type { Browser, Page, TestInfo } from '@playwright/test';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
-import { firstMarks, open } from './budget-load.ts';
+import { files, firstMarks, longTasks, open } from './budget-load.ts';
 import { mapIdle, traced } from './page.ts';
 
 export const startUp = async (page: Page, path: string) => {
@@ -25,7 +26,18 @@ export const startUp = async (page: Page, path: string) => {
 	return scriptTimeMs(events, 'page start', 'map idle');
 };
 
-export const slowLoad = async (browser: Browser, testInfo: TestInfo) => {
+const timeline = async (page: Page) => ({
+	marks: await page.evaluate(() =>
+		performance
+			.getEntriesByType('mark')
+			.filter((entry) => entry instanceof PerformanceMark)
+			.map(({ name, startTime, detail }) => ({ name, at: startTime, waiting: detail }))
+	),
+	files: await files(page),
+	tasks: await longTasks(page, Infinity)
+});
+
+export const slowLoad = async (browser: Browser, testInfo: TestInfo, visit: number) => {
 	const context = await browser.newContext(testInfo.project.use);
 	const page = await open(context, true);
 	await page.goto('/', { timeout: 30_000 });
@@ -35,6 +47,8 @@ export const slowLoad = async (browser: Browser, testInfo: TestInfo) => {
 		{ timeout: 30_000 }
 	);
 	const marks = await firstMarks(page);
+	const path = testInfo.outputPath(`timeline-${visit}.json`);
+	await writeFile(path, JSON.stringify(await timeline(page), null, '\t'));
 	await context.close();
 	return marks;
 };

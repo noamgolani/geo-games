@@ -265,7 +265,7 @@ test('switching language with a 4x slower processor', async ({ browser }, testIn
 
 test('first drawn map on slow 4G with a 4x slower processor', async ({ browser }, testInfo) => {
 	test.setTimeout(120_000);
-	const runs = [await slowLoad(browser, testInfo), await slowLoad(browser, testInfo)];
+	const runs = [await slowLoad(browser, testInfo, 1), await slowLoad(browser, testInfo, 2)];
 	const times = (mark: string) => runs.map((marks) => marks[mark] ?? Infinity);
 	await verdict('First load, slow 4G and 4x slower processor, 2 fresh pages', [
 		atMost('First text painted, mean (ms)', mean(times('first-contentful-paint')), 780, true),

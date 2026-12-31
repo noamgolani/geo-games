@@ -50,7 +50,7 @@ The same guess figures for five names that each name a street and a beach are re
 
 The first guess that leaves out the article ה on a fresh page (`ירקון`), which builds that lookup too, is reported and has no limit yet (NOA-101).
 
-Total blocking time, time to interactive and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact, which also holds the trace of the Lighthouse run (`lighthouse-0.trace.json`), so a high paint reading can be explained afterwards. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`. Each case of five guesses also records the runner's CPU index, measured after the guesses with the slowdown still on; it never changes the result.
+Total blocking time, time to interactive and longest task are reported but never fail, because GitHub's runner draws the map without a GPU. Results go to the job summary and the `speed-report` artifact, which also holds the trace of the Lighthouse run (`lighthouse-0.trace.json`), so a high paint reading can be explained afterwards. For each page of the slow 4G load it holds `timeline-<page>.json` (NOA-203): every file with when it was asked for and arrived, every long task, and every frame of the map up to its `load` event, with the sources it still waited for. GitHub's numbers decide, not your machine's. Script time is counted in `tools/speed/script-time.ts`. Each case of five guesses also records the runner's CPU index, measured after the guesses with the slowdown still on; it never changes the result.
 
 ## Size limits and coverage floor
 

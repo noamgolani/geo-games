@@ -52,7 +52,15 @@ const watchMap = () => {
 					performance.mark('ink shown');
 				});
 			};
+			const sources = ['streets', 'named', 'pen', 'ground', 'beach', 'marks', 'areas', 'stamps'];
+			const frame = () => {
+				const waiting = sources.filter((id) => map.getSource(id) && !map.isSourceLoaded(id));
+				performance.mark('map frame', { detail: waiting });
+			};
+			map.on('render', frame);
+			map.once('style.load', () => performance.mark('map style ready'));
 			map.once('load', () => {
+				map.off('render', frame);
 				requestAnimationFrame(() => {
 					performance.mark('map visible');
 				});
@@ -106,10 +114,10 @@ export const firstMarks = (page: Page): Promise<Record<string, number | undefine
 		)
 	);
 
-const longTasks = (page: Page, end: number) =>
+export const longTasks = (page: Page, end: number) =>
 	page.evaluate(
 		(before) =>
-			new Promise<number[]>((done) => {
+			new Promise<{ start: number; duration: number }[]>((done) => {
 				const seen: PerformanceEntry[] = [];
 				const observer = new PerformanceObserver((list) => {
 					seen.push(...list.getEntries());
@@ -117,13 +125,17 @@ const longTasks = (page: Page, end: number) =>
 				observer.observe({ type: 'longtask', buffered: true });
 				setTimeout(() => {
 					observer.disconnect();
-					done(seen.filter((task) => task.startTime < before).map((task) => task.duration));
+					done(
+						seen
+							.filter((task) => task.startTime < before)
+							.map(({ startTime, duration }) => ({ start: startTime, duration }))
+					);
 				}, 300);
 			}),
 		end
 	);
 
-const files = (page: Page) =>
+export const files = (page: Page) =>
 	page.evaluate(() =>
 		[...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
 			.filter((entry) => entry instanceof PerformanceResourceTiming)
@@ -132,6 +144,7 @@ const files = (page: Page) =>
 				sent: entry.transferSize,
 				packed: entry.encodedBodySize,
 				size: entry.decodedBodySize,
+				asked: Math.round(entry.startTime),
 				firstByte: Math.round(entry.responseStart),
 				end: Math.round(entry.responseEnd)
 			}))
@@ -154,7 +167,9 @@ export const visit = async (page: Page, tracing: boolean) => {
 	const marks = await firstMarks(page);
 	return {
 		marks,
-		tasks: await longTasks(page, marks['all drawn'] ?? marks['map idle'] ?? Infinity),
+		tasks: (await longTasks(page, marks['all drawn'] ?? marks['map idle'] ?? Infinity)).map(
+			({ duration }) => duration
+		),
 		files: await files(page),
 		answered200: statuses.filter((status) => status === 200).length,
 		answered304: statuses.filter((status) => status === 304).length,
