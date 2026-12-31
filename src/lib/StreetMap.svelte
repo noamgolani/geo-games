@@ -1,6 +1,6 @@
 <script module lang="ts">
 	export { startMapLibrary } from './map-library.ts';
-	export { fetchAreas } from './places';
+	export { fetchAreas, fetchStreets } from './places';
 </script>
 
 <script lang="ts">

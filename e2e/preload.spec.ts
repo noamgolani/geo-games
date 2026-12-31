@@ -24,20 +24,24 @@ test('each data file is asked for once, by the hashed name the page was built wi
 	);
 });
 
-test('the map library is asked for before the map is on the page', async ({ page }) => {
-	await page.goto('/');
-	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
-	const asked = await page.evaluate(() => {
-		const files = performance
-			.getEntriesByType('resource')
-			.filter((entry) => entry instanceof PerformanceResourceTiming);
-		const library = files.find(
-			({ name, decodedBodySize }) => name.includes('/chunks/') && decodedBodySize > 500_000
-		);
-		const worker = files.find(({ name }) => name.includes('/workers/'));
-		return { library: library?.startTime ?? Infinity, worker: worker?.startTime ?? 0 };
+test('the map library arrives while the street file is still on its way', async ({ page }) => {
+	const arrival = Promise.withResolvers<void>();
+	await page.route('**/streets.*.json', async (route) => {
+		await arrival.promise;
+		await route.continue();
 	});
-	expect(asked.library).toBeLessThan(asked.worker);
+	await page.goto('/');
+	const library = () =>
+		page.evaluate(() =>
+			performance
+				.getEntriesByType('resource')
+				.filter((entry) => entry instanceof PerformanceResourceTiming)
+				.some(({ name, decodedBodySize }) => name.includes('/chunks/') && decodedBodySize > 500_000)
+		);
+	await expect.poll(library, { timeout: 15_000 }).toBe(true);
+	await expect(page.locator('.map')).toHaveCount(0);
+	arrival.resolve();
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 });
 
 test('the landmark drawings and the neighbourhood areas are asked for before the map first rests', async ({

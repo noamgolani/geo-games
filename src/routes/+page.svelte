@@ -32,9 +32,8 @@
 	} from '#lib/language.svelte.ts';
 	import { firstUse, keepScore, keepUp, mover, readSaved, unloaded } from '#lib/moving.svelte.ts';
 	import type { Words } from '#lib/moving.svelte.ts';
-	import { fetchStreets } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
-	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
+	import StreetMap, { fetchAreas, fetchStreets, startMapLibrary } from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
 	import { beaconTokens, countingMisses, missesNote, startCounting } from '#lib/visits.ts';
 	import './page.css';
@@ -115,7 +114,8 @@
 			document.body.append(beacon);
 		}
 		if (countingMisses) countMiss = startCounting(readSaved('note-misses') === 'dismissed');
-		const loaded = await fetchStreets(startMapLibrary);
+		startMapLibrary();
+		const loaded = await fetchStreets();
 		if (!loaded) return;
 		file = loaded;
 		const hard = readSaved('mode') === 'hard';

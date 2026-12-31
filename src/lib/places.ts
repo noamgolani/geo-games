@@ -5,7 +5,7 @@ import streetsUrl from '#static/streets.json?url&no-inline';
 import treesUrl from '#static/trees.json?url&no-inline';
 import { drawings } from './marks';
 import type { AreaFile } from './stamps';
-import { linesOf, numbers, type PackedStreets, unpack } from './streets';
+import { linesOf, numbers, unpack } from './streets';
 
 export { landmarksUrl, placesUrl };
 export { addMarkImages } from './marks';
@@ -92,11 +92,7 @@ const fetchData = async <Packed, T>(
 	}
 };
 
-export const fetchStreets = (arrived: () => void) =>
-	fetchData(streetsUrl, (packed: PackedStreets) => {
-		arrived();
-		return unpack(packed);
-	});
+export const fetchStreets = () => fetchData(streetsUrl, unpack);
 
 export type PackedAreas = Omit<AreaFile, 'edges'> & { points: number[]; steps: string };
 

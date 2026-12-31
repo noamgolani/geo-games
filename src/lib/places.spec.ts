@@ -189,15 +189,13 @@ const loaded = async (body: string, load: () => Promise<object | undefined>) => 
 
 test('a street file answered with a 404 page starts one recovery, because Chrome reports no rejection', async () => {
 	const sent = vi.fn<(type: string) => boolean>(() => true);
-	const arrived = vi.fn<() => void>();
 	vi.stubGlobal('dispatchEvent', ({ type }: Event) => sent(type));
 	vi.stubGlobal('fetch', () => Promise.resolve(new Response('<!doctype html>', { status: 404 })));
 	vi.stubGlobal('navigator', { onLine: true });
-	const file = await fetchStreets(arrived);
-	expect(await fetchStreets(arrived)).toBeUndefined();
+	const file = await fetchStreets();
+	expect(await fetchStreets()).toBeUndefined();
 	vi.unstubAllGlobals();
 	expect(file).toBeUndefined();
-	expect(arrived).not.toHaveBeenCalled();
 	expect(sent.mock.calls).toEqual([['vite:preloadError']]);
 });
 
