@@ -10,7 +10,7 @@ import {
 	refusalFaults,
 	typingFaults
 } from './boards-verdict.ts';
-import { forgetAndChooseHebrew, inHebrew, score } from './keyboard.ts';
+import { forgetAndChooseHebrew, openInHebrew, score } from './keyboard.ts';
 import { leaveTextBox } from './location.ts';
 import { pictures, publish, settled, until, type Phone, type Picture } from './phone.ts';
 
@@ -213,8 +213,7 @@ const openGame = async ({ phone, site }: Player) => {
 	await phone.open();
 	if (!site.asked.includes('/')) throw new Error('The phone did not open the game of this test');
 	await phone.run(forgetAndChooseHebrew);
-	await phone.open();
-	await until('the page is in Hebrew', () => phone.run(inHebrew));
+	await openInHebrew(phone);
 	await settled(phone);
 };
 

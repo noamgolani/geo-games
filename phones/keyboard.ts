@@ -68,10 +68,27 @@ export const forgetAndChooseHebrew = () => {
 	document.querySelector<HTMLElement>('#guess')?.blur();
 	localStorage.clear();
 	localStorage.setItem('language', 'he');
+	document.documentElement.dataset.old = '';
 };
 
-export const inHebrew = () =>
+const inHebrew = () =>
 	document.documentElement.lang === 'he' && document.querySelector('.map') !== null;
+
+const languageNow = () => ({
+	saved: localStorage.getItem('language'),
+	shown: document.documentElement.lang,
+	openedAgain: !('old' in document.documentElement.dataset)
+});
+
+export const openInHebrew = async (phone: Phone) => {
+	await phone.open();
+	try {
+		await until('the page is in Hebrew', () => phone.run(inHebrew));
+	} catch (error) {
+		const found = JSON.stringify(await phone.run(languageNow));
+		throw new Error(`The page did not open in Hebrew: ${found}`, { cause: error });
+	}
+};
 
 export const score = () => document.querySelector('output')?.textContent?.trim();
 
@@ -152,8 +169,7 @@ export const playInBothLanguages = async (phone: Phone) => {
 	const found = await play(phone, 'en');
 	await phone.run(forgetAndChooseHebrew);
 	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
-	await phone.open();
-	await until('the page is in Hebrew', () => phone.run(inHebrew));
+	await openInHebrew(phone);
 	found.push(...(await play(phone, 'he')), ...(await locate(phone)), ...(await share(phone)));
 	if (found.length > 0) throw new Error(found.join('; '));
 };
