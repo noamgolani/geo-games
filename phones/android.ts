@@ -3,7 +3,7 @@ import { _android as android, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { playInBothLanguages } from './keyboard.ts';
-import { until, type Phone } from './phone.ts';
+import { textInBox, until, type Phone } from './phone.ts';
 
 const [device] = await android.devices({ omitDriverInstall: true });
 if (!device) throw new Error('adb shows no Android device');
@@ -83,7 +83,19 @@ const phone: Phone = {
 	keyboardShown: async () => (await shell('dumpsys input_method')).includes('mInputShown=true'),
 	type: async (name) => {
 		if (/^[a-z]+$/u.test(name)) await shell(`input text ${name}`);
-		else await page.keyboard.insertText(name);
+		else {
+			if (await page.evaluate(textInBox)) {
+				await shell('input keyevent KEYCODE_DEL');
+				await until(
+					'the delete key empties the text box',
+					async () => (await page.evaluate(textInBox)) === ''
+				);
+			}
+			await page.keyboard.insertText(name);
+			const typed = await page.evaluate(textInBox);
+			if (typed !== name)
+				throw new Error(`Before Enter the text box holds "${typed}", not "${name}"`);
+		}
 		await shell('input keyevent KEYCODE_ENTER');
 	},
 	swipeUp: async () => {
