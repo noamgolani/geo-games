@@ -11,13 +11,17 @@
 }
 
 .maplibregl-interactive {
-	touch-action: none;
 	cursor: grab;
 	user-select: none;
 }
 
 .maplibregl-interactive:active {
 	cursor: grabbing;
+}
+
+.maplibregl-interactive,
+.maplibregl-canvas {
+	touch-action: none;
 }
 
 .maplibregl-crosshair .maplibregl-interactive {
