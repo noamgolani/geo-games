@@ -205,14 +205,14 @@
 <svelte:window onresize={reach} />
 
 {#snippet mail()}
-	<a href="mailto:{strings.contact}" style:color="inherit">
-		<bdi style:white-space="nowrap">{strings.contact}</bdi>
+	<a href="mailto:{strings.contact}" style="color: inherit">
+		<bdi style="white-space: nowrap">{strings.contact}</bdi>
 	</a>
 {/snippet}
 
 <dialog class:sets={!message} bind:this={dialog} aria-labelledby="boards-title">
 	<div class:sets-top={!message} bind:this={top}>
-		<h2 id="boards-title" tabindex="-1" style:outline="none" bind:this={heading}>
+		<h2 id="boards-title" tabindex="-1" style="outline: none" bind:this={heading}>
 			{#each parts as { text, name } (text)}
 				{#if name}<bdi>{text}</bdi>{:else}{text}{/if}
 			{/each}
@@ -225,10 +225,10 @@
 	</div>
 	<div aria-live="polite">
 		{#if said}
-			<p style:color="var(--ink)">{said}</p>
+			<p style="color: var(--ink)">{said}</p>
 		{/if}
 		{#if line && (view !== 'list' || boards.length === 0)}
-			<p style:color="var(--ink)" style:margin-block="var(--space-1) var(--space-4)">
+			<p style="color: var(--ink); margin-block: var(--space-1) var(--space-4)">
 				{line}
 			</p>
 		{/if}
@@ -238,16 +238,13 @@
 		{#if form === 'join'}
 			<p>{words.members(count)}</p>
 		{/if}
-		<p style:color="var(--ink)">{words.lines.start}</p>
+		<p style="color: var(--ink)">{words.lines.start}</p>
 		<div>
 			<button
 				type="button"
 				class="link"
 				aria-expanded={reading}
-				style:display="flex"
-				style:align-items="center"
-				style:gap="var(--space-2)"
-				style:margin-inline="calc(-1 * var(--space-2))"
+				style="display: flex; align-items: center; gap: var(--space-2); margin-inline: calc(-1 * var(--space-2))"
 				onclick={() => (reading = !reading)}
 			>
 				<span class="count" style:rotate={reading ? (t() === en ? '90deg' : '-90deg') : undefined}
@@ -257,7 +254,7 @@
 			{#if reading}
 				{#each words.kept as part (part)}
 					{@const [before = '', after] = part.split(strings.contact)}
-					<p style:color="var(--ink)">
+					<p style="color: var(--ink)">
 						{#each before.split('\n') as item (item)}
 							<span
 								style:display={part.includes('\n') ? 'block' : undefined}
@@ -271,12 +268,10 @@
 				{/each}
 			{/if}
 		</div>
-		<form class:missed={wrongName} style:margin-block-start="var(--space-2)" onsubmit={submit}>
+		<form class:missed={wrongName} style="margin-block-start: var(--space-2)" onsubmit={submit}>
 			<label
 				for="nickname"
-				style:margin-block-end="var(--space-1)"
-				style:color="var(--ink)"
-				style:font="var(--type-button)"
+				style="margin-block-end: var(--space-1); color: var(--ink); font: var(--type-button)"
 			>
 				{words.nickname}
 			</label>
@@ -308,7 +303,7 @@
 		</form>
 	{:else if view === 'ready'}
 		{#if 'share' in navigator}
-			<button type="button" class="primary" style:grid-column="auto" onclick={send}>
+			<button type="button" class="primary" style="grid-column: auto" onclick={send}>
 				{words.send}
 			</button>
 		{/if}
@@ -331,15 +326,12 @@
 		<div class="actions">
 			<a
 				href={home + (link === '#board' ? '' : link)}
-				style:flex="auto"
-				style:justify-content="center"
-				style:background="var(--ink)"
-				style:color="var(--sheet)"
+				style="flex: auto; justify-content: center; background: var(--ink); color: var(--sheet)"
 			>
 				{link === '#board' ? words.there : words.thisBoardThere}
 			</a>
 			{#if game}
-				<a href={home + game} style:flex="auto" style:justify-content="center">{words.bring}</a>
+				<a href={home + game} style="flex: auto; justify-content: center">{words.bring}</a>
 			{/if}
 		</div>
 	{:else if ['offline', 'busy', 'unreachable', 'storage'].includes(view)}
@@ -356,22 +348,22 @@
 			{t().cancel}
 		</button>
 	{:else if view === 'board'}
-		<div class="actions" style:margin-block-start="var(--space-2)">
+		<div class="actions" style="margin-block-start: var(--space-2)">
 			<button
 				type="button"
 				class:primary={members.length === 1}
-				style:flex-basis="0"
+				style="flex-basis: 0"
 				onclick={'share' in navigator ? send : copy}
 			>
 				{'share' in navigator ? words.send : words.copy}
 			</button>
-			<button type="button" style:flex-basis="0" aria-busy={sending} onclick={() => load()}>
+			<button type="button" style="flex-basis: 0" aria-busy={sending} onclick={() => load()}>
 				{words.refresh}
 			</button>
 		</div>
 		<Table {members} {words} top={pinned} />
 		{#if members.length > 1}
-			<p style:margin-block="var(--space-4)">{words.report}{@render mail()}</p>
+			<p style="margin-block: var(--space-4)">{words.report}{@render mail()}</p>
 		{/if}
 		<button
 			type="button"
@@ -390,7 +382,7 @@
 			<ul>
 				{#each boards as { board, names, members: people } (board)}
 					{@const label = labelParts(t(), names, people)}
-					<li style:--share="0%">
+					<li style="--share: 0%">
 						<button
 							type="button"
 							aria-label={plainLabel(label)}
@@ -406,7 +398,7 @@
 					</li>
 				{/each}
 			</ul>
-			<p style:margin-block="var(--space-4)">{words.invited}</p>
+			<p style="margin-block: var(--space-4)">{words.invited}</p>
 		{/if}
 		{#if !opening}
 			<button
@@ -422,8 +414,8 @@
 			<button type="button" onclick={() => load('#board', true)}>{words.titles.list}</button>
 		{/if}
 		{#if view === 'list' && hasSecret()}
-			<div style:margin-block-start="var(--space-5)" style:text-align="center">
-				<button type="button" class="link" style:margin-inline="0" onclick={() => ask('erase')}>
+			<div style="margin-block-start: var(--space-5); text-align: center">
+				<button type="button" class="link" style="margin-inline: 0" onclick={() => ask('erase')}>
 					{words.erase.open}
 				</button>
 			</div>
