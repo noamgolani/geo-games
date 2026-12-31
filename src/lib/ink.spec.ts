@@ -179,8 +179,9 @@ test('land, parks, water, coast and city share one source, and each layer picks 
 	const cityPlaces = unpackPlaces(
 		JSON.parse(readFileSync(new URL('../../static/places.json', import.meta.url), 'utf8'))
 	);
-	const { sources, layers } = mapStyle([], tokens);
-	expect(Object.keys(sources)).toEqual(['streets', 'named', 'pen', 'ground', 'beach', 'marks']);
+	const empty = { ground: [], beach: [], marks: [] };
+	const { sources, layers } = mapStyle([], tokens, tokens.paper, empty);
+	expect(Object.keys(sources)).toEqual(['marks', 'named', 'pen', 'ground', 'beach', 'streets']);
 	expect(layers.filter((layer) => fromGround(layer)).map(({ id, filter }) => [id, filter])).toEqual(
 		[
 			['land', ['==', ['get', 'kind'], 'land']],

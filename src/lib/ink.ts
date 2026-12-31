@@ -11,7 +11,6 @@ import type {
 import { beachLabelLayer, beachLayers } from './sand';
 import { keepClearLayer, labelFont, markLabelLayer, markLayers, namedStreets } from './marks';
 import { kmPerDegree } from './limits';
-import { ground } from './places';
 import type { Street } from './streets';
 import { byZoom, ifState, type MapTokens } from './tokens';
 
@@ -74,8 +73,8 @@ const onGround = (kind: string) => ({
 	filter: ['==', ['get', 'kind'], kind] satisfies ExpressionSpecification
 });
 
-const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
-	{ id: 'land', type: 'fill', ...onGround('land'), paint: { 'fill-color': tokens.paper } },
+const placeLayers = (tokens: MapTokens, land: string): LayerSpecification[] => [
+	{ id: 'land', type: 'fill', ...onGround('land'), paint: { 'fill-color': land } },
 	{ id: 'city', type: 'fill', ...onGround('city'), paint: { 'fill-color': tokens.paper } },
 	{ id: 'park', type: 'fill', ...onGround('park'), paint: { 'fill-color': tokens.park } },
 	{
@@ -195,8 +194,8 @@ const labelLayer = (tokens: MapTokens): LayerSpecification => ({
 const along = (first: number, second: number, t: number) =>
 	3 * first * t * (1 - t) ** 2 + 3 * second * t ** 2 * (1 - t) + t ** 3;
 
-export const inkLayers = (tokens: MapTokens) => [
-	...placeLayers(tokens),
+export const inkLayers = (tokens: MapTokens, land = tokens.paper) => [
+	...placeLayers(tokens, land),
 	...streetLayers(tokens),
 	markLabelLayer(tokens),
 	beachLabelLayer(tokens),
@@ -264,14 +263,21 @@ export const lines = (streets: Street[], labelled = false) => ({
 	})
 });
 
-const nothing: GeoJSONSourceSpecification['data'] = { type: 'FeatureCollection', features: [] };
+type Features = Extract<GeoJSONSourceSpecification['data'], { features: unknown }>['features'];
+
+const collection = (features: Features) => ({ type: 'FeatureCollection' as const, features });
 
 const tolerance = 0.05;
 
-export const mapStyle = (streets: Street[], tokens: MapTokens): StyleSpecification => ({
+export const mapStyle = (
+	streets: Street[],
+	tokens: MapTokens,
+	land: string,
+	first: Record<'ground' | 'beach' | 'marks', Features>
+): StyleSpecification => ({
 	version: 8,
 	sources: {
-		streets: { type: 'geojson', data: lines(streets), maxzoom: tokens.maxZoom, tolerance },
+		marks: { type: 'geojson', data: collection(first.marks) },
 		named: { type: 'geojson', data: lines([]), maxzoom: tokens.maxZoom, tolerance },
 		pen: {
 			type: 'geojson',
@@ -280,10 +286,10 @@ export const mapStyle = (streets: Street[], tokens: MapTokens): StyleSpecificati
 			maxzoom: tokens.maxZoom,
 			tolerance
 		},
-		ground: { type: 'geojson', data: ground(), maxzoom: tokens.maxZoom },
-		beach: { type: 'geojson', data: nothing, maxzoom: tokens.maxZoom, tolerance },
-		marks: { type: 'geojson', data: nothing }
+		ground: { type: 'geojson', data: collection(first.ground), maxzoom: tokens.maxZoom },
+		beach: { type: 'geojson', data: collection(first.beach), maxzoom: tokens.maxZoom, tolerance },
+		streets: { type: 'geojson', data: lines(streets), maxzoom: tokens.maxZoom, tolerance }
 	},
 	'font-faces': labelFonts,
-	layers: inkLayers(tokens)
+	layers: inkLayers(tokens, land)
 });
