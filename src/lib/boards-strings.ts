@@ -14,6 +14,7 @@ export const he = {
 	nickname: 'הכינוי שלכם',
 	longest: 'עד 20 תווים',
 	toBoard: 'אל הלוח',
+	opening: 'טוענים את הלוח',
 	refresh: 'רענון',
 	place: 'מקום',
 	name: 'כינוי',
@@ -64,7 +65,6 @@ export const he = {
 	lines: {
 		list: 'אין לכם עדיין לוח. פתחו לוח, שלחו את הקישור לחברים, וראו מי מכיר יותר רחובות.',
 		loading: 'טוענים את הלוחות',
-		opening: 'טוענים את הלוח',
 		start:
 			'כל מי שיש לו את הקישור יכול להצטרף ללוח ולראות את הכינוי שלכם, את התוצאה ואת היום שבו היא השתנתה לאחרונה. התוצאה נשלחת כשיוצרים לוח או מצטרפים ללוח, וגם בזמן המשחק. אל תכתבו את השם המלא שלכם.',
 		ready: 'שלחו את הקישור לחברים. כל מי שיש לו את הקישור יכול לראות את הלוח ולהצטרף אליו.',
@@ -100,6 +100,7 @@ export const en: typeof he = {
 	nickname: 'Your nickname',
 	longest: 'Up to 20 characters',
 	toBoard: 'To the board',
+	opening: 'Loading the board',
 	refresh: 'Refresh',
 	place: 'Place',
 	name: 'Nickname',
@@ -151,7 +152,6 @@ export const en: typeof he = {
 	lines: {
 		list: 'You have no board yet. Start one, send the link to friends, and see who knows more streets.',
 		loading: 'Loading your boards',
-		opening: 'Loading the board',
 		start:
 			"Anyone with the link can join this board and see your nickname, your score and the day it last changed. Your score is sent when you start or join, and while you play. Don't use your full name.",
 		ready: 'Send the link to friends. Anyone with the link can see the board and join it.',

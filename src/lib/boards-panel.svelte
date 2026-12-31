@@ -50,6 +50,12 @@
 
 	const words = $derived(t() === en ? strings.en : strings.he);
 	const titles: Partial<Record<View, string>> = $derived(words.titles);
+	const opening = $derived(view === 'loading' && link !== '#board');
+	const title = $derived.by(() => {
+		if (view === 'question') return words[question].title;
+		if (opening) return words.opening;
+		return titles[view] ?? words.titles[mine ? 'list' : 'join'];
+	});
 	const parts = $derived(
 		view === 'board'
 			? labelParts(
@@ -57,22 +63,14 @@
 					titleNames(members, boards.find(({ board }) => linkTo(board) === link)?.names),
 					members.length
 				)
-			: [
-					{
-						text:
-							view === 'question'
-								? words[question].title
-								: (titles[view] ?? words.titles[mine ? 'list' : 'join'])
-					}
-				]
+			: [{ text: title }]
 	);
 	const form = $derived(view === 'start' || view === 'join' ? view : undefined);
 	const message = $derived(view === 'ready' || view === 'full' || view === 'question');
-	const opening = $derived(view === 'loading' && mine && link !== '#board');
 	const line = $derived.by(() => {
 		if (view === 'question') return problem ? words.lines[problem] : words[question].line;
-		if (view === 'join' || view === 'board') return '';
-		return words.lines[opening ? 'opening' : view];
+		if (view === 'join' || view === 'board' || opening) return '';
+		return words.lines[view];
 	});
 	const wrongName = $derived(problem === 'nickname' || problem === 'taken');
 
@@ -189,7 +187,7 @@
 		}
 		if (dialog?.open) return;
 		dialog?.showModal();
-		closing?.focus();
+		(address === '#board' ? closing : heading)?.focus();
 	};
 </script>
 
@@ -367,7 +365,7 @@
 		<button
 			type="button"
 			style:grid-column="1 / -1"
-			style:margin-block="var(--space-2) 0"
+			style:margin-block="{members.length > 1 ? 'var(--space-2)' : 'var(--space-5)'} 0"
 			onclick={() => ask('leave')}
 		>
 			{words.leave.open}

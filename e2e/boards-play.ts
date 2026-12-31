@@ -83,6 +83,17 @@ export const follow = (page: Page, link: string) =>
 		location.hash = hash;
 	}, link);
 
+export const withShareSheet = (page: Page) =>
+	page.addInitScript(() => {
+		Object.defineProperty(navigator, 'share', {
+			configurable: true,
+			value: ({ url }: ShareData) => {
+				document.documentElement.dataset.shared = url;
+				return Promise.resolve();
+			}
+		});
+	});
+
 export const hide = (page: Page) =>
 	page.evaluate(() => {
 		Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });

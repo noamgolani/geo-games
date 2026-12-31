@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { contact, he } from '../src/lib/boards-strings.ts';
 import {
 	boardCode,
@@ -11,20 +11,10 @@ import {
 	madeUp,
 	openBoards,
 	play,
-	serverSays
+	serverSays,
+	withShareSheet
 } from './boards-play.ts';
 import { guessStreet, matchesPicture } from './play.ts';
-
-const withShareSheet = (page: Page) =>
-	page.addInitScript(() => {
-		Object.defineProperty(navigator, 'share', {
-			configurable: true,
-			value: ({ url }: ShareData) => {
-				document.documentElement.dataset.shared = url;
-				return Promise.resolve();
-			}
-		});
-	});
 
 const widths = [360, 412];
 
@@ -180,6 +170,7 @@ test('a link to a board the player is in opens it without asking', async ({ page
 	await play(page, database, home, link);
 	const board = page.getByRole('dialog', { name: 'דנה' });
 	await expect(board.getByRole('row')).toHaveCount(3);
+	await expect(board.getByRole('heading')).toBeFocused();
 	await expect(board.getByRole('textbox')).toHaveCount(0);
 	await expect(board.getByText(he.joined)).toHaveCount(0);
 });
