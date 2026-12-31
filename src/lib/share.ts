@@ -3,7 +3,7 @@ import frankLatin from './fonts/frank-ruhl-libre-latin-500.woff2?url';
 import rehovLatin from './fonts/rehov-sans-latin-600.woff2?url';
 import type { Progress } from './engine.ts';
 import { en, he } from './Dialogs.svelte';
-import { fetchAreas, fetchPlaces, shores } from './places.ts';
+import { fetchAreas, fetchPlaces, inTime, shores } from './places.ts';
 import { areasOf } from './awake.ts';
 import { altOf, type PlateText, sharePicture } from './share-picture.ts';
 import type { StreetFile } from './streets.ts';
@@ -49,16 +49,17 @@ export const picture = async (
 		dir: english ? 'ltr' : 'rtl',
 		english
 	};
-	const [fonts, waters] = await Promise.all([
-		Promise.all([
-			face('Frank Ruhl Libre', 500, frankLatin, latin),
-			face('Frank Ruhl Libre', 500, frankHebrew, hebrew),
-			face('Rehov Sans', 600, rehovLatin, latin)
-		]),
-		fetchPlaces()
+	const faces = Promise.all([
+		face('Frank Ruhl Libre', 500, frankLatin, latin),
+		face('Frank Ruhl Libre', 500, frankHebrew, hebrew),
+		face('Rehov Sans', 600, rehovLatin, latin)
+	]);
+	const [fonts, waters, areas] = await Promise.all([
+		faces,
+		inTime(fetchPlaces(), faces),
+		neighbourhoods.length > 0 ? inTime(fetchAreas(), faces) : undefined
 	]);
 	const tokens = pictureTokens(getComputedStyle(document.documentElement));
-	const areas = neighbourhoods.length > 0 ? await fetchAreas() : undefined;
 	const draw = (colours?: ReturnType<typeof areasOf>) =>
 		sharePicture(file, codes, plate, tokens, waters, fonts.join(''), colours);
 	const drawn = () => {
