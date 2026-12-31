@@ -68,6 +68,7 @@
 	const namedStreets = $derived(progress.named);
 	const beaches = $derived(progress.beaches);
 	const unstarted = $derived(progress.named.length === 0);
+	const blank = $derived(unstarted && beaches.length === 0);
 	const growing = $derived(progress.hard && !unstarted);
 
 	const reached = $derived(reachedBy(namedStreets));
@@ -144,14 +145,9 @@
 		const isNew = result.added.length > 0 || result.beaches.added.length > 0;
 		apart = result.apart;
 		said = answer(result);
-		if (said === 'apart') {
-			text = '';
-			return;
-		}
 		if (said === 'missed') {
-			shake(box, () => {
-				if (said === 'missed') text = '';
-			});
+			box?.select();
+			shake(box);
 			if (countingMisses && countMiss) {
 				const typed = text;
 				whenIdle(() =>
@@ -161,6 +157,7 @@
 			return;
 		}
 		text = '';
+		if (said === 'apart') return;
 		moment = newsOf(progress.named, result.added);
 		const behind = readSaved(progressKey(progress.hard)) !== saveProgress(progress);
 		progress = result.progress;
@@ -184,6 +181,7 @@
 		startOverQuestion?.close();
 		show(newProgress(progress.hard));
 		save();
+		box?.focus();
 	};
 
 	const switchMode = () => {
@@ -355,12 +353,9 @@
 			</div>
 			<div class="strip" tabindex="-1">
 				<p aria-live="polite">
-					{#if said === 'missed'}
-						<Text of={(s) => s.missed} />
-					{:else if said === 'undrawn'}
-						<Text of={(s) => s.undrawn} />
-					{:else if said === 'apart'}
-						{#key apart}<Text of={(s) => s.apart} />{/key}
+					{#if said === 'missed' || said === 'undrawn' || said === 'apart'}
+						{@const line = said}
+						{#key apart}<Text of={(s) => s[line]} />{/key}
 					{:else if said === 'again'}
 						{#key apart}<Text of={(s) => s.again} />{/key}<bdi>
 							{found[0] ? t().name(found[0]) : t().beach(sand[0])}
@@ -509,7 +504,7 @@
 			</button>
 		</aside>
 		<div class="actions">
-			<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
+			<button type="button" disabled={blank} onclick={() => startOverQuestion?.showModal()}>
 				<Text of={(s) => s.start_over} />
 			</button>
 			<button type="button" hidden={!BOARDS} disabled={!file} onclick={moving.boards}>
@@ -519,7 +514,7 @@
 				type="button"
 				class="primary"
 				onclick={share}
-				disabled={!tally}
+				disabled={blank}
 				aria-disabled={busy}
 				aria-busy={busy}
 			>

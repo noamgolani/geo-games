@@ -18,7 +18,7 @@
 	const modes = $derived([words.normal, t().hard_mode]);
 </script>
 
-<div role="table" aria-labelledby="boards-title" style:font="var(--type-unit)">
+<div role="table" aria-labelledby="boards-title" style="font: var(--type-unit)">
 	<div
 		role="row"
 		style:display="grid"
@@ -34,12 +34,12 @@
 	>
 		<span role="columnheader" aria-label={words.place}></span>
 		<span role="columnheader">
-			<b style:display="block" style:color="var(--ink)">{words.name}</b>
+			<b style="display: block; color: var(--ink)">{words.name}</b>
 			{words.changed}
 		</span>
 		{#each modes as mode (mode)}
 			<span role="columnheader" style:text-align="right">
-				<b style:display="block" style:color="var(--ink)">{mode}</b>
+				<b style="display: block; color: var(--ink)">{mode}</b>
 				{km}<br />{words.rest}
 			</span>
 		{/each}
@@ -57,27 +57,19 @@
 					style:background={own ? 'var(--awake)' : undefined}
 					style:color="var(--ink-muted)"
 				>
-					<span role="cell" style:line-height="23px">{index + 1}</span>
-					<span role="rowheader" style:overflow-wrap="anywhere" style:word-spacing="var(--space-1)">
-						<bdi
-							style:color="var(--ink)"
-							style:font="var(--type-title)"
-							style:word-spacing="normal"
-						>
+					<span role="cell" style="line-height: 23px">{index + 1}</span>
+					<span role="rowheader" style="overflow-wrap: anywhere; word-spacing: var(--space-1)">
+						<bdi style="color: var(--ink); font: var(--type-title); word-spacing: normal">
 							{nickname}
 						</bdi>
 						{#if own}
 							<b
-								style:display="inline-block"
-								style:padding-inline="6px"
-								style:color="var(--ink)"
-								style:border="var(--border-rule)"
-								style:border-radius="var(--radius)"
+								style="display: inline-block; padding-inline: 6px; color: var(--ink); border: var(--border-rule); border-radius: var(--radius)"
 							>
 								{words.you}
 							</b>
 						{/if}
-						<span style:display="block" style:word-spacing="normal">
+						<span style="display: block; word-spacing: normal">
 							{dayText(day, t() === en)}
 						</span>
 					</span>
@@ -91,10 +83,7 @@
 							style:white-space="nowrap"
 						>
 							<b
-								style:display="block"
-								style:color="var(--ink)"
-								style:font="var(--type-button)"
-								style:line-height="23px"
+								style="display: block; color: var(--ink); font: var(--type-button); line-height: 23px"
 							>
 								{empty ? '–' : length}
 							</b>

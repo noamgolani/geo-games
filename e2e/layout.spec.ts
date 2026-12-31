@@ -91,7 +91,7 @@ for (const { locale, dismiss, suffix } of [
 			await page.getByRole('button', { name: dismiss }).click();
 			await openKeyboard(page, 350);
 			await guessStreet(page, 'Via Dolorosa');
-			await expect(page.getByRole('textbox')).toHaveValue('');
+			await expect(page.getByRole('textbox')).toHaveValue('Via Dolorosa');
 			await matchesPicture(page, `keyboard-wrong-guess${suffix}.png`);
 		});
 	});
