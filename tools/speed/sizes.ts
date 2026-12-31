@@ -2,6 +2,8 @@ export type BuiltFile = { path: string; text: string; bytes: number };
 
 const total = 'First load, total';
 const later = 'Scripts loaded later';
+const boards = 'Boards';
+const hashNoise = 10;
 const dataFile = /\/assets\/(streets|places|areas)\.[\w-]{8}\.json$/u;
 const notDownloaded = new Set([
 	'_headers',
@@ -21,7 +23,8 @@ const groupOf = ({ path, text }: BuiltFile, page: string) => {
 	if (path.endsWith('.woff2')) return 'Fonts';
 	if (!path.startsWith('_app/') || !path.endsWith('.js')) return 'Page, styles and the rest';
 	if (path.includes('/workers/') || text.includes('maplibregl')) return 'Map library and worker';
-	return page.includes(path) ? 'App scripts' : later;
+	if (page.includes(path)) return 'App scripts';
+	return text.includes('/api/boards') ? boards : later;
 };
 
 export const groupSizes = (files: BuiltFile[]) => {
@@ -32,7 +35,7 @@ export const groupSizes = (files: BuiltFile[]) => {
 			continue;
 		const group = groupOf(file, page);
 		sizes.set(group, (sizes.get(group) ?? 0) + file.bytes);
-		if (group !== later) sizes.set(total, (sizes.get(total) ?? 0) + file.bytes);
+		if (group !== later && group !== boards) sizes.set(total, (sizes.get(total) ?? 0) + file.bytes);
 	}
 	return sizes;
 };
@@ -43,3 +46,13 @@ export const checkSizes = (sizes: Map<string, number>, limits: Record<string, nu
 		const limit = limits[group] ?? 0;
 		return { group, bytes, limit, within: bytes > 0 && bytes <= limit };
 	});
+
+export const limitsWithBoards = (limits: Record<string, number>, without: Map<string, number>) =>
+	Object.fromEntries(
+		Object.entries(limits).map(([group, limit]) => [
+			group,
+			group === later || group === boards
+				? limit
+				: Math.min(limit, (without.get(group) ?? 0) + hashNoise)
+		])
+	);
