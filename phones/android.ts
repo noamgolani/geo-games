@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { _android as android, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
+import { tapsFor } from './gboard.ts';
 import { playInBothLanguages } from './keyboard.ts';
 import { textInBox, until, type Phone } from './phone.ts';
 
@@ -97,6 +99,20 @@ const phone: Phone = {
 				throw new Error(`Before Enter the text box holds "${typed}", not "${name}"`);
 		}
 		await shell('input keyevent KEYCODE_ENTER');
+	},
+	tapKeys: async (name) => {
+		const said = await shell('uiautomator dump --windows /sdcard/keys.xml');
+		const dump = await shell('cat /sdcard/keys.xml');
+		console.log(said);
+		writeFileSync('phones/results/android-keys.xml', dump);
+		const { letters, enter } = tapsFor(dump, name);
+		await shell(letters.join('; '));
+		await until(
+			`the text box holds "${name}" after tapping it on Gboard`,
+			async () => (await page.evaluate(textInBox)) === name,
+			10
+		);
+		await shell(enter);
 	},
 	swipeUp: async () => {
 		const [, width, height] = /(\d+)x(\d+)/u.exec(await shell('wm size')) ?? [];
