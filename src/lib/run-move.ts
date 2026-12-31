@@ -33,12 +33,12 @@ const unreadable: Partial<Record<Unreadable, Words>> = {
 
 const unsendable = {
 	he: 'הרחובות במשחק הזה כבר לא נוגעים כולם זה בזה, ולכן אי אפשר להעביר אותו במצב קשה.',
-	en: 'The streets in this game no longer all touch, so it cannot move in hard mode.'
+	en: "The streets in this game no longer all touch, so it can't move in hard mode."
 };
 
 const unjoinable = {
 	he: 'ביחד הרחובות לא יגעו כולם זה בזה, ולכן אי אפשר לחבר ביניהם במצב קשה. ',
-	en: 'Together their streets would not all touch, so hard mode cannot combine them. '
+	en: "Together their streets wouldn't all touch, so hard mode can't combine them. "
 };
 
 const loaded = { he: 'המשחק מהקישור נטען', en: 'The game from the link is loaded' };
@@ -51,7 +51,7 @@ const cancel = { he: 'ביטול', en: 'Cancel' };
 
 const ready = {
 	he: 'פתחו את הקישור במכשיר השני, והמשחק ימשיך שם מאותה נקודה. מה שתמצאו כאן אחר כך לא יעבור.',
-	en: 'Open the link on the other device and carry on from here. What you name here later will not move with it.'
+	en: "Open the link on the other device and carry on from here. What you name here later won't move with it."
 };
 const copied = {
 	he: 'הקישור הועתק. שלחו אותו לעצמכם ופתחו אותו במכשיר השני.',

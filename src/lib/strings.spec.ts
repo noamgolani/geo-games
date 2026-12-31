@@ -65,7 +65,7 @@ test('a neighbourhood reads its streets, and many completed at once read as one 
 	expect(he.reached_streets(14, 22)).toBe('14 מתוך 22 רחובות');
 	expect(en.reached_streets(14, 22)).toBe('14 of 22 streets');
 	expect(he.all_streets(22)).toBe('כל 22 השמות נמצאו');
-	expect(en.all_streets(22)).toBe('All 22 names found');
+	expect(en.all_streets(22)).toBe('All 22 named');
 	expect(he.neighbourhoods_complete(17)).toBe('17 שכונות הושלמו');
 	expect(en.neighbourhoods_complete(17)).toBe('17 neighbourhoods complete');
 });
