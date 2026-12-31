@@ -59,7 +59,7 @@ export const faults = (typing: Screen, named: Screen, street: Box) => {
 	].filter((fault) => fault !== false);
 };
 
-const inside = (part: Sides, whole: Sides) =>
+export const inside = (part: Sides, whole: Sides) =>
 	part.right > part.left &&
 	part.bottom > part.top &&
 	part.left >= whole.left - 1 &&

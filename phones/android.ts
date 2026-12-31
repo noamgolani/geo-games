@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { _android as android } from '@playwright/test';
+import { _android as android, type Page } from '@playwright/test';
+import { boardsSite, home } from './boards-site.ts';
+import { playBoards } from './boards.ts';
 import { playInBothLanguages } from './keyboard.ts';
-import { until } from './phone.ts';
+import { until, type Phone } from './phone.ts';
 
 const [device] = await android.devices({ omitDriverInstall: true });
 if (!device) throw new Error('adb shows no Android device');
@@ -13,10 +15,21 @@ const versionOf = async (app: string) =>
 await shell('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS');
 await shell('pm revoke com.android.chrome android.permission.ACCESS_FINE_LOCATION');
 await shell('pm revoke com.android.chrome android.permission.ACCESS_COARSE_LOCATION');
-const browser = await device.launchBrowser();
+const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
+const browser = await device.launchBrowser(site && { proxy: { server: 'http://127.0.0.1:9' } });
 const page = await browser.newPage();
-const open = async () => {
-	await page.goto('http://localhost:4173');
+if (site)
+	await page.route(`${home}/**`, async (route) => {
+		const request = route.request();
+		const found = await site.answer(request.url(), request.postData() ?? '');
+		await route.fulfill({
+			status: found.status,
+			headers: Object.fromEntries(found.headers),
+			body: Buffer.from(await found.arrayBuffer())
+		});
+	});
+const open = async (link = '') => {
+	await page.goto(`${site ? home : 'http://localhost:4173'}/${link}`);
 };
 await open();
 
@@ -28,9 +41,28 @@ const onScreen = async (pattern: RegExp) => {
 	return { text: found[1], bottom, tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
 };
 
+type Internals = {
+	_connection: {
+		toImpl: (page: Page) => {
+			delegate: {
+				_mainFrameSession: {
+					_client: { send: (method: string, options: { enabled: boolean }) => Promise<void> };
+				};
+			};
+		};
+	};
+};
+
+const letChromeHideThePage = () => {
+	const { _connection: connection } = page as Page & Internals;
+	const { _mainFrameSession: session } = connection.toImpl(page).delegate;
+	const { _client: chrome } = session;
+	return chrome.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+};
+
 let pageTop: number | undefined;
 
-await playInBothLanguages({
+const phone: Phone = {
 	name: 'android',
 	about: [
 		`Android ${await shell('getprop ro.build.version.release')}`,
@@ -39,11 +71,11 @@ await playInBothLanguages({
 		await shell('wm size')
 	].join(', '),
 	run: (script) => page.evaluate(script),
-	openInHebrew: open,
+	open,
 	tapTextBox: async () => {
 		const box = await until('the text box is on the Android screen', () =>
 			onScreen(
-				/resource-id="(?:guess)?" class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
+				/resource-id="(?:guess|nickname)?" class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
 			)
 		);
 		await shell(box.tap);
@@ -53,6 +85,21 @@ await playInBothLanguages({
 		if (/^[a-z]+$/u.test(name)) await shell(`input text ${name}`);
 		else await page.keyboard.insertText(name);
 		await shell('input keyevent KEYCODE_ENTER');
+	},
+	swipeUp: async () => {
+		const [, width, height] = /(\d+)x(\d+)/u.exec(await shell('wm size')) ?? [];
+		const across = Number(width) / 2;
+		const down = Number(height);
+		await shell(`input swipe ${across} ${down * 0.75} ${across} ${down * 0.35} 400`);
+	},
+	leaveApp: async (meanwhile) => {
+		await letChromeHideThePage();
+		await shell('input keyevent KEYCODE_HOME');
+		await until('the page knows that Chrome is in the background', () =>
+			page.evaluate(() => document.visibilityState === 'hidden')
+		);
+		await meanwhile();
+		await shell('monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1');
 	},
 	screenshot: () => device.screenshot(),
 	placeAt: ([longitude, latitude]) => {
@@ -88,5 +135,6 @@ await playInBothLanguages({
 			}
 		);
 	}
-});
+};
+await (site ? playBoards(phone, site) : playInBothLanguages(phone));
 await device.close();

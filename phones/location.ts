@@ -36,7 +36,7 @@ export const location = (): Location | null => {
 	};
 };
 
-const leaveTextBox = () => document.querySelector<HTMLElement>('#guess')?.blur();
+export const leaveTextBox = () => document.querySelector<HTMLElement>('#guess')?.blur();
 
 const tapAndAnswer = async (
 	phone: Phone,

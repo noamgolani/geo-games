@@ -1,8 +1,23 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { serve } from './boards-server.ts';
+import { boardsSite, home } from './boards-site.ts';
+import { playBoards } from './boards.ts';
 import { playInBothLanguages } from './keyboard.ts';
+import type { Phone } from './phone.ts';
 
-const game = 'http://localhost:4173';
+const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
+const server = site && (await serve(site, 8443));
+if (server)
+	execFileSync('xcrun', [
+		'simctl',
+		'keychain',
+		String(process.env.UDID),
+		'add-root-cert',
+		server.certificate
+	]);
+
+const game = site ? home : 'http://localhost:4173';
 const appium = 'http://127.0.0.1:4723/session';
 
 type Json = string | number | boolean | undefined | Json[] | { [key: string]: Json };
@@ -82,15 +97,21 @@ const tap = async (using: string, value: string) => {
 	await call('POST', `${await find(using, value)}/click`, {});
 };
 
+const safari = 'com.apple.mobilesafari';
+
+const command = (script: string, options: { [key: string]: Json }) =>
+	call('POST', `${session}/execute/sync`, { script, args: [options] });
+
 try {
-	await playInBothLanguages({
+	const phone: Phone = {
 		name: 'iphone',
 		about: `${capabilities.deviceName ?? process.env.IPHONE}, iOS ${process.env.IOS}, Safari`,
 		run: (script) =>
 			inContext(page, () =>
 				call('POST', `${session}/execute/sync`, { script: `return (${script})()`, args: [] })
 			),
-		openInHebrew: () => inContext(page, () => call('POST', `${session}/url`, { url: game })),
+		open: (link = '') =>
+			inContext(page, () => call('POST', `${session}/url`, { url: `${game}/${link}` })),
 		tapTextBox: () => native(() => tap(...textBox)),
 		keyboardShown: () =>
 			native(() =>
@@ -102,10 +123,23 @@ try {
 					for (const letter of name)
 						await tap(
 							'-ios predicate string',
-							`type == "XCUIElementTypeKey" AND name == "${letter}"`
+							`type == "XCUIElementTypeKey" AND name ==[c] "${letter}"`
 						);
 				else await call('POST', `${await find(...textBox)}/value`, { text: name });
-				await tap('-ios predicate string', 'type == "XCUIElementTypeButton" AND name ==[c] "go"');
+				await tap(
+					'-ios predicate string',
+					'type == "XCUIElementTypeButton" AND (name ==[c] "go" OR name ==[c] "return")'
+				);
+			}),
+		swipeUp: () =>
+			native(async () => {
+				await command('mobile: swipe', { direction: 'up' });
+			}),
+		leaveApp: (meanwhile) =>
+			native(async () => {
+				await command('mobile: backgroundApp', { seconds: -1 });
+				await meanwhile();
+				await command('mobile: activateApp', { bundleId: safari });
 			}),
 		screenshot: () =>
 			native(async () => Buffer.from(await call<string>('GET', `${session}/screenshot`), 'base64')),
@@ -140,7 +174,8 @@ try {
 						)
 				};
 			})
-	});
+	};
+	await (site ? playBoards(phone, site) : playInBothLanguages(phone));
 } catch (error) {
 	await native(async () =>
 		writeFileSync(
@@ -151,4 +186,5 @@ try {
 	throw error;
 } finally {
 	await call('DELETE', session);
+	server?.close();
 }

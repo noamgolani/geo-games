@@ -59,6 +59,7 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > emulator.log 2>&1 &
       - run: npm ci
       - run: npm run build
+      - run: npm run build:boards
       - name: Wait for the emulator
         timeout-minutes: 8
         run: |
@@ -71,6 +72,9 @@ jobs:
           nohup npm run preview > preview.log 2>&1 &
           curl --retry 30 --retry-delay 1 --retry-all-errors -sSfo /dev/null http://localhost:4173
           node phones/android.ts
+      - name: Play the friends boards against a local database
+        timeout-minutes: 4
+        run: node phones/android.ts boards
       - if: always()
         run: |
           mkdir -p phones/results
@@ -115,6 +119,7 @@ jobs:
       - run: npm ci
       - run: npm ci --ignore-scripts --prefix phones
       - run: npm run build
+      - run: npm run build:boards
       - id: wda
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -138,6 +143,14 @@ jobs:
       - name: Name a street with the keyboard open
         timeout-minutes: 15
         run: node phones/iphone.ts
+      - name: Send rehov.app to this runner, never to the live site
+        run: |
+          networksetup -listallnetworkservices | grep -v '\*' | while read -r service; do
+            sudo networksetup -setsecurewebproxy "$service" 127.0.0.1 8443 < /dev/null
+          done
+      - name: Play the friends boards against a local database
+        timeout-minutes: 10
+        run: node phones/iphone.ts boards
       - if: always()
         run: |
           mkdir -p phones/results

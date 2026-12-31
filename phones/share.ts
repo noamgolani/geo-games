@@ -92,7 +92,7 @@ export const share = async (phone: Phone) => {
 	const found = await take(phone, 'share-1');
 	for (const part of ['share-2', 'share-3']) {
 		await phone.run(nameAnotherStreet);
-		await phone.openInHebrew();
+		await phone.open();
 		found.push(...(await take(phone, part)));
 	}
 	return found;
