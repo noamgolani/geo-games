@@ -4,11 +4,12 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
+import numpy as np
 import pytest
 from shapely import LineString, MultiPolygon, Point, Polygon, box, get_parts, union_all
 
 from clean import RETURN_METRES, TOLERANCE_METRES, clean_name, unpack
-from packing import unpack_lines
+from packing import UNITS, unpack_lines, unpack_numbers
 from places import (
     BEACH_DEPTH_METRES,
     COAST_METRES,
@@ -21,6 +22,7 @@ from places import (
     STATIC,
     TO_GRID,
     TO_WGS84,
+    TREE_STEP,
     area,
     area_shapes,
     build,
@@ -35,6 +37,7 @@ from places import (
     rows,
     shore,
     street_lines,
+    trees,
     unpack_places,
     without_drains,
     without_slivers,
@@ -424,6 +427,38 @@ def test_only_hostages_square_is_respectful() -> None:
         landmark["id"] for landmark in committed("landmarks.json") if landmark["respectful"]
     ]
     assert respectful == ["hostages-square"]
+
+
+def tree_gaps_of(streets: list[dict]) -> dict[str, list[int]]:
+    packed = trees([{"code": "1", "he": "שדרה"}], streets)
+    return {key: [int(gap) for gap in np.cumsum(unpack_numbers(packed[key]))] for key in packed}
+
+
+def test_a_cross_street_leaves_a_gap_in_the_trees_only_on_the_side_it_is_on() -> None:
+    boulevard = street(1, "שדרה", [(0, 0), (0, 1000)])
+    east = street(2, "ממזרח", [(5, 300), (200, 300)])
+    across = street(3, "חוצה", [(-200, 700), (200, 700)])
+    assert tree_gaps_of([boulevard]) == {"1": [], "-1": []}
+    gaps = tree_gaps_of([boulevard, east, across])
+    metres = {
+        key: [gap * TREE_STEP / UNITS * 111195 for gap in found] for key, found in gaps.items()
+    }
+    assert all(min(abs(gap - 700) for gap in metres[key]) < 8 for key in ("1", "-1"))
+    assert min(abs(gap - 300) for gap in metres["-1"]) < 8
+    assert min(abs(gap - 300) for gap in metres["1"]) > 300
+
+
+def test_a_boulevard_with_a_wrong_name_or_code_is_refused() -> None:
+    for code, name in (("1", "רחוב אחר"), ("7", "שדרה")):
+        with pytest.raises(ValueError, match=f"street {code}"):
+            trees([{"code": code, "he": name}], [street(1, "שדרה", [(0, 0), (0, 500)])])
+
+
+def test_every_listed_boulevard_has_both_sides_in_the_tree_file() -> None:
+    codes = [row["code"] for row in rows(DATA / "boulevards.csv")]
+    assert len(codes) == len(set(codes)) == 11
+    sides = [f"{sign}{code}" for code in codes for sign in ("", "-")]
+    assert list(committed("trees.json")) == sides
 
 
 def test_the_committed_city_and_sea_overlap_by_under_ten_square_metres() -> None:

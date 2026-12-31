@@ -1,6 +1,7 @@
 import csv
 import itertools
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -16,10 +17,12 @@ from shapely import (
     box,
     contains_xy,
     coverage_simplify,
+    distance,
     get_coordinates,
     get_parts,
     make_valid,
     orient_polygons,
+    points,
     polygonize,
     set_precision,
     total_bounds,
@@ -29,7 +32,7 @@ from shapely import (
 from shapely.geometry import mapping, shape
 
 from clean import DECIMALS, unpack
-from packing import pack_lines, unpack_lines
+from packing import UNITS, pack_lines, pack_numbers, unpack_lines
 
 DATA = Path(__file__).parent
 STATIC = DATA.parent / "static"
@@ -64,6 +67,11 @@ PIER_METRES = 32
 LAWN_METRES = 20
 COLLINEAR_METRES = 0.5
 BEACH_SIMPLIFY_METRES = 3
+TREE_ZOOMS = [16, 15, 14, 13]
+TREE_STEP = 4
+TREE_MARGIN = 0.5
+TREE_NEAR_UNITS = 60
+SHRINK = math.cos(math.radians(32.08))
 TO_GRID = Transformer.from_crs(4326, 2039, always_xy=True)
 TO_WGS84 = Transformer.from_crs(2039, 4326, always_xy=True)
 
@@ -483,6 +491,58 @@ def rows(path: Path) -> list[dict]:
         return list(csv.DictReader(file))
 
 
+def flat(street: dict) -> MultiLineString:
+    return MultiLineString(
+        [np.array(line) * [SHRINK * UNITS, UNITS] for line in street["lines"]],
+    )
+
+
+def tree_gaps(boulevard: MultiLineString, others: MultiLineString, side: int) -> list[int]:
+    gaps = []
+    for zoom in TREE_ZOOMS:
+        pixel = 360 * SHRINK * UNITS / (512 * 2**zoom)
+        clear = (0.8 * zoom - 7.2) * pixel
+        start = 0
+        for line in boulevard.geoms:
+            along = np.arange(line.length)
+            back, ahead = (
+                get_coordinates(line.interpolate(np.clip(along + step, 0, line.length)))
+                for step in (-0.5, 0.5)
+            )
+            east, north = (ahead - back).T / np.hypot(*(ahead - back).T)
+            away = np.column_stack([-north, east]) * side * (clear + 0.8 * pixel)
+            trees = points((back + ahead) / 2 + away)
+            spots = start + along[distance(trees, others) < clear]
+            for gap in gaps:
+                spots = spots[abs(spots - gap * TREE_STEP) >= clear - TREE_MARGIN]
+            while spots.size:
+                gaps.append(math.floor((spots[0] + clear - TREE_MARGIN) / TREE_STEP))
+                spots = spots[abs(spots - gaps[-1] * TREE_STEP) >= clear - TREE_MARGIN]
+            start += line.length
+    return sorted(gaps)
+
+
+def trees(boulevards: list[dict], streets: list[dict]) -> dict[str, str]:
+    lines = {street["code"]: flat(street) for street in streets}
+    names = {street["code"]: street["he"] for street in streets}
+    packed = {}
+    for row in boulevards:
+        code = int(row["code"])
+        if names.get(code) != row["he"]:
+            message = f"boulevards.csv: street {code} is not called {row['he']}"
+            raise ValueError(message)
+        near = [
+            line
+            for other, line in lines.items()
+            if other != code and line.distance(lines[code]) < TREE_NEAR_UNITS
+        ]
+        for side in (1, -1):
+            gaps = tree_gaps(lines[code], union_all(near), side)
+            steps = [gap - last for last, gap in itertools.pairwise([0, *gaps])]
+            packed[str(side * code)] = pack_numbers(steps)
+    return packed
+
+
 def build() -> dict[str, dict | list]:
     streets = unpack(read(STATIC / "streets.json"))["streets"]
     city = area(read(DATA / "raw" / "city_boundary.json")["features"][0]["geometry"]["rings"])
@@ -504,6 +564,7 @@ def build() -> dict[str, dict | list]:
         "places.json": pack_places(place_file),
         "areas.json": area_file,
         "landmarks.json": landmarks(rows(DATA / "landmarks.csv"), streets, city, shapes["sea"]),
+        "trees.json": trees(rows(DATA / "boulevards.csv"), streets),
     }
 
 

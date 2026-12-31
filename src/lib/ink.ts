@@ -126,6 +126,18 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 			'line-color': tokens.unnamed,
 			'line-width': byZoom(tokens.unnamedWidth)
 		}
+	},
+	{
+		id: 'trees',
+		type: 'circle',
+		source: 'named',
+		minzoom: 13,
+		filter: ['==', ['get', 'zoom'], ['zoom']],
+		paint: {
+			'circle-color': tokens.tree,
+			'circle-radius': ['get', 'radius'],
+			'circle-opacity': unlessUnderPen
+		}
 	}
 ];
 
@@ -237,8 +249,8 @@ const feature = (code: number, properties: { he?: string }, coordinates: [number
 			]
 		: [];
 
-export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
-	type: 'FeatureCollection',
+export const lines = (streets: Street[], labelled = false) => ({
+	type: 'FeatureCollection' as const,
 	features: streets.flatMap((street) => {
 		const named = labelled ? carriesName(street.lines) : () => false;
 		return [

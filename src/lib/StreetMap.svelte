@@ -14,6 +14,7 @@
 		fetchAreas,
 		fetchLandmarks,
 		fetchPlaces,
+		fetchTrees,
 		ground,
 		jointsIn,
 		landmarksUrl,
@@ -25,7 +26,8 @@
 		type Sand,
 		sandsIn,
 		shores,
-		type Stamp
+		type Stamp,
+		type treesOn
 	} from './places';
 	import { en, t } from './language.svelte.ts';
 	import { bounds, inset, limits, type Box, underPlaque } from './limits';
@@ -51,6 +53,7 @@
 	let landmarks: Landmark[] = $state.raw([]);
 	let awake: Stamp[] = $state.raw([]);
 	let sands: Sand[] = $state.raw([]);
+	let trees: ((street: Street) => ReturnType<typeof treesOn>) | undefined = $state.raw();
 
 	const padding = 24;
 	const wakingZoom = 14.9;
@@ -238,14 +241,10 @@
 
 	$effect(() => {
 		if (!map || !inked) return;
-		const now = new Set(named);
-		map.getSource<GeoJSONSource>('named')?.setData(
-			lines(
-				file.streets.filter((street) => now.has(street.code)),
-				true
-			)
-		);
-		shown = now;
+		shown = new Set(named);
+		const ink = file.streets.filter((street) => shown.has(street.code));
+		const features = [...lines(ink, true).features, ...ink.flatMap((road) => trees?.(road) ?? [])];
+		map.getSource<GeoJSONSource>('named')?.setData({ type: 'FeatureCollection', features });
 	});
 
 	$effect(() => {
@@ -288,11 +287,13 @@
 		if (!map || !inked || !parks) return;
 		const [target, tokens, lawns, latest] = [map, inked, parks, stamps, online];
 		const open = async () => {
-			const [openAll, areas] = await Promise.all([
-				import('./stamps').then((module) => module.openStamps),
-				fetchAreas()
+			const [{ openStamps, treesOn }, areas, gaps] = await Promise.all([
+				import('./stamps'),
+				fetchAreas(),
+				fetchTrees()
 			]);
-			return areas && openAll(target, tokens, areas, lawns);
+			trees = gaps && ((street) => treesOn(street, gaps));
+			return areas && openStamps(target, tokens, areas, lawns);
 		};
 		const stamp = async () => {
 			const drawStamps = await (stamping ??= open()).catch(() => null);

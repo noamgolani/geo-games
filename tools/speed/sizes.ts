@@ -12,7 +12,8 @@ const notDownloaded = new Set([
 	'places.json',
 	'areas.json',
 	'neighbourhoods.json',
-	'landmarks.json'
+	'landmarks.json',
+	'trees.json'
 ]);
 
 const groupOf = ({ path, text }: BuiltFile, page: string) => {

@@ -112,6 +112,21 @@ test('the room kept clear along named streets is claimed but never drawn, so it 
 	expect(layer?.paint).toEqual({ 'icon-opacity': 0 });
 });
 
+test('trees lie under the ink, hide under the pen, and leave the lines of their source alone', () => {
+	const layers = inkLayers(tokens);
+	const ids = layers.map(({ id }) => id);
+	expect(ids.indexOf('trees')).toBeLessThan(ids.indexOf('ink'));
+	expect(layers.find(({ id }) => id === 'trees')).toMatchObject({
+		type: 'circle',
+		source: 'named',
+		minzoom: 13,
+		filter: ['==', ['get', 'zoom'], ['zoom']]
+	});
+	expect(paint('trees')?.['circle-opacity' as never]).toEqual(
+		paint('ink')?.['line-opacity' as never]
+	);
+});
+
 const fromGround = (
 	layer: LayerSpecification
 ): layer is FillLayerSpecification | LineLayerSpecification =>
