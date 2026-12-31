@@ -13,7 +13,10 @@
 {/if}
 
 <style>
-	:global(:root:lang(he) [data-ui='en'], :root:lang(en) [data-ui='he']) {
+	:global(
+		:root:lang(he) :is([data-ui='en'], .unloaded [lang='en']),
+		:root:lang(en) :is([data-ui='he'], .unloaded [lang='he'])
+	) {
 		display: none;
 	}
 </style>

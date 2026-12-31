@@ -21,6 +21,7 @@
 		type Landmark,
 		mainMatch,
 		marks,
+		placeOf,
 		placesUrl,
 		type openStamps,
 		shores,
@@ -57,7 +58,7 @@
 	const padding = 24;
 	const wakingZoom = 14.9;
 
-	const limit = (target: Map, city: Box, tokens: MapTokens) => {
+	const limit = (target: Map, city: Box) => {
 		const { clientWidth, clientHeight } = target.getContainer();
 		const view = limits(city, padding, clientWidth, clientHeight);
 		if (view) target.setMinZoom(view.minZoom).setMaxBounds(view.maxBounds);
@@ -75,7 +76,7 @@
 			type: 'FeatureCollection',
 			features: [...sands, ...edgesIn(places), jointsIn(places)]
 		});
-		const city = places?.features.find((feature) => feature.properties.kind === 'city');
+		const city = placeOf(places, 'city');
 		if (city) {
 			target.setPaintProperty('land', 'fill-color', tokens.outside);
 			if (city.geometry.type === 'Polygon') border = city.geometry.coordinates;
@@ -158,8 +159,8 @@
 			surface.addEventListener('pointerdown', ({ pointerId }) =>
 				surface.setPointerCapture(pointerId)
 			);
-			limit(created, city, tokens);
-			created.on('resize', ({ target }) => limit(target, city, tokens));
+			limit(created, city);
+			created.on('resize', ({ target }) => limit(target, city));
 			Object.assign(container, { map: created });
 			const shiftHatch = () => {
 				if (created)
@@ -230,10 +231,7 @@
 		const begin = () => {
 			if (own === pen && !quiet && streets.length > 0) draw(target, tokens, streets, drawOn);
 		};
-		if (!camera || comfortable) {
-			begin();
-			return;
-		}
+		if (!camera || comfortable) return begin();
 		target.flyTo({ ...camera, duration: tokens.fly });
 		target.once('moveend', begin);
 	});

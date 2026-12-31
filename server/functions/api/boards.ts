@@ -1,4 +1,4 @@
-import { nicknameOf, plainName } from '../../../src/lib/boards-rules.ts';
+import { nicknameOf, plainName, secretFormat } from '../../../src/lib/boards-rules.ts';
 import { hashOf, type Moment } from '../../board-day.ts';
 import { enter, invitation, leave, list, open, type Score, send } from '../../board-store.ts';
 import { networkOf } from '../../network.ts';
@@ -12,8 +12,6 @@ type Asked = Partial<Record<'action' | 'secret' | 'board' | 'nickname', string>>
 type Answer = Record<string, string | number | boolean | object> | undefined;
 
 const mostBytes = 1024;
-
-const secretFormat = /^[\w-]{42}[AEIMQUYcgkosw048]$/u;
 
 const boardFormat = /^[\w-]{21}[AQgw]$/u;
 

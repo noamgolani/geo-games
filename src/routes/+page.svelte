@@ -20,7 +20,16 @@
 		unpackBeaches
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
-	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
+	import {
+		en,
+		he,
+		inOneLine,
+		remember,
+		showing,
+		start,
+		switchLanguage,
+		t
+	} from '#lib/language.svelte.ts';
 	import { firstUse, keepUp, mover, readSaved, unloaded, type Words } from '#lib/moving.svelte.ts';
 	import { fetchStreets, foundIn, withGardens } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
@@ -63,25 +72,16 @@
 
 	const reached = $derived(reachedBy(namedStreets));
 	const complete = $derived(reached.filter((set) => set.complete));
-	const nameOf = (set: Words) => (t() === en ? set.en : set.he);
+	const word = (words: Words | undefined) => (t() === en ? words?.en : words?.he) ?? '';
 	const stamps = $derived(
-		complete.map((set) => ({
-			code: set.code,
-			name: nameOf(set.map),
-			label: set.label,
-			total: set.total
-		}))
+		complete.map(({ code, map, label, total }) => ({ code, name: word(map), label, total }))
 	);
 
 	const tally = $derived(file && score(file, progress));
 	let busy = $state(false);
 	let panel: Panel | undefined = $state.raw();
 
-	const word = (words: Words | undefined) => (t() === en ? words?.en : words?.he);
-
-	const save = () => {
-		remember(progressKey(progress.hard), saveProgress(progress));
-	};
+	const save = () => remember(progressKey(progress.hard), saveProgress(progress));
 
 	const whenIdle = (work: () => void) => (globalThis.requestIdleCallback ?? setTimeout)(work);
 
@@ -260,6 +260,8 @@
 		areas ??= (await fetchAreas()) ?? null;
 	};
 
+	const openBoards = async () => (await openFree())?.boards(lookup, progress);
+
 	const ask = () => {
 		if (moving.question) void openPanel();
 	};
@@ -270,11 +272,6 @@
 		document.documentElement.dataset.note = 'dismissed';
 		remember('note', 'dismissed');
 		if (countingMisses && countMiss) remember('note-misses', 'dismissed');
-	};
-
-	const dismiss = () => {
-		closeNote();
-		box?.focus();
 	};
 
 	const share = async () => {
@@ -413,7 +410,9 @@
 		</form>
 		<output for="guess" class="hidden" aria-live="polite">
 			{#if tally}
-				<Text of={(s) => s.score(tally.km, tally.percent, tally.named, tally.total)} />
+				<Text
+					of={(s) => inOneLine(s.score_cells(tally.km, tally.percent, tally.named, tally.total))}
+				/>
 			{/if}
 		</output>
 		{#if tally}
@@ -458,13 +457,13 @@
 				{#if moment?.complete[0]}
 					<div class="plaque">
 						{#if moment.complete.length === 1}
-							<p class="plaque-name"><bdi>{nameOf(moment.complete[0])}</bdi></p>
+							<p class="plaque-name"><bdi>{word(moment.complete[0])}</bdi></p>
 							<p>{t().all_streets(moment.complete[0].total)}</p>
 						{:else}
 							<p class="plaque-name">{t().neighbourhoods_complete(moment.complete.length)}</p>
 							<p>
 								{#each moment.complete.slice(0, 3) as set, index (set.code)}
-									{index > 0 ? ' · ' : ''}<bdi>{nameOf(set)}</bdi>
+									{index > 0 ? ' · ' : ''}<bdi>{word(set)}</bdi>
 								{/each}
 								{t().more_beaches(moment.complete.length - 3)}
 							</p>
@@ -472,7 +471,7 @@
 					</div>
 				{/if}
 				{#each moment?.half ?? [] as set (set.code)}
-					<p class="hidden"><bdi>{nameOf(set)}</bdi> {t().reached_streets(set.named, set.total)}</p>
+					<p class="hidden"><bdi>{word(set)}</bdi> {t().reached_streets(set.named, set.total)}</p>
 				{/each}
 			{/key}
 		</div>
@@ -495,13 +494,28 @@
 			{#if countingMisses && countMiss}
 				<p><Text of={(s) => (s === en ? missesNote.en : missesNote.he)} /></p>
 			{/if}
-			<button type="button" class="link" onclick={dismiss}>
+			<button
+				type="button"
+				class="link"
+				onclick={() => {
+					closeNote();
+					box?.focus();
+				}}
+			>
 				<Text of={(s) => s.how_to_play_dismiss} />
 			</button>
 		</aside>
 		<div class="actions">
 			<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
 				<Text of={(s) => s.start_over} />
+			</button>
+			<button
+				type="button"
+				hidden={!BOARDS}
+				disabled={!file}
+				onclick={() => openBoards().catch(notLoaded)}
+			>
+				<Text of={(s) => s.friends_board} />
 			</button>
 			<button
 				type="button"

@@ -1,11 +1,10 @@
-import { cityTotals } from '../src/lib/boards-rules.ts';
+import { cityTotals, randomText } from '../src/lib/boards-rules.ts';
 import {
 	active,
 	dayOf,
 	hashOf,
 	isMember,
 	type Moment,
-	randomText,
 	saltToday,
 	statements
 } from './board-day.ts';
@@ -66,7 +65,7 @@ const named = (sent: Score) => {
 };
 
 const nicknameAt = (skipped: number) =>
-	`(SELECT nickname FROM members WHERE board = boards.id ORDER BY player LIMIT 1 OFFSET ${skipped})`;
+	`(SELECT nickname FROM members WHERE board = boards.id AND player <> :player ORDER BY player LIMIT 1 OFFSET ${skipped})`;
 
 export const enter = async (
 	moment: Moment,
@@ -119,7 +118,7 @@ export const list = async (moment: Moment, player: string) => {
 	const [found] = await moment.database.batch<{
 		board: string;
 		members: number;
-		one: string;
+		one: string | null;
 		two: string | null;
 	}>(
 		statements(moment, { player }, [
@@ -130,7 +129,7 @@ export const list = async (moment: Moment, player: string) => {
 	return (found?.results ?? []).map(({ board, members, one, two }) => ({
 		board,
 		members,
-		names: two === null ? [one] : [one, two]
+		names: [one, two].filter((name) => name !== null)
 	}));
 };
 

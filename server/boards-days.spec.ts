@@ -68,7 +68,7 @@ test('after 6 months without a visit players and their boards are gone, first in
 	expect(await ask(1, 'open', { board })).toEqual(gone);
 	expect(await ask(1, 'score')).toEqual(gone);
 	expect(rows()).toEqual(before);
-	expect((await ask(3, 'list')).list).toEqual([{ board, members: 1, names: ['player da'] }]);
+	expect((await ask(3, 'list')).list).toEqual([{ board, members: 1, names: [] }]);
 	expect(all('SELECT id, members, starter FROM boards')).toEqual([
 		{ id: board, members: 1, starter: null }
 	]);

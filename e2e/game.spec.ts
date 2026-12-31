@@ -253,7 +253,10 @@ test('a game saved as over opens as an ordinary game and plays on', async ({ pag
 	await page.goto('/');
 	const score = page.getByRole('status');
 	await expect(score).toHaveText(oneStreet);
-	await expect(page.locator('footer .actions button')).toHaveText(['התחלה מחדש', 'שיתוף']);
+	await expect(page.locator('footer .actions').getByRole('button')).toHaveText([
+		'התחלה מחדש',
+		'שיתוף'
+	]);
 	await guessStreet(page, 'אלנבי');
 	await expect(score).toHaveText(twoStreets);
 });

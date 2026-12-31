@@ -1,3 +1,4 @@
+import { randomText } from '../src/lib/boards-rules.ts';
 import type { Database, Statement } from './functions/api/misses.ts';
 
 export type Moment = { database: Database; now: number };
@@ -23,12 +24,6 @@ const cleanUp = [
 ];
 
 export const dayOf = (time: number): string => new Date(time).toISOString().slice(0, 10);
-
-export const randomText = (bytes: number): string =>
-	btoa(String.fromCodePoint(...crypto.getRandomValues(new Uint8Array(bytes))))
-		.replaceAll('+', '-')
-		.replaceAll('/', '_')
-		.replaceAll('=', '');
 
 export const hashOf = async (text: string): Promise<string> =>
 	[...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]

@@ -1,18 +1,17 @@
 <script module lang="ts">
 	export { en, enFound, he, heFound } from './later-strings.ts';
 	export { arrive, depart } from './run-move.ts';
-
-	declare const BOARDS: boolean;
 </script>
 
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { areaPoints } from './area-points.ts';
-	import { gardens as allGardens } from './gardens.ts';
+	import { allGardens, areaPoints } from './area-points.ts';
+	import type { Matcher, Progress } from './engine.ts';
 	import { en, t } from './language.svelte.ts';
 	import * as later from './later-strings.ts';
 	import type { mover, Words } from './moving.svelte.ts';
 	import type { Neighbourhood } from './reached.svelte.ts';
+	import { linkOf } from './run-link.ts';
 	import type { picture } from './share.ts';
 	import type { AreaFile } from './stamps.ts';
 
@@ -61,7 +60,9 @@
 
 	const rows = $derived(gardens > 0 ? [...sets.slice(0, 1), gardenRow, ...sets.slice(1)] : sets);
 
-	if (BOARDS) addEventListener('boards', async () => (await import('./boards.ts')).open());
+	export const boards = async (lookup: Matcher | undefined, run: Progress) => {
+		if (BOARDS) await (await import('./boards.ts')).open(run, () => lookup && linkOf(lookup, run));
+	};
 
 	export const list = () => {
 		if (!reachedList?.open) reachedList?.showModal();

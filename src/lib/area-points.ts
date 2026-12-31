@@ -1,6 +1,8 @@
 import type { Neighbourhood } from './reached.svelte.ts';
 import type { AreaFile } from './stamps.ts';
 
+export { gardens as allGardens } from './gardens.ts';
+
 export const areaPoints = (
 	file?: AreaFile | null,
 	set?: Pick<Neighbourhood, 'code' | 'label'>

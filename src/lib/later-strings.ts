@@ -1,13 +1,13 @@
-import { en as firstEn, enCount, enDecimal, he as firstHe, heCount, heDecimal } from './strings.ts';
+import { counted, decimal, en as firstEn, he as firstHe } from './strings.ts';
 
-const heStreets = (named: number) => (named === 1 ? 'רחוב אחד' : `${heCount.format(named)} רחובות`);
+const heStreets = (named: number) => (named === 1 ? 'רחוב אחד' : `${counted.format(named)} רחובות`);
 
 const heBeaches = (named: number) =>
-	named === 1 ? 'מקום אחד בחוף' : `-${heCount.format(named)} מקומות בחוף`;
+	named === 1 ? 'מקום אחד בחוף' : `-${counted.format(named)} מקומות בחוף`;
 export const heFound = (named: number, beaches: number) =>
 	`${heStreets(named)}${beaches > 0 ? ` ו${heBeaches(beaches)}` : ''}`;
 export const enFound = (named: number, beaches: number) =>
-	`${enCount.format(named)} ${named === 1 ? 'street' : 'streets'}${beaches > 0 ? ` and ${enCount.format(beaches)} shore ${beaches === 1 ? 'place' : 'places'}` : ''}`;
+	`${counted.format(named)} ${named === 1 ? 'street' : 'streets'}${beaches > 0 ? ` and ${counted.format(beaches)} shore ${beaches === 1 ? 'place' : 'places'}` : ''}`;
 
 export const he = {
 	title: firstHe.title,
@@ -19,15 +19,15 @@ export const he = {
 		hard = false,
 		beaches = 0
 	) =>
-		`מצאתי ${heFound(named, beaches)} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${heDecimal.format(km)} ק״מ (${heDecimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
+		`מצאתי ${heFound(named, beaches)} בתל אביב-יפו${hard ? ' במצב קשה' : ''}, ${decimal.format(km)} ק״מ (${decimal.format(percent)}% מהעיר). כמה אתם מכירים? ${url}`,
 	share_beaches: (named: number, total: number) => `קו החוף: ${named} מתוך ${total}`,
 	share_neighbourhoods: (count: number) =>
 		count === 1 ? 'שכונה שלמה אחת' : `${count} שכונות שלמות`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
-		count: heCount.format(named),
+		count: counted.format(named),
 		unit: `${named === 1 ? 'רחוב' : 'רחובות'}${hard ? ' במצב קשה' : ''}`,
-		km: `${heDecimal.format(km)} ק״מ`,
-		percent: `${heDecimal.format(percent)}% מהעיר`
+		km: `${decimal.format(km)} ק״מ`,
+		percent: `${decimal.format(percent)}% מהעיר`
 	}),
 	save_picture: 'שמירת התמונה',
 	copy_text: 'העתקת הטקסט',
@@ -51,15 +51,15 @@ export const en: typeof he = {
 		hard = false,
 		beaches = 0
 	) =>
-		`I named ${enFound(named, beaches)} in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${enDecimal.format(km)} km (${enDecimal.format(percent)}% of the city). How many do you know? ${url}`,
+		`I named ${enFound(named, beaches)} in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${decimal.format(km)} km (${decimal.format(percent)}% of the city). How many do you know? ${url}`,
 	share_beaches: (named: number, total: number) => `Shore: ${named} of ${total}`,
 	share_neighbourhoods: (count: number) =>
 		`${count} whole ${count === 1 ? 'neighbourhood' : 'neighbourhoods'}`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
-		count: enCount.format(named),
+		count: counted.format(named),
 		unit: `${named === 1 ? 'street' : 'streets'}${hard ? ' in hard mode' : ''}`,
-		km: `${enDecimal.format(km)} km`,
-		percent: `${enDecimal.format(percent)}% of the city`
+		km: `${decimal.format(km)} km`,
+		percent: `${decimal.format(percent)}% of the city`
 	}),
 	save_picture: 'Save picture',
 	copy_text: 'Copy text',
