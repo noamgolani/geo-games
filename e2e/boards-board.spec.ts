@@ -167,6 +167,34 @@ for (const { locale, words, suffix } of both)
 		});
 	});
 
+for (const { locale, words } of both)
+	test.describe(`a screen reader, in ${locale}`, () => {
+		test.use({ locale });
+
+		test('hears that the board has opened, once', async ({ page }) => {
+			const dialog = await show(page, few);
+			const heard = dialog.locator('[aria-live]');
+			const title = await dialog.getByRole('heading').textContent();
+			await expect(heard).toHaveText(/דנה/u);
+			expect((await heard.textContent())?.replaceAll(/[\u2068\u2069\s]/gu, '')).toBe(
+				title?.replaceAll(/\s/gu, '')
+			);
+			await dialog.getByRole('button', { name: words.leave.open }).click();
+			await expect(heard).toHaveText(words.leave.line);
+			await dialog.getByRole('button').last().click();
+			await expect(dialog.getByRole('heading')).toBeFocused();
+			await expect(heard).toHaveText('');
+		});
+
+		test('hears that an invitation has opened', async ({ page }) => {
+			await play(page);
+			await serverSays(page, { boards: true, members: 3 });
+			await follow(page, madeUp);
+			const dialog = page.getByRole('dialog', { name: words.titles.join });
+			await expect(dialog.locator('[aria-live]').first()).toHaveText(words.titles.join);
+		});
+	});
+
 test('a board opens from the list, asks again only at a refresh, and its link can be copied', async ({
 	page,
 	context

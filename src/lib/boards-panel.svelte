@@ -45,6 +45,7 @@
 	let sending = $state(false);
 	let reading = $state(false);
 	let said = $state('');
+	let arrived = $state(false);
 	let score: () => number[];
 	let turn = 0;
 
@@ -81,6 +82,7 @@
 		sending = false;
 		reading = false;
 		said = '';
+		arrived = false;
 		heading?.focus();
 	};
 
@@ -105,6 +107,7 @@
 			members = ranked(found.members, score());
 			view = found.view;
 			mine = true;
+			arrived = true;
 			await tick();
 			pinned = (top?.offsetHeight ?? 1) - 1;
 			return;
@@ -112,7 +115,10 @@
 		const news = said;
 		go(found.view);
 		said = news;
-		if (found.view === 'join') count = found.members;
+		if (found.view === 'join') {
+			count = found.members;
+			arrived = true;
+		}
 	};
 
 	const ask = (asked: Question) => {
@@ -226,6 +232,7 @@
 				{line}
 			</p>
 		{/if}
+		<span class="hidden">{arrived ? plainLabel(parts) : ''}</span>
 	</div>
 	{#if form}
 		{#if form === 'join'}
@@ -383,7 +390,7 @@
 			<ul>
 				{#each boards as { board, names, members: people } (board)}
 					{@const label = labelParts(t(), names, people)}
-					<li style:--share="0">
+					<li style:--share="0%">
 						<button
 							type="button"
 							aria-label={plainLabel(label)}
