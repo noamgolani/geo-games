@@ -220,6 +220,17 @@ test('Ayalon names only the highway in the real city', () => {
 	expect(guess(cityLookup, newProgress(), 'Ayalon').matched).toEqual([2226]);
 });
 
+test.each([
+	['Perutz', [4896]],
+	['Dajani', [3951]],
+	['Ben-Yehuda', [25, 252]],
+	['BEN-YEHUDA', [25, 252]],
+	['Simtat Ben-Yehuda', [25, 252]],
+	['SIMTAT BEN-YEHODA', [252]]
+])('%s names the streets %j after the spelling corrections', (text, codes) => {
+	expect(guess(cityLookup, newProgress(), text).matched).toEqual(codes);
+});
+
 test('every English name in the real city names its own street', () => {
 	const lost = city.streets.flatMap((one) =>
 		one.en
