@@ -15,6 +15,7 @@ const yarkonNeighbourhood = 13;
 const oldNorth = 30;
 const kingGeorge = ['דיזנגוף', "המלך ג'ורג'", 'בוגרשוב'];
 const someGardens = ['פארק הירקון', 'גן מאיר', "גן צ'רלס קלור", 'גן העצמאות', 'פארק דרום'];
+const savedGardens = [2825, 231, 337, 140, 2826];
 
 const guessAll = (page: Page, names: string[]) =>
 	names.reduce((done, name) => done.then(() => guessStreet(page, name)), Promise.resolve());
@@ -37,22 +38,22 @@ const gardenNamesOn = (page: Page) =>
 			.toSorted();
 	});
 
-type Expected = { parkAwake?: boolean; stamps?: string[]; gardens?: string[] };
+type Options = { saved?: number[]; parkAwake?: boolean; stamps?: string[]; gardens?: string[] };
 
 const gardensBeside = (
 	codes: number[],
 	names: string[],
 	box: Box,
 	picture: string,
-	{ parkAwake, stamps = [], gardens }: Expected = {}
+	{ saved = [], parkAwake, stamps = [], gardens }: Options = {}
 ) =>
 	test(`mock-up: ${picture}`, async ({ page }) => {
-		await openWith(page, streetsOf(codes));
+		await openWith(page, streetsOf(codes), false, saved);
 		await guessAll(page, names);
 		await showMap(page, box);
 		if (parkAwake !== undefined)
-			expect(await awake(page, [yarkonNeighbourhood])).toHaveLength(Number(parkAwake));
-		expect(await stampsOn(page)).toEqual(expect.arrayContaining(stamps));
+			await expect.poll(() => awake(page, [yarkonNeighbourhood])).toHaveLength(Number(parkAwake));
+		await expect.poll(() => stampsOn(page)).toEqual(expect.arrayContaining(stamps));
 		if (gardens) await expect.poll(() => gardenNamesOn(page)).toEqual(gardens.toSorted());
 		await mapMatches(page, `mockup-${picture}.png`, 'device');
 	});
@@ -70,23 +71,26 @@ test.describe('on the map', () => {
 		charlesClore,
 		'1e-named-garden-beside-a-named-beach'
 	);
-	gardensBeside(many, someGardens, wholeCity, '4a-names-whole-city', {
+	gardensBeside(many, [], wholeCity, '4a-names-whole-city', {
+		saved: savedGardens,
 		parkAwake: true,
 		gardens: ['פארק הירקון']
 	});
 	gardensBeside(
 		many.filter((code) => code !== oldNorth),
-		someGardens,
+		[],
 		alongTheYarkon,
 		'4b-names-along-the-yarkon',
-		{ parkAwake: false, gardens: ['פארק הירקון'] }
+		{ saved: savedGardens, parkAwake: false, gardens: ['פארק הירקון'] }
 	);
-	gardensBeside(many, someGardens, alongTheYarkon, '4c-one-name-when-the-neighbourhood-has-it', {
+	gardensBeside(many, [], alongTheYarkon, '4c-one-name-when-the-neighbourhood-has-it', {
+		saved: savedGardens,
 		parkAwake: true,
 		stamps: ['פארק הירקון'],
 		gardens: []
 	});
-	gardensBeside(many, someGardens, centre, '4d-names-in-the-centre', {
+	gardensBeside(many, [], centre, '4d-names-in-the-centre', {
+		saved: savedGardens,
 		gardens: ['גן מאיר', "גן צ'רלס קלור"]
 	});
 });

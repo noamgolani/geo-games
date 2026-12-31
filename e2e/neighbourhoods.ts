@@ -21,7 +21,12 @@ export const withNeighbourhoods = async (page: Page, load: () => Promise<Respons
 	await settled(page);
 };
 
-export const openWith = async (page: Page, named: number[], hard = false) => {
+export const openWith = async (
+	page: Page,
+	named: number[],
+	hard = false,
+	beaches: number[] = []
+) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.addInitScript(
 		([progress, mode]) => {
@@ -33,7 +38,7 @@ export const openWith = async (page: Page, named: number[], hard = false) => {
 				progress
 			);
 		},
-		[JSON.stringify({ named, beaches: [] }), hard ? 'hard' : 'normal'] as const
+		[JSON.stringify({ named, beaches }), hard ? 'hard' : 'normal'] as const
 	);
 	await withNeighbourhoods(page, () => page.goto('/'));
 };
