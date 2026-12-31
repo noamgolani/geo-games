@@ -151,6 +151,11 @@ form {
 	outline-offset: 0;
 }
 
+::selection {
+	background: var(--ink);
+	color: var(--sheet);
+}
+
 .hint {
 	position: absolute;
 	inset-block: 0;
