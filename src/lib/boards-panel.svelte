@@ -30,12 +30,13 @@
 	let problem = $state<Problem>();
 	let sending = $state(false);
 	let reading = $state(false);
-	let said = $state<'joined' | 'copied' | 'blocked'>();
+	let said = $state<'joined' | 'lost' | 'copied' | 'blocked'>();
 	let score: () => number[];
 	let turn = 0;
 
 	const words = $derived(t() === en ? strings.en : strings.he);
 	const titles: Partial<Record<View, string>> = $derived(words.titles);
+	const title = $derived(titles[view] ?? words.titles[link === '#board' ? 'list' : 'join']);
 	const form = $derived(view === 'start' || view === 'join' ? view : undefined);
 	const message = $derived(view === 'ready' || view === 'full');
 	const line = $derived(view === 'join' ? '' : words.lines[view]);
@@ -79,7 +80,10 @@
 		sending = false;
 		const refused = 'problem' in entered ? entered.problem : undefined;
 		if (refused === 'gone' || refused === 'full') go(refused);
-		else if (refused && refused !== 'member') problem = refused;
+		else if (refused === 'unreachable' && form === 'start') {
+			void load('#board');
+			said = 'lost';
+		} else if (refused && refused !== 'member') problem = refused;
 		else if ('board' in entered && form === 'start') {
 			link = linkTo(entered.board);
 			go('ready');
@@ -122,7 +126,7 @@
 
 <dialog class:sets={!message} bind:this={dialog} aria-labelledby="boards-title">
 	<div class:sets-top={!message}>
-		<h2 id="boards-title" tabindex="-1" bind:this={heading}>{titles[view] ?? words.title}</h2>
+		<h2 id="boards-title" tabindex="-1" style:outline="none" bind:this={heading}>{title}</h2>
 		{#if !message}
 			<button type="button" class="link" bind:this={closing} onclick={() => dialog?.close()}>
 				{words.close}
@@ -143,7 +147,12 @@
 		{#if form === 'join'}
 			<p>{words.members(members)}</p>
 		{/if}
-		<form id="boards-form" class:missed={wrongName} onsubmit={submit}>
+		<form
+			id="boards-form"
+			class:missed={wrongName}
+			style:margin-block-start={form === 'start' ? 'var(--space-2)' : undefined}
+			onsubmit={submit}
+		>
 			<label
 				for="nickname"
 				style:margin-block-end="var(--space-1)"
@@ -162,6 +171,7 @@
 					aria-describedby="nickname-line"
 					aria-invalid={wrongName}
 					bind:value={nickname}
+					oninput={() => (problem = undefined)}
 				/>
 			</div>
 			<p
@@ -190,7 +200,12 @@
 			</button>
 			{#if reading}
 				{#each words.kept as part (part)}
-					<p style:color="var(--ink)">{part}</p>
+					{@const [before, after] = part.split(strings.contact)}
+					<p style:color="var(--ink)">
+						{before}{#if after !== undefined}<bdi style:white-space="nowrap">
+								{strings.contact}
+							</bdi>{after}{/if}
+					</p>
 				{/each}
 			{/if}
 		</div>
@@ -216,7 +231,7 @@
 			style:grid-column={'share' in navigator ? '1 / -1' : undefined}
 			onclick={() => load('#board')}
 		>
-			{words.title}
+			{words.titles.list}
 		</button>
 	{:else if view === 'elsewhere'}
 		<div class="actions">
@@ -235,6 +250,10 @@
 		</div>
 	{:else if ['offline', 'busy', 'unreachable', 'storage'].includes(view)}
 		<button type="button" class="primary" onclick={() => load()}>{words.retry}</button>
+	{:else if view === 'cut'}
+		<button type="button" class="primary" onclick={() => dialog?.close()}>{words.close}</button>
+	{:else if view === 'version'}
+		<button type="button" class="primary" onclick={() => location.reload()}>{words.reload}</button>
 	{:else}
 		{#if view === 'list' && boards.length > 0}
 			<ul>

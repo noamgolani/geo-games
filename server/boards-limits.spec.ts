@@ -42,6 +42,18 @@ test('a player is in 10 boards at most, also when two starts arrive together', a
 	expect(rows()).toEqual(before);
 });
 
+test('a curly apostrophe is stored as the straight one, and both are the same nickname', async () => {
+	const { ask } = boardTables();
+	const { board } = await ask(1, 'start', { nickname: 'O’Neil' });
+	const { members } = await ask(1, 'open', { board });
+	expect(members).toMatchObject([{ nickname: "O'Neil" }]);
+	expect(await ask(2, 'join', { board, nickname: "O'Neil" })).toEqual(refused('taken'));
+	const other = await ask(2, 'start', { nickname: "O'Neil" });
+	expect(await ask(3, 'join', { board: other.board, nickname: 'O’Neil' })).toEqual(
+		refused('taken')
+	);
+});
+
 test('a nickname is taken whatever its case, spaces and punctuation, also when two join together', async () => {
 	const { ask, rows } = boardTables();
 	const { board } = await ask(1, 'start', { nickname: 'Dana Levi' });
