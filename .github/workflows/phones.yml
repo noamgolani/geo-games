@@ -146,7 +146,7 @@ jobs:
       - name: Send rehov.app to this runner, never to the live site
         run: |
           networksetup -listallnetworkservices | grep -v '\*' | while read -r service; do
-            sudo networksetup -setsecurewebproxy "$service" 127.0.0.1 8443
+            sudo networksetup -setsecurewebproxy "$service" 127.0.0.1 8443 < /dev/null
           done
       - name: Play the friends boards against a local database
         timeout-minutes: 10

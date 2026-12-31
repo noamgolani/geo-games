@@ -15,9 +15,9 @@ const versionOf = async (app: string) =>
 await shell('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS');
 await shell('pm revoke com.android.chrome android.permission.ACCESS_FINE_LOCATION');
 await shell('pm revoke com.android.chrome android.permission.ACCESS_COARSE_LOCATION');
-const browser = await device.launchBrowser();
-const page = await browser.newPage();
 const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
+const browser = await device.launchBrowser(site && { proxy: { server: 'http://127.0.0.1:9' } });
+const page = await browser.newPage();
 if (site)
 	await page.route(`${home}/**`, async (route) => {
 		const request = route.request();
