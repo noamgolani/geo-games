@@ -69,7 +69,10 @@ for (const { locale, words, nickname, suffix } of both)
 				const box = dialog.getByRole('textbox', { name: words.nickname });
 				await box.fill('maya');
 				await box.press('Enter');
-				await expect(dialog.getByText(words.lines.taken)).toBeVisible();
+				await expect(dialog.getByText(words.lines.taken)).toBeInViewport({ ratio: 1 });
+				await expect(dialog.getByRole('button', { name: words.enter.join })).toBeInViewport({
+					ratio: 0.95
+				});
 				await expect(box).toHaveValue('maya');
 				await matchesPicture(page, `board-taken-${width}${suffix}.png`);
 				await box.fill(nickname);
@@ -110,6 +113,27 @@ for (const { locale, words, suffix } of both)
 				ratio: 1
 			});
 			await matchesPicture(page, `board-join-kept-end${suffix}.png`);
+		});
+	});
+
+for (const { locale, words } of both)
+	test.describe(`typing a nickname, in ${locale}`, () => {
+		test.use({ locale, viewport: { width: 412, height: 783 } });
+
+		test('the button to join stays in view when a keyboard takes the lower half', async ({
+			page
+		}) => {
+			const database = boardsDatabase();
+			await play(page, database, home, await boardWith(database, ['דנה', 'Maya']));
+			const dialog = page.getByRole('dialog', { name: words.titles.join });
+			const box = dialog.getByRole('textbox', { name: words.nickname });
+			await box.click();
+			await page.setViewportSize({ width: 412, height: 423 });
+			await expect(dialog.getByRole('button', { name: words.enter.join })).toBeInViewport({
+				ratio: 0.95
+			});
+			await expect(box).toBeInViewport({ ratio: 1 });
+			await expect(box).toBeFocused();
 		});
 	});
 
