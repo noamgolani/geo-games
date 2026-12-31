@@ -16,7 +16,6 @@ from clean import (
     ARC_THIN_METRES,
     CHAIKIN_METRES,
     LABEL_NUDGES,
-    LANDMARKS,
     NEIGHBOURHOOD_NAMES,
     NEIGHBOURHOODS,
     NEIGHBOURHOODS_OUT,
@@ -34,6 +33,7 @@ from clean import (
     neighbourhoods,
     nudge,
     pack,
+    read_landmarks,
     read_overrides,
     simplified,
     to_wgs84,
@@ -1028,10 +1028,10 @@ def test_the_city_file_puts_every_named_street_in_a_neighbourhood_and_places_eac
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
     streets = city_streets()["streets"]
     raw = json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8"))
-    with LANDMARKS.open(encoding="utf-8", newline="") as file:
-        landmarks = list(csv.DictReader(file))
     with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
-        assert city_file == neighbourhoods(streets, raw, list(csv.DictReader(file)), landmarks)
+        assert city_file == neighbourhoods(
+            streets, raw, list(csv.DictReader(file)), read_landmarks()
+        )
     belongs = street_neighbourhoods(city_file)
     assert len(belongs) == len(streets)
     assert set(city_file["codes"]) == {code for codes in belongs for code in codes}
