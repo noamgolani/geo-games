@@ -3,13 +3,14 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { onRequest } from '../server/functions/api/boards.ts';
 import { localDatabase } from '../server/local-database.ts';
+import { en, he } from '../src/lib/boards-strings.ts';
 import { settled } from './play.ts';
 
 export const home = 'https://rehov.app';
 const own = 'A'.repeat(43);
 const secrets = ['E', 'I', 'M', 'Q'].map((last) => 'A'.repeat(42) + last);
 
-const answered = async (sent: string | null, database = boardsDatabase()) => {
+export const answered = async (sent: string | null, database = boardsDatabase()) => {
 	const request = new Request(`${home}/api/boards`, {
 		method: 'POST',
 		headers: { Origin: home, 'CF-Connecting-IP': '192.0.2.1' },
@@ -66,3 +67,21 @@ export const boardCode = (asked: string[]) =>
 			path.endsWith('.js') &&
 			readFileSync(join('build-boards', path), 'utf8').includes('/api/boards')
 	);
+
+export const both = [
+	{ locale: 'he-IL', words: he, entry: 'לוח חברים', nickname: 'Maya B', suffix: '' },
+	{
+		locale: 'en-US',
+		words: en,
+		entry: 'Friends board',
+		nickname: 'סבתא של איתי',
+		suffix: '-english'
+	}
+];
+
+type Said = { boards?: boolean; members?: number; refused?: string };
+
+export const serverSays = async (page: Page, answer: Said, status = 200) => {
+	await page.unroute('**/api/boards');
+	await page.route('**/api/boards', (route) => route.fulfill({ status, json: answer }));
+};

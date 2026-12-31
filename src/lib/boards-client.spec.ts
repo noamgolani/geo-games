@@ -143,7 +143,7 @@ test('offline, nothing is sent', async () => {
 test('a nickname the rules refuse is stopped on the device, with no secret and no request', async () => {
 	const saved = working();
 	const asked = serverSays(() => Response.json({ boards: true, board }));
-	expect(await enter({ ...start, nickname: 'O’Neil' })).toEqual({ problem: 'nickname' });
+	expect(await enter({ ...start, nickname: '12345' })).toEqual({ problem: 'nickname' });
 	expect(asked).not.toHaveBeenCalled();
 	expect(saved.size).toBe(0);
 });

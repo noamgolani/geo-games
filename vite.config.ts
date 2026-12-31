@@ -32,10 +32,32 @@ const withoutTileDecoder = (): Plugin => ({
 	}
 });
 
+const withoutBoardsPreload = (): Plugin => ({
+	name: 'without-boards-preload',
+	apply: 'build',
+	applyToEnvironment: ({ name }) => name === 'client',
+	generateBundle: {
+		order: 'post',
+		handler(_, bundle) {
+			for (const file of Object.values(bundle)) {
+				if (file.type !== 'chunk' || !file.moduleIds.some((id) => id.endsWith('/run-move.ts')))
+					continue;
+				const smaller = file.code
+					.replace(/^const __vite__mapDeps=.*\n/u, '')
+					.replace('__vite__mapDeps([0,1,2,3])', '[]');
+				if (smaller === file.code || smaller.includes('__vite__mapDeps'))
+					this.error('The preload list of the boards file is not where it was');
+				file.code = smaller;
+			}
+		}
+	}
+});
+
 export default defineConfig({
 	worker: { plugins: () => [withoutTileDecoder()] },
 	plugins: [
 		withoutTileDecoder(),
+		boards && withoutBoardsPreload(),
 		sveltekit({
 			compilerOptions: {
 				cssHash: ({ name }) => name.replace('+', ''),

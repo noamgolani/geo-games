@@ -10,6 +10,7 @@ test('a nickname in Hebrew, English or both is accepted, after full-width letter
 		'Dana דנה 1234': 'Dana דנה 1234',
 		"ג'וני-O'Neil": "ג'וני-O'Neil",
 		'ג׳וני צה״ל': 'ג׳וני צה״ל',
+		'O’Neil': "O'Neil",
 		Ｄａｎａ１: 'Dana1',
 		'Dana\u00A0Levi': 'Dana Levi',
 		[`${'a'.repeat(20)} `]: 'a'.repeat(20)
@@ -36,6 +37,8 @@ test('every other nickname is refused', () => {
 		'\u200FDana',
 		'\u2067Dana',
 		'Dana\n',
+		'‘Dana',
+		'’’’',
 		'Dana\tLevi',
 		'José',
 		'Дана',
