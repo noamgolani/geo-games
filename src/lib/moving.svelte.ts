@@ -7,6 +7,7 @@ import {
 	union
 } from './engine';
 import type { Question, Screen, Words } from './run-move';
+import { readSaved } from './saved.ts';
 
 type Game = {
 	lookup?: Matcher;
@@ -17,7 +18,7 @@ type Game = {
 };
 
 export { firstUse } from './first-use.svelte.ts';
-export { readSaved } from './saved.ts';
+export { readSaved };
 export type { Words } from './run-move';
 
 export const unloaded = { he: 'הטעינה נכשלה. נסו שוב', en: 'That did not load. Try again' };
@@ -57,6 +58,25 @@ export const follow = (
 		const kept = newValue === saveProgress(cleared) ? cleared : open;
 		show?.(union(kept, saved?.(open.hard) ?? kept));
 	}
+};
+
+export const catchUp = (
+	game: () => Game,
+	{ persisted }: Pick<PageTransitionEvent, 'persisted'>
+) => {
+	const { shown, other, saved, show } = game();
+	const empty = saveProgress(newProgress());
+	for (const open of persisted ? [shown, other] : []) {
+		const kept = saved?.(open.hard);
+		const text = kept ? saveProgress(kept) : empty;
+		const readable = text !== empty || readSaved(progressKey(open.hard)) === empty;
+		if (kept && readable && text !== saveProgress(open)) show?.(kept);
+	}
+};
+
+export const keepUp = (game: () => Game) => {
+	addEventListener('storage', (event) => follow(game, event));
+	addEventListener('pageshow', (event) => catchUp(game, event));
 };
 
 const takeLink = () => {

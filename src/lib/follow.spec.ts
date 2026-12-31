@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import {
 	loadProgress,
 	newProgress,
@@ -7,7 +7,7 @@ import {
 	saveProgress,
 	union
 } from './engine';
-import { follow } from './moving.svelte';
+import { catchUp, follow } from './moving.svelte';
 import sample from './sample-streets.json';
 import { unpack } from './streets';
 
@@ -18,6 +18,10 @@ const pairs = [false, true].flatMap((hard) =>
 	mixes.flatMap((shown) => mixes.slice(1).map((kept) => ({ hard, shown, kept })))
 );
 const played = (named: number[], hard: boolean): Progress => ({ named, beaches: [], hard });
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
 
 const tab = (shown: Progress, stored: { text: string }) => {
 	const other = played([103], !shown.hard);
@@ -35,7 +39,11 @@ const tab = (shown: Progress, stored: { text: string }) => {
 	};
 	const hear = (newValue: string | null, key: string | null = progressKey(shown.hard)) =>
 		follow(() => game, { key, newValue });
-	return { game, hear };
+	const comeBack = (persisted: boolean) => {
+		vi.stubGlobal('localStorage', { getItem: (key: string) => texts.get(key)?.() });
+		catchUp(() => game, { persisted });
+	};
+	return { game, hear, comeBack };
 };
 
 test.each(pairs)(
@@ -91,4 +99,17 @@ test('streets from a newer file reach an old tab and leave it with a clear', () 
 	stored.text = empty;
 	hear(empty);
 	expect(saveProgress(game.shown)).toBe(empty);
+});
+
+test.each([
+	['takes a cleared run', true, empty, []],
+	['takes a replaced run', true, '{"named":[102],"beaches":[]}', [102]],
+	['takes a run that grew', true, '{"named":[101,104],"beaches":[]}', [101, 104]],
+	['keeps its run when the saved text is damaged', true, '{"named":[1', [101]],
+	['changes nothing when it was loaded anew', false, empty, [101]]
+])('a page that comes back %s', (_, persisted, text, named) => {
+	const { game, comeBack } = tab(played([101], false), { text });
+	comeBack(persisted);
+	expect(game.shown).toEqual(played(named, false));
+	expect(game.other).toEqual(played([103], true));
 });
