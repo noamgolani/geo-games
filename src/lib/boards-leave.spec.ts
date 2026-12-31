@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { enter, erase, leave, sendScore } from './boards-client.ts';
 
@@ -11,7 +12,7 @@ const serverSays = (answer: () => Response) => {
 	return asked;
 };
 
-const serverWaits = (answer: { boards: true; saved?: boolean; board?: string }) => {
+const serverWaits = (answer: { boards: true; saved?: boolean; board?: string; left?: number }) => {
 	const waiting: (() => void)[] = [];
 	vi.stubGlobal(
 		'fetch',
@@ -101,14 +102,52 @@ test('a score confirmed after the data was deleted leaves nothing in the browser
 	expect([...saved]).toEqual([['game', 'kept']]);
 });
 
+const dana = { action: 'join', board, nickname: 'Dana', score: [1, 200, 0, 0] } as const;
+
 test.each(quits)(
-	'a board entered while %s was on its way keeps the secret, so the player can still delete',
+	'%s waits for every start and join on its way, so the server cannot add the player after it',
+	async (_, quit, body) => {
+		const saved = memberOf();
+		const slowest = serverWaits({ boards: true, board });
+		const first = enter(dana);
+		const second = serverWaits({ boards: true, board });
+		const other = enter(dana);
+		const asked = serverSays(() => Response.json({ boards: true, left: 0 }));
+		const quitting = quit();
+		second();
+		await other;
+		await setImmediate();
+		expect(asked).not.toHaveBeenCalled();
+		slowest();
+		await first;
+		expect(await quitting).toBeUndefined();
+		expect(asked.mock.calls.map(([, options]) => JSON.parse(String(options?.body)))).toEqual([
+			body
+		]);
+		expect([...saved]).toEqual([['game', 'kept']]);
+	}
+);
+
+test.each(quits)('%s still works after a start or join that failed', async (_, quit) => {
+	const saved = memberOf();
+	serverSays(() => new Response('', { status: 500 }));
+	expect(await enter(dana)).toEqual({ problem: 'unreachable' });
+	serverSays(() => Response.json({ boards: true, left: 0 }));
+	expect(await quit()).toBeUndefined();
+	expect([...saved]).toEqual([['game', 'kept']]);
+});
+
+test.each(quits)(
+	'a board entered after %s was sent keeps the secret, so the player can still delete',
 	async (_, quit) => {
 		const saved = memberOf();
+		const left = serverWaits({ boards: true, left: 0 });
+		const quitting = quit();
+		await setImmediate();
 		const answer = serverWaits({ boards: true, board });
-		const entered = enter({ action: 'join', board, nickname: 'Dana', score: [1, 200, 0, 0] });
-		serverSays(() => Response.json({ boards: true, left: 0 }));
-		await quit();
+		const entered = enter(dana);
+		left();
+		await quitting;
 		expect(saved.has(key)).toBe(false);
 		answer();
 		expect(await entered).toEqual({ board });
