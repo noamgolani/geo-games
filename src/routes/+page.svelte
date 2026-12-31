@@ -181,12 +181,14 @@
 		startOverQuestion?.close();
 		show(newProgress(progress.hard));
 		save();
+		text = '';
 		box?.focus();
 	};
 
 	const switchMode = () => {
 		[progress, otherMode] = [otherMode, progress];
 		said = '';
+		text = '';
 		moment = undefined;
 		focus = { streets: [], beaches: [] };
 		remember('mode', progress.hard ? 'hard' : 'normal');

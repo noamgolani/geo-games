@@ -73,7 +73,7 @@ export const picture = async (
 	const image = new Image();
 	image.src = svg;
 	await image.decode();
-	const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+	const canvas = new OffscreenCanvas(image.width, image.height);
 	canvas.getContext('2d')?.drawImage(image, 0, 0);
 	const blob = await canvas.convertToBlob();
 	return {

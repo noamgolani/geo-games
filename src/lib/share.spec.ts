@@ -66,13 +66,13 @@ const shared = async (
 	vi.stubGlobal('location', { host: 'geo-games.test', origin: 'https://geo-games.test' });
 	const image = {
 		src: '',
-		naturalWidth: 0,
-		naturalHeight: 0,
+		width: 0,
+		height: 0,
 		decode: () => {
 			const [, width, height] =
 				/<svg[^>]* width="(\d+)" height="(\d+)"/u.exec(decoded(image.src)) ?? [];
-			image.naturalWidth = Number(width);
-			image.naturalHeight = Number(height);
+			image.width = Number(width);
+			image.height = Number(height);
 			return Promise.resolve();
 		}
 	};
