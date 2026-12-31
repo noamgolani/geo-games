@@ -2,8 +2,6 @@ import type { GeoJSONSource, LayerSpecification, Map, SymbolLayerSpecification }
 import { labelFont } from './marks';
 import { ifState, type MapTokens } from './tokens';
 
-export { neighbourhoodSets } from './sets.ts';
-
 export type AreaFile = {
 	codes: number[];
 	edges: [number, number][][];
@@ -70,10 +68,11 @@ export const stampLayer = (tokens: MapTokens): SymbolLayerSpecification => ({
 			['get', 'name']
 		],
 		'text-font': [labelFont],
-		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 19],
+		'text-size': ['interpolate', ['linear'], ['zoom'], 11, 10, 12, 11.5, 13, 15, 15, 19],
 		'text-max-width': 8,
 		'text-variable-anchor': ['center', 'top', 'bottom'],
-		'text-radial-offset': 0.5
+		'text-radial-offset': ['step', ['zoom'], 0.9, 13, 0.5],
+		'text-padding': ['step', ['zoom'], 0, 13, 2]
 	},
 	paint: {
 		'text-color': tokens.named,

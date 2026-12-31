@@ -30,6 +30,7 @@ export const mapTokens = (style: Declarations) => ({
 	unnamed: read(style, 'street-unnamed'),
 	named: read(style, 'street-named'),
 	casing: read(style, 'street-casing'),
+	tree: read(style, 'tree'),
 	inkMuted: read(style, 'ink-muted'),
 	water: read(style, 'sea-hatch'),
 	park: read(style, 'park'),

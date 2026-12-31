@@ -12,8 +12,12 @@ LAYERS = [
     (597, "oid_makom", "place_names.json"),
     (420, "oid", "sea_sports.json"),
 ]
+LANDMARKS = [
+    (606, "ms_pesel", "landmark_sculptures.json", "ms_pesel=68"),
+    (843, "id_binyan", "landmark_buildings.json", "id_binyan IN (19552,24818,24820,25230)"),
+]
 
 if __name__ == "__main__":
-    for layer, order, name in LAYERS:
-        save(layer, order, name)
+    for query in LAYERS + LANDMARKS:
+        save(*query)
         time.sleep(PAUSE_SECONDS)

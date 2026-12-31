@@ -16,7 +16,6 @@ from clean import (
     ARC_THIN_METRES,
     CHAIKIN_METRES,
     LABEL_NUDGES,
-    LANDMARKS,
     NEIGHBOURHOOD_NAMES,
     NEIGHBOURHOODS,
     NEIGHBOURHOODS_OUT,
@@ -34,6 +33,7 @@ from clean import (
     neighbourhoods,
     nudge,
     pack,
+    read_landmarks,
     read_overrides,
     simplified,
     to_wgs84,
@@ -238,6 +238,20 @@ def test_a_municipal_english_name_is_kept_beside_an_override() -> None:
         ["H?abad Blvd", "Chabad"],
         ["ALLENBY"],
     ]
+
+
+def test_corrected_english_names_come_last_and_the_municipal_spelling_stays() -> None:
+    names = {street["code"]: street["en"] for street in city_streets()["streets"]}
+    corrected = {
+        435: ["HAKNESET KIKR", "Kikar HaKneset"],
+        939: ["H A'ARAD", "HaArad"],
+        3557: ["CYAYIN ABUL'AFIA", "Abulafia"],
+        3951: ["Dajanu Fouad Ismael DR", "Dajani Fouad Ismael"],
+        678: ["Uri Le ser", "Lesser Uri"],
+        234: ["IBESHITZ", "Eybeschutz"],
+        3066: ["ROMAN ROLAND", "Romain Rolland"],
+    }
+    assert {code: names[code] for code in corrected} == corrected
 
 
 def test_a_street_code_repeated_in_the_overrides_file_adds_each_name(tmp_path: Path) -> None:
@@ -1014,10 +1028,10 @@ def test_the_city_file_puts_every_named_street_in_a_neighbourhood_and_places_eac
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
     streets = city_streets()["streets"]
     raw = json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8"))
-    with LANDMARKS.open(encoding="utf-8", newline="") as file:
-        landmarks = list(csv.DictReader(file))
     with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
-        assert city_file == neighbourhoods(streets, raw, list(csv.DictReader(file)), landmarks)
+        assert city_file == neighbourhoods(
+            streets, raw, list(csv.DictReader(file)), read_landmarks()
+        )
     belongs = street_neighbourhoods(city_file)
     assert len(belongs) == len(streets)
     assert set(city_file["codes"]) == {code for codes in belongs for code in codes}

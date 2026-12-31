@@ -2,6 +2,7 @@ import areasUrl from '#static/areas.json?url&no-inline';
 import landmarksUrl from '#static/landmarks.json?url&no-inline';
 import placesUrl from '#static/places.json?url&no-inline';
 import streetsUrl from '#static/streets.json?url&no-inline';
+import treesUrl from '#static/trees.json?url&no-inline';
 import { drawings } from './marks';
 import type { AreaFile } from './stamps';
 import { linesOf, numbers, type PackedStreets, unpack } from './streets';
@@ -9,6 +10,7 @@ import { linesOf, numbers, type PackedStreets, unpack } from './streets';
 export { landmarksUrl, placesUrl };
 export { addMarkImages } from './marks';
 export type { openStamps, Stamp } from './stamps';
+export type { treesOn } from './trees';
 export { mainMatch } from './main-match';
 export { beachLabels, edgesIn, jointsIn, outlines, type Sand, sandsIn } from './sand';
 
@@ -104,6 +106,16 @@ export const unpackAreas = ({ points, steps, ...areas }: PackedAreas): AreaFile 
 });
 
 export const fetchAreas = () => fetchData(areasUrl, unpackAreas);
+
+export const unpackTrees = (packed: Record<string, string>): Record<string, number[]> =>
+	Object.fromEntries(
+		Object.entries(packed).map(([code, steps]) => {
+			let gap = 0;
+			return [code, numbers(steps).map((step) => (gap += step / 25_000))];
+		})
+	);
+
+export const fetchTrees = () => fetchData(treesUrl, unpackTrees);
 
 export const fetchPlaces = () => fetchData(placesUrl, unpackPlaces);
 
@@ -229,8 +241,6 @@ export const ground = (places?: PlaceFile, shore = shores(places)) => {
 	};
 };
 
-const crowding = 0.002;
-
 const labelIn = (landmark: Landmark, english: boolean) => (english ? landmark.en : landmark.he);
 
 export const marks = (
@@ -239,7 +249,7 @@ export const marks = (
 	english: boolean,
 	awake: { code: number }[] = []
 ) =>
-	landmarks.map((landmark, index) => ({
+	landmarks.map((landmark) => ({
 		type: 'Feature' as const,
 		properties: {
 			known: landmark.respectful || landmark.near.some((code) => named.has(code)),
@@ -249,12 +259,6 @@ export const marks = (
 					? labelIn(landmark, english)
 					: '',
 			first: landmark.respectful,
-			crowded: landmarks
-				.slice(0, index)
-				.some(
-					({ lon, lat }) =>
-						Math.abs(lon - landmark.lon) < crowding && Math.abs(lat - landmark.lat) < crowding
-				),
 			drawing: !landmark.respectful && Object.hasOwn(drawings, landmark.id) ? landmark.id : 'point'
 		},
 		geometry: { type: 'Point' as const, coordinates: [landmark.lon, landmark.lat] }

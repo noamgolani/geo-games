@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { featureFilter } from '@maplibre/maplibre-gl-style-spec';
 import type {
+	BackgroundLayerSpecification,
 	FillLayerSpecification,
 	LayerSpecification,
 	LineLayerSpecification,
@@ -10,6 +12,7 @@ import { cubicBezier, drying, inkLayers, lines, mapStyle, penWidths, wetInk, wet
 import { ground, type PlaceFile, unpackPlaces } from './places';
 import { type Street, unpack } from './streets';
 import { byZoom, mapTokens } from './tokens';
+import { treesOn } from './trees';
 
 const declared = new Map(
 	[
@@ -110,6 +113,58 @@ test('the room kept clear along named streets is claimed but never drawn, so it 
 		'symbol-spacing': 10
 	});
 	expect(layer?.paint).toEqual({ 'icon-opacity': 0 });
+});
+
+test('trees lie under the ink, hide under the pen, and leave the lines of their source alone', () => {
+	const layers = inkLayers(tokens);
+	const ids = layers.map(({ id }) => id);
+	expect(ids.indexOf('trees')).toBeLessThan(ids.indexOf('ink'));
+	expect(layers.find(({ id }) => id === 'trees')).toMatchObject({
+		type: 'circle',
+		source: 'named',
+		minzoom: 13,
+		filter: ['==', ['get', 'zoom'], ['zoom']]
+	});
+	expect(paint('trees')?.['circle-opacity' as never]).toEqual(
+		paint('ink')?.['line-opacity' as never]
+	);
+});
+
+const fromNamed = (
+	layer: LayerSpecification
+): layer is Exclude<LayerSpecification, BackgroundLayerSpecification> =>
+	'source' in layer && layer.source === 'named';
+
+test('every line and label of the named streets skips the tree dots, which the map would join into one long line', () => {
+	const road: Street = {
+		code: 8,
+		he: 'רוטשילד',
+		en: [],
+		km: 1,
+		lines: [
+			[
+				[34.77, 32.06],
+				[34.78, 32.07]
+			]
+		]
+	};
+	const trees = treesOn(road, { 8: [], [-8]: [] });
+	const [street] = lines([road], true).features;
+	const drawn = inkLayers(tokens)
+		.filter((layer) => fromNamed(layer))
+		.map(({ id, filter: only }) => {
+			const { filter } = featureFilter(only, `${id}.filter`);
+			const draws = (properties = {}, type: 1 | 2 = 1) =>
+				filter({ zoom: 13 }, { type, properties });
+			return [id, draws(street?.properties, 2), trees.some((tree) => draws(tree.properties))];
+		});
+	expect(drawn).toEqual([
+		['casing', true, false],
+		['trees', false, true],
+		['ink', true, false],
+		['keep-clear', true, false],
+		['labels', true, false]
+	]);
 });
 
 const fromGround = (

@@ -188,3 +188,20 @@ test('a map library that fails once is loaded again without the player', async (
 	await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
 	await mapDrawn(page);
 });
+
+test('an error in the running game shows the error page in both languages', async ({ page }) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(visualViewport, 'addEventListener', {
+			value: () => {
+				throw new Error('broken on purpose');
+			}
+		});
+	});
+	await page.goto('/');
+	await expect(page.getByRole('heading')).toHaveText('משהו השתבש. טענו את הדף מחדש');
+	await expect(page.getByText('Something went wrong. Reload the page')).toBeVisible();
+	await expect(page.locator('.map')).toHaveCount(0);
+	await expect(page.getByRole('alert')).toBeHidden();
+	await page.evaluate(() => document.fonts.ready);
+	await expect(page).toHaveScreenshot('error-page.png');
+});

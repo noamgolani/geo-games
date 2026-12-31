@@ -40,6 +40,13 @@ NEIGHBOURHOODS_OUT = Path(__file__).parent.parent / "static" / "neighbourhoods.j
 NEIGHBOURHOODS = Path(__file__).parent / "raw" / "neighbourhoods.json"
 NEIGHBOURHOOD_NAMES = Path(__file__).parent / "neighbourhood_names.csv"
 LANDMARKS = Path(__file__).parent / "landmarks.csv"
+SHORE_CUTS = Path(__file__).parent / "shore_cuts.csv"
+LANDMARK_LAYERS = [
+    (597, "oid_makom", "place_names.json"),
+    (606, "ms_pesel", "landmark_sculptures.json"),
+    (843, "id_binyan", "landmark_buildings.json"),
+    (511, "ms_shchuna", "neighbourhoods.json"),
+]
 ABOVE_LANDMARK_METRES = 100
 NAME_LOWERED_METRES = {51: 50}
 MEMBER_METRES = 100
@@ -689,6 +696,45 @@ def members(lines: MultiLineString, metres: float, areas: dict[int, Polygon]) ->
     return found or [min(areas, key=lambda code: (-shares[code], areas[code].distance(lines)))]
 
 
+def landmark_records() -> dict[str, dict]:
+    with SHORE_CUTS.open(encoding="utf-8", newline="") as file:
+        cuts = list(csv.DictReader(file))
+    joints = {}
+    for cut in cuts:
+        ends = [[float(value) for value in point.split()] for point in cut["line"].split("|")]
+        middle = LineString(ends).interpolate(0.5, normalized=True)
+        joints[f"shore_cuts:{cut['south']}-{cut['north']}"] = {
+            "geometry": {"x": middle.x, "y": middle.y}
+        }
+    return joints | {
+        f"{layer}:{record['attributes'][key]}": record
+        for layer, key, name in LANDMARK_LAYERS
+        for record in json.loads((RAW.parent / name).read_text(encoding="utf-8"))["features"]
+    }
+
+
+def centre(*geometries: dict) -> tuple[float, float]:
+    first = geometries[0]
+    if "rings" not in first:
+        return first["x"], first["y"]
+    shape = union_all([Polygon(ring) for geometry in geometries for ring in geometry["rings"]])
+    if len(geometries) > 1:
+        gaps = get_parts(shape.convex_hull.difference(shape))
+        shape = max(gaps, key=lambda gap: gap.area)
+    return maximum_inscribed_circle(shape).coords[0]
+
+
+def read_landmarks() -> list[dict]:
+    records = landmark_records()
+    with LANDMARKS.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    spots = [
+        TO_WGS84.transform(*centre(*[records[key]["geometry"] for key in row["source"].split("+")]))
+        for row in rows
+    ]
+    return [{**row, "lon": lon, "lat": lat} for row, (lon, lat) in zip(rows, spots, strict=True)]
+
+
 def neighbourhoods(
     streets: list[dict], raw: dict, names: list[dict], landmarks: list[dict]
 ) -> dict:
@@ -706,7 +752,7 @@ def neighbourhoods(
     for row in names:
         x, y = maximum_inscribed_circle(areas[int(row["code"])]).coords[0]
         if landmark := same_name.get(row["code"]):
-            x, y = TO_GRID.transform(float(landmark["lon"]), float(landmark["lat"]))
+            x, y = TO_GRID.transform(landmark["lon"], landmark["lat"])
             y += ABOVE_LANDMARK_METRES
         y -= NAME_LOWERED_METRES.get(int(row["code"]), 0)
         lon, lat = TO_WGS84.transform(x, y)
@@ -811,12 +857,12 @@ def pack(street_file: dict) -> dict:
     return {
         "totalKm": street_file["totalKm"],
         "streetCount": street_file["streetCount"],
-        "codes": pack_numbers([code - before for before, code in itertools.pairwise(codes)]),
         "he": pack_names([[street["he"], *street.get("heAlt", [])] for street in streets]),
         "en": pack_names([street["en"] for street in streets]),
         "metres": pack_numbers([round(street["km"] * 1000) for street in streets]),
         "lines": pack_numbers([len(street["lines"]) for street in streets]),
         "points": pack_numbers(points),
+        "codes": pack_numbers([code - before for before, code in itertools.pairwise(codes)]),
         "steps": steps,
         "rest": rest,
     }
@@ -862,14 +908,12 @@ if __name__ == "__main__":
     add_hebrew(street_file["streets"], read_overrides(ALTERNATIVES, "alt"))
     with LABEL_NUDGES.open(encoding="utf-8", newline="") as file:
         nudge(street_file["streets"], list(csv.DictReader(file)))
-    with LANDMARKS.open(encoding="utf-8", newline="") as file:
-        landmarks = list(csv.DictReader(file))
     with NEIGHBOURHOOD_NAMES.open(encoding="utf-8", newline="") as file:
         neighbourhood_file = neighbourhoods(
             street_file["streets"],
             json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8")),
             list(csv.DictReader(file)),
-            landmarks,
+            read_landmarks(),
         )
     for path, value in ((OUT, pack(street_file)), (NEIGHBOURHOODS_OUT, neighbourhood_file)):
         path.write_text(

@@ -70,11 +70,9 @@ export const setsAfterGuess = (sets: Sets, before: SetsState, added: number[]): 
 	for (const street of added)
 		for (const code of sets.streets.get(street) ?? [])
 			gained.set(code, (gained.get(code) ?? 0) + 1);
-	const changed = [...gained]
-		.flatMap(([code, more]) => {
-			const was = before.get(code);
-			return was ? [progressOf(code, was.named + more, was.total)] : [];
-		})
+	const changed = [...before.values()]
+		.filter(({ code }) => gained.has(code))
+		.map(({ code, named, total }) => progressOf(code, named + (gained.get(code) ?? 0), total))
 		.toSorted((a, b) => left(a) - left(b) || a.total - b.total || a.code - b.code);
 	return {
 		changed,

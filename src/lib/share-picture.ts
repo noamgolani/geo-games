@@ -41,7 +41,7 @@ export type PlateText = {
 	address: string;
 	dir: 'rtl' | 'ltr';
 	english: boolean;
-	beaches?: { named: number; total: number; codes: number[] };
+	beaches?: { total: number; codes: number[] };
 	neighbourhoods?: number[];
 };
 
@@ -99,19 +99,19 @@ const trace = (lines: Point[][], project: Project) =>
 		.map((line) => `M${line.map((point) => project(point).join(' ')).join('L')}`)
 		.join('');
 
-const stroke = (d: string, color: string, thickness: number, cap = 'round') =>
-	d === ''
-		? ''
-		: `<path d="${d}" fill="none" stroke="${escape(color)}" stroke-width="${thickness}" stroke-linecap="${cap}" stroke-linejoin="round"/>`;
-
-const text = (
-	content: string,
-	inset: number,
-	[size, y]: readonly [number, number],
-	plate: PlateText,
-	font: string
-) =>
-	`<text x="${plate.dir === 'rtl' ? width - inset : inset}" y="${y}" font-size="${size}" font-family="${escape(font)}">${escape(content)}</text>`;
+const stroke = (
+	lines: Point[][],
+	project: Project,
+	color: string,
+	thickness: number,
+	cap = 'round'
+) => {
+	const d = trace(lines, project);
+	return (
+		d &&
+		`<path d="${d}" fill="none" stroke="${escape(color)}" stroke-width="${thickness}" stroke-linecap="${cap}" stroke-linejoin="round"/>`
+	);
+};
 
 const sand = (
 	waters: PlaceFile | undefined,
@@ -133,10 +133,8 @@ const sand = (
 	};
 	return [
 		stroke(
-			trace(
-				inked.flatMap(({ geometry }) => geometry.coordinates),
-				project
-			),
+			inked.flatMap(({ geometry }) => geometry.coordinates),
+			project,
 			tokens.named,
 			ink,
 			'butt'
@@ -145,7 +143,7 @@ const sand = (
 		fill('beach', true, tokens.awakeSand),
 		fill('shore', false, tokens.shore),
 		fill('shore', true, tokens.awakeShore),
-		stroke(trace(waters?.joints ?? [], project), tokens.paper, jointWidth(ink))
+		stroke(waters?.joints ?? [], project, tokens.paper, jointWidth(ink))
 	].join('');
 };
 
@@ -181,7 +179,7 @@ const sea = (
 					`<path d="${trace(geometry.coordinates.flat(), project)}" fill="${escape(properties.color)}" fill-rule="evenodd"/>`
 			),
 		`<path d="${trace(shore.rivers.flat(), project)}" fill="${escape(tokens.water)}"/>`,
-		beaches && (beaches.named > 0 || neighbourhoods.length > 0)
+		beaches && (beaches.codes.length > 0 || neighbourhoods.length > 0)
 			? sand(
 					waters,
 					project,
@@ -193,13 +191,15 @@ const sea = (
 						.map(([beach]) => beach)
 				)
 			: '',
-		stroke(trace(shore.coast, project), tokens.ink, coastWidth),
-		stroke(trace(jointsOf(waters, beaches?.codes ?? []), project), tokens.paper, jointWidth(ink))
+		stroke(shore.coast, project, tokens.ink, coastWidth),
+		stroke(jointsOf(waters, beaches?.codes ?? []), project, tokens.paper, jointWidth(ink))
 	].join('');
 };
 
 const beachCount = ({ beaches, english }: PlateText) =>
-	beaches?.named ? (english ? en : he).share_beaches(beaches.named, beaches.total) : '';
+	beaches?.codes.length
+		? (english ? en : he).share_beaches(beaches.codes.length, beaches.total)
+		: '';
 
 const neighbourhoodCount = ({ neighbourhoods, english }: PlateText) =>
 	neighbourhoods?.length ? (english ? en : he).share_neighbourhoods(neighbourhoods.length) : '';
@@ -220,22 +220,28 @@ const caption = (plate: PlateText, { ink, display, text: plain }: PictureTokens)
 	const shore = beachCount(plate);
 	const [from, to] =
 		plate.dir === 'rtl' ? [scoreInset, width - captionInset] : [captionInset, width - scoreInset];
+	const text = (
+		content: string,
+		inset: number,
+		[size, y]: readonly [number, number],
+		font = display
+	) =>
+		`<text x="${plate.dir === 'rtl' ? width - inset : inset}" y="${y}" font-size="${size}" font-family="${escape(font)}">${escape(content)}</text>`;
 	const group = (dir: string, anchor: string, weight: number, lines: string[]) =>
 		`<g direction="${dir}" text-anchor="${anchor}" fill="${escape(ink)}" font-weight="${weight}">${lines.join('')}</g>`;
 	return [
 		group(plate.dir, 'start', 500, [
-			text(plate.count, scoreInset, whole ? raisedCount : largeCount, plate, display),
-			text(plate.unit, scoreInset, whole ? raisedUnit : largeUnit, plate, display),
-			whole && text(whole, scoreInset, wholeOnes, plate, display),
-			text(plate.title, captionInset, titleLine, plate, display),
-			text(`${plate.km} · ${plate.percent}`, captionInset, figuresLine, plate, display)
+			text(plate.count, scoreInset, whole ? raisedCount : largeCount),
+			text(plate.unit, scoreInset, whole ? raisedUnit : largeUnit),
+			whole && text(whole, scoreInset, wholeOnes),
+			text(plate.title, captionInset, titleLine),
+			text(`${plate.km} · ${plate.percent}`, captionInset, figuresLine)
 		]),
 		...rules.map((y) => `<path d="M${from} ${y + 0.5}H${to}" stroke="${escape(ink)}"/>`),
 		group('ltr', plate.dir === 'rtl' ? 'end' : 'start', 600, [
-			text(plate.address, captionInset, lastLine, plate, plain)
+			text(plate.address, captionInset, lastLine, plain)
 		]),
-		shore &&
-			group(plate.dir, 'end', 500, [text(shore, width - scoreInset, lastLine, plate, display)])
+		shore && group(plate.dir, 'end', 500, [text(shore, width - scoreInset, lastLine)])
 	].join('');
 };
 
@@ -264,18 +270,14 @@ export const sharePicture = (
 		`<g clip-path="url(#plate)">`,
 		sea(waters, project, tokens, plate, inkWidth(ink.length), areas),
 		stroke(
-			trace(
-				pencil.flatMap((street) => street.lines),
-				project
-			),
+			pencil.flatMap((street) => street.lines),
+			project,
 			tokens.unnamed,
 			pencilWidth
 		),
 		stroke(
-			trace(
-				ink.flatMap((street) => street.lines),
-				project
-			),
+			ink.flatMap((street) => street.lines),
+			project,
 			tokens.named,
 			inkWidth(ink.length)
 		),

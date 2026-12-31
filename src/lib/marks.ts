@@ -13,8 +13,6 @@ export const drawings = {
 		'M8.5 21V9H15.5V21M7 21H17M8.5 9L12 4L15.5 9M12 10.5A2.2 2.2 0 1 0 12 14.9A2.2 2.2 0 1 0 12 10.5M12 11.6V12.7L12.8 13.2M10.5 21V18H13.5V21',
 	'hanging-orange-tree':
 		'M12 2.5V6.5M6.5 2.5L9.8 7.6M17.5 2.5L14.2 7.6M12 6.5A3.2 3.2 0 1 0 12 12.9A3.2 3.2 0 1 0 12 6.5M12 12.9V14.5M8.5 14.5H15.5Q15.5 20.5 12 20.5Q8.5 20.5 8.5 14.5Z',
-	'uri-geller-spoon':
-		'M8 3.5A3 4 0 1 0 8 11.5A3 4 0 1 0 8 3.5M8.6 11.4L12 18.5Q12.8 20 14.5 19.6L20 18',
 	'shalom-tower': 'M9 21V3H15V21M7 21H17M9 6H15M9 9H15M9 12H15M9 15H15M9 18H15',
 	'azrieli-towers':
 		'M6 9.5A3 3 0 1 0 6 15.5A3 3 0 1 0 6 9.5M12 9.5L15.2 15.5H8.8ZM17.5 9.5H21.5V15.5H17.5Z',
@@ -86,13 +84,7 @@ export const markLabelLayer = (tokens: MapTokens): LayerSpecification => ({
 	minzoom: 13,
 	layout: {
 		'symbol-sort-key': markOrder,
-		'text-field': [
-			'step',
-			['zoom'],
-			['case', ['get', 'crowded'], '', ['get', 'label']],
-			14,
-			['get', 'label']
-		],
+		'text-field': ['get', 'label'],
 		'text-font': [labelFont],
 		'text-size': 13,
 		'text-padding': 0,
@@ -106,10 +98,15 @@ export const markLabelLayer = (tokens: MapTokens): LayerSpecification => ({
 	}
 });
 
+export const namedStreets = {
+	source: 'named',
+	filter: ['!', ['has', 'zoom']] satisfies ExpressionSpecification
+};
+
 export const keepClearLayer: LayerSpecification = {
 	id: 'keep-clear',
 	type: 'symbol',
-	source: 'named',
+	...namedStreets,
 	minzoom: 13,
 	layout: {
 		'symbol-placement': 'line',
