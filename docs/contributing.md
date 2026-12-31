@@ -168,6 +168,7 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 - A new external host the page loads from must be added to `csp` in `vite.config.ts`. The frame policy is in `static/_headers`.
 - The live site's addresses are `rehov.app` and `geo-games.pages.dev`. The game shares the address it is served from, so each address and each preview shares itself.
 - Cloudflare Web Analytics counts views on `rehov.app`: Cloudflare itself adds the counter's script to the page there, from a versioned path under `beacon.min.js/`, so leave its token in `beaconTokens` (`src/lib/visits.ts`) empty or each visit counts twice. `geo-games.pages.dev` counts once `beaconTokens` holds that address's own token. It sets no cookies and stores nothing in the browser.
+- The Deploy job runs Wrangler in `server/`, because Wrangler publishes the `functions/` folder of the folder it runs in. So the live site and every preview answer at `/api/boards` and `/api/misses`, and all other addresses are plain files. A preview has no database, and both Functions act only on requests to `rehov.app`.
 - `static/404.html` is what an unknown address gets. Without it Cloudflare Pages answers every unknown address with the game and status 200.
 
 ## Parts loaded on first use
@@ -183,9 +184,9 @@ The dialogs for sharing, the sets list and run links (`src/lib/Dialogs.svelte`),
 Built but switched off (NOA-90): `countingMisses` in `src/lib/visits.ts` is `false`, so nothing is sent and the note does not mention it. Turn it on only after the owner's steps on NOA-90 and the owner's yes.
 
 - `src/lib/miss-text.ts` decides which texts may leave the device. The browser and the server both use it.
-- `server/functions/api/misses.ts` is a Cloudflare Pages Function that adds daily counts to a D1 database. It imports nothing from npm, because it is bundled beside the deploy token. Today's Deploy job does not publish it; a `functions/` folder at the repository root would be published, so keep it in `server/`.
+- `server/functions/api/misses.ts` is a Cloudflare Pages Function that adds daily counts to a D1 database. It imports nothing from npm, because it is bundled beside the deploy token. The Deploy job publishes it, but without a `MISSES` binding it stores nothing and answers 204.
 - `server/create-tables.sql` creates the tables. `server/top-misses.sql` lists the last week's texts seen at least 5 times; the owner runs it in the D1 console.
-- Never add a Wrangler configuration file: it could connect a pull request's preview to the live database. The Deploy job and a unit test refuse one.
+- Never add a Wrangler configuration file: it could connect a pull request's preview to the live database. The Deploy job and a unit test refuse one. The job also refuses `_worker.js`, `_routes.json`, `.env*` and `.dev.vars*`, which change what Wrangler publishes.
 - The note promises 8 days, but old rows are deleted only when a new miss is counted. When counting is switched off or stops, the owner empties the table: Cloudflare > D1 > `geo-games-misses` > Console, run `DELETE FROM misses;`.
 - Anyone can forge these counts. A person checks every spelling before it goes into the data files, and no script may read this table and write to them.
 
@@ -197,7 +198,7 @@ Private leaderboards by link (NOA-185), being built and switched off. `BOARDS` i
 - The button that opens boards is in both builds, hidden when boards are off, so that both first loads are the same length. The rest loads at the first tap, when a board link (`#board=1` and 22 characters) is opened, or, for a player who is in a board, when the browser is idle after the streets have loaded. Give board screens no stylesheet of their own, which would go into the page: use the game's classes, or `style:` on the element.
 - `src/lib/boards-score.ts` sends the score of a player who is in a board: when the game opens, every 2 minutes and when the page is hidden, and only if it differs from the last one the Function confirmed. That one is `boards-sent` in the browser's storage, empty until the first is confirmed and missing for a player in no board. It reads the saved runs, so nothing of it runs in a guess.
 - The contact address in the privacy text is `contact` in `src/lib/boards-strings.ts`. It is a placeholder that reaches nobody: put the real one there before boards are switched on.
-- `server/functions/api/boards.ts` is the Function, kept in `server/` for the same reason as the one above. Its tests use SQLite in memory (`server/local-database.ts`), and so does `e2e/boards.spec.ts`, which plays the build with boards on as `https://rehov.app`. Its tables are in `server/create-board-tables.sql`.
+- `server/functions/api/boards.ts` is the Function. Its tests use SQLite in memory (`server/local-database.ts`), and so does `e2e/boards.spec.ts`, which plays the build with boards on as `https://rehov.app`. Its tables are in `server/create-board-tables.sql`.
 - One address takes every request: a POST with JSON of at most 1 KB, `{ action, secret, board, nickname, score }`, each action with only the fields it needs. A score is four whole numbers: streets, metres, then the same two for hard mode.
 
   | `action` | Needs                         | Answer with `boards: true`                                |

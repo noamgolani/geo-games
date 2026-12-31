@@ -98,9 +98,9 @@ test('the new page is deployed after the wait, and only deploys are given the to
 	const order = [
 		'live.ts',
 		'first.ts',
-		'deploy build-first',
+		'deploy ../build-first',
 		'ready.ts',
-		'deploy build ',
+		'deploy ../build ',
 		'watch.ts 60'
 	];
 	const found = steps
@@ -108,10 +108,11 @@ test('the new page is deployed after the wait, and only deploys are given the to
 		.flatMap((step) => order.filter((text) => step.includes(text)));
 	expect(found).toEqual(order);
 	const given = steps.filter((step) => step.includes('{{ secrets.CLOUDFLARE_API_TOKEN }}'));
-	expect(given.map((step) => /deploy build(?:-first)? /u.exec(step)?.[0])).toEqual([
-		'deploy build-first ',
-		'deploy build '
+	expect(given.map((step) => /deploy \.\.\/build(?:-first)? /u.exec(step)?.[0])).toEqual([
+		'deploy ../build-first ',
+		'deploy ../build '
 	]);
+	expect(given.filter((step) => step.includes('working-directory: server\n'))).toEqual(given);
 	expect(given.join('\n')).not.toMatch(/always\(\)|continue-on-error/u);
 });
 

@@ -302,8 +302,8 @@ jobs:
       - if: steps.secrets.outputs.ready
         run: |
           files=$(git ls-files)
-          if grep -E '(^|/)(wrangler\.|cloudflare\.config\.|\.wrangler/)' <<< "$files"; then
-            echo "::error::A Wrangler configuration file could connect a preview to the live database. Remove it."
+          if grep -E '(^|/)(wrangler\.|cloudflare\.config\.|\.wrangler/|_worker\.js|_routes\.json|\.env|\.dev\.vars)' <<< "$files"; then
+            echo "::error::These files change what Wrangler publishes, and a configuration file could connect a preview to the live database. Remove them."
             exit 1
           fi
       - if: steps.secrets.outputs.ready
@@ -324,6 +324,12 @@ jobs:
         with:
           name: site-live
           path: build-live
+      - if: steps.secrets.outputs.ready
+        run: |
+          if ls -d build*/_worker.js build*/_routes.json 2> /dev/null | grep .; then
+            echo "::error::These files in the built site would replace the Functions or their addresses. Remove them."
+            exit 1
+          fi
       - name: Stop when a newer version is live
         if: steps.secrets.outputs.ready && github.ref == 'refs/heads/main'
         run: |
@@ -342,7 +348,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: tools/deploy/node_modules/.bin/wrangler pages deploy build-first --project-name geo-games --branch main
+        working-directory: server
+        run: ../tools/deploy/node_modules/.bin/wrangler pages deploy ../build-first --project-name geo-games --branch main
       - name: Wait until both addresses answer with the new files
         if: steps.first.outputs.new
         env:
@@ -356,12 +363,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.json
+        working-directory: server
         run: |
-          wrangler=tools/deploy/node_modules/.bin/wrangler
+          wrangler=../tools/deploy/node_modules/.bin/wrangler
           if ! $wrangler pages project list --json | jq -e 'any(.[]; ."Project Name" == "geo-games")' > /dev/null; then
             $wrangler pages project create geo-games --production-branch main
           fi
-          $wrangler pages deploy build --project-name geo-games --branch "$BRANCH"
+          $wrangler pages deploy ../build --project-name geo-games --branch "$BRANCH"
           url=$(jq -r 'select(.type == "pages-deploy-detailed") | .alias // .url' "$WRANGLER_OUTPUT_FILE_PATH")
           if [ "$BRANCH" = main ]; then url="https://${url#https://*.}"; fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
