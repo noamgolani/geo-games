@@ -32,11 +32,23 @@ const withoutTileDecoder = (): Plugin => ({
 	}
 });
 
+const withoutDevalue = (): Plugin => ({
+	name: 'without-devalue',
+	apply: 'build',
+	enforce: 'pre',
+	applyToEnvironment: ({ name }) => name === 'client',
+	resolveId: {
+		filter: { id: /^devalue$/u },
+		handler: () => `${import.meta.dirname}/src/history-state.ts`
+	}
+});
+
 export default defineConfig({
 	preview: { cors: false },
 	worker: { plugins: () => [withoutTileDecoder()] },
 	plugins: [
 		withoutTileDecoder(),
+		withoutDevalue(),
 		sveltekit({
 			compilerOptions: {
 				cssHash: ({ name }) => name.replace('+', ''),
