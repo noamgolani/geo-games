@@ -64,16 +64,16 @@ export const wrongGuess = () => {
 	};
 };
 
-const forgetAndChooseHebrew = () => {
+export const forgetAndChooseHebrew = () => {
 	document.querySelector<HTMLElement>('#guess')?.blur();
 	localStorage.clear();
 	localStorage.setItem('language', 'he');
 };
 
-const inHebrew = () =>
+export const inHebrew = () =>
 	document.documentElement.lang === 'he' && document.querySelector('.map') !== null;
 
-const score = () => document.querySelector('output')?.textContent?.trim();
+export const score = () => document.querySelector('output')?.textContent?.trim();
 
 const openKeyboard = async (phone: Phone, picture: Picture) => {
 	const before = await settled(phone);
@@ -152,7 +152,7 @@ export const playInBothLanguages = async (phone: Phone) => {
 	const found = await play(phone, 'en');
 	await phone.run(forgetAndChooseHebrew);
 	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
-	await phone.openInHebrew();
+	await phone.open();
 	await until('the page is in Hebrew', () => phone.run(inHebrew));
 	found.push(...(await play(phone, 'he')), ...(await locate(phone)), ...(await share(phone)));
 	if (found.length > 0) throw new Error(found.join('; '));

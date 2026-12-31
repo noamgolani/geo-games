@@ -7,10 +7,12 @@ export type Phone = {
 	name: string;
 	about: string;
 	run: <T>(script: () => T) => Promise<T>;
-	openInHebrew: () => Promise<void>;
+	open: (link?: string) => Promise<void>;
 	tapTextBox: () => Promise<void>;
 	keyboardShown: () => Promise<boolean>;
 	type: (name: string) => Promise<void>;
+	swipeUp: () => Promise<void>;
+	leaveApp: (meanwhile: () => Promise<boolean>) => Promise<void>;
 	screenshot: () => Promise<Buffer>;
 	placeAt: (point: Point) => void;
 	tapButton: (label: string) => Promise<void>;

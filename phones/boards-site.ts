@@ -1,0 +1,59 @@
+import { readFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import { boardTables, post } from '../server/board-play.ts';
+import { onRequest } from '../server/functions/api/boards.ts';
+
+export const home = 'https://rehov.app';
+
+const types = new Map([
+	['.css', 'text/css'],
+	['.html', 'text/html'],
+	['.js', 'text/javascript'],
+	['.json', 'application/json'],
+	['.mjs', 'text/javascript'],
+	['.png', 'image/png'],
+	['.svg', 'image/svg+xml'],
+	['.woff2', 'font/woff2']
+]);
+
+const fileAt = async (path: string) => {
+	try {
+		return new Response(await readFile(join('build-boards', path === '/' ? 'index.html' : path)), {
+			headers: { 'Content-Type': types.get(extname(path) || '.html') ?? 'application/octet-stream' }
+		});
+	} catch {
+		return new Response(null, { status: 404 });
+	}
+};
+
+export const boardsSite = () => {
+	const { sqlite, database, ask } = boardTables();
+	const asked: string[] = [];
+	const pause = { milliseconds: 0 };
+	return {
+		asked,
+		pause,
+		answer: async (path: string, body = '', headers: Record<string, string> = {}) => {
+			const { pathname } = new URL(path, home);
+			asked.push(pathname);
+			if (pathname !== '/api/boards') return fileAt(pathname);
+			await wait(pause.milliseconds);
+			return onRequest({ request: post(body, headers), env: { BOARDS: database } });
+		},
+		boardOf49: async () => {
+			const { board } = await ask(1, 'start', { nickname: 'dana' });
+			for (let person = 2; person < 50; person += 1)
+				await ask(person, 'join', { board, score: [2000 - person, 9000 * (50 - person), 0, 0] });
+			return `#board=1${board}`;
+		},
+		streetsOf: (nickname: string) =>
+			sqlite
+				.prepare('SELECT streets FROM players JOIN members ON player = id WHERE nickname = ?')
+				.all(nickname)
+				.map(({ streets }) => Number(streets)),
+		scoresAreOld: () => sqlite.exec('UPDATE players SET scored = 0')
+	};
+};
+
+export type BoardsSite = ReturnType<typeof boardsSite>;
