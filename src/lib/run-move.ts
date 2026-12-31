@@ -14,7 +14,7 @@ export type Screen = {
 
 const damaged = {
 	he: 'הקישור פגום או חלקי. העתיקו אותו שוב',
-	en: 'This link is damaged or cut. Copy it again'
+	en: 'This link is damaged or incomplete. Copy it again.'
 };
 const older = {
 	he: 'הקישור נוצר למפה ישנה יותר',
@@ -38,12 +38,12 @@ const unsendable = {
 
 const unjoinable = {
 	he: 'ביחד הרחובות לא יגעו כולם זה בזה, ולכן אי אפשר לחבר ביניהם במצב קשה. ',
-	en: 'Together their streets would not all touch, so hard mode cannot join them. '
+	en: 'Together their streets would not all touch, so hard mode cannot combine them. '
 };
 
 const loaded = { he: 'המשחק מהקישור נטען', en: 'The game from the link is loaded' };
 const already = { he: 'המשחק מהקישור כבר נמצא כאן', en: 'The game from the link is already here' };
-const together = { he: 'שני המשחקים חוברו', en: 'The two games are joined' };
+const together = { he: 'שני המשחקים חוברו', en: 'The two games are combined' };
 
 const move = { he: he.move, en: en.move };
 const close = { he: he.close, en: en.close };
@@ -99,7 +99,7 @@ const choosing = (
 		choices: both
 			? [
 					{
-						label: { he: 'לחבר את שני המשחקים', en: 'Join both games' },
+						label: { he: 'לחבר את שני המשחקים', en: 'Combine both games' },
 						primary: true,
 						act: join
 					},
