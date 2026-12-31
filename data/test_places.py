@@ -419,31 +419,48 @@ def test_a_landmark_named_like_a_neighbourhood_points_at_it_and_lies_100_m_below
 def test_every_landmark_stands_on_the_municipal_record_it_cites() -> None:
     records = landmark_records()
     written = {
-        row["id"]: next(
-            clean_name(records[row["source"]]["attributes"][key])
-            for key in ("shem", "shem_pesel", "t_ktovet_melea", "shem_mivne", "shem_shchuna")
-            if key in records[row["source"]]["attributes"]
-        )
+        row["id"]: [
+            clean_name(records[source]["attributes"][key])
+            for source in row["source"].split("+")
+            for key in ("shem", "shem_pesel", "shem_mivne", "shem_shchuna")
+            if key in records[source].get("attributes", {})
+        ]
         for row in rows(DATA / "landmarks.csv")
     }
     assert written == {
-        "central-bus-station": "תחנה מרכזית חדשה",
-        "jaffa-clock-tower": "מגדל השעון - יפו",
-        "hanging-orange-tree": "עץ התפוז התלוי",
-        "uri-geller-spoon": "סמטת מזל אריה 7",
-        "shalom-tower": "מגדל שלום",
-        "azrieli-towers": "מרכז עזריאלי-מגדלי השלום",
-        "luna-park": "לונה פארק",
-        "hatikva-market": "שוק התקווה",
-        "bloomfield": "אצטדיון בלומפילד",
-        "kikar-hamedina": "כיכר המדינה",
-        "atarim-square": "כיכר אתרים",
-        "tel-aviv-university": 'אוניברסיטת ת"א',
+        "central-bus-station": ["תחנה מרכזית חדשה"],
+        "jaffa-clock-tower": ["מגדל השעון - יפו"],
+        "hanging-orange-tree": ["עץ התפוז התלוי"],
+        "shalom-tower": ["מגדל שלום"],
+        "azrieli-towers": ["מרכז עזריאלי-מגדלי השלום"],
+        "luna-park": ["לונה פארק"],
+        "hatikva-market": ["שוק התקווה"],
+        "bloomfield": ["אצטדיון בלומפילד"],
+        "kikar-hamedina": ["כיכר המדינה"],
+        "atarim-square": ["כיכר אתרים"],
+        "tel-aviv-university": ['אוניברסיטת ת"א'],
+        "ben-gurion-headstand": [],
+        "hostages-square": ["מוזיאון תל אביב-יפו", "ספריית בית אריאלה", "בית משפו השלום"],
     }
     drawn = committed("landmarks.json")
     for landmark, row in zip(drawn, rows(DATA / "landmarks.csv"), strict=True):
         spot = Point(TO_GRID.transform(landmark["lon"], landmark["lat"]))
-        assert spot.distance(Point(centre(records[row["source"]]["geometry"]))) < 1, row["id"]
+        shapes = [records[source]["geometry"] for source in row["source"].split("+")]
+        assert spot.distance(Point(centre(*shapes))) < 1, row["id"]
+
+
+def test_the_headstand_stands_on_the_joint_of_the_two_beaches_it_cites() -> None:
+    cuts = rows(DATA / "shore_cuts.csv")
+    index = [(cut["south"], cut["north"]) for cut in cuts].index(("2", "10"))
+    joint = LineString([TO_GRID.transform(*spot) for spot in committed_places()["joints"][index]])
+    [headstand] = [
+        landmark
+        for landmark in committed("landmarks.json")
+        if landmark["id"] == "ben-gurion-headstand"
+    ]
+    assert Point(TO_GRID.transform(headstand["lon"], headstand["lat"])).distance(joint) < 1
+    shores = {row["code"]: row["en"] for row in rows(DATA / "shore.csv")}
+    assert (shores["2"], shores["10"]) == ("Bograshov", "Frishman")
 
 
 def test_no_landmark_comes_from_openstreetmap_and_no_source_reaches_the_page() -> None:
@@ -461,8 +478,18 @@ def test_a_polygon_is_marked_at_the_centre_of_its_widest_part() -> None:
     assert Polygon(corner).contains(Point(centre({"rings": [corner]})))
 
 
-def test_no_landmark_is_marked_as_a_place_of_grief() -> None:
-    assert not any(landmark["respectful"] for landmark in committed("landmarks.json"))
+def test_several_buildings_are_marked_at_the_centre_of_the_open_space_between_them() -> None:
+    west, east, north = shell(0, 0, 10, 90), shell(90, 0, 100, 90), shell(0, 90, 100, 100)
+    spot = centre({"rings": [west]}, {"rings": [east]}, {"rings": [north]})
+    assert Point(spot).distance(box(0, 0, 10, 90)) > 38
+    assert Point(spot).distance(box(90, 0, 100, 90)) > 38
+
+
+def test_only_hostages_square_is_respectful() -> None:
+    respectful = [
+        landmark["id"] for landmark in committed("landmarks.json") if landmark["respectful"]
+    ]
+    assert respectful == ["hostages-square"]
 
 
 def test_the_committed_city_and_sea_overlap_by_under_ten_square_metres() -> None:

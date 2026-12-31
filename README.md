@@ -35,8 +35,8 @@ A static SvelteKit site in TypeScript, with no backend.
 ## Data source
 
 - All map data comes from the Tel Aviv-Yafo Municipality GIS service (`gisn.tel-aviv.gov.il`, IView2). The raw files in `data/raw/` and the files built from them in `static/` are the municipality's data, not this project's. The terms of the city's [open data portal](https://opendatasource.tel-aviv.gov.il/en/Pages/faq.aspx) allow sharing and adapting its data with credit; they do not mention this GIS service, so whether they cover these files is not confirmed. The game screen credits the municipality below the map; the wording is in `src/lib/strings.ts`.
-- Layers, by number: street axes (507, צירי רחוב), water (504, נחלים), city boundary (890, גבול העיר), neighbourhoods (511), parks (551), beaches (579), beach activities (968), nature sites (573), place names (597), beach and sea sports (420), sculptures (606), addresses (527) and buildings (843).
-- Landmark positions: each is the municipal record that `data/landmarks.csv` cites. The city has no record of Uri Geller's spoon, so its mark stands at the address of the [Uri Geller Museum](https://www.urigellermuseum.com), Mazal Arieh 7.
+- Layers, by number: street axes (507, צירי רחוב), water (504, נחלים), city boundary (890, גבול העיר), neighbourhoods (511), parks (551), beaches (579), beach activities (968), nature sites (573), place names (597), beach and sea sports (420), sculptures (606) and buildings (843).
+- Landmark positions: `data/landmarks.csv` cites a source for each. Eleven are a municipal record. Two are derived: Hostages Square is the centre of the open space between three municipal buildings, the museum, the Beit Ariela library and the court; the headstand is the middle of our own line between Bograshov and Frishman beaches in `data/shore_cuts.csv`.
 
 ## Contributing
 

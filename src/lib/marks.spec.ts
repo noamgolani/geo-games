@@ -57,13 +57,9 @@ const drawnImages = (canDraw = true) => {
 test('every landmark has its own drawing, in ink once known and in pencil before', () => {
 	const images = drawnImages();
 	const paths = new Map<string, string>([['point', point], ...Object.entries(drawings)]);
-	const wanted = new Set(
-		marks(landmarks, new Set(), false).map(({ properties }) => properties.drawing)
-	);
-	expect(Object.keys(drawings).filter((drawing) => !wanted.has(drawing))).toEqual([
-		'ben-gurion-headstand'
-	]);
-	for (const drawing of paths.keys()) {
+	const wanted = marks(landmarks, new Set(), false).map(({ properties }) => properties.drawing);
+	expect(wanted).toEqual(expect.arrayContaining(Object.keys(drawings)));
+	for (const drawing of wanted) {
 		const path = paths.get(drawing);
 		expect(images.get(`mark-${drawing}-ink`)).toEqual({
 			paper: tokens.paper,

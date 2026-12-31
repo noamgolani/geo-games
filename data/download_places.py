@@ -14,8 +14,7 @@ LAYERS = [
 ]
 LANDMARKS = [
     (606, "ms_pesel", "landmark_sculptures.json", "ms_pesel=68"),
-    (527, "id_ktovet", "landmark_addresses.json", "id_ktovet=112415"),
-    (843, "id_binyan", "landmark_buildings.json", "id_binyan=19552"),
+    (843, "id_binyan", "landmark_buildings.json", "id_binyan IN (19552,24818,24820,25230)"),
 ]
 
 if __name__ == "__main__":
