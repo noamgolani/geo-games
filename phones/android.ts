@@ -63,6 +63,28 @@ const letChromeHideThePage = () => {
 };
 
 let pageTop: number | undefined;
+let keys: string | undefined;
+
+const dumpKeys = async () => {
+	console.log(await shell('uiautomator dump --windows /sdcard/keys.xml'));
+	const dump = await shell('cat /sdcard/keys.xml');
+	writeFileSync('phones/results/android-keys.xml', dump);
+	return dump;
+};
+
+const watchComposing = () => {
+	const { dataset } = document.documentElement;
+	dataset.composed = '';
+	document.addEventListener('compositionupdate', ({ data }) => {
+		dataset.composed = data;
+	});
+};
+
+const boxNow = () => {
+	const box = document.querySelector<HTMLInputElement>('#guess');
+	const { composed } = document.documentElement.dataset;
+	return `"${box?.value}" (${box?.selectionStart} to ${box?.selectionEnd} selected, composed "${composed}")`;
+};
 
 const phone: Phone = {
 	name: 'android',
@@ -101,16 +123,18 @@ const phone: Phone = {
 		await shell('input keyevent KEYCODE_ENTER');
 	},
 	tapKeys: async (name) => {
-		const said = await shell('uiautomator dump --windows /sdcard/keys.xml');
-		const dump = await shell('cat /sdcard/keys.xml');
-		console.log(said);
-		writeFileSync('phones/results/android-keys.xml', dump);
-		const { letters, enter } = tapsFor(dump, name);
+		keys ??= await dumpKeys();
+		const { letters, enter } = tapsFor(keys, name);
+		await page.evaluate(watchComposing);
+		const before = await page.evaluate(boxNow);
 		await shell(letters.join('; '));
 		await until(
 			`the text box holds "${name}" after tapping it on Gboard`,
 			async () => (await page.evaluate(textInBox)) === name,
 			10
+		);
+		console.log(
+			`Gboard: ${before}, ${letters.join(', ')}, ${await page.evaluate(boxNow)}, Enter: ${enter}`
 		);
 		await shell(enter);
 	},

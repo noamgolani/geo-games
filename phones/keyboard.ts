@@ -115,9 +115,9 @@ const openKeyboard = async (phone: Phone, picture: Picture) => {
 	return { before, typing };
 };
 
-const guessWrong = async (phone: Phone, picture: Picture, wrong: string) => {
+const guessWrong = async (phone: Phone, picture: Picture, wrong: string, type: Phone['type']) => {
 	const unnamed = await phone.run(score);
-	await phone.type(wrong);
+	await type(wrong);
 	await until('the wrong guess is answered', () => phone.run(wrongGuess));
 	const missed = await settled(phone);
 	const miss = await until('the wrong guess is still answered', () => phone.run(wrongGuess));
@@ -127,7 +127,7 @@ const guessWrong = async (phone: Phone, picture: Picture, wrong: string) => {
 	return { missed, miss };
 };
 
-const nameStreet = async (phone: Phone, picture: Picture, name: string, type = phone.type) => {
+const nameStreet = async (phone: Phone, picture: Picture, name: string, type: Phone['type']) => {
 	const unnamed = await phone.run(score);
 	await type(name);
 	await until('the score changes', async () => (await phone.run(score)) !== unnamed);
@@ -141,15 +141,11 @@ const nameStreet = async (phone: Phone, picture: Picture, name: string, type = p
 const play = async (phone: Phone, language: keyof typeof languages) => {
 	const words = languages[language];
 	const picture = pictures(phone, language);
+	const type = (language === 'en' && phone.tapKeys) || phone.type;
 	try {
 		const { before, typing } = await openKeyboard(phone, picture);
-		const { missed, miss } = await guessWrong(phone, picture, words.wrong);
-		const { named, street } = await nameStreet(
-			phone,
-			picture,
-			words.street,
-			language === 'en' ? phone.tapKeys : undefined
-		);
+		const { missed, miss } = await guessWrong(phone, picture, words.wrong, type);
+		const { named, street } = await nameStreet(phone, picture, words.street, type);
 		const found = [
 			...wrongGuessFaults(typing, missed, miss, words.missed),
 			...faults(typing, named, street)
