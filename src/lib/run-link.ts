@@ -1,4 +1,4 @@
-import type { Matcher, Progress } from './engine';
+import { type Matcher, type Progress, union } from './engine';
 import type { Names } from './names';
 
 export type Unreadable =
@@ -131,10 +131,6 @@ export const runIn = (
 };
 
 export const joined = (lookup: Matcher, own: Progress, linked: Progress): Progress | undefined => {
-	const run = {
-		...own,
-		named: [...new Set([...own.named, ...linked.named])],
-		beaches: [...new Set([...own.beaches, ...linked.beaches])]
-	};
+	const run = union(own, linked);
 	return playable(lookup, run) ? run : undefined;
 };

@@ -210,6 +210,12 @@ export const score = (file: StreetFile, progress: Progress): Score => {
 export const progressKey = (hard: boolean): string =>
 	hard ? 'geo-games:hard-progress' : 'geo-games:progress';
 
+export const union = (one: Progress, two: Progress): Progress => ({
+	...one,
+	named: [...new Set([...one.named, ...two.named])],
+	beaches: [...new Set([...one.beaches, ...two.beaches])]
+});
+
 export const saveProgress = ({ named, beaches }: Progress): string =>
 	JSON.stringify({ named, beaches });
 

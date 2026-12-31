@@ -159,6 +159,20 @@ test('an old empty tab shows the saved run when a link adds nothing to it', asyn
 	expect(await saved(page)).toEqual(before);
 });
 
+test('a guess in an old tab keeps the streets another tab saved', async ({ context, page }) => {
+	await visit(page);
+	await guessStreet(page, 'דיזנגוף');
+	await context.route('**/streets.*.json', (route) => route.fulfill({ path: sample }));
+	const second = await context.newPage();
+	await visit(second);
+	await guessStreet(second, 'אבן גבירול');
+	await expect(second.getByRole('status')).toContainText(' 2 מתוך ');
+	await guessStreet(page, 'אלנבי');
+	await expect(page.getByRole('status')).toContainText(' 3 מתוך ');
+	await second.reload();
+	await expect(second.getByRole('status')).toContainText(' 3 מתוך ');
+});
+
 test('a link that arrives while the share picture is made keeps its question on top', async ({
 	page
 }) => {

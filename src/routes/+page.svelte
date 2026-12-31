@@ -16,6 +16,7 @@
 		score,
 		type Street,
 		type StreetFile,
+		union,
 		unpackBeaches
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
@@ -155,8 +156,10 @@
 		}
 		text = '';
 		moment = newsOf(progress.named, result.added);
+		const behind = readSaved(progressKey(progress.hard)) !== saveProgress(progress);
 		progress = result.progress;
 		if (isNew) {
+			if (behind) progress = union(progress, saved(progress.hard) ?? progress);
 			save();
 			if (document.documentElement.dataset.note !== 'dismissed') closeNote();
 		}
