@@ -69,7 +69,7 @@
 	const message = $derived(view === 'ready' || view === 'full' || view === 'question');
 	const line = $derived.by(() => {
 		if (view === 'question') return problem ? words.lines[problem] : words[question].line;
-		if (view === 'join' || view === 'board' || opening) return '';
+		if (view === 'start' || view === 'join' || view === 'board' || opening) return '';
 		return words.lines[view];
 	});
 	const wrongName = $derived(problem === 'nickname' || problem === 'taken');
@@ -125,7 +125,7 @@
 		sending = true;
 		problem = undefined;
 		const now = turn;
-		const failed = await (question === 'leave' ? leave(link.slice(linkTo('').length)) : erase());
+		const failed = await (question === 'leave' ? leave(link.slice(-22)) : erase());
 		if (now !== turn) return;
 		sending = false;
 		problem = failed;
@@ -134,13 +134,15 @@
 		said = words[question].done;
 	};
 
+	const reach = () => dialog?.querySelector('form:focus-within .primary')?.scrollIntoView(false);
+
 	const submit = async (event: SubmitEvent) => {
 		event.preventDefault();
 		if (sending || !form) return;
 		sending = true;
 		problem = undefined;
 		const now = turn;
-		const board = form === 'join' ? link.slice(linkTo('').length) : undefined;
+		const board = form === 'join' ? link.slice(-22) : undefined;
 		const entered = await enter({ action: form, board, nickname, score: score() });
 		if (now !== turn) return;
 		sending = false;
@@ -149,8 +151,11 @@
 		else if (refused === 'unreachable' && form === 'start') {
 			await load('#board', true);
 			if (view === 'list' && turn === now + 1) said = words.lost;
-		} else if (refused && refused !== 'member') problem = refused;
-		else if ('board' in entered && form === 'start') {
+		} else if (refused && refused !== 'member') {
+			problem = refused;
+			await tick();
+			reach();
+		} else if ('board' in entered && form === 'start') {
 			link = linkTo(entered.board);
 			go('ready');
 		} else {
@@ -191,6 +196,8 @@
 	};
 </script>
 
+<svelte:window onresize={reach} />
+
 {#snippet mail()}
 	<a href="mailto:{strings.contact}" style:color="inherit">
 		<bdi style:white-space="nowrap">{strings.contact}</bdi>
@@ -214,7 +221,7 @@
 		{#if said}
 			<p style:color="var(--ink)">{said}</p>
 		{/if}
-		{#if line && (view !== 'list' || boards.length === 0) && !form}
+		{#if line && (view !== 'list' || boards.length === 0)}
 			<p style:color="var(--ink)" style:margin-block="var(--space-1) var(--space-4)">
 				{line}
 			</p>
@@ -224,43 +231,8 @@
 		{#if form === 'join'}
 			<p>{words.members(count)}</p>
 		{/if}
-		<form
-			id="boards-form"
-			class:missed={wrongName}
-			style:margin-block-start={form === 'start' ? 'var(--space-2)' : undefined}
-			onsubmit={submit}
-		>
-			<label
-				for="nickname"
-				style:margin-block-end="var(--space-1)"
-				style:color="var(--ink)"
-				style:font="var(--type-button)"
-			>
-				{words.nickname}
-			</label>
-			<div class="field">
-				<input
-					id="nickname"
-					type="text"
-					dir="auto"
-					autocomplete="off"
-					spellcheck="false"
-					aria-describedby="nickname-line"
-					aria-invalid={wrongName}
-					bind:value={nickname}
-					oninput={() => (problem = undefined)}
-				/>
-			</div>
-			<p
-				id="nickname-line"
-				aria-live="polite"
-				style:color={wrongName ? 'var(--danger)' : problem && 'var(--ink)'}
-			>
-				{problem ? words.lines[problem] : words.longest}
-			</p>
-		</form>
 		<p style:color="var(--ink)">{words.lines.start}</p>
-		<div style:margin-block-end="var(--space-2)">
+		<div>
 			<button
 				type="button"
 				class="link"
@@ -292,9 +264,41 @@
 				{/each}
 			{/if}
 		</div>
-		<button type="submit" form="boards-form" class="primary" aria-busy={sending}>
-			{words.enter[form]}
-		</button>
+		<form class:missed={wrongName} style:margin-block-start="var(--space-2)" onsubmit={submit}>
+			<label
+				for="nickname"
+				style:margin-block-end="var(--space-1)"
+				style:color="var(--ink)"
+				style:font="var(--type-button)"
+			>
+				{words.nickname}
+			</label>
+			<div class="field">
+				<input
+					id="nickname"
+					dir="auto"
+					autocomplete="off"
+					autocapitalize="off"
+					spellcheck="false"
+					enterkeyhint="go"
+					aria-describedby="nickname-line"
+					aria-invalid={wrongName}
+					bind:value={nickname}
+					onfocus={reach}
+					oninput={() => (problem = undefined)}
+				/>
+			</div>
+			<p
+				id="nickname-line"
+				aria-live="polite"
+				style:color={wrongName ? 'var(--danger)' : problem && 'var(--ink)'}
+			>
+				{problem ? words.lines[problem] : words.longest}
+			</p>
+			<button type="submit" class="primary" aria-busy={sending}>
+				{words.enter[form]}
+			</button>
+		</form>
 	{:else if view === 'ready'}
 		{#if 'share' in navigator}
 			<button type="button" class="primary" style:grid-column="auto" onclick={send}>
