@@ -63,7 +63,7 @@ test('the list opens and closes from the keyboard and gives the focus back', asy
 });
 
 test('the list of neighbourhoods and the shore', async ({ page }) => {
-	await openWith(page, [...streetsOf(small), ...streetsOf([3]).slice(0, 5)]);
+	await openWith(page, [...streetsOf(small), ...streetsOf([3]).slice(0, 3)]);
 	await listButton(page).click();
 	await expect(page.getByRole('dialog').getByRole('listitem').nth(4)).toBeVisible();
 	await matchesPicture(page, 'neighbourhood-list.png');
@@ -228,7 +228,7 @@ test('the moment a neighbourhood is complete', async ({ page }) => {
 	const { zoom } = await settledCamera(page);
 	expect(zoom).toBeGreaterThan(14);
 	expect(zoom).toBeLessThan(15);
-	await expect(page.locator('.plaque')).toContainText('כל 5 נמצאו');
+	await expect(page.locator('.plaque')).toContainText('כל 5 השמות נמצאו');
 	await expect.poll(() => stampsOn(page)).toContain('מעוז אביב');
 	expect(await awake(page, [maozAvivArea])).toEqual([maozAvivArea]);
 	await redrawn(page);
@@ -280,7 +280,7 @@ test.describe('an English browser', () => {
 	});
 
 	test('the list of neighbourhoods and the shore in English', async ({ page }) => {
-		await openWith(page, [...streetsOf(small), ...streetsOf([3]).slice(0, 5)]);
+		await openWith(page, [...streetsOf(small), ...streetsOf([3]).slice(0, 3)]);
 		await areasReady(page);
 		await page.getByRole('button', { name: 'Neighbourhoods and shore' }).click();
 		await expect(page.getByRole('dialog').getByRole('listitem').nth(4)).toBeVisible();
