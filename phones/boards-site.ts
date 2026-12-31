@@ -39,7 +39,11 @@ export const boardsSite = () => {
 			asked.push(pathname);
 			if (pathname !== '/api/boards') return fileAt(pathname);
 			await wait(pause.milliseconds);
-			return onRequest({ request: post(body, headers), env: { BOARDS: database } });
+			const answer = await onRequest({ request: post(body, headers), env: { BOARDS: database } });
+			const { action, score } = JSON.parse(body);
+			const said = (await answer.clone().text()).slice(0, 60);
+			console.log(new Date().toISOString(), 'server', answer.status, action, score, said);
+			return answer;
 		},
 		boardOf49: async () => {
 			const { board } = await ask(1, 'start', { nickname: 'dana' });

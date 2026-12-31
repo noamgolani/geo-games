@@ -24,13 +24,14 @@ export const panelNow = (): Panel | null => {
 	const viewport = visualViewport;
 	const dialog = document.querySelector('dialog[open]');
 	if (!viewport || !dialog) return null;
+	const above = viewport.pageTop - scrollY;
 	const sides = (element: Element) => {
 		const { left, right, top, bottom } = element.getBoundingClientRect();
 		return {
 			left: Math.round(left),
 			right: Math.round(right),
-			top: Math.round(top - viewport.offsetTop),
-			bottom: Math.round(bottom - viewport.offsetTop)
+			top: Math.round(top - above),
+			bottom: Math.round(bottom - above)
 		};
 	};
 	const part = (selector: string) => {

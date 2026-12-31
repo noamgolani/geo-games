@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { _android as android } from '@playwright/test';
+import { _android as android, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { playInBothLanguages } from './keyboard.ts';
@@ -41,6 +41,25 @@ const onScreen = async (pattern: RegExp) => {
 	return { text: found[1], bottom, tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
 };
 
+type Internals = {
+	_connection: {
+		toImpl: (page: Page) => {
+			delegate: {
+				_mainFrameSession: {
+					_client: { send: (method: string, options: { enabled: boolean }) => Promise<void> };
+				};
+			};
+		};
+	};
+};
+
+const letChromeHideThePage = () => {
+	const { _connection: connection } = page as Page & Internals;
+	const { _mainFrameSession: session } = connection.toImpl(page).delegate;
+	const { _client: chrome } = session;
+	return chrome.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+};
+
 let pageTop: number | undefined;
 
 const phone: Phone = {
@@ -74,7 +93,11 @@ const phone: Phone = {
 		await shell(`input swipe ${across} ${down * 0.75} ${across} ${down * 0.35} 400`);
 	},
 	leaveApp: async (meanwhile) => {
+		await letChromeHideThePage();
 		await shell('input keyevent KEYCODE_HOME');
+		await until('the page knows that Chrome is in the background', () =>
+			page.evaluate(() => document.visibilityState === 'hidden')
+		);
 		await meanwhile();
 		await shell('monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1');
 	},
