@@ -59,6 +59,17 @@ test('another address is left alone', async () => {
 	expect(tell).not.toHaveBeenCalled();
 });
 
+test('with boards off, a board link leaves the address and changes nothing', async () => {
+	const replaceState = visit(`#board=1${'A'.repeat(22)}`);
+	const tell = vi.fn<Screen['say']>();
+	const moving = mover(() => ({ lookup, shown: run, other: newProgress(true) }), tell);
+	moving.take();
+	await moving.open();
+	expect(replaceState).toHaveBeenCalledExactlyOnceWith({ kept: true }, '', '/?a=1');
+	expect(tell).not.toHaveBeenCalled();
+	expect(moving.question).toBeUndefined();
+});
+
 test('the question stays until it is answered or closed, and only an answer tells the page', async () => {
 	visit(link);
 	const own = guess(lookup, newProgress(), 'אלנבי').progress;

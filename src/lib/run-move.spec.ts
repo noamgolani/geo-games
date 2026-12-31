@@ -25,13 +25,14 @@ const screen = () => {
 		},
 		say: (line: Words, run?: Progress) => {
 			said.push({ line, run });
-		}
+		},
+		close: () => {}
 	};
 };
 
 const opened = (link: string, normal: Progress, hard = newProgress(true)) => {
 	const shown = screen();
-	arrive(lookup, link, (isHard) => (isHard ? hard : normal), shown);
+	void arrive(lookup, link, (isHard) => (isHard ? hard : normal), shown);
 	return shown;
 };
 
@@ -116,7 +117,7 @@ test('a refused link says one line that holds none of its text, and loads nothin
 test('a hard-mode run whose streets no longer all touch is not sent, and the view only closes', () => {
 	const shown = screen();
 	const apart = { ...dizengoff, named: [...dizengoff.named, ...allenby.named], hard: true };
-	depart(lookup, apart, 'https://game.test/', shown);
+	depart(lookup, apart, shown, 'https://game.test/');
 	expect(shown.asked).toHaveLength(1);
 	expect(labels(shown.asked[0])).toEqual([]);
 	expect(shown.asked[0]?.body.en).toContain('no longer all touch');
@@ -129,7 +130,7 @@ test('the link is copied whole, never shown, and a refused copy is said', async 
 		.mockRejectedValueOnce(new Error('blocked'));
 	vi.stubGlobal('navigator', { clipboard: { writeText } });
 	const shown = screen();
-	depart(lookup, dizengoff, 'https://game.test/', shown);
+	depart(lookup, dizengoff, shown, 'https://game.test/');
 	expect(labels(shown.asked[0])).toEqual(['Copy link']);
 	shown.asked[0]?.choices[0]?.act();
 	await vi.waitFor(() => expect(shown.asked.at(-1)?.body.en).toContain('Link copied'));
@@ -147,7 +148,7 @@ test('a share sheet gets the link, and closing the sheet says nothing', async ()
 		.mockRejectedValueOnce(new DOMException('', 'NotAllowedError'));
 	vi.stubGlobal('navigator', { share });
 	const shown = screen();
-	depart(lookup, dizengoff, 'https://game.test/', shown);
+	depart(lookup, dizengoff, shown, 'https://game.test/');
 	expect(labels(shown.asked[0])).toEqual(['Send link', 'Copy link']);
 	shown.asked[0]?.choices[0]?.act();
 	shown.asked[0]?.choices[0]?.act();

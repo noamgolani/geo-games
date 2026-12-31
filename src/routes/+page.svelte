@@ -264,8 +264,6 @@
 		areas ??= (await fetchAreas()) ?? null;
 	};
 
-	const openBoards = async () => (await openFree())?.boards(lookup, progress);
-
 	const ask = () => {
 		if (moving.question) void openPanel();
 	};
@@ -512,12 +510,7 @@
 			<button type="button" disabled={!file} onclick={() => startOverQuestion?.showModal()}>
 				<Text of={(s) => s.start_over} />
 			</button>
-			<button
-				type="button"
-				hidden={!BOARDS}
-				disabled={!file}
-				onclick={() => openBoards().catch(notLoaded)}
-			>
+			<button type="button" hidden={!BOARDS} disabled={!file} onclick={moving.boards}>
 				<Text of={(s) => s.friends_board} />
 			</button>
 			<button
