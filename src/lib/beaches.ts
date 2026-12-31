@@ -20,13 +20,15 @@ export const beachesIn = (places: Places): Beach[] =>
 
 export const packBeaches = (beaches: Beach[]): string =>
 	beaches
-		.map(({ code, he, en, shore, other }) => [code, he, en, shore ? 1 : '', ...other].join('|'))
+		.map(({ he, en, shore, other }) =>
+			[he, en, shore ? 1 : '', ...other].join('|').replace(/\|$/u, '')
+		)
 		.join('\n');
 
 export const unpackBeaches = (packed: string): Beach[] =>
-	packed.split('\n').map((line) => {
-		const [code, he = '', en = '', shore, ...other] = line.split('|');
-		return { code: Number(code), he, en, other, shore: shore === '1' };
+	packed.split('\n').map((line, index) => {
+		const [he = '', en = '', shore, ...other] = line.split('|');
+		return { code: index + 1, he, en, other, shore: shore === '1' };
 	});
 
 export type BeachNames = { hebrew: Names; english: Names; all: Spelled[] };
