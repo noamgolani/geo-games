@@ -53,6 +53,12 @@ test('a packed file unpacks to its streets, with every point where it was', () =
 	});
 });
 
+test('the columns of a packed file are read by name, in any order', () => {
+	const { totalKm, streetCount, codes, he, en, metres, lines, points, steps, rest } = packed;
+	const turned = { rest, steps, points, lines, metres, en, he, codes, streetCount, totalKm };
+	expect(unpack(turned)).toStrictEqual(unpack(packed));
+});
+
 test('a line keeps the pace of its last step, and a drawn curve has a sixth decimal', () => {
 	expect(linesOf([3, -2], numbers("~uuuy`~uuuwZ~.##~.}B}.##~u}~zx'"), '5561')).toStrictEqual([
 		[
