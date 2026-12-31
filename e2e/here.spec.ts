@@ -127,7 +127,9 @@ test.describe('with the player outside the city', () => {
 	test('a line says so and the map stays', async ({ page }) => {
 		const before = await settledCamera(page);
 		await button(page).click();
-		await expect(page.getByText('אתם מחוץ למפה')).toBeVisible();
+		const line = page.getByText('אתם מחוץ למפה');
+		await expect(line).toBeVisible();
+		await expect(line).toHaveCSS('color', 'rgb(92, 87, 77)');
 		expect(await settledCamera(page)).toEqual(before);
 		expect(await dots(page)).toBe(0);
 		await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
@@ -140,7 +142,9 @@ test.describe('with the permission refused', () => {
 
 	test('a line says so and the button can be tried again', async ({ page }) => {
 		await button(page).click();
-		await expect(page.getByText('המיקום לא התקבל. בדקו את ההרשאה ונסו שוב')).toBeVisible();
+		const line = page.getByText('המיקום לא התקבל. בדקו את ההרשאה ונסו שוב');
+		await expect(line).toBeVisible();
+		await expect(line).toHaveCSS('color', 'rgb(29, 28, 25)');
 		await expect(button(page)).toBeEnabled();
 		await matchesPicture(page, 'location-refused.png');
 		await button(page).click();

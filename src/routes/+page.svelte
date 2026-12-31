@@ -323,7 +323,11 @@
 				{#if showing('en')}<span data-ui="en" lang="he">{en.other_language}</span>{/if}
 			</button>
 		</div>
-		<form onsubmit={submit} class:missed={said === 'missed'} class:undrawn={said === 'undrawn'}>
+		<form
+			onsubmit={submit}
+			class:missed={said === 'missed'}
+			class:undrawn={said === 'undrawn' || (said === 'moved' && moved?.failed)}
+		>
 			<label for="guess" class="hidden"><Text of={(s) => s.street_name} /></label>
 			<div class="field">
 				<input
@@ -347,7 +351,7 @@
 					<Text of={(s) => (growing ? s.hard_placeholder : s.street_placeholder)} />
 				</span>
 			</div>
-			<div class="strip">
+			<div class="strip" tabindex="-1">
 				<p aria-live="polite">
 					{#if said === 'missed'}
 						<Text of={(s) => s.missed} />
@@ -380,9 +384,9 @@
 						<button
 							type="button"
 							class="link"
-							onclick={() => {
+							onclick={(event) => {
 								said = '';
-								box?.focus();
+								event.currentTarget.closest<HTMLElement>('.strip')?.focus();
 								again?.();
 							}}
 						>
