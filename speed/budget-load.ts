@@ -97,7 +97,7 @@ const drawn = (page: Page) =>
 		{ polling: 250, timeout: 90_000 }
 	);
 
-const firstMarks = (page: Page): Promise<Record<string, number | undefined>> =>
+export const firstMarks = (page: Page): Promise<Record<string, number | undefined>> =>
 	page.evaluate(() =>
 		Object.fromEntries(
 			[...performance.getEntriesByType('mark'), ...performance.getEntriesByType('paint')]
