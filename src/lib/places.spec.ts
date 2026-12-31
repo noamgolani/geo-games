@@ -10,7 +10,8 @@ import {
 	unpackPlaces,
 	fetchAreas,
 	fetchPlaces,
-	fetchStreets
+	fetchStreets,
+	inTime
 } from './places';
 import { unpack } from './streets';
 
@@ -237,4 +238,30 @@ test.each(damages)('a places or areas file that %s counts as not loaded', async 
 	expect(await loaded(areas, fetchAreas)).toBeDefined();
 	expect(await loaded(damage(places), fetchPlaces)).toBeUndefined();
 	expect(await loaded(damage(areas), fetchAreas)).toBeUndefined();
+});
+
+const after = (ms: number) =>
+	new Promise<string>((resolve) => {
+		setTimeout(resolve, ms, 'file');
+	});
+
+const never = new Promise<string>(() => {});
+
+test.each([
+	['a file that hangs is given up 4 s after the map library', () => never, 5500, undefined, 9500],
+	['a file that comes before the library is used at once', () => after(4000), 5500, 'file', 4000],
+	['a file under 4 s behind the library is used', () => after(9400), 5500, 'file', 9400],
+	['a slow library gives the file more time', () => after(60_000), 58_000, 'file', 60_000]
+])('%s', async (_, file, library, got, at) => {
+	vi.useFakeTimers();
+	const start = Date.now();
+	const result = inTime(file(), after(library)).then((data) => [data, Date.now() - start]);
+	await vi.runAllTimersAsync();
+	vi.useRealTimers();
+	expect(await result).toEqual([got, at]);
+});
+
+test('a library that fails ends the wait for a file that hangs', async () => {
+	const failed = Promise.reject(new Error('no library'));
+	await expect(inTime(never, failed)).rejects.toThrow('no library');
 });
