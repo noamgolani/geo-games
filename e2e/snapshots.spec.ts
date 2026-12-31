@@ -117,7 +117,7 @@ test.describe('an English browser', () => {
 		await failingShare(
 			page,
 			'Share',
-			'We could not make the picture. Try sharing again.',
+			"We couldn't make the picture. Try sharing again.",
 			'share-failed-english.png'
 		);
 	});

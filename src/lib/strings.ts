@@ -83,7 +83,7 @@ export const en: typeof he = {
 	beach_apart: (more: number) => `${enMore(more)} · street not touching yet`,
 	again: 'Already named: ',
 	missed: 'No such street, beach or port',
-	undrawn: 'We could not make the picture. Try sharing again.',
+	undrawn: "We couldn't make the picture. Try sharing again.",
 	hard_mode: 'Hard mode',
 	hard_start: 'Any street first, then touching ones',
 	hard_placeholder: 'Touching street, any beach or port',
@@ -93,7 +93,7 @@ export const en: typeof he = {
 	reached: 'Neighbourhoods and shore',
 	reached_beaches: 'Shore',
 	reached_streets: (named: number, total: number) => `${named} of ${total} streets`,
-	all_streets: (total: number) => `All ${total} names found`,
+	all_streets: (total: number) => `All ${total} named`,
 	neighbourhoods_complete: (count: number) => `${count} neighbourhoods complete`,
 	other_language: 'עברית',
 	how_to_play:

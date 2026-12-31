@@ -24,13 +24,13 @@ export type { Words } from './run-move';
 
 export const unloaded: Words = {
 	he: 'הטעינה נכשלה. נסו שוב',
-	en: 'That did not load. Try again.',
+	en: "That didn't load. Try again.",
 	failed: true
 };
 
 const unopened = {
 	he: 'לא הצלחנו לפתוח את הקישור. נסו שוב.',
-	en: 'We could not open the link. Try again.'
+	en: "We couldn't open the link. Try again."
 };
 
 type Tell = (line: Words, run?: Progress, again?: () => void) => void;

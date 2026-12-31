@@ -18,6 +18,16 @@ test('a second name that does not touch is said again to a screen reader', async
 	await expect(line).toBeVisible();
 });
 
+test('a name that is already named is said again to a screen reader', async ({ page }) => {
+	await guessStreet(page, 'דיזנגוף');
+	await guessStreet(page, 'דיזנגוף');
+	const line = page.getByText('כבר מצאתם את');
+	const first = await line.elementHandle();
+	await guessStreet(page, 'דיזנגוף');
+	await expect.poll(() => first?.evaluate((shown) => shown.isConnected)).toBe(false);
+	await expect(line).toBeVisible();
+});
+
 test('a second copy of the share text is said again to a screen reader', async ({
 	context,
 	page
