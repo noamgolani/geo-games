@@ -22,7 +22,9 @@ export { addName, namedBy } from './names';
 import type { Street, StreetFile } from './streets';
 import { reachable, type Touch, touchOf } from './touch';
 
-export type Progress = { named: number[]; beaches: number[]; hard: boolean };
+type Codes = { named: number[]; beaches: number[] };
+
+export type Progress = Codes & { hard: boolean; unknown?: Codes };
 
 export type Matcher = {
 	hebrew: Names;
@@ -210,18 +212,32 @@ export const score = (file: StreetFile, progress: Progress): Score => {
 export const progressKey = (hard: boolean): string =>
 	hard ? 'geo-games:hard-progress' : 'geo-games:progress';
 
-export const union = (one: Progress, two: Progress): Progress => ({
-	...one,
+const both = (one: Codes, two: Codes): Codes => ({
 	named: [...new Set([...one.named, ...two.named])],
 	beaches: [...new Set([...one.beaches, ...two.beaches])]
 });
 
-export const saveProgress = ({ named, beaches }: Progress): string =>
-	JSON.stringify({ named, beaches });
+export const union = (one: Progress, two: Progress): Progress => ({
+	...one,
+	...both(one, two),
+	unknown:
+		one.unknown && two.unknown ? both(one.unknown, two.unknown) : (one.unknown ?? two.unknown)
+});
 
-const knownCodes = (saved: unknown[], places: { code: number }[]): number[] => {
-	const codes = new Set<unknown>(places.map((place) => place.code));
-	return [...new Set(saved.filter((code): code is number => codes.has(code)))];
+export const saveProgress = ({ named, beaches, unknown }: Progress): string => {
+	const known = JSON.stringify({ named, beaches });
+	if (!unknown) return known;
+	const all = JSON.stringify(both({ named, beaches }, unknown));
+	return all.length > longestSaved ? known : all;
+};
+
+const sorted = (saved: unknown[], places: { code: number }[]) => {
+	const codes = new Set(places.map((place) => place.code));
+	const whole = new Set(saved.filter((code): code is number => Number.isSafeInteger(code)));
+	return {
+		known: [...whole].filter((code) => codes.has(code)),
+		unknown: [...whole].filter((code) => !codes.has(code))
+	};
 };
 
 export const loadProgress = (
@@ -237,12 +253,15 @@ export const loadProgress = (
 	} catch {
 		return newProgress(hard);
 	}
-	const named = parsed?.named;
-	if (!Array.isArray(named)) return newProgress(hard);
-	const sand = parsed?.beaches;
+	if (!Array.isArray(parsed?.named)) return newProgress(hard);
+	const streets = sorted(parsed.named, file.streets);
+	const shore = sorted(Array.isArray(parsed.beaches) ? parsed.beaches : [], beaches);
+	const unknown = { named: streets.unknown, beaches: shore.unknown };
+	const strange = unknown.named.length + unknown.beaches.length > 0;
 	return {
-		named: knownCodes(named, file.streets),
-		beaches: Array.isArray(sand) ? knownCodes(sand, beaches) : [],
-		hard
+		named: streets.known,
+		beaches: shore.known,
+		hard,
+		...(strange && { unknown })
 	};
 };

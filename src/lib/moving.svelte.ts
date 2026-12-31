@@ -1,4 +1,11 @@
-import { type Matcher, type Progress, union } from './engine';
+import {
+	type Matcher,
+	newProgress,
+	type Progress,
+	progressKey,
+	saveProgress,
+	union
+} from './engine';
 import type { Question, Screen, Words } from './run-move';
 
 type Game = {
@@ -27,8 +34,7 @@ const ownRun = (game: () => Game) => (hard: boolean) => {
 	const open = hard === shown.hard ? shown : other;
 	const kept = saved?.(hard);
 	const run = kept ? union(open, kept) : open;
-	const grown = run.named.length > open.named.length || run.beaches.length > open.beaches.length;
-	return grown ? run : open;
+	return saveProgress(run) === saveProgress(open) ? open : run;
 };
 
 const refreshed = (game: () => Game) => {
@@ -38,6 +44,19 @@ const refreshed = (game: () => Game) => {
 		if (own !== open) show?.(own);
 	}
 	return ownRun(game);
+};
+
+export const follow = (
+	game: () => Game,
+	{ key, newValue }: Pick<StorageEvent, 'key' | 'newValue'>
+) => {
+	const { shown, other, saved, show } = game();
+	for (const open of [shown, other]) {
+		if (key !== progressKey(open.hard)) continue;
+		const cleared = newProgress(open.hard);
+		const kept = newValue === saveProgress(cleared) ? cleared : open;
+		show?.(union(kept, saved?.(open.hard) ?? kept));
+	}
 };
 
 const takeLink = () => {

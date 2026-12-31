@@ -253,7 +253,8 @@ test('a data refresh keeps the beaches that still exist, and broken beaches lose
 	expect(refreshed('[4,5,99,"3",4,null]')).toEqual({
 		...newProgress(),
 		named: [1],
-		beaches: [4]
+		beaches: [4],
+		unknown: { named: [], beaches: [5, 99] }
 	});
 	expect(refreshed('"4"')).toEqual({ ...newProgress(), named: [1] });
 });

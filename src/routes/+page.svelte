@@ -21,7 +21,7 @@
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
-	import { firstUse, mover, readSaved, unloaded, type Words } from '#lib/moving.svelte.ts';
+	import { firstUse, follow, mover, readSaved, unloaded, type Words } from '#lib/moving.svelte.ts';
 	import { fetchStreets } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
@@ -101,6 +101,7 @@
 	onMount(async () => {
 		start();
 		addEventListener('recover', (event) => moving.leave(event, panel !== undefined));
+		addEventListener('storage', (event) => follow(game, event));
 		moving.take();
 		const token = beaconTokens.get(location.hostname);
 		if (token) {
@@ -176,9 +177,7 @@
 
 	const startOver = () => {
 		startOverQuestion?.close();
-		progress = newProgress(progress.hard);
-		said = '';
-		moment = undefined;
+		show(newProgress(progress.hard));
 		save();
 	};
 
@@ -194,8 +193,7 @@
 	const say = (words: Words, run?: typeof progress, retry?: () => void) => {
 		if (run) {
 			if (run.hard !== progress.hard) switchMode();
-			progress = run;
-			moment = undefined;
+			show(run);
 			focus = { streets: [], beaches: [] };
 			save();
 		}
@@ -208,11 +206,13 @@
 		file && kept !== null ? loadProgress(file, kept, hard, allBeaches) : undefined;
 
 	const show = (run: typeof progress) => {
-		if (run.hard === progress.hard) progress = run;
+		if (run.hard === progress.hard) [progress, said, moment] = [run, '' as const, undefined];
 		else otherMode = run;
 	};
 
-	const moving = mover(() => ({ lookup, shown: progress, other: otherMode, saved, show }), say);
+	const game = () => ({ lookup, shown: progress, other: otherMode, saved, show });
+
+	const moving = mover(game, say);
 
 	const notLoaded = () => say(unloaded);
 
