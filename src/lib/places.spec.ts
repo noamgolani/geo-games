@@ -168,7 +168,7 @@ test('the English label of the clock tower no longer names Jaffa', () => {
 		new Set(),
 		true
 	);
-	expect(tower.map((mark) => mark.properties.label)).toEqual(['Clock tower']);
+	expect(tower.map((mark) => mark.properties.label)).toEqual(['Clock Tower']);
 });
 
 test('every landmark but Hostages Square, Kikar HaMedina and Atarim has its own drawn mark', () => {

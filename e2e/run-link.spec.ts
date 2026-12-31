@@ -242,7 +242,7 @@ test.describe('a small phone in English', () => {
 		await visit(page);
 		await page.route(scripts, (route) => route.abort());
 		await openHash(page, new URL(dizengoffLink).hash);
-		const line = page.getByRole('button', { name: 'We could not open the link. Try again.' });
+		const line = page.getByRole('button', { name: "We couldn't open the link. Try again." });
 		await expect(line).toBeVisible();
 		await matchesPicture(page, 'move-not-loaded-english.png');
 	});

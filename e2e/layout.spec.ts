@@ -183,3 +183,32 @@ test.describe('a desktop window in English', () => {
 		await matchesPicture(page, 'desktop-english.png');
 	});
 });
+
+for (const locale of ['he-IL', 'en-US']) {
+	test.describe(`the bottom bar in ${locale}`, () => {
+		test.use({ locale });
+
+		for (const [width, height] of [
+			[360, 640],
+			[412, 823],
+			[700, 1000],
+			[915, 412],
+			[1280, 800]
+		]) {
+			test(`keeps its height before the data line arrives, at ${width} wide`, async ({ page }) => {
+				await page.setViewportSize({ width, height });
+				const bars = await page.locator('footer').evaluate((bar) => {
+					const tall = () => bar.getBoundingClientRect().height;
+					const now = tall();
+					bar.style.minBlockSize = '0';
+					const free = tall();
+					bar.style.minBlockSize = '';
+					bar.querySelector('small')?.remove();
+					return { now, free, early: tall() };
+				});
+				expect(bars.now).toBe(bars.free);
+				expect(bars.now - bars.early).toBeLessThan(1);
+			});
+		}
+	});
+}

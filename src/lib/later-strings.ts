@@ -53,7 +53,7 @@ export const en: typeof he = {
 		`I named ${enFound(named, beaches)} in Tel Aviv-Yafo${hard ? ' in hard mode' : ''}, ${decimal.format(km)} km (${decimal.format(percent)}% of the city). How many do you know? ${url}`,
 	share_beaches: (named: number, total: number) => `Shore: ${named} of ${total}`,
 	share_neighbourhoods: (count: number) =>
-		`${count} whole ${count === 1 ? 'neighbourhood' : 'neighbourhoods'}`,
+		`${count} complete ${count === 1 ? 'neighbourhood' : 'neighbourhoods'}`,
 	share_picture: (km: number, percent: number, named: number, hard = false) => ({
 		count: counted.format(named),
 		unit: `${named === 1 ? 'street' : 'streets'}${hard ? ' in hard mode' : ''}`,
@@ -66,7 +66,7 @@ export const en: typeof he = {
 	move: 'Move to another device',
 	close: 'Close',
 	reached_rule:
-		'A neighbourhood joins the list once you have named half its streets. Streets that only have a number, like 355, are not needed to complete a neighbourhood.',
+		"A neighbourhood joins the list once you have named half its streets. Streets that only have a number, like 355, aren't needed to complete a neighbourhood.",
 	reached_count: (named: number, total: number) => `${named} of ${total}`,
 	shore_count: (named: number, total: number) => `${named} of ${total} places`
 };
