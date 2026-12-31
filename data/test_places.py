@@ -4,9 +4,19 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from shapely import LineString, MultiPolygon, Point, Polygon, box, get_parts, union_all
+from shapely import (
+    LineString,
+    MultiLineString,
+    MultiPolygon,
+    Point,
+    Polygon,
+    box,
+    get_parts,
+    union_all,
+)
 
 from clean import (
+    MARK_MOVED_METRES,
     RETURN_METRES,
     TOLERANCE_METRES,
     centre,
@@ -400,10 +410,9 @@ def test_gated_labels_wait_for_the_streets_they_name() -> None:
     }
 
 
-def test_a_landmark_named_like_a_neighbourhood_points_at_it_and_lies_100_m_below_its_name() -> None:
+def test_a_landmark_named_like_a_neighbourhood_points_at_it() -> None:
     city_file = committed("neighbourhoods.json")
     names = [city_file[column] for column in ("codes", "he", "en")]
-    places = dict(zip(city_file["codes"], city_file["label"], strict=True))
     pairs = {}
     for landmark in committed("landmarks.json"):
         for code, he, en in zip(*names, strict=True):
@@ -412,11 +421,42 @@ def test_a_landmark_named_like_a_neighbourhood_points_at_it_and_lies_100_m_below
                 assert landmark.get("area") == code
         if "area" in landmark:
             pairs[landmark["id"]] = landmark["area"]
-            spot = Point(TO_GRID.transform(landmark["lon"], landmark["lat"]))
-            east, north = TO_GRID.transform(*places[landmark["area"]])
-            assert abs(east - spot.x) < 10
-            assert north - spot.y == pytest.approx(100, abs=10)
     assert pairs == {"kikar-hamedina": 34, "tel-aviv-university": 11}
+
+
+def mark_and_lines(landmark_id: str, street: int) -> tuple[Point, MultiLineString]:
+    [mark] = [row for row in committed("landmarks.json") if row["id"] == landmark_id]
+    [lines] = [
+        street_lines(row)
+        for row in unpack(committed("streets.json"))["streets"]
+        if row["code"] == street
+    ]
+    return Point(TO_GRID.transform(mark["lon"], mark["lat"])), lines
+
+
+@pytest.mark.parametrize(
+    ("landmark_id", "area_code", "street"),
+    [("tel-aviv-university", 11, 2050), ("kikar-hamedina", 34, 567)],
+)
+def test_a_neighbourhood_name_clears_its_mark_and_the_street_beside_it(
+    landmark_id: str, area_code: int, street: int
+) -> None:
+    mark, lines = mark_and_lines(landmark_id, street)
+    city_file = committed("neighbourhoods.json")
+    x, y = TO_GRID.transform(*city_file["label"][city_file["codes"].index(area_code)])
+    name = box(x - 165, y - 37, x + 165, y + 37)
+    assert name.distance(mark) > 44
+    assert name.distance(lines) > 3
+
+
+@pytest.mark.parametrize(
+    ("landmark_id", "street", "metres"), [("atarim-square", 2210, 24), ("luna-park", 2051, 52)]
+)
+def test_a_moved_mark_stands_clear_of_the_street_beside_it(
+    landmark_id: str, street: int, metres: int
+) -> None:
+    mark, lines = mark_and_lines(landmark_id, street)
+    assert mark.distance(lines) > metres
 
 
 def test_every_landmark_stands_on_the_municipal_record_it_cites() -> None:
@@ -449,7 +489,10 @@ def test_every_landmark_stands_on_the_municipal_record_it_cites() -> None:
     for landmark, row in zip(drawn, rows(DATA / "landmarks.csv"), strict=True):
         spot = Point(TO_GRID.transform(landmark["lon"], landmark["lat"]))
         shapes = [records[source]["geometry"] for source in row["source"].split("+")]
-        assert spot.distance(Point(centre(*shapes))) < 1, row["id"]
+        moved = Point(MARK_MOVED_METRES.get(row["id"], (0, 0)))
+        assert moved.distance(Point(0, 0)) < 31
+        x, y = centre(*shapes)
+        assert spot.distance(Point(x + moved.x, y + moved.y)) < 1, row["id"]
 
 
 def test_the_headstand_stands_on_the_joint_of_the_two_beaches_it_cites() -> None:

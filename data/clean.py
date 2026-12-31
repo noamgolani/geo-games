@@ -47,8 +47,8 @@ LANDMARK_LAYERS = [
     (843, "id_binyan", "landmark_buildings.json"),
     (511, "ms_shchuna", "neighbourhoods.json"),
 ]
-ABOVE_LANDMARK_METRES = 100
-NAME_LOWERED_METRES = {51: 50}
+MARK_MOVED_METRES = {"atarim-square": (11, 28), "luna-park": (-13, 15)}
+NAME_MOVED_METRES = {11: (-150, 100), 34: (0, 185), 51: (0, -50)}
 MEMBER_METRES = 100
 MEMBER_SHARE = 0.25
 BOUNDARY_METRES = 15
@@ -728,11 +728,13 @@ def read_landmarks() -> list[dict]:
     records = landmark_records()
     with LANDMARKS.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
-    spots = [
-        TO_WGS84.transform(*centre(*[records[key]["geometry"] for key in row["source"].split("+")]))
-        for row in rows
-    ]
-    return [{**row, "lon": lon, "lat": lat} for row, (lon, lat) in zip(rows, spots, strict=True)]
+    spots = []
+    for row in rows:
+        x, y = centre(*[records[key]["geometry"] for key in row["source"].split("+")])
+        east, north = MARK_MOVED_METRES.get(row["id"], (0, 0))
+        lon, lat = TO_WGS84.transform(x + east, y + north)
+        spots.append({**row, "lon": lon, "lat": lat})
+    return spots
 
 
 def neighbourhoods(
@@ -753,9 +755,8 @@ def neighbourhoods(
         x, y = maximum_inscribed_circle(areas[int(row["code"])]).coords[0]
         if landmark := same_name.get(row["code"]):
             x, y = TO_GRID.transform(landmark["lon"], landmark["lat"])
-            y += ABOVE_LANDMARK_METRES
-        y -= NAME_LOWERED_METRES.get(int(row["code"]), 0)
-        lon, lat = TO_WGS84.transform(x, y)
+        east, north = NAME_MOVED_METRES.get(int(row["code"]), (0, 0))
+        lon, lat = TO_WGS84.transform(x + east, y + north)
         labels.append([round(lon, LABEL_DECIMALS), round(lat, LABEL_DECIMALS)])
     belongs = []
     for street in streets:
