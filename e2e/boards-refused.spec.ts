@@ -49,6 +49,19 @@ for (const { locale, words, entry, suffix } of both)
 			await dialog.getByRole('button', { name: words.start }).click();
 			await expect(dialog.getByRole('textbox')).toHaveValue('O’Neil');
 		});
+
+		test('when the boards cannot load either, only that is said', async ({ page }) => {
+			await play(page);
+			await openBoards(page, entry);
+			await page.route('**/api/boards', (route) => route.abort());
+			const dialog = page.getByRole('dialog');
+			await dialog.getByRole('button', { name: words.start }).click();
+			await dialog.getByRole('textbox').fill('Dana');
+			await dialog.getByRole('textbox').press('Enter');
+			await expect(dialog.getByText(words.lines.unreachable)).toBeVisible();
+			await expect(dialog.getByText(words.lost)).toHaveCount(0);
+			await expect(dialog.getByRole('button', { name: words.retry })).toBeVisible();
+		});
 	});
 
 for (const { locale, words, entry, suffix } of both)

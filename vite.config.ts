@@ -44,7 +44,7 @@ const withoutBoardsPreload = (): Plugin => ({
 					continue;
 				const smaller = file.code
 					.replace(/^const __vite__mapDeps=.*\n/u, '')
-					.replace(/__vite__mapDeps\(\[[\d,]*\]\)/u, '[]');
+					.replace('__vite__mapDeps([0,1,2,3])', '[]');
 				if (smaller === file.code || smaller.includes('__vite__mapDeps'))
 					this.error('The preload list of the boards file is not where it was');
 				file.code = smaller;

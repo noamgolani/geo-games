@@ -81,8 +81,8 @@
 		const refused = 'problem' in entered ? entered.problem : undefined;
 		if (refused === 'gone' || refused === 'full') go(refused);
 		else if (refused === 'unreachable' && form === 'start') {
-			void load('#board');
-			said = 'lost';
+			await load('#board');
+			if (view === 'list' && turn === mine + 1) said = 'lost';
 		} else if (refused && refused !== 'member') problem = refused;
 		else if ('board' in entered && form === 'start') {
 			link = linkTo(entered.board);

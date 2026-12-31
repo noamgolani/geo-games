@@ -21,10 +21,12 @@ export const he = {
 	blocked: 'הדפדפן חסם את הפעולה. נסו שוב.',
 	keep: 'מה אנחנו שומרים',
 	kept: [
-		'את הכינוי, את התוצאה ומתי נשלחה, באילו לוחות אתם משתתפים ואילו מהם פתחתם, ואת היום האחרון שבו השתמשתם בלוחות, עם קוד אקראי למכשיר הזה. בלי אימייל, בלי מיקום ובלי רשימת הרחובות שלכם.',
-		'כדי למנוע ניצול לרעה, כשפותחים לוח או מצטרפים אליו אנחנו שומרים גם קוד שנוצר מכתובת הרשת שלכם. הוא נמחק בפעם הבאה שמישהו משתמש בלוחות אחרי אותו יום. את הכתובת עצמה אנחנו לא שומרים. חברת Cloudflare, שמפעילה את השרת שלנו, רואה את הכתובת שלכם כשאתם מתחברים.',
-		`עזיבת לוח מוחקת את הכינוי שלכם בו, ועזיבת הלוח האחרון מוחקת גם את התוצאה. אם המכשיר אבד או שנתוני הדפדפן נמחקו, אי אפשר למחוק לבד: כתבו אל ${contact}.`,
-		'אחרי 6 חודשים בלי תוצאה חדשה ובלי פתיחת לוח, הכול נמחק בפעם הבאה שמישהו משתמש בלוחות אחרי אותו יום. גיבויים נשמרים עוד 7 ימים.'
+		'את הכינוי שלכם, וגם צורה פשוטה שלו כדי לזהות כפילויות. את התוצאה ומתי השתנתה לאחרונה. באילו לוחות אתם משתתפים, ואילו מהם יצרתם. את היום האחרון שבו יצרתם לוח, הצטרפתם ללוח, נכנסתם ללוח או שלחתם תוצאה. בלי אימייל, בלי מיקום ובלי רשימת הרחובות שלכם.',
+		'בדפדפן הזה שמור קוד סודי שמראה שהנתונים הם שלכם. אצלנו נשמר רק עותק מעורבל שלו.',
+		'כדי למנוע ניצול לרעה אנחנו שומרים גם קוד שנוצר מכתובת הרשת שלכם, וכמה פעמים יצרו איתו לוח או הצטרפו ללוח באותו יום. שניהם נמחקים אחרי אותו יום, בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס ללוח. את הכתובת עצמה אנחנו לא שומרים. חברת Cloudflare, שמפעילה את השרת שלנו, רואה אותה כשאתם מתחברים.',
+		'אם במשך 6 חודשים לא תיצרו לוח, לא תצטרפו ללוח, לא תיכנסו ללוח ולא תשלחו תוצאה, הנתונים שלכם יימחקו בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס ללוח.',
+		'עזיבת לוח מוחקת את הכינוי שלכם בו. עזיבת הלוח האחרון שלכם מוחקת גם את התוצאה.',
+		`שאלות: ${contact}.`
 	],
 	titles: {
 		list: 'הלוחות שלי',
@@ -40,7 +42,7 @@ export const he = {
 		list: 'אין לכם עדיין לוח. פתחו לוח, שלחו את הקישור לחברים, וראו מי מכיר יותר רחובות.',
 		loading: 'טוענים את הלוחות',
 		start:
-			'כל מי שיש לו את הקישור יכול לראות את הלוח: את הכינוי שלכם, את התוצאה ואת היום האחרון ששיחקתם. התוצאה נשלחת בזמן המשחק. עדיף לא לכתוב שם מלא.',
+			'כל מי שיש לו את הקישור יכול להצטרף ללוח ולראות את הכינוי שלכם, את התוצאה ואת היום שבו היא השתנתה לאחרונה. התוצאה נשלחת כשיוצרים לוח או מצטרפים ללוח. אל תכתבו את השם המלא שלכם.',
 		ready: 'שלחו את הקישור לחברים. כל מי שיש לו את הקישור יכול לראות את הלוח ולהצטרף אליו.',
 		full: 'בלוח הזה כבר יש 50 משתתפים. אפשר להצטרף אם מישהו עוזב, או לפתוח לוח חדש.',
 		gone: 'הלוח הזה כבר לא קיים.',
@@ -82,10 +84,12 @@ export const en: typeof he = {
 	blocked: 'The browser blocked that. Try again.',
 	keep: 'What we keep',
 	kept: [
-		'Your nickname, your score and when it was sent, which boards you are in and which of them you started, and the last day you used boards, with a random code for this device. No email, no location, no list of your streets.',
-		'To stop abuse, when you start or join a board we also keep a code made from your network address. It is deleted the next time anyone uses boards after that day. We never keep the address itself. Cloudflare, which runs our server, sees your address when you connect.',
-		`Leaving a board deletes your nickname there, and leaving your last one deletes your score too. If you lose this device or clear your browser, you can't delete your row yourself: write to ${contact}.`,
-		'After 6 months without a new score or opening a board, all of this is deleted the next time anyone uses boards after that day. Backups last 7 more days.'
+		'Your nickname, also in a simplified form to spot duplicates. Your score and when it last changed. Which boards you are in, and which you started. The last day you started, joined or opened a board, or sent a score. No email, no location, no list of your streets.',
+		'This browser holds a secret code that shows the data is yours. We keep only a scrambled copy of it.',
+		'To stop abuse, we also keep a code made from your network address, and how many times it was used to start or join a board that day. Both are deleted after that day, the next time anyone starts, joins or opens a board. We do not store the address itself. Cloudflare, which runs our server, sees it when you connect.',
+		"If you don't start, join or open a board or send a score for 6 months, your data is deleted the next time anyone starts, joins or opens a board.",
+		'Leaving a board deletes your nickname there. Leaving your last board also deletes your score.',
+		`Questions: ${contact}.`
 	],
 	titles: {
 		list: 'My boards',
@@ -101,7 +105,7 @@ export const en: typeof he = {
 		list: 'You have no board yet. Start one, send the link to friends, and see who knows more streets.',
 		loading: 'Loading your boards',
 		start:
-			"Anyone with the link can see this board: your nickname, your score and the last day you played. Your score is sent while you play. Don't use your full name.",
+			"Anyone with the link can join this board and see your nickname, your score and the day it last changed. Your score is sent when you start or join. Don't use your full name.",
 		ready: 'Send the link to friends. Anyone with the link can see the board and join it.',
 		full: 'This board already has 50 members. You can join if someone leaves, or start a new board.',
 		gone: 'This board no longer exists.',
