@@ -1,12 +1,86 @@
+import { nicknameOf, plainName } from '../../../src/lib/boards-rules.ts';
+import { hashOf, type Moment } from '../../board-day.ts';
+import { enter, invitation, leave, list, open, type Score, send } from '../../board-store.ts';
+import { networkOf } from '../../network.ts';
+import { bodyOf, fromOurPage } from '../../own-request.ts';
 import type { Database } from './misses.ts';
 
-const allowed = ({ method, url, headers }: Request): boolean =>
-	method === 'POST' &&
-	new URL(url).host === 'rehov.app' &&
-	headers.get('Origin') === 'https://rehov.app';
+type Asked = Partial<Record<'action' | 'secret' | 'board' | 'nickname', string>> & {
+	score?: number[];
+};
 
-const answers = async (database: Database) =>
-	(await database.prepare('SELECT 1 AS one').first()) !== null;
+type Answer = Record<string, string | number | boolean | object> | undefined;
+
+const mostBytes = 1024;
+
+const secretFormat = /^[\w-]{42}[AEIMQUYcgkosw048]$/u;
+
+const boardFormat = /^[\w-]{21}[AQgw]$/u;
+
+const gone = { refused: 'gone' };
+
+const scoreIn = (sent: Asked['score']): Score | undefined => {
+	if (!Array.isArray(sent) || sent.length !== 4) return;
+	const [streets = -1, metres = -1, hardStreets = -1, hardMetres = -1] = sent;
+	const score: Score = [streets, metres, hardStreets, hardMetres];
+	return score.every((value) => Number.isSafeInteger(value) && value >= 0) ? score : undefined;
+};
+
+const entering = async (
+	moment: Moment,
+	player: string,
+	address: string,
+	{ nickname: typed = '', score: sent }: Asked,
+	invited?: string
+): Promise<Answer> => {
+	const network = networkOf(address);
+	const score = scoreIn(sent);
+	if (network === undefined || !score) return;
+	const nickname = nicknameOf(String(typed));
+	if (nickname === undefined) return { refused: 'nickname' };
+	const names = { nickname, plain: plainName(nickname) };
+	const { board, verdict } = await enter(moment, player, network, names, score, invited);
+	return verdict === 'in' ? { board } : { refused: verdict };
+};
+
+const sending = async (moment: Moment, player: string, sent: Asked['score']): Promise<Answer> => {
+	const score = scoreIn(sent);
+	if (!score) return;
+	const saved = await send(moment, player, score);
+	return saved === undefined ? gone : { saved };
+};
+
+const answerTo = async (moment: Moment, address: string, asked: Asked): Promise<Answer> => {
+	const board = boardFormat.test(String(asked.board)) ? String(asked.board) : '';
+	if (asked.action === 'look') {
+		const members = await invitation(moment, board);
+		return members === 0 ? gone : { members };
+	}
+	const secret = String(asked.secret);
+	if (!secretFormat.test(secret)) return;
+	const player = await hashOf(secret);
+	switch (asked.action) {
+		case 'start':
+			return entering(moment, player, address, asked);
+		case 'join':
+			return board === '' ? gone : entering(moment, player, address, asked, board);
+		case 'list':
+			return { list: await list(moment, player) };
+		case 'open': {
+			const members = await open(moment, player, board);
+			return members.length === 0 ? gone : { members };
+		}
+		case 'score':
+			return sending(moment, player, asked.score);
+		case 'leave': {
+			const left = await leave(moment, player, board);
+			return left === undefined ? gone : { left };
+		}
+	}
+};
+
+const askedIn = async (request: Request): Promise<Asked> =>
+	JSON.parse(await bodyOf(request, mostBytes));
 
 export const onRequest = async ({
 	request,
@@ -15,12 +89,18 @@ export const onRequest = async ({
 	request: Request;
 	env: { BOARDS?: Database };
 }): Promise<Response> => {
-	let boards = false;
+	let answer: Answer;
 	try {
-		boards = env.BOARDS !== undefined && allowed(request) && (await answers(env.BOARDS));
+		if (env.BOARDS && fromOurPage(request))
+			answer = await answerTo(
+				{ database: env.BOARDS, now: Date.now() },
+				request.headers.get('CF-Connecting-IP') ?? '',
+				await askedIn(request)
+			);
 	} catch {}
+	const boards = answer !== undefined && !('refused' in answer);
 	return Response.json(
-		{ boards },
+		{ boards, ...answer },
 		{
 			status: boards ? 200 : 403,
 			headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }

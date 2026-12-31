@@ -1,13 +1,28 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { onRequest } from '../server/functions/api/boards.ts';
 import { localDatabase } from '../server/local-database.ts';
 import { guessStreet, settled } from './play.ts';
 
-test('with boards on, nothing is asked until they are opened, and then the local database answers', async ({
+const startBoard = async () => {
+	const response = await fetch('/api/boards', {
+		method: 'POST',
+		body: JSON.stringify({
+			action: 'start',
+			secret: 'A'.repeat(43),
+			nickname: 'דנה',
+			score: [1, 200, 0, 0]
+		})
+	});
+	return response.json();
+};
+
+test('with boards on, nothing is asked until they are opened, and then the Function and its local database answer', async ({
 	page
 }) => {
-	const { database } = localDatabase();
+	const { sqlite, database } = localDatabase();
+	sqlite.exec(readFileSync('server/create-board-tables.sql', 'utf8'));
 	const asked: string[] = [];
 	await page.route('https://rehov.app/**', async (route) => {
 		const sent = route.request();
@@ -19,7 +34,11 @@ test('with boards on, nothing is asked until they are opened, and then the local
 			});
 		const request = new Request(sent.url(), {
 			method: sent.method(),
-			headers: { Origin: new URL(sent.frame().url()).origin }
+			headers: {
+				Origin: new URL(sent.frame().url()).origin,
+				'CF-Connecting-IP': '192.0.2.1'
+			},
+			body: sent.postData()
 		});
 		const answer = await onRequest({ request, env: { BOARDS: database } });
 		return route.fulfill({
@@ -36,5 +55,8 @@ test('with boards on, nothing is asked until they are opened, and then the local
 	expect(asked).not.toContain('/api/boards');
 	const answered = page.waitForResponse('**/api/boards');
 	await page.evaluate(() => dispatchEvent(new Event('boards')));
-	expect((await answered).status()).toBe(200);
+	expect((await answered).status()).toBe(403);
+	const started = await page.evaluate(startBoard);
+	expect(started).toMatchObject({ boards: true });
+	expect(sqlite.prepare('SELECT nickname FROM members').all()).toEqual([{ nickname: 'דנה' }]);
 });
