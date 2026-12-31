@@ -5,14 +5,16 @@ import { createServer } from 'vite';
 const output = process.argv[2] ?? 'static/preview.png';
 const [width, height] = [1200, 630];
 const margin = 20;
-const city = { scale: 0.57, left: 84, top: 0 };
+const city = { scale: 0.54, left: 639, top: 15 };
 const goldWidth = 9;
-const right = 1124;
+const centre = 538;
+const haloWidth = 12;
 const lines = [
-	['תל אביב', 172, right, 358],
-	['בעל פה', 172, right, 508],
-	['כמה רחובות אתם זוכרים?', 46, right, 578]
+	['תל אביב', 160, 192],
+	['בעל פה', 160, 330],
+	['כמה רחובות אתם זוכרים?', 50, 412]
 ];
+const address = [['rehov.app', 38, 474]];
 const neighbourhoods = [3, 9, 10, 11, 12, 13, 29, 30, 32, 37, 39, 45];
 const longStreets = [
 	'נתיבי איילון',
@@ -112,15 +114,27 @@ const python = (packages: string[], ...command: string[]) =>
 		'python',
 		...command
 	]);
-const words: string[] = JSON.parse(
-	python(
-		['fonttools==4.69.1', 'brotli==1.2.1', 'uharfbuzz==0.57.0'],
-		'tools/preview/outline.py',
-		JSON.stringify(lines),
+const outlined = (text: (string | number)[][], ...fonts: string[]) => {
+	const words: { path: string; width: number }[] = JSON.parse(
+		python(
+			['fonttools==4.69.1', 'brotli==1.2.1', 'uharfbuzz==0.57.0'],
+			'tools/preview/outline.py',
+			JSON.stringify(text),
+			...fonts
+		).toString()
+	);
+	return words.map(
+		({ path, width: wide }) => `<path transform="translate(${centre + wide / 2})" d="${path}"/>`
+	);
+};
+const words = [
+	...outlined(
+		lines,
 		'node_modules/@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-500-normal.woff2',
 		'src/lib/fonts/frank-ruhl-libre-latin-500.woff2'
-	).toString()
-);
+	),
+	...outlined(address, 'src/lib/fonts/rehov-sans-latin-600.woff2')
+].join('');
 
 const frame = `x="${margin}" y="${margin}" width="${width - 2 * margin}" height="${height - 2 * margin}"`;
 const svg = [
@@ -129,7 +143,7 @@ const svg = [
 	`<rect width="100%" height="100%" fill="${tokens.paper}"/>`,
 	`<g clip-path="url(#frame)"><g transform="translate(${city.left} ${city.top}) scale(${city.scale})">${seaOverSand}</g></g>`,
 	`<rect ${frame} fill="none" stroke="${tokens.ink}" stroke-width="2"/>`,
-	`<path d="${words.join('')}" fill="${tokens.ink}"/>`,
+	`<g fill="${tokens.ink}" stroke="${tokens.wash}" stroke-width="${haloWidth}" stroke-linejoin="round" paint-order="stroke">${words}</g>`,
 	'</svg>'
 ].join('');
 execFileSync('rsvg-convert', ['--output', output], { input: svg });

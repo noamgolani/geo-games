@@ -18,7 +18,8 @@ def load(path):
     return hb.Font(hb.Face(plain.getvalue())), font["head"].unitsPerEm, known
 
 
-def outline(text, size, right, baseline, fonts):
+def outline(text, size, baseline, fonts):
+    right = 0
     pen = SVGPathPen(None, ntos=lambda value: f"{value:.1f}")
     for font, letters in groupby(
         text, lambda letter: next(i for i, (*_, known) in enumerate(fonts) if ord(letter) in known)
@@ -27,8 +28,7 @@ def outline(text, size, right, baseline, fonts):
         scale = size / units
         buffer = hb.Buffer()
         buffer.add_str("".join(letters))
-        buffer.direction = "rtl"
-        buffer.script = "Hebr"
+        buffer.guess_segment_properties()
         hb.shape(shaped, buffer)
         glyphs = list(zip(buffer.glyph_infos, buffer.glyph_positions, strict=True))
         right -= sum(place.x_advance for _, place in glyphs) * scale
@@ -37,7 +37,7 @@ def outline(text, size, right, baseline, fonts):
             at = (scale, 0, 0, -scale, x + place.x_offset * scale, baseline)
             shaped.draw_glyph_with_pen(glyph.codepoint, TransformPen(pen, at))
             x += place.x_advance * scale
-    return pen.getCommands()
+    return {"path": pen.getCommands(), "width": -right}
 
 
 fonts = [load(path) for path in sys.argv[2:]]
