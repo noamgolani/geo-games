@@ -21,7 +21,11 @@ export { firstUse } from './first-use.svelte.ts';
 export { readSaved };
 export type { Words } from './run-move';
 
-export const unloaded = { he: 'הטעינה נכשלה. נסו שוב', en: 'That did not load. Try again' };
+export const unloaded: Words = {
+	he: 'הטעינה נכשלה. נסו שוב',
+	en: 'That did not load. Try again',
+	failed: true
+};
 
 const unopened = {
 	he: 'לא הצלחנו לפתוח את הקישור. נסו שוב.',
