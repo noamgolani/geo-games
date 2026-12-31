@@ -40,6 +40,16 @@ test('the start script fills the page data before SvelteKit, which reads it once
 	expect(readers).toEqual(start);
 });
 
+const boardFiles = (site: string) =>
+	globSync(`${site}/**/*.{js,html}`).filter((file) =>
+		readFileSync(file, 'utf8').includes('/api/boards')
+	);
+
+test('boards are switched off: the built site holds no board code and never names their address', () => {
+	expect(boardFiles('build-boards')).toHaveLength(1);
+	expect(boardFiles('build')).toEqual([]);
+});
+
 test('an unknown address gets the not found page, because 404.html is at the top of the site', () => {
 	expect(existsSync('build/404.html')).toBe(true);
 });
