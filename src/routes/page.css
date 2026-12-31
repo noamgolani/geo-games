@@ -151,11 +151,6 @@ form {
 	outline-offset: 0;
 }
 
-::selection {
-	background: var(--ink);
-	color: var(--sheet);
-}
-
 .hint {
 	position: absolute;
 	inset-block: 0;
@@ -481,8 +476,10 @@ footer .actions:has([hidden]) button {
 	cursor: default;
 }
 
+::selection,
 .here[aria-pressed='true'],
-.primary {
+.primary,
+.copied + .actions > :first-child {
 	background: var(--ink);
 	color: var(--sheet);
 }
@@ -736,11 +733,6 @@ img {
 	min-block-size: var(--space-5);
 	margin: 0;
 	font: var(--type-status);
-}
-
-.copied + .actions > :first-child {
-	background: var(--ink);
-	color: var(--sheet);
 }
 
 .move {
