@@ -13,6 +13,7 @@ import {
 import { forgetAndChooseHebrew, openInHebrew, score } from './keyboard.ts';
 import { leaveTextBox } from './location.ts';
 import { pictures, publish, settled, until, type Phone, type Picture } from './phone.ts';
+import { tellTaps, withTapsWatched } from './taps.ts';
 
 type Player = { phone: Phone; site: BoardsSite; picture: Picture };
 
@@ -220,7 +221,7 @@ const openGame = async ({ phone, site }: Player) => {
 export const playBoards = async (phone: Phone, site: BoardsSite) => {
 	mkdirSync('phones/results', { recursive: true });
 	const picture = pictures(phone, 'boards');
-	const player = { phone, site, picture };
+	const player = { phone: withTapsWatched(phone), site, picture };
 	try {
 		await openGame(player);
 		const link = await site.boardOf49();
@@ -244,6 +245,7 @@ export const playBoards = async (phone: Phone, site: BoardsSite) => {
 		if (found.length > 0) throw new Error(found.join('; '));
 	} catch (error) {
 		await picture('failed').catch(console.error);
+		await tellTaps(phone, 'boards');
 		throw error;
 	}
 };
