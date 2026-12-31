@@ -34,9 +34,9 @@ A static SvelteKit site in TypeScript, with no backend.
 
 ## Data source
 
-- All map data except the landmark positions comes from the Tel Aviv-Yafo Municipality GIS service (`gisn.tel-aviv.gov.il`, IView2). The raw files in `data/raw/` and the files built from them in `static/` are the municipality's data, not this project's. The terms of the city's [open data portal](https://opendatasource.tel-aviv.gov.il/en/Pages/faq.aspx) allow sharing and adapting its data with credit; they do not mention this GIS service, so whether they cover these files is not confirmed. The game screen credits the municipality below the map; the wording is in `src/lib/strings.ts`.
-- Layers, by number: street axes (507, צירי רחוב), water (504, נחלים), city boundary (890, גבול העיר), neighbourhoods (511), parks (551), beaches (579), beach activities (968), nature sites (573), place names (597) and beach and sea sports (420).
-- Landmark positions: fourteen places, each checked by hand against its OpenStreetMap element (linked in `data/landmarks.csv`) and Wikipedia. Fourteen hand-picked places taken once are an insubstantial extract under the OpenStreetMap Foundation's [guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Substantial_-_Guideline) (under 100 features), so the ODbL's attribution terms do not apply. Taking more places from OpenStreetMap later counts together with these.
+- All map data comes from the Tel Aviv-Yafo Municipality GIS service (`gisn.tel-aviv.gov.il`, IView2). The raw files in `data/raw/` and the files built from them in `static/` are the municipality's data, not this project's. The terms of the city's [open data portal](https://opendatasource.tel-aviv.gov.il/en/Pages/faq.aspx) allow sharing and adapting its data with credit; they do not mention this GIS service, so whether they cover these files is not confirmed. The game screen credits the municipality below the map; the wording is in `src/lib/strings.ts`.
+- Layers, by number: street axes (507, צירי רחוב), water (504, נחלים), city boundary (890, גבול העיר), neighbourhoods (511), parks (551), beaches (579), beach activities (968), nature sites (573), place names (597), beach and sea sports (420), sculptures (606), addresses (527) and buildings (843).
+- Landmark positions: each is the municipal record that `data/landmarks.csv` cites. The city has no record of Uri Geller's spoon, so its mark stands at the address of the [Uri Geller Museum](https://www.urigellermuseum.com), Mazal Arieh 7.
 
 ## Contributing
 

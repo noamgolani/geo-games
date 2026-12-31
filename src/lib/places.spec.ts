@@ -105,16 +105,22 @@ test('a mark turns to ink once a street within 300 m is named', () => {
 	expect(marks(bloomfield, near, false).map((mark) => mark.properties.known)).toEqual([true]);
 });
 
-test('Hostages Square is always a plain ink mark with its name', () => {
-	const square = marks(
-		landmarks.filter((landmark) => landmark.respectful),
-		new Set(),
-		false
-	);
+test('a place of grief is always a plain ink mark with its name', () => {
+	const spot = {
+		id: 'square',
+		he: 'כיכר לדוגמה',
+		en: 'Sample square',
+		lon: 34.78,
+		lat: 32.08,
+		respectful: true,
+		labelGate: [],
+		near: []
+	};
+	const square = marks([spot], new Set(), false);
 	expect(square).toHaveLength(1);
 	expect(square[0]?.properties).toEqual({
 		known: true,
-		label: 'כיכר החטופים',
+		label: 'כיכר לדוגמה',
 		first: true,
 		crowded: false,
 		drawing: 'point'
@@ -171,7 +177,7 @@ test('the English label of the clock tower no longer names Jaffa', () => {
 	expect(tower.map((mark) => mark.properties.label)).toEqual(['Clock tower']);
 });
 
-test('only the spoon, 114 m from the hanging orange tree, holds its label back', () => {
+test('only the spoon, 15 m from the hanging orange tree, holds its label back', () => {
 	const crowded = marks(landmarks, new Set(), false)
 		.map((mark, index) => [landmarks[index]?.id, mark.properties.crowded])
 		.filter(([, close]) => close === true)
@@ -179,12 +185,12 @@ test('only the spoon, 114 m from the hanging orange tree, holds its label back',
 	expect(crowded).toEqual(['uri-geller-spoon']);
 });
 
-test('every landmark but Hostages Square, Kikar HaMedina and Atarim has its own drawn mark', () => {
+test('every landmark but Kikar HaMedina and Atarim has its own drawn mark', () => {
 	const plain = marks(landmarks, new Set(), false)
 		.map((mark, index) => [landmarks[index]?.id, mark.properties.drawing])
 		.filter(([, drawing]) => drawing === 'point')
 		.map(([id]) => id);
-	expect(plain.toSorted()).toEqual(['atarim-square', 'hostages-square', 'kikar-hamedina']);
+	expect(plain.toSorted()).toEqual(['atarim-square', 'kikar-hamedina']);
 });
 
 const loaded = async (body: string, load: () => Promise<object | undefined>) => {

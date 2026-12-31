@@ -9,10 +9,10 @@ PAUSE_SECONDS = 2
 RAW = Path(__file__).parent / "raw"
 
 
-def fetch_page(layer: int, order: str, offset: int) -> dict:
+def fetch_page(layer: int, order: str, offset: int, where: str) -> dict:
     query = urlencode(
         {
-            "where": "1=1",
+            "where": where,
             "outFields": "*",
             "outSR": 2039,
             "orderByFields": order,
@@ -31,10 +31,10 @@ def fetch_page(layer: int, order: str, offset: int) -> dict:
     return page
 
 
-def download(layer: int, order: str) -> dict:
+def download(layer: int, order: str, where: str) -> dict:
     features = []
     while True:
-        page = fetch_page(layer, order, len(features))
+        page = fetch_page(layer, order, len(features), where)
         features += page.pop("features")
         print(f"layer {layer}: {len(features)} features")
         if not page.pop("exceededTransferLimit", False):
@@ -42,9 +42,9 @@ def download(layer: int, order: str) -> dict:
         time.sleep(PAUSE_SECONDS)
 
 
-def save(layer: int, order: str, name: str) -> None:
+def save(layer: int, order: str, name: str, where: str = "1=1") -> None:
     (RAW / name).write_text(
-        json.dumps(download(layer, order), ensure_ascii=False, separators=(",", ":")),
+        json.dumps(download(layer, order, where), ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
 
