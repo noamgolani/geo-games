@@ -144,14 +144,9 @@
 		const isNew = result.added.length > 0 || result.beaches.added.length > 0;
 		apart = result.apart;
 		said = answer(result);
-		if (said === 'apart') {
-			text = '';
-			return;
-		}
 		if (said === 'missed') {
-			shake(box, () => {
-				if (said === 'missed') text = '';
-			});
+			box?.select();
+			shake(box);
 			if (countingMisses && countMiss) {
 				const typed = text;
 				whenIdle(() =>
@@ -161,6 +156,7 @@
 			return;
 		}
 		text = '';
+		if (said === 'apart') return;
 		moment = newsOf(progress.named, result.added);
 		const behind = readSaved(progressKey(progress.hard)) !== saveProgress(progress);
 		progress = result.progress;
@@ -355,12 +351,9 @@
 			</div>
 			<div class="strip" tabindex="-1">
 				<p aria-live="polite">
-					{#if said === 'missed'}
-						<Text of={(s) => s.missed} />
-					{:else if said === 'undrawn'}
-						<Text of={(s) => s.undrawn} />
-					{:else if said === 'apart'}
-						{#key apart}<Text of={(s) => s.apart} />{/key}
+					{#if said === 'missed' || said === 'undrawn' || said === 'apart'}
+						{@const line = said}
+						{#key apart}<Text of={(s) => s[line]} />{/key}
 					{:else if said === 'again'}
 						<Text of={(s) => s.again} /><bdi>
 							{found[0] ? t().name(found[0]) : t().beach(sand[0])}
