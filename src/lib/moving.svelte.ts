@@ -34,10 +34,10 @@ const unopened = {
 
 type Tell = (line: Words, run?: Progress, again?: () => void) => void;
 
-const ownRun = (game: () => Game) => (hard: boolean) => {
+const ownRun = (game: () => Game) => (hard?: boolean) => {
 	const { shown, other, saved } = game();
-	const open = hard === shown.hard ? shown : other;
-	const kept = saved?.(hard);
+	const open = hard === other.hard ? other : shown;
+	const kept = saved?.(open.hard);
 	const run = kept ? union(open, kept) : open;
 	return saveProgress(run) === saveProgress(open) ? open : run;
 };
@@ -83,26 +83,45 @@ export const keepUp = (game: () => Game) => {
 	addEventListener('pageshow', (event) => catchUp(game, event));
 };
 
+const putInAddress = (address: string) => {
+	if (address !== '') history.replaceState(history.state, '', address);
+};
+
 const takeLink = () => {
 	const { hash, pathname, search } = location;
-	if (!hash.startsWith('#run=')) return '';
-	history.replaceState(history.state, '', pathname + search);
+	if (!/^#(run=|board)/u.test(hash)) return '';
+	putInAddress(pathname + search);
 	return hash;
 };
 
-const putBack = (link: string) => {
-	if (link !== '') history.replaceState(history.state, '', link);
-};
+type Moves = typeof import('./Dialogs.svelte');
 
-const load = (link: string, tell: Tell, again: () => void, line = unloaded) =>
-	import('./Dialogs.svelte').catch((): undefined => {
-		putBack(link);
-		tell(line, undefined, again);
-	});
+const loader =
+	(game: () => Game, tell: Tell) =>
+	async (
+		use: (moves: Moves, lookup: Matcher) => Promise<void> | void,
+		again: () => void,
+		link: string
+	) => {
+		try {
+			const moves = await import('./Dialogs.svelte');
+			const { lookup } = game();
+			if (lookup) await use(moves, lookup);
+		} catch {
+			putInAddress(link);
+			tell(link.includes('=') ? unopened : unloaded, undefined, again);
+		}
+	};
+
+const departing =
+	(game: () => Game, screen: Screen) =>
+	({ depart }: Moves, lookup: Matcher) =>
+		depart(lookup, game().shown, screen);
 
 export const mover = (game: () => Game, tell: Tell) => {
 	let question: Question | undefined = $state.raw();
 	let link = '';
+	const load = loader(game, tell);
 
 	const close = () => {
 		question = undefined;
@@ -110,6 +129,7 @@ export const mover = (game: () => Game, tell: Tell) => {
 	};
 
 	const screen: Screen = {
+		close,
 		ask: (asked) => {
 			question = asked;
 		},
@@ -120,23 +140,20 @@ export const mover = (game: () => Game, tell: Tell) => {
 	};
 
 	const open = async () => {
-		if (link === '' || !game().lookup) return;
-		const moves = await load(link, tell, take, unopened);
-		const { lookup } = game();
-		if (lookup && link) moves?.arrive(lookup, link, refreshed(game), screen);
+		if (link !== '' && game().lookup)
+			await load(({ arrive }, lookup) => arrive(lookup, link, refreshed(game), screen), take, link);
 	};
 
-	const take = () => {
-		const taken = takeLink();
-		link = taken || link;
-		if (taken) void open();
+	const go = (to: string) => {
+		link = to || link;
+		if (to) void open();
 	};
 
-	const send = async () => {
-		const moves = await load(link, tell, send);
-		const { lookup, shown } = game();
-		if (lookup) moves?.depart(lookup, shown, location.origin + location.pathname, screen);
-	};
+	const take = () => go(takeLink());
+
+	const boards = () => go('#board');
+
+	const send = () => load(departing(game, screen), send, link);
 
 	return {
 		get question() {
@@ -144,8 +161,9 @@ export const mover = (game: () => Game, tell: Tell) => {
 		},
 		open,
 		leave: (event: Event, askable: boolean) =>
-			question && askable ? event.preventDefault() : putBack(link),
+			question && askable ? event.preventDefault() : putInAddress(link),
 		take,
+		boards,
 		send,
 		close
 	};

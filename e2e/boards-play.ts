@@ -1,0 +1,68 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { onRequest } from '../server/functions/api/boards.ts';
+import { localDatabase } from '../server/local-database.ts';
+import { settled } from './play.ts';
+
+export const home = 'https://rehov.app';
+const own = 'A'.repeat(43);
+const secrets = ['E', 'I', 'M', 'Q'].map((last) => 'A'.repeat(42) + last);
+
+const answered = async (sent: string | null, database = boardsDatabase()) => {
+	const request = new Request(`${home}/api/boards`, {
+		method: 'POST',
+		headers: { Origin: home, 'CF-Connecting-IP': '192.0.2.1' },
+		body: sent
+	});
+	const answer = await onRequest({ request, env: { BOARDS: database } });
+	return { status: answer.status, body: await answer.text() };
+};
+
+export const boardsDatabase = () => {
+	const { sqlite, database } = localDatabase();
+	sqlite.exec(readFileSync('server/create-board-tables.sql', 'utf8'));
+	return database;
+};
+
+export const boardWith = async (database: ReturnType<typeof boardsDatabase>, others: string[]) => {
+	const enter = async (more: Record<string, string>) =>
+		JSON.parse((await answered(JSON.stringify({ score: [1, 200, 0, 0], ...more }), database)).body);
+	const { board } = await enter({ action: 'start', secret: own, nickname: 'שירה' });
+	await Promise.all(
+		others.map((nickname, at) =>
+			enter({ action: 'join', secret: secrets[at] ?? '', board, nickname })
+		)
+	);
+	return `#board=1${board}`;
+};
+
+export const play = async (page: Page, database = boardsDatabase(), site = home, link = '') => {
+	const asked: string[] = [];
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.route(`${site}/**`, async (route) => {
+		const { pathname } = new URL(route.request().url());
+		asked.push(pathname);
+		if (pathname === '/api/boards')
+			return route.fulfill(await answered(route.request().postData(), database));
+		return route.fulfill({
+			path: join('build-boards', pathname === '/' ? 'index.html' : pathname)
+		});
+	});
+	await page.goto(`${site}/${link}`);
+	await settled(page);
+	return asked;
+};
+
+export const keepSecret = (page: Page) =>
+	page.addInitScript((secret) => localStorage.setItem('boards-secret', secret), own);
+
+export const openBoards = (page: Page, name = 'לוח חברים') =>
+	page.getByRole('button', { name }).click();
+
+export const boardCode = (asked: string[]) =>
+	asked.filter(
+		(path) =>
+			path.endsWith('.js') &&
+			readFileSync(join('build-boards', path), 'utf8').includes('/api/boards')
+	);

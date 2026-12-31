@@ -9,6 +9,7 @@ const moving: ReturnType<typeof mover> = {
 	open: () => Promise.resolve(),
 	leave: () => {},
 	take: () => {},
+	boards: () => {},
 	send: () => Promise.resolve(),
 	close: () => {}
 };

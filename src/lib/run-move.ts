@@ -8,6 +8,7 @@ export type Question = { title: Words; body: Words; choices: Choice[]; close: Wo
 export type Screen = {
 	ask: (question: Question) => void;
 	say: (line: Words, run?: Progress) => void;
+	close: () => void;
 };
 
 const damaged = {
@@ -66,7 +67,7 @@ const choosing = (
 	lookup: Matcher,
 	run: Progress,
 	ownRun: () => Progress,
-	{ ask, say }: Screen
+	{ ask, say }: Pick<Screen, 'ask' | 'say'>
 ): Question => {
 	const both = joined(lookup, ownRun(), run);
 	const join = () => {
@@ -108,12 +109,20 @@ const choosing = (
 	};
 };
 
+const openBoards = async (lookup: Matcher, link: string, ownRun: (hard?: boolean) => Progress) =>
+	(await import('./boards.ts')).open(link, lookup, ownRun, linkOf);
+
 export const arrive = (
 	lookup: Matcher,
 	link: string,
-	ownRun: (hard: boolean) => Progress,
-	{ ask, say }: Screen
-) => {
+	ownRun: (hard?: boolean) => Progress,
+	{ ask, say, close: finish }: Screen
+): Promise<void> | void => {
+	if (link === '') return;
+	if (link.startsWith('#board')) {
+		finish();
+		return BOARDS ? openBoards(lookup, link, ownRun) : undefined;
+	}
 	const read = runIn(lookup, link);
 	if ('refused' in read) {
 		say(unreadable[read.refused] ?? damaged);
@@ -136,8 +145,8 @@ export const arrive = (
 export const depart = (
 	lookup: Matcher,
 	run: Progress,
-	address: string,
-	{ ask }: Pick<Screen, 'ask'>
+	{ ask }: Pick<Screen, 'ask'>,
+	address = location.origin + location.pathname
 ) => {
 	const link = linkOf(lookup, run);
 	if (!link) {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { enter, myBoards } from './boards-client.ts';
+import { enter, linkTo, visit } from './boards-client.ts';
 import { secretFormat } from './boards-rules.ts';
 import { matcher } from './engine.ts';
 import { linkOf, runIn } from './run-link.ts';
@@ -8,6 +8,9 @@ import { unpack } from './streets.ts';
 
 const key = 'boards-secret';
 const kept = 'A'.repeat(43);
+const board = 'B'.repeat(21) + 'A';
+const start = { action: 'start', nickname: 'Dana', score: [1, 200, 0, 0] } as const;
+const mine = () => visit('#board');
 
 const storage = (put: (saved: Map<string, string>, name: string, value: string) => void) => {
 	const saved = new Map<string, string>();
@@ -43,7 +46,7 @@ afterEach(() => {
 test('a player who never used boards has none, without a secret or a request', async () => {
 	const saved = working();
 	const asked = serverSays(() => Response.json({ boards: true, list: [] }));
-	expect(await myBoards()).toEqual([]);
+	expect(await mine()).toEqual({ view: 'list', boards: [] });
 	expect(asked).not.toHaveBeenCalled();
 	expect(saved.size).toBe(0);
 });
@@ -53,15 +56,15 @@ test('entering a board makes a secret of 256 bits and saves it before the first 
 	const before: (string | undefined)[] = [];
 	const asked = serverSays(() => {
 		before.push(saved.get(key));
-		return Response.json({ boards: true, board: 'b' });
+		return Response.json({ boards: true, board });
 	});
-	expect(await enter({ action: 'start', nickname: 'Dana' })).toEqual({ boards: true, board: 'b' });
+	expect(await enter(start)).toEqual({ board });
 	const secret = saved.get(key);
 	expect(secret).toMatch(secretFormat);
 	expect(before).toEqual([secret]);
-	expect(bodies(asked)).toEqual([['/api/boards', { action: 'start', nickname: 'Dana', secret }]]);
+	expect(bodies(asked)).toEqual([['/api/boards', { ...start, secret }]]);
 	const other = working();
-	await enter({ action: 'start' });
+	await enter(start);
 	expect(other.get(key)).not.toBe(secret);
 });
 
@@ -70,33 +73,32 @@ test('when the secret does not read back the same, nothing is sent', async () =>
 	storage(() => {
 		throw new Error('full');
 	});
-	expect(await enter({ action: 'start' })).toEqual({ failed: 'storage' });
+	expect(await enter(start)).toEqual({ problem: 'storage' });
 	storage((saved, name, value) => {
 		saved.set(name, value.slice(1));
 	});
-	expect(await enter({ action: 'start' })).toEqual({ failed: 'storage' });
+	expect(await enter(start)).toEqual({ problem: 'storage' });
 	vi.stubGlobal('localStorage', null);
-	expect(await enter({ action: 'start' })).toEqual({ failed: 'storage' });
-	expect(await myBoards()).toEqual([]);
+	expect(await enter(start)).toEqual({ problem: 'storage' });
 	expect(asked).not.toHaveBeenCalled();
 });
 
 test('a first request that fails keeps the secret, so a retry is the same player', async () => {
 	const saved = working();
 	serverSays(() => new Response('', { status: 500 }));
-	expect(await enter({ action: 'start' })).toEqual({ failed: 'unreachable' });
+	expect(await enter(start)).toEqual({ problem: 'unreachable' });
 	const secret = saved.get(key);
 	expect(secret).toMatch(secretFormat);
 	const asked = serverSays(() => Response.json({ boards: true }));
-	await enter({ action: 'start' });
-	expect(bodies(asked)).toEqual([['/api/boards', { action: 'start', secret }]]);
+	await enter(start);
+	expect(bodies(asked)).toEqual([['/api/boards', { ...start, secret }]]);
 });
 
 test('the list comes from the server, asked with the saved secret', async () => {
 	working().set(key, kept);
-	const list = [{ board: 'b', members: 3, names: ['Dana', 'Yossi'] }];
+	const list = [{ board, members: 3, names: ['Dana', 'Yossi'] }];
 	const asked = serverSays(() => Response.json({ boards: true, list }));
-	expect(await myBoards()).toEqual(list);
+	expect(await mine()).toEqual({ view: 'list', boards: list });
 	expect(bodies(asked)).toEqual([['/api/boards', { action: 'list', secret: kept }]]);
 });
 
@@ -119,23 +121,79 @@ test.each([
 ])('%s is a failure, never an empty list', async (_, answer) => {
 	working().set(key, kept);
 	serverSays(answer);
-	expect(await myBoards()).toBe('unreachable');
+	expect(await mine()).toEqual({ view: 'unreachable' });
 });
 
 test('a refusal with a reason reaches the screen, and a rate block asks to wait', async () => {
 	working().set(key, kept);
 	serverSays(() => Response.json({ boards: false, refused: 'taken' }, { status: 403 }));
-	expect(await enter({ action: 'join' })).toEqual({ boards: false, refused: 'taken' });
+	expect(await enter({ ...start, action: 'join', board })).toEqual({ problem: 'taken' });
 	serverSays(() => new Response('<html>', { status: 429 }));
-	expect(await myBoards()).toBe('busy');
+	expect(await mine()).toEqual({ view: 'busy' });
 });
 
 test('offline, nothing is sent', async () => {
 	working().set(key, kept);
 	vi.stubGlobal('navigator', { onLine: false });
 	const asked = serverSays(() => Response.json({ boards: true, list: [] }));
-	expect(await myBoards()).toBe('offline');
+	expect(await mine()).toEqual({ view: 'offline' });
 	expect(asked).not.toHaveBeenCalled();
+});
+
+test('a nickname the rules refuse is stopped on the device, with no secret and no request', async () => {
+	const saved = working();
+	const asked = serverSays(() => Response.json({ boards: true, board }));
+	expect(await enter({ ...start, nickname: 'O’Neil' })).toEqual({ problem: 'nickname' });
+	expect(asked).not.toHaveBeenCalled();
+	expect(saved.size).toBe(0);
+});
+
+test('an answer without a readable board is not taken for success', async () => {
+	working();
+	serverSays(() => Response.json({ boards: true, board: 'b' }));
+	expect(await enter(start)).toEqual({ problem: 'unreachable' });
+});
+
+test.each([
+	['#board=1', 'cut'],
+	['#board=', 'cut'],
+	[linkTo(board).slice(0, -1), 'cut'],
+	[`${linkTo(board)}A`, 'cut'],
+	[linkTo('B'.repeat(22)), 'cut'],
+	['#board=1<img src=x onerror=alert(1)>', 'cut'],
+	[`#board=2${board}`, 'version']
+])('the link %s gives a line without a request', async (link, view) => {
+	working().set(key, kept);
+	const asked = serverSays(() => Response.json({ boards: true, list: [] }));
+	expect(await visit(link)).toEqual({ view });
+	expect(asked).not.toHaveBeenCalled();
+});
+
+test('a link asks only for the number of members when the device has no secret', async () => {
+	const saved = working();
+	const asked = serverSays(() => Response.json({ boards: true, members: 5 }));
+	expect(await visit(linkTo(board))).toEqual({ view: 'join', board, members: 5 });
+	expect(bodies(asked)).toEqual([['/api/boards', { action: 'look', board }]]);
+	expect(saved.size).toBe(0);
+});
+
+test('a link to a board the device is in goes to the list, with no question about joining', async () => {
+	working().set(key, kept);
+	const list = [{ board, members: 3, names: ['Dana', 'Yossi'] }];
+	const asked = serverSays(() => Response.json({ boards: true, list }));
+	expect(await visit(linkTo(board))).toEqual({ view: 'list', boards: list });
+	expect(asked).toHaveBeenCalledOnce();
+});
+
+test.each([
+	['full', { boards: true, members: 50 }],
+	['gone', { boards: false, refused: 'gone' }],
+	['unreachable', { boards: true }],
+	['unreachable', { boards: true, members: 0 }]
+])('a link shows %s for %j', async (view, answer) => {
+	working();
+	serverSays(() => Response.json(answer));
+	expect(await visit(linkTo(board))).toEqual({ view });
 });
 
 test('a run link carries neither the secret nor a board', () => {

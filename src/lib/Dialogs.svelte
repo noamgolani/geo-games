@@ -6,12 +6,10 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { areaPoints } from './area-points.ts';
-	import type { Matcher, Progress } from './engine.ts';
 	import { en, t } from './language.svelte.ts';
 	import * as later from './later-strings.ts';
 	import type { mover, Words } from './moving.svelte.ts';
 	import type { Neighbourhood } from './reached.svelte.ts';
-	import { linkOf } from './run-link.ts';
 	import type { picture } from './share.ts';
 	import type { AreaFile } from './stamps.ts';
 
@@ -49,10 +47,6 @@
 			};
 		})
 	);
-
-	export const boards = async (lookup: Matcher | undefined, run: Progress) => {
-		if (BOARDS) await (await import('./boards.ts')).open(run, () => lookup && linkOf(lookup, run));
-	};
 
 	export const list = () => {
 		if (!reachedList?.open) reachedList?.showModal();
