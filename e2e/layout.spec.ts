@@ -136,6 +136,19 @@ test.describe('tapping the text box', () => {
 });
 
 const landscape = { width: 915, height: 412 };
+const shareFits = async (page: Page) => {
+	const dialog = page.getByRole('dialog');
+	const hidden = () => dialog.evaluate((box) => box.scrollHeight - box.clientHeight);
+	expect(await hidden()).toBe(0);
+	await dialog.locator('.actions button').last().click();
+	await page.evaluate(() => {
+		Object.defineProperty(navigator, 'canShare', { value: () => true });
+	});
+	await page.locator('footer .primary').click();
+	await expect(dialog.locator('.actions > *')).toHaveCount(4);
+	expect(await hidden()).toBe(0);
+};
+
 const few = 'דיזנגוף,אלנבי,רוטשילד';
 
 test.describe('a landscape phone', () => {
@@ -153,6 +166,7 @@ test.describe('a landscape phone', () => {
 
 	test('the share window in landscape', async ({ page }) => {
 		await shareScreenMatches(page, 'שיתוף', 'landscape-share.png');
+		await shareFits(page);
 	});
 });
 
@@ -171,6 +185,7 @@ test.describe('a landscape phone in English', () => {
 
 	test('the share window in landscape in English', async ({ page }) => {
 		await shareScreenMatches(page, 'Share', 'landscape-share-english.png');
+		await shareFits(page);
 	});
 });
 
