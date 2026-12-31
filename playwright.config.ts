@@ -25,8 +25,9 @@ export default defineConfig({
 	webServer: process.env.BUDGET_SITE
 		? undefined
 		: {
-				command: 'npm run build && npm run preview',
+				command: 'npm run build:boards && npm run build && npm run preview',
 				port: 4173,
+				timeout: 120_000,
 				reuseExistingServer: !process.env.CI
 			}
 });

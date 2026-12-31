@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { type Database, onRequest, type Statement } from './functions/api/misses.ts';
+import { type Database, onRequest } from './functions/api/misses.ts';
+import { localDatabase } from './local-database.ts';
 
 const today = '2026-12-26';
 
@@ -19,21 +19,8 @@ const numbered = (many: number) =>
 const padded = (text: string, bytes: number) => line(text).padEnd(bytes, '\t');
 
 const store = () => {
-	const sqlite = new DatabaseSync(':memory:');
+	const { sqlite, database } = localDatabase();
 	sqlite.exec(readFileSync('server/create-tables.sql', 'utf8'));
-	const prepare = (sql: string, values: SQLInputValue[] = []): Statement => ({
-		bind: (...bound) => prepare(sql, bound),
-		first: () => Promise.resolve(sqlite.prepare(sql).get(...values) ?? null)
-	});
-	const database: Database = {
-		prepare,
-		batch: async (statements) => {
-			sqlite.exec('BEGIN');
-			const done = statements.map((statement) => statement.first());
-			sqlite.exec('COMMIT');
-			return (await Promise.all(done)).filter((row) => row !== null);
-		}
-	};
 	const rows = () =>
 		sqlite
 			.prepare('SELECT day, text, language, mode, count FROM misses ORDER BY day, text')
