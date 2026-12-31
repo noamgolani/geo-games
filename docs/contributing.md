@@ -55,6 +55,7 @@ Total blocking time, time to interactive and longest task are reported but never
 
 - After the speed tests, the Speed job runs `node tools/speed/check-sizes.ts` on the built site. It prints the brotli size of each group of files and fails when one is over its limit in `speed/size-limits.json`. The limits are the sizes of 2026-12-26 plus 2%. A pull request that needs more raises the number in that file and says why; one that saves bytes lowers it. To check locally, run `npm run build` first.
 - It compresses with brotli quality 4, which gives a first load within 1% of what Cloudflare sends. Fonts count uncompressed, as they are served.
+- The build leaves the MapLibre Tile decoder out of the map library and its worker (`withoutTileDecoder` in `vite.config.ts`), because every source of the map is GeoJSON. That saves about 34,600 bytes. If a library upgrade moves the decoder, the build stops with a message: change the pattern to match the new file. `npm run dev` uses the whole library.
 - `npm test -- --coverage`, which the Unit tests job runs, fails when coverage of `src/` falls below the thresholds in `vite.config.ts`. Raise them when coverage rises.
 
 ## Fonts
