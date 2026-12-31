@@ -2,7 +2,16 @@ import { mkdirSync } from 'node:fs';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { en, he } from '../src/lib/strings.ts';
 import { dizengoff, locate } from './location.ts';
-import { pictures, publish, screen, settled, until, type Phone, type Picture } from './phone.ts';
+import {
+	pictures,
+	publish,
+	screen,
+	settled,
+	textInBox,
+	until,
+	type Phone,
+	type Picture
+} from './phone.ts';
 import { share } from './share.ts';
 import { faults, mapInView, wrongGuessFaults } from './verdict.ts';
 
@@ -142,7 +151,8 @@ const play = async (phone: Phone, language: keyof typeof languages) => {
 		});
 	} catch (error) {
 		await picture('failed').catch(console.error);
-		throw error;
+		const left = await phone.run(textInBox).catch(String);
+		throw new Error(`Failed in ${language} with "${left}" in the text box`, { cause: error });
 	}
 };
 
