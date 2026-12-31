@@ -22,6 +22,13 @@ test('named boulevards have tree dots, and the ordinary named streets beside the
 			})
 		)
 		.toEqual([204, 337, 350, 8]);
+	const joined = await page.locator('.map').evaluate((element) => {
+		const { map } = element as HTMLElement & { map: import('maplibre-gl').Map };
+		return map
+			.queryRenderedFeatures({ layers: ['casing', 'ink'] })
+			.filter(({ properties }) => 'zoom' in properties).length;
+	});
+	expect(joined).toBe(0);
 	await redrawn(page);
 	await mapMatches(page, 'boulevards.png', 'device');
 });
