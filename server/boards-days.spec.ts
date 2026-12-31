@@ -153,22 +153,51 @@ test('leaving says how many boards are left, and the player goes with the last o
 	expect(rows().boards).toHaveLength(1);
 });
 
-test('the SQL the owner runs by hand fits these tables', async () => {
-	const { ask, sqlite, rows, all } = boardTables();
-	const { board } = await ask(1, 'start', { nickname: 'NAME' });
-	await ask(2, 'join', { board });
-	expect(all(`SELECT nickname FROM members WHERE board = '${board}'`)).toHaveLength(2);
-	const removed = (nickname: string) =>
-		sqlite.exec(`DELETE FROM members WHERE board = '${board}' AND nickname = '${nickname}';
-UPDATE boards SET members = (SELECT COUNT(*) FROM members WHERE board = '${board}') WHERE id = '${board}';
+const find = (
+	typed: string
+) => `SELECT members.board, members.plain, members.nickname, boards.members AS people
+FROM members JOIN boards ON boards.id = members.board
+WHERE members.plain LIKE '%${typed}%' ORDER BY members.plain, members.board;`;
+
+const deletion = (
+	board: string,
+	plain: string
+) => `DELETE FROM members WHERE board = '${board}' AND plain = '${plain}';
+UPDATE boards SET members = (SELECT COUNT(*) FROM members WHERE board = boards.id),
+  starter = (SELECT player FROM members WHERE board = boards.id AND player = boards.starter)
+WHERE members <> (SELECT COUNT(*) FROM members WHERE board = boards.id);
 DELETE FROM boards WHERE members = 0;
-DELETE FROM players WHERE id NOT IN (SELECT player FROM members);`);
-	removed('NAME');
+DELETE FROM players WHERE id NOT IN (SELECT player FROM members);`;
+
+test('the SQL the owner runs by hand deletes one row, also when the nickname is written like SQL', async () => {
+	const { ask, sqlite, rows, all } = boardTables();
+	const hostile = "a' OR '1";
+	const { board } = await ask(1, 'start', { nickname: hostile });
+	await ask(2, 'join', { board, nickname: 'Dana' });
+	const { board: alone } = await ask(1, 'start', { nickname: hostile });
+	await ask(3, 'start', { nickname: 'שירה' });
+	const found = all(find('aor'));
+	expect(found).toHaveLength(2);
+	expect(found).toContainEqual({ board, plain: 'aor1', nickname: hostile, people: 2 });
+	expect(all(find('שיר'))).toHaveLength(1);
+	const before = rows();
+	sqlite.exec(deletion(board, 'aor1'));
 	expect(await ask(1, 'open', { board })).toEqual(gone);
-	expect(await ask(9, 'look', { board })).toEqual({ boards: true, members: 1 });
-	expect(rows().players).toHaveLength(1);
-	removed('player ca');
-	expect(rows()).toMatchObject({ players: [], boards: [], members: [] });
+	expect(await ask(1, 'open', { board: alone })).toHaveProperty('members.length', 1);
+	expect(all(`SELECT members, starter FROM boards WHERE id = '${board}'`)).toEqual([
+		{ members: 1, starter: null }
+	]);
+	expect(rows().members).toHaveLength(3);
+	expect(rows().players).toEqual(before.players);
+	sqlite.exec(deletion(alone, 'aor1'));
+	expect(await ask(9, 'look', { board: alone })).toEqual(gone);
+	expect(rows().boards).toHaveLength(2);
+	expect(rows().players).toHaveLength(2);
+	expect(all(find('aor'))).toEqual([]);
+});
+
+test('the SQL the owner runs when boards are switched off empties every table', async () => {
+	const { ask, sqlite, rows } = boardTables();
 	await ask(1, 'start');
 	sqlite.exec(
 		'DELETE FROM members; DELETE FROM boards; DELETE FROM players; DELETE FROM addresses; DELETE FROM budget;'
