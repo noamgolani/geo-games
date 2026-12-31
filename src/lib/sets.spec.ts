@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { loadProgress, saveProgress } from './engine';
+import { loadProgress, saveProgress, score } from './engine';
 import {
 	halfNamed,
 	lazySets,
@@ -21,6 +21,7 @@ const places: NeighbourhoodFile = JSON.parse(
 );
 const city = lazySets(file, places)();
 const everyStreet = file.streets.map((street) => street.code);
+const numbered = file.streets.filter(({ he }) => /^\d+$/u.test(he)).map(({ code }) => code);
 
 const codeOf = (name: string): number => {
 	const found = places.codes[places.en.indexOf(name)];
@@ -67,8 +68,8 @@ const smallSets = (members: number[][]) => {
 test('the totals of the real neighbourhoods are the ones the data step reported', () => {
 	expect(city.neighbourhoods.size).toBe(71);
 	const totals = [...city.neighbourhoods].map(([code, streets]) => [streets.length, code]);
-	expect(totals.toSorted(([a = 0], [b = 0]) => a - b).at(0)).toEqual([5, codeOf('Maoz Aviv')]);
-	expect(totals.toSorted(([a = 0], [b = 0]) => b - a).at(0)).toEqual([142, codeOf('Lev Tel Aviv')]);
+	expect(totals.toSorted(([a = 0], [b = 0]) => a - b).at(0)).toEqual([4, codeOf('Kiryat Shaul')]);
+	expect(totals.toSorted(([a = 0], [b = 0]) => b - a).at(0)).toEqual([139, codeOf('Lev Tel Aviv')]);
 });
 
 test('HaCarmel street advances each of its three neighbourhoods', () => {
@@ -145,6 +146,23 @@ test('a saved game loads with its sets, and they do not fire again', () => {
 	expect(results.flatMap(({ half, complete }) => codes([...half, ...complete]))).not.toContain(
 		maoz
 	);
+});
+
+test('a saved run with every name but no numbered street loads with all 71 neighbourhoods complete', () => {
+	const names = everyStreet.filter((code) => !numbered.includes(code));
+	const saved = saveProgress({ named: names, beaches: [], hard: false });
+	const { reached } = neighbourhoodSets(file, places);
+	const loaded = reached(loadProgress(file, saved).named);
+	expect(loaded.filter(({ complete }) => complete)).toHaveLength(71);
+	expect(loaded).toEqual(reached(everyStreet));
+	expect(loaded).toContainEqual(expect.objectContaining({ en: 'Neve Ofer', named: 26, total: 26 }));
+});
+
+test('numbered streets score for the city and move no neighbourhood', () => {
+	expect(setsAfterGuess(city, setsState(city, []), numbered).changed).toEqual([]);
+	const { named, total, km } = score(file, { named: numbered, beaches: [], hard: false });
+	expect([named, total]).toEqual([370, 2445]);
+	expect(km).toBeCloseTo(55.5, 1);
 });
 
 test('a guess reads only the neighbourhoods of its own street', () => {
