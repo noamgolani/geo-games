@@ -181,7 +181,7 @@ test('land, parks, water, coast and city share one source, and each layer picks 
 	);
 	const empty = { ground: [], beach: [], marks: [] };
 	const { sources, layers } = mapStyle([], tokens, tokens.paper, empty);
-	expect(Object.keys(sources)).toEqual(['streets', 'named', 'pen', 'ground', 'beach', 'marks']);
+	expect(Object.keys(sources)).toEqual(['named', 'pen', 'ground', 'beach', 'marks', 'streets']);
 	expect(layers.filter((layer) => fromGround(layer)).map(({ id, filter }) => [id, filter])).toEqual(
 		[
 			['land', ['==', ['get', 'kind'], 'land']],

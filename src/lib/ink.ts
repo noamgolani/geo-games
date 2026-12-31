@@ -277,7 +277,6 @@ export const mapStyle = (
 ): StyleSpecification => ({
 	version: 8,
 	sources: {
-		streets: { type: 'geojson', data: lines(streets), maxzoom: tokens.maxZoom, tolerance },
 		named: { type: 'geojson', data: lines([]), maxzoom: tokens.maxZoom, tolerance },
 		pen: {
 			type: 'geojson',
@@ -288,7 +287,8 @@ export const mapStyle = (
 		},
 		ground: { type: 'geojson', data: collection(first.ground), maxzoom: tokens.maxZoom },
 		beach: { type: 'geojson', data: collection(first.beach), maxzoom: tokens.maxZoom, tolerance },
-		marks: { type: 'geojson', data: collection(first.marks) }
+		marks: { type: 'geojson', data: collection(first.marks) },
+		streets: { type: 'geojson', data: lines(streets), maxzoom: tokens.maxZoom, tolerance }
 	},
 	'font-faces': labelFonts,
 	layers: inkLayers(tokens, land)
