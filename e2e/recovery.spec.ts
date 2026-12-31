@@ -249,4 +249,7 @@ test('an error in the running game shows the error page in both languages', asyn
 	await expect(page.getByRole('alert')).toBeHidden();
 	await page.evaluate(() => document.fonts.ready);
 	await expect(page).toHaveScreenshot('error-page.png');
+	const loaded = page.waitForEvent('load');
+	await page.getByRole('link', { name: 'Reload the page' }).click();
+	await loaded;
 });

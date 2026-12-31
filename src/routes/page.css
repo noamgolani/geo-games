@@ -63,6 +63,11 @@ h1 {
 	font: var(--type-title);
 }
 
+header a {
+	color: inherit;
+	text-underline-offset: 4px;
+}
+
 button,
 .actions a {
 	min-block-size: var(--target);
@@ -77,6 +82,7 @@ button,
 }
 
 button:disabled {
+	background: var(--sheet);
 	color: var(--ink-muted);
 	border-color: var(--ink-muted);
 	cursor: default;
@@ -524,6 +530,10 @@ dialog p {
 	margin: 0 0 var(--space-5);
 }
 
+dialog [aria-live] > p:has(+ p) {
+	margin-block-end: var(--space-3);
+}
+
 dialog[open],
 dialog[open]::backdrop {
 	animation: appear var(--duration-dialog) var(--ease);
@@ -583,7 +593,7 @@ li button {
 
 li::after {
 	content: '';
-	inline-size: var(--share);
+	inline-size: clamp(0%, (var(--share) - 1%) * 99, var(--share));
 	margin-block-end: -1px;
 	border-block-end: 3px solid var(--ink);
 }
@@ -720,6 +730,11 @@ img {
 	min-block-size: var(--space-5);
 	margin: 0;
 	font: var(--type-status);
+}
+
+.copied + .actions > :first-child {
+	background: var(--ink);
+	color: var(--sheet);
 }
 
 .move {
