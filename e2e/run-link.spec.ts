@@ -140,6 +140,10 @@ test('a link whose script did not load says so, and a tap on the line opens it',
 	await expect(strip).toBeFocused();
 	await expect(strip).toHaveCSS('outline-style', 'solid');
 	await expect(line).toBeVisible();
+	await matchesPicture(page, 'move-not-loaded-focus.png');
+	await page.getByRole('textbox').click();
+	await strip.click({ position: { x: 20, y: 10 } });
+	await expect(page.locator('.strip:focus')).toHaveCSS('outline-style', 'none');
 	await page.unroute(scripts);
 	await line.click();
 	await expect(question(page)).toBeVisible();
