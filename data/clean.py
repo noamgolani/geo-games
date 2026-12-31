@@ -47,7 +47,7 @@ LANDMARK_LAYERS = [
     (843, "id_binyan", "landmark_buildings.json"),
     (511, "ms_shchuna", "neighbourhoods.json"),
 ]
-MARK_MOVED_METRES = {"atarim-square": (11, 28), "luna-park": (-13, 15)}
+MARK_MOVED_METRES = {"luna-park": (-13, 15)}
 NAME_MOVED_METRES = {11: (-150, 100), 34: (0, 185), 51: (0, -50)}
 MEMBER_METRES = 100
 MEMBER_SHARE = 0.25

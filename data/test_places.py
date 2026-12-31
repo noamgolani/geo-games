@@ -449,14 +449,9 @@ def test_a_neighbourhood_name_clears_its_mark_and_the_street_beside_it(
     assert name.distance(lines) > 3
 
 
-@pytest.mark.parametrize(
-    ("landmark_id", "street", "metres"), [("atarim-square", 2210, 24), ("luna-park", 2051, 52)]
-)
-def test_a_moved_mark_stands_clear_of_the_street_beside_it(
-    landmark_id: str, street: int, metres: int
-) -> None:
-    mark, lines = mark_and_lines(landmark_id, street)
-    assert mark.distance(lines) > metres
+def test_the_mark_of_luna_park_stands_clear_of_the_road_beside_it() -> None:
+    mark, lines = mark_and_lines("luna-park", 2051)
+    assert mark.distance(lines) > 52
 
 
 def test_every_landmark_stands_on_the_municipal_record_it_cites() -> None:
@@ -490,7 +485,7 @@ def test_every_landmark_stands_on_the_municipal_record_it_cites() -> None:
         spot = Point(TO_GRID.transform(landmark["lon"], landmark["lat"]))
         shapes = [records[source]["geometry"] for source in row["source"].split("+")]
         moved = Point(MARK_MOVED_METRES.get(row["id"], (0, 0)))
-        assert moved.distance(Point(0, 0)) < 31
+        assert moved.distance(Point(0, 0)) < 20
         x, y = centre(*shapes)
         assert spot.distance(Point(x + moved.x, y + moved.y)) < 1, row["id"]
 
