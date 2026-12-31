@@ -175,13 +175,15 @@ class Sheet(Screen):
             self.y += 20
         self.y += 12
 
-    def details(self, title, body="", opened=False):
+    def details(self, title, body=(), opened=False):
         arrow = "M6 9L12 15L18 9" if opened else "M9 6L15 12L9 18"
         self.icon(SIDE - 3, self.y + 16, arrow, 16, thick=2.4)
         self.text(SIDE + 20, self.y + 17, title, BUTTON, underline=True)
         self.y += 48
         if opened:
-            self.para(body, 16, MUTED)
+            for part in body:
+                self.para(part, 10)
+            self.y += 6
 
     def buttons(self, *rows):
         for row in rows:

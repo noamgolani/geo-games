@@ -2,6 +2,7 @@ from ui import (
     AWAKE,
     BUTTON,
     CREDIT,
+    FIGURE,
     HEIGHT,
     INK,
     LINE,
@@ -40,8 +41,10 @@ WORDS = {
         "day": "שיחקו לאחרונה",
         "you": "אתם",
         "remove": "הסרה",
+        "removing": "הסרת משתתפים",
+        "done": "סיום",
         "report": "לדיווח על כינוי פוגע: [כתובת לפנייה]",
-        "footer": ["התחלה מחדש", "לוחות", "שיתוף"],
+        "footer": ["התחלה מחדש", "לוח חברים", "שיתוף"],
         "credit": "נתונים: עיריית תל אביב-יפו",
     },
     False: {
@@ -56,10 +59,7 @@ WORDS = {
         "name": "Nickname",
         "day": "Last played",
         "you": "you",
-        "remove": "Remove",
         "report": "To report a nickname: [contact address]",
-        "footer": ["Start over", "Boards", "Share"],
-        "credit": "Data: Tel Aviv-Yafo Municipality",
     },
 }
 IN_VIEW = (
@@ -67,15 +67,22 @@ IN_VIEW = (
     "ששיחקתם. התוצאה נשלחת בזמן המשחק. עדיף לא לכתוב שם מלא."
 )
 KEEP_TITLE = "מה אנחנו שומרים"
-KEEP = (
-    "את הכינוי, את התוצאה ומתי נשלחה, ואת היום האחרון שבו פתחתם לוח, עם קוד אקראי למכשיר הזה. "
-    "בלי אימייל, בלי מיקום ובלי רשימת הרחובות שלכם. כדי למנוע ניצול לרעה, כשפותחים לוח או "
-    "מצטרפים אליו אנחנו שומרים גם קוד שנוצר מכתובת הרשת שלכם, ומוחקים אותו למחרת. את הכתובת "
-    "עצמה אנחנו לא שומרים. חברת Cloudflare, שמפעילה את השרת שלנו, רואה את הכתובת שלכם כשאתם "
-    "מתחברים. עזיבת לוח מוחקת את הכינוי שלכם בו, ועזיבת הלוח האחרון מוחקת גם את התוצאה. אם "
-    "המכשיר אבד או שנתוני הדפדפן נמחקו, אי אפשר למחוק לבד: כתבו אל [כתובת לפנייה]. אחרי 6 חודשים "
-    "בלי תוצאה חדשה ובלי פתיחת לוח אנחנו מוחקים בעצמנו. גיבויים נשמרים עוד 7 ימים."
-)
+KEEP = [
+    (
+        "את הכינוי, את התוצאה ומתי נשלחה, ואת היום האחרון שבו פתחתם לוח, עם קוד אקראי למכשיר הזה. "
+        "בלי אימייל, בלי מיקום ובלי רשימת הרחובות שלכם."
+    ),
+    (
+        "כדי למנוע ניצול לרעה, כשפותחים לוח או מצטרפים אליו אנחנו שומרים גם קוד שנוצר מכתובת הרשת "
+        "שלכם, ומוחקים אותו למחרת. את הכתובת עצמה אנחנו לא שומרים. חברת Cloudflare, שמפעילה את השרת "
+        "שלנו, רואה את הכתובת שלכם כשאתם מתחברים."
+    ),
+    (
+        "עזיבת לוח מוחקת את הכינוי שלכם בו, ועזיבת הלוח האחרון מוחקת גם את התוצאה. אם המכשיר אבד או "
+        "שנתוני הדפדפן נמחקו, אי אפשר למחוק לבד: כתבו אל [כתובת לפנייה]."
+    ),
+    "אחרי 6 חודשים בלי תוצאה חדשה ובלי פתיחת לוח אנחנו מוחקים בעצמנו. גיבויים נשמרים עוד 7 ימים.",
+]
 FIVE = [
     ("דנה", "היום", 319.7, 851, 48.2, 97),
     ("שירה", "היום", 302.8, 757, 71.6, 158),
@@ -145,6 +152,18 @@ MANY = [
 OWN = "שירה"
 
 
+def percent(km):
+    return int(1000 * km / CITY_KM) / 10
+
+
+def label(rows, own=OWN, rtl=True):
+    others = [row[0] for row in rows if row[0] != own][:2]
+    if not others:
+        return "רק אתם בינתיים"
+    more = len(rows) - len(others)
+    return ", ".join(others) + (f" ועוד {more}" if rtl else f" and {more} more")
+
+
 def members():
     days = ["היום", "היום", "אתמול", "28.12", "היום", "24.12", "אתמול", "2.12"]
     rows = []
@@ -164,17 +183,32 @@ def members():
     return rows
 
 
-def game(rtl=True, buttons=False):
-    base = picture(SHOTS[rtl])
+def english_game():
+    screen = Screen(rtl=False)
+    own = next(row for row in FIVE_EN if row[0] == "Shira")
+    cells = [
+        (f"{own[2]:.1f}", "km"),
+        (f"{percent(own[2])}%", "of the city"),
+        (f"{own[3]:,}", "of 2,445 streets"),
+    ]
+    for start, (figure, unit) in zip((16, 140, 263), cells, strict=True):
+        screen.rect(start - 8, 142, 112, 60, PAPER)
+        screen.text(start, 148, figure, FIGURE)
+        screen.text(start, 177, unit, UNIT, MUTED)
+    return picture(SHOTS[False]) + "".join(screen.parts)
+
+
+def game(buttons=False):
+    base = picture(SHOTS[True])
     if not buttons:
         return base
-    words, screen = WORDS[rtl], Screen(rtl)
+    words, screen = WORDS[True], Screen()
     screen.rect(0, 744, WIDTH, HEIGHT - 744, PAPER)
     screen.rect(0, 744, WIDTH, 1.5, INK)
     wide = (WIDTH - 2 * SIDE - 16) / 3
-    for index, label in enumerate(words["footer"]):
+    for index, name in enumerate(words["footer"]):
         kind = "primary" if index == 2 else ""
-        screen.button(SIDE + index * (wide + 8), 758, wide, label, kind)
+        screen.button(SIDE + index * (wide + 8), 758, wide, name, kind)
     screen.text(WIDTH / 2, 814, words["credit"], CREDIT, MUTED, "center")
     return base + "".join(screen.parts)
 
@@ -196,12 +230,16 @@ def head(sheet):
     sheet.rect(SIDE, sheet.y, WIDTH - 2 * SIDE, 1, INK)
 
 
-def board(title, rows, rtl=True, own=OWN, remove=False):
+def board(rows, rtl=True, own=OWN, starter=False, removing=False):
     words, sheet = WORDS[rtl], Sheet(rtl)
     (normal, hard), side = columns(rtl)
-    sheet.top(title, words["close"])
+    sheet.top(label(rows, own, rtl), words["close"])
     sheet.y += 8
-    sheet.buttons([(words["send"], ""), (words["refresh"], "")])
+    if removing:
+        sheet.buttons([(words["done"], "primary")])
+    else:
+        send = "primary" if len(rows) == 1 else ""
+        sheet.buttons([(words["send"], send), (words["refresh"], "")])
     sheet.y += 16
     head(sheet)
     places = {}
@@ -223,7 +261,7 @@ def board(title, rows, rtl=True, own=OWN, remove=False):
                 SIDE + 32 + wide + 8, sheet.y + 13, tag + 12, 20, "none", INK, 1, 2
             )
         seen = sheet.text(SIDE + 32, sheet.y + 36 + extra, day, UNIT, MUTED)
-        if remove and not mine:
+        if removing and not mine:
             at = SIDE + 32 + seen + 16
             sheet.text(
                 at, sheet.y + 37 + extra, words["remove"], BUTTON, underline=True
@@ -233,14 +271,18 @@ def board(title, rows, rtl=True, own=OWN, remove=False):
                 sheet.text(at, sheet.y + 12, "–", STRONG, MUTED, side)
                 continue
             sheet.text(at, sheet.y + 12, f"{km:.1f}", STRONG, align=side)
-            rest = f"{streets:,} · {int(1000 * km / CITY_KM) / 10}%"
+            rest = f"{streets:,} · {percent(km)}%"
             sheet.text(at, sheet.y + 36, rest, UNIT, MUTED, side)
         sheet.y += 64 + extra
         sheet.rect(SIDE, sheet.y, WIDTH - 2 * SIDE, 1, LINE)
         sheet.rect(SIDE, sheet.y - 1, (WIDTH - 2 * SIDE) * scores[0] / CITY_KM, 3, INK)
     sheet.y += 16
     sheet.para(words["report"], 12, MUTED, STATUS)
-    sheet.buttons([(words["leave"], "")])
+    if removing:
+        sheet.y -= 12
+    else:
+        remove = [(words["removing"], "")] if starter else []
+        sheet.buttons([*remove, (words["leave"], "")])
     return sheet, places
 
 
@@ -250,11 +292,9 @@ def my_boards(rows, note="", retry=False):
     if note:
         sheet.y += 4
         sheet.para(note, 16)
-    for title, people in rows:
-        sheet.text(SIDE, sheet.y + 10, title, TITLE)
-        if people:
-            sheet.text(SIDE, sheet.y + 35, people, STATUS, MUTED)
-        high = 64 if people else 48
+    for title in rows:
+        sheet.text(SIDE, sheet.y + 12, title, TITLE)
+        high = 48
         sheet.icon(
             WIDTH - SIDE - 16, sheet.y + high / 2 - 8, "M9 5L16 12L9 19", 16, thick=2.6
         )
@@ -267,13 +307,11 @@ def my_boards(rows, note="", retry=False):
     return sheet
 
 
-def start(named=True):
+def start():
     sheet = Sheet()
     sheet.top("לוח חדש", WORDS[True]["close"])
     sheet.y += 4
     sheet.field("הכינוי שלכם", "שירה", "עד 20 תווים")
-    if named:
-        sheet.field("שם הלוח", "החברים מהעבודה", "עד 20 תווים")
     sheet.para(IN_VIEW, 4)
     sheet.details(KEEP_TITLE)
     sheet.y += 8
@@ -301,7 +339,7 @@ def message(title, body, *buttons):
     return sheet
 
 
-hebrew, english = game(), game(rtl=False)
+hebrew, english = game(), english_game()
 save("01-entry", game(buttons=True))
 over(
     "02-my-boards-empty",
@@ -311,15 +349,9 @@ over(
         "אין לכם עדיין לוח. פתחו לוח, שלחו את הקישור לחברים, וראו מי מכיר יותר רחובות.",
     ),
 )
-two = [("החברים מהעבודה", "דנה, שירה ועוד 3"), ("המשפחה", "סבתא של איתי, Maya ועוד 1")]
-over("03-my-boards-two", hebrew, my_boards(two))
-over(
-    "03b-my-boards-two-without-board-names",
-    hebrew,
-    my_boards([(who, "") for _, who in two]),
-)
+family = [("סבתא של איתי",), ("Maya",), (OWN,)]
+over("03-my-boards-two", hebrew, my_boards([label(FIVE), label(family)]))
 over("04-start", hebrew, start())
-over("04b-start-without-board-name", hebrew, start(named=False))
 over(
     "05-start-link",
     hebrew,
@@ -332,13 +364,13 @@ over(
 )
 over("06-join", hebrew, join())
 over("07-join-what-we-keep-open", hebrew, join(opened=True))
-over("08-board-five", hebrew, board("החברים מהעבודה", FIVE)[0])
-over(
-    "09-board-five-english", english, board("Work friends", FIVE_EN, False, "Shira")[0]
-)
-long, places = board("השכונה", members())
+over("08-board-five", hebrew, board(FIVE)[0])
+alone = [row for row in FIVE if row[0] == OWN]
+over("08b-board-only-you", hebrew, board(alone)[0])
+over("09-board-five-english", english, board(FIVE_EN, False, "Shira")[0])
+long, places = board(members())
 stuck = Sheet()
-stuck.top("השכונה", WORDS[True]["close"])
+stuck.top(label(members()), WORDS[True]["close"])
 head(stuck)
 over("10-board-long-at-own-row", hebrew, long, scrolled=places[OWN] - 381, pinned=stuck)
 save(
@@ -347,8 +379,17 @@ save(
     + "".join(long.parts),
     long.y + 24,
 )
+over("12-board-starter", hebrew, board(FIVE, starter=True)[0])
+over("12b-board-starter-removing", hebrew, board(FIVE, removing=True)[0])
 over(
-    "12-board-starter-can-remove", hebrew, board("החברים מהעבודה", FIVE, remove=True)[0]
+    "12c-remove-question",
+    hebrew,
+    message(
+        "להסיר את יוסי מהלוח?",
+        "הכינוי והתוצאה של יוסי יימחקו מהלוח, ומאותו מכשיר כבר אי אפשר יהיה להצטרף אליו שוב. "
+        "המשחק של יוסי לא ישתנה.",
+        [("להסיר", "danger"), ("ביטול", "")],
+    ),
 )
 over(
     "13-leave-question",
