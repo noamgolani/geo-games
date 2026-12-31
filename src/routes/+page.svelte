@@ -16,11 +16,12 @@
 		score,
 		type Street,
 		type StreetFile,
+		union,
 		unpackBeaches
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import { en, he, remember, showing, start, switchLanguage, t } from '#lib/language.svelte.ts';
-	import { firstUse, mover, unloaded, type Words } from '#lib/moving.svelte.ts';
+	import { firstUse, keepUp, mover, readSaved, unloaded, type Words } from '#lib/moving.svelte.ts';
 	import { fetchStreets } from '#lib/places.ts';
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
@@ -30,9 +31,7 @@
 
 	type Panel = ReturnType<typeof import('#lib/Dialogs.svelte').default>;
 
-	let { data }: { data: { beaches: string } } = $props();
-
-	const allBeaches = $derived(unpackBeaches(data.beaches));
+	const allBeaches = unpackBeaches(globalThis.document?.body.dataset.beaches ?? '');
 
 	let file: StreetFile | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
@@ -79,14 +78,6 @@
 
 	const word = (words: Words | undefined) => (t() === en ? words?.en : words?.he);
 
-	const readSaved = (key: string) => {
-		try {
-			return localStorage.getItem(key);
-		} catch {
-			return null;
-		}
-	};
-
 	const save = () => {
 		remember(progressKey(progress.hard), saveProgress(progress));
 	};
@@ -108,6 +99,7 @@
 	onMount(async () => {
 		start();
 		addEventListener('recover', (event) => moving.leave(event, panel !== undefined));
+		keepUp(game);
 		moving.take();
 		const token = beaconTokens.get(location.hostname);
 		if (token) {
@@ -163,8 +155,10 @@
 		}
 		text = '';
 		moment = newsOf(progress.named, result.added);
+		const behind = readSaved(progressKey(progress.hard)) !== saveProgress(progress);
 		progress = result.progress;
 		if (isNew) {
+			if (behind) progress = union(progress, saved(progress.hard) ?? progress);
 			save();
 			if (document.documentElement.dataset.note !== 'dismissed') closeNote();
 		}
@@ -181,9 +175,7 @@
 
 	const startOver = () => {
 		startOverQuestion?.close();
-		progress = newProgress(progress.hard);
-		said = '';
-		moment = undefined;
+		show(newProgress(progress.hard));
 		save();
 	};
 
@@ -199,8 +191,7 @@
 	const say = (words: Words, run?: typeof progress, retry?: () => void) => {
 		if (run) {
 			if (run.hard !== progress.hard) switchMode();
-			progress = run;
-			moment = undefined;
+			show(run);
 			focus = { streets: [], beaches: [] };
 			save();
 		}
@@ -212,7 +203,14 @@
 	const saved = (hard: boolean, kept = readSaved(progressKey(hard))) =>
 		file && kept !== null ? loadProgress(file, kept, hard, allBeaches) : undefined;
 
-	const moving = mover(() => ({ lookup, shown: progress, other: otherMode, saved }), say);
+	const show = (run: typeof progress) => {
+		if (run.hard === progress.hard) [progress, said, moment] = [run, '' as const, undefined];
+		else otherMode = run;
+	};
+
+	const game = () => ({ lookup, shown: progress, other: otherMode, saved, show });
+
+	const moving = mover(game, say);
 
 	const notLoaded = () => say(unloaded);
 
@@ -257,6 +255,7 @@
 
 	const openList = async () => {
 		(await openFree())?.list();
+		if (!areas) areas = undefined;
 		areas ??= (await fetchAreas()) ?? null;
 	};
 
@@ -383,6 +382,7 @@
 							class="link"
 							onclick={() => {
 								said = '';
+								box?.focus();
 								again?.();
 							}}
 						>

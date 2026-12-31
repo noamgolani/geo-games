@@ -1,23 +1,82 @@
-import type { Matcher, Progress } from './engine';
+import {
+	type Matcher,
+	newProgress,
+	type Progress,
+	progressKey,
+	saveProgress,
+	union
+} from './engine';
 import type { Question, Screen, Words } from './run-move';
+import { readSaved } from './saved.ts';
 
 type Game = {
 	lookup?: Matcher;
 	shown: Progress;
 	other: Progress;
 	saved?: (hard: boolean) => Progress | undefined;
+	show?: (run: Progress) => void;
 };
 
 export { firstUse } from './first-use.svelte.ts';
+export { readSaved };
 export type { Words } from './run-move';
 
 export const unloaded = { he: 'הטעינה נכשלה. נסו שוב', en: 'That did not load. Try again' };
+
+const unopened = {
+	he: 'לא הצלחנו לפתוח את הקישור. נסו שוב.',
+	en: 'We could not open the link. Try again.'
+};
 
 type Tell = (line: Words, run?: Progress, again?: () => void) => void;
 
 const ownRun = (game: () => Game) => (hard: boolean) => {
 	const { shown, other, saved } = game();
-	return saved?.(hard) ?? (hard === shown.hard ? shown : other);
+	const open = hard === shown.hard ? shown : other;
+	const kept = saved?.(hard);
+	const run = kept ? union(open, kept) : open;
+	return saveProgress(run) === saveProgress(open) ? open : run;
+};
+
+const refreshed = (game: () => Game) => {
+	const { shown, other, show } = game();
+	for (const open of [shown, other]) {
+		const own = ownRun(game)(open.hard);
+		if (own !== open) show?.(own);
+	}
+	return ownRun(game);
+};
+
+export const follow = (
+	game: () => Game,
+	{ key, newValue }: Pick<StorageEvent, 'key' | 'newValue'>
+) => {
+	const { shown, other, saved, show } = game();
+	for (const open of [shown, other]) {
+		if (key !== progressKey(open.hard)) continue;
+		const cleared = newProgress(open.hard);
+		const kept = newValue === saveProgress(cleared) ? cleared : open;
+		show?.(union(kept, saved?.(open.hard) ?? kept));
+	}
+};
+
+export const catchUp = (
+	game: () => Game,
+	{ persisted }: Pick<PageTransitionEvent, 'persisted'>
+) => {
+	const { shown, other, saved, show } = game();
+	const empty = saveProgress(newProgress());
+	for (const open of persisted ? [shown, other] : []) {
+		const kept = saved?.(open.hard);
+		const text = kept ? saveProgress(kept) : empty;
+		const readable = text !== empty || readSaved(progressKey(open.hard)) === empty;
+		if (kept && readable && text !== saveProgress(open)) show?.(kept);
+	}
+};
+
+export const keepUp = (game: () => Game) => {
+	addEventListener('storage', (event) => follow(game, event));
+	addEventListener('pageshow', (event) => catchUp(game, event));
 };
 
 const takeLink = () => {
@@ -31,10 +90,10 @@ const putBack = (link: string) => {
 	if (link !== '') history.replaceState(history.state, '', link);
 };
 
-const load = (link: string, tell: Tell, again: () => void) =>
+const load = (link: string, tell: Tell, again: () => void, line = unloaded) =>
 	import('./run-move.ts').catch((): undefined => {
 		putBack(link);
-		tell(unloaded, undefined, again);
+		tell(line, undefined, again);
 	});
 
 export const mover = (game: () => Game, tell: Tell) => {
@@ -58,9 +117,9 @@ export const mover = (game: () => Game, tell: Tell) => {
 
 	const open = async () => {
 		if (link === '' || !game().lookup) return;
-		const moves = await load(link, tell, take);
+		const moves = await load(link, tell, take, unopened);
 		const { lookup } = game();
-		if (lookup && link) moves?.arrive(lookup, link, ownRun(game), screen);
+		if (lookup && link) moves?.arrive(lookup, link, refreshed(game), screen);
 	};
 
 	const take = () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { beachesIn } from './beaches';
-import { guess, matcher, newProgress, type Progress } from './engine';
+import { guess, matcher, newProgress, type Progress, union } from './engine';
 import { linkOf } from './run-link';
 import { arrive, depart, type Question, type Words } from './run-move';
 import { unpack } from './streets';
@@ -64,6 +64,7 @@ test('a device with a run is asked, and each answer does only what it says', () 
 	asked[0]?.choices.forEach(({ act }) => act());
 	expect(said.map(({ run }) => run)).toEqual([
 		{ ...dizengoff, named: [...dizengoff.named, ...allenby.named], beaches: allenby.beaches },
+		newProgress(),
 		allenby
 	]);
 });
@@ -166,7 +167,16 @@ test('streets named after the question was asked are kept by a join and cleared 
 	join?.act();
 	expect(shown.said[0]?.run?.named).toEqual([...here.run.named, ...allenby.named]);
 	replace?.act();
-	expect(shown.said[1]?.run).toEqual(allenby);
+	expect(shown.said.slice(1).map(({ run }) => run)).toEqual([newProgress(), allenby]);
+});
+
+test('a link that adds nothing is already here, also when the hard mode run does not all touch', () => {
+	const shown = screen();
+	const linked = play(true, 'דיזנגוף');
+	const here = union(linked, play(true, 'אלנבי'));
+	arrive(lookup, linkFor(linked), () => here, shown);
+	expect(shown.asked).toEqual([]);
+	expect(shown.said.map(({ line }) => line.en)).toEqual(['The game from the link is already here']);
 });
 
 test('a hard-mode join that stopped being possible while the question was open asks again', () => {

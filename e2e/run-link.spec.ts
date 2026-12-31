@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { guessStreet, matchesPicture, settled } from './play';
 
 const sample = 'src/lib/sample-streets.json';
@@ -130,12 +130,13 @@ test('a link whose script did not load says so, and a tap on the line opens it',
 	const before = await saved(page);
 	await page.route(scripts, (route) => route.abort());
 	await openHash(page, new URL(dizengoffLink).hash);
-	const line = failedLine(page);
+	const line = page.getByRole('button', { name: 'לא הצלחנו לפתוח את הקישור. נסו שוב.' });
 	await expect(line).toBeVisible();
 	await expect(page).toHaveURL(dizengoffLink);
 	expect(await saved(page)).toEqual(before);
 	await matchesPicture(page, 'move-not-loaded.png');
-	await line.click();
+	await line.press('Enter');
+	await expect(page.getByLabel('שם רחוב')).toBeFocused();
 	await expect(line).toBeVisible();
 	await page.unroute(scripts);
 	await line.click();
@@ -143,6 +144,104 @@ test('a link whose script did not load says so, and a tap on the line opens it',
 	await expect(line).toBeHidden();
 	await expect(page).toHaveURL('http://localhost:4173/');
 	expect(await saved(page)).toEqual(before);
+});
+
+test('an old empty tab shows the saved run when a link adds nothing to it', async ({ page }) => {
+	await visit(page);
+	await page.evaluate(
+		(key) => localStorage.setItem(key, '{"named":[101],"beaches":[]}'),
+		keys.normal
+	);
+	const before = await saved(page);
+	await openHash(page, new URL(dizengoffLink).hash);
+	await expect(page.getByText('המשחק מהקישור כבר נמצא כאן')).toBeVisible();
+	await expect(page.getByRole('status')).toContainText(' 1 מתוך ');
+	expect(await saved(page)).toEqual(before);
+});
+
+const anotherTab = async (context: BrowserContext) => {
+	await context.route('**/streets.*.json', (route) => route.fulfill({ path: sample }));
+	const second = await context.newPage();
+	await visit(second);
+	return second;
+};
+
+test('a run cleared in one tab does not come back with the next street in another', async ({
+	context,
+	page
+}) => {
+	await visit(page);
+	await guessStreet(page, 'דיזנגוף');
+	const second = await anotherTab(context);
+	await guessStreet(second, 'אבן גבירול');
+	const score = page.getByRole('status');
+	await expect(score).toContainText(' 2 מתוך ');
+	await second.getByRole('button', { name: 'התחלה מחדש' }).click();
+	await second.getByRole('button', { name: 'למחוק ולהתחיל' }).click();
+	await expect(score).toContainText(' 0 מתוך ');
+	await guessStreet(page, 'אלנבי');
+	await expect(score).toContainText(' 1 מתוך ');
+	await expect(second.getByRole('status')).toContainText(' 1 מתוך ');
+	await guessStreet(second, 'אבן גבירול');
+	await expect(score).toContainText(' 2 מתוך ');
+	await openHash(second, new URL(dizengoffLink).hash);
+	await question(second).getByRole('button', { name: 'למחוק ולהחליף' }).click();
+	await expect(score).toContainText(' 1 מתוך ');
+	await guessStreet(page, 'בן יהודה');
+	await expect(score).toContainText(' 2 מתוך ');
+	expect(await saved(second)).toEqual(['{"named":[101,102],"beaches":[]}', null]);
+});
+
+test('a guess in an old tab keeps the streets another tab saved', async ({ context, page }) => {
+	await visit(page);
+	await guessStreet(page, 'דיזנגוף');
+	const second = await anotherTab(context);
+	await guessStreet(second, 'אבן גבירול');
+	await expect(second.getByRole('status')).toContainText(' 2 מתוך ');
+	await guessStreet(page, 'אלנבי');
+	await expect(page.getByRole('status')).toContainText(' 3 מתוך ');
+	await second.reload();
+	await expect(second.getByRole('status')).toContainText(' 3 מתוך ');
+});
+
+test('a link that arrives while the share picture is made keeps its question on top', async ({
+	page
+}) => {
+	await visit(page);
+	await guessStreet(page, 'אבן גבירול');
+	await page.evaluate(() => {
+		const { convertToBlob } = OffscreenCanvas.prototype;
+		OffscreenCanvas.prototype.convertToBlob = async function (options) {
+			document.documentElement.dataset.drawing = 'true';
+			await new Promise((resolve) => {
+				addEventListener('drawn', resolve, { once: true });
+			});
+			return convertToBlob.call(this, options);
+		};
+	});
+	const share = page.getByRole('button', { name: 'שיתוף' });
+	await share.click();
+	await expect(page.locator('html')).toHaveAttribute('data-drawing', 'true');
+	await openHash(page, new URL(dizengoffLink).hash);
+	await expect(question(page)).toBeVisible();
+	await page.evaluate(() => dispatchEvent(new Event('drawn')));
+	await expect(page.locator('footer button[aria-busy="false"]')).toHaveCount(1);
+	await expect(page.locator('dialog[open]')).toHaveCount(1);
+	await question(page).getByRole('button', { name: 'ביטול' }).click();
+	await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
+test.describe('a small phone in English', () => {
+	test.use({ locale: 'en-US', viewport: { width: 360, height: 640 } });
+
+	test('the line for a link that did not open', async ({ page }) => {
+		await visit(page);
+		await page.route(scripts, (route) => route.abort());
+		await openHash(page, new URL(dizengoffLink).hash);
+		const line = page.getByRole('button', { name: 'We could not open the link. Try again.' });
+		await expect(line).toBeVisible();
+		await matchesPicture(page, 'move-not-loaded-english.png');
+	});
 });
 
 test('moving to another device says so when its script did not load, and a tap tries again', async ({

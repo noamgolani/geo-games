@@ -49,6 +49,7 @@
 	let sea = $state(false);
 	let parks: ReturnType<typeof shores>['parks'] | undefined = $state.raw();
 	let landmarks: Landmark[] = $state.raw([]);
+	let awake: Stamp[] = $state.raw([]);
 	let sands: Sand[] = $state.raw([]);
 
 	const padding = 24;
@@ -263,7 +264,7 @@
 	$effect(() => {
 		if (!map) return;
 		const features = [
-			...marks(landmarks, new Set(named), t() === en, stamps),
+			...marks(landmarks, new Set(named), t() === en, awake),
 			...beachLabels(sands, new Set(beaches), t() === en)
 		];
 		const latest = JSON.stringify(features);
@@ -296,7 +297,8 @@
 		};
 		const stamp = async () => {
 			const drawStamps = await (stamping ??= open()).catch(() => null);
-			if (drawStamps) drawStamps(latest);
+			drawStamps?.(latest);
+			if (drawStamps) awake = latest;
 			else stamping = undefined;
 		};
 		void stamp();

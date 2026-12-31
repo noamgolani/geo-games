@@ -1,4 +1,4 @@
-import type { Matcher, Progress } from './engine';
+import { type Matcher, newProgress, type Progress, union } from './engine';
 import { joined, linkOf, runIn, type Unreadable } from './run-link';
 import { enFound, heFound } from './Dialogs.svelte';
 
@@ -82,7 +82,10 @@ const choosing = (
 	const replace = {
 		label: { he: 'למחוק ולהחליף', en: 'Clear and replace' },
 		danger: true,
-		act: () => say(loaded, run)
+		act: () => {
+			say(loaded, newProgress(run.hard));
+			say(loaded, run);
+		}
 	};
 	return {
 		title: run.hard
@@ -122,13 +125,13 @@ export const arrive = (
 	}
 	const { run } = read;
 	const own = ownRun(run.hard);
-	const both = joined(lookup, own, run);
-	if (both && size(both) === size(own)) {
+	const both = union(own, run);
+	if (size(both) === size(own)) {
 		say(already);
 		return;
 	}
 	if (size(own) === 0) {
-		say(loaded, run);
+		say(loaded, both);
 		return;
 	}
 	ask(choosing(lookup, run, () => ownRun(run.hard), { ask, say }));
