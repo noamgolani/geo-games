@@ -416,7 +416,7 @@ dialog .actions {
 	flex: 1 1 auto;
 }
 
-footer .actions button {
+footer .actions:has([hidden]) button {
 	flex-basis: 0;
 }
 

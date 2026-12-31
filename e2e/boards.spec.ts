@@ -79,6 +79,42 @@ test('a player who never used boards loads no board file and sends no request', 
 	await matchesPicture(page, 'my-boards-empty.png');
 });
 
+for (const { locale, width, picture } of [
+	{ locale: 'en-US', width: 390, picture: 'boards-entry-english.png' },
+	{ locale: 'he-IL', width: 360, picture: 'boards-entry-narrow.png' }
+])
+	test.describe(`the three buttons in ${locale} at ${width} pixels`, () => {
+		test.use({ locale, viewport: { width, height: 740 } });
+
+		test('each keeps its words on one line', async ({ page }) => {
+			await play(page);
+			const words = page.locator('footer .actions button span');
+			await expect(words).toHaveCount(3);
+			expect(
+				await words.evaluateAll((spans) => spans.map((span) => span.getClientRects().length))
+			).toEqual([1, 1, 1]);
+			await matchesPicture(page, picture);
+		});
+	});
+
+for (const { others, label, picture } of [
+	{
+		others: ['דנה', 'יוסי', 'Maya', 'סבתא של איתי'],
+		label: /ועוד 2$/u,
+		picture: 'my-boards-more.png'
+	},
+	{ others: [], label: 'רק אתם בינתיים', picture: 'my-boards-alone.png' }
+])
+	test(`a board with ${others.length} other people in the list`, async ({ page }) => {
+		const database = boardsDatabase();
+		await boardWith(database, others);
+		await keepSecret(page);
+		await play(page, database);
+		await openBoards(page);
+		await expect(page.getByRole('dialog').getByRole('button', { name: label })).toBeVisible();
+		await matchesPicture(page, picture);
+	});
+
 test('the list shows the boards of the player, and works from the keyboard', async ({ page }) => {
 	const database = boardsDatabase();
 	await boardWith(database, ['דנה', 'יוסי', 'Maya', 'סבתא של איתי']);
@@ -163,5 +199,10 @@ test('the other address offers the boards, and the game, on rehov.app', async ({
 	await expect(links.first()).toHaveAttribute('href', `${home}/`);
 	await expect(links.last()).toHaveAttribute('href', /^https:\/\/rehov\.app\/#run=1[\w-]+$/u);
 	await matchesPicture(page, 'boards-elsewhere.png');
+	await page.getByRole('button', { name: 'סגירה' }).click();
+	await page.getByRole('button', { name: 'English' }).click();
+	await openBoards(page, 'Friends board');
+	await expect(links).toHaveText(['Open rehov.app', 'Take my game there']);
+	await matchesPicture(page, 'boards-elsewhere-english.png');
 	expect(asked).not.toContain('/api/boards');
 });

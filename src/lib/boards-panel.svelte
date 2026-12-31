@@ -61,9 +61,17 @@
 	{/if}
 	{#if found === 'elsewhere'}
 		<div class="actions">
-			<a href={home} style:background="var(--ink)" style:color="var(--sheet)">{words.there}</a>
+			<a
+				href={home}
+				style:flex="auto"
+				style:justify-content="center"
+				style:background="var(--ink)"
+				style:color="var(--sheet)"
+			>
+				{words.there}
+			</a>
 			{#if game}
-				<a href={home + game}>{words.bring}</a>
+				<a href={home + game} style:flex="auto" style:justify-content="center">{words.bring}</a>
 			{/if}
 		</div>
 	{:else if Array.isArray(found) || found === 'loading'}
