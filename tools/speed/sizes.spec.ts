@@ -1,7 +1,12 @@
 import { expect, it } from 'vitest';
-import { checkSizes, groupSizes, limitsWithBoards } from './sizes.ts';
+import { checkSizes, firstLoadLengths, groupSizes } from './sizes.ts';
 
-const file = (path: string, bytes: number, text = '') => ({ path, bytes, text });
+const file = (path: string, bytes: number, text = '') => ({
+	path,
+	bytes,
+	text,
+	length: bytes
+});
 
 const page = 'Page, styles and the rest';
 
@@ -64,13 +69,20 @@ it('counts board code on its own, outside the first load, unless the page loads 
 	expect([early.get('Boards'), early.get('First load, total')]).toEqual([undefined, 6]);
 });
 
-it('holds the first load with boards on to its size with boards off, give or take 10 bytes', () => {
-	const limits = { 'App scripts': 200, Fonts: 105, 'Scripts loaded later': 50, Boards: 7 };
-	const without = new Map(Object.entries({ 'App scripts': 100, Fonts: 100 }));
-	expect(limitsWithBoards(limits, without)).toEqual({
-		'App scripts': 110,
-		Fonts: 105,
-		'Scripts loaded later': 50,
-		Boards: 7
-	});
+it('lets boards change the file names of the first load, but not add one byte to it', () => {
+	const site = (name: string, bytes: number, length: number) => [
+		{ ...file('index.html', 1, `<link href="./_app/immutable/chunks/${name}.js">`), length: 50 },
+		{ ...file(`_app/immutable/chunks/${name}.js`, bytes), length }
+	];
+	const without = Object.fromEntries(firstLoadLengths(site('Zt-jN2D-', 100, 300)));
+	const later = [
+		{ ...file('_app/immutable/chunks/share.js', 9), length: 9 },
+		{ ...file('_app/immutable/chunks/boards.js', 9, '/api/boards'), length: 9 }
+	];
+	const grown = (length: number) =>
+		checkSizes(firstLoadLengths([...site('lO_ZXD-P', 118, length), ...later]), without)
+			.filter(({ within }) => !within)
+			.map(({ group }) => group);
+	expect(grown(300)).toEqual([]);
+	expect(grown(301)).toEqual(['First load, total', 'App scripts']);
 });

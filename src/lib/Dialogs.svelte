@@ -1,5 +1,6 @@
 <script module lang="ts">
 	export { en, enFound, he, heFound } from './later-strings.ts';
+	export { arrive, depart } from './run-move.ts';
 
 	declare const BOARDS: boolean;
 </script>

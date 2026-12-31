@@ -202,7 +202,7 @@ test('a park is a green wash under the water and the streets, and nothing when t
 });
 
 test('a plate with a named beach shows the sand under the coast and one count line, in its language', () => {
-	const beaches = { named: 3, total: 27, codes: [4, 10, 2] };
+	const beaches = { total: 27, codes: [4, 10, 2] };
 	const svg = sharePicture(file, [], { ...hebrew, beaches }, tokens, waters, '');
 	expect(svg.indexOf('fill="#e0b866"')).toBeGreaterThan(svg.lastIndexOf('fill="#94bbd0"'));
 	expect(svg.indexOf('fill="#e0b866"')).toBeLessThan(
@@ -217,14 +217,14 @@ test('a plate with a named beach shows the sand under the coast and one count li
 
 test('the alternative text says what the plate says, and leaves out what is not reached', () => {
 	expect(altOf(hebrew)).toBe('12 רחובות · 27.8 ק״מ · 3.7% מהעיר');
-	const beaches = { named: 3, total: 27, codes: [4, 10, 24] };
+	const beaches = { total: 27, codes: [4, 10, 24] };
 	expect(altOf({ ...english, neighbourhoods: [16, 20], beaches })).toBe(
 		'12 streets · 27.8 ק״מ · 3.7% מהעיר · 2 whole neighbourhoods · Shore: 3 of 27'
 	);
 });
 
 const withBeaches = (named: number[]) => {
-	const beaches = { named: named.length, total: 27, codes: named };
+	const beaches = { total: 27, codes: named };
 	return sharePicture(file, [101], { ...hebrew, beaches }, tokens, waters, '');
 };
 
@@ -269,7 +269,7 @@ test('a plate breaks the shore in the paper colour wherever two places touch, an
 
 test('a plate with no named beach is the plate as it was', () => {
 	const plain = sharePicture(file, [101], hebrew, tokens, waters, '');
-	const none = { ...hebrew, beaches: { named: 0, total: 27, codes: [] } };
+	const none = { ...hebrew, beaches: { total: 27, codes: [] } };
 	expect(sharePicture(file, [101], none, tokens, waters, '')).toBe(plain);
 	expect(plain).not.toContain('#e0b866');
 });

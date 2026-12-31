@@ -9,7 +9,7 @@ import type {
 	StyleSpecification
 } from 'maplibre-gl';
 import { beachLabelLayer, beachLayers } from './sand';
-import { keepClearLayer, labelFont, markLabelLayer, markLayers } from './marks';
+import { keepClearLayer, labelFont, markLabelLayer, markLayers, namedStreets } from './marks';
 import { kmPerDegree } from './limits';
 import { ground } from './places';
 import type { Street } from './streets';
@@ -81,7 +81,7 @@ const placeLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{
 		id: 'casing',
 		type: 'line',
-		source: 'named',
+		...namedStreets,
 		layout: round,
 		paint: {
 			'line-color': tokens.casing,
@@ -126,6 +126,18 @@ const streetLayers = (tokens: MapTokens): LayerSpecification[] => [
 			'line-color': tokens.unnamed,
 			'line-width': byZoom(tokens.unnamedWidth)
 		}
+	},
+	{
+		id: 'trees',
+		type: 'circle',
+		source: 'named',
+		minzoom: 13,
+		filter: ['==', ['get', 'zoom'], ['zoom']],
+		paint: {
+			'circle-color': tokens.tree,
+			'circle-radius': ['get', 'radius'],
+			'circle-opacity': unlessUnderPen
+		}
 	}
 ];
 
@@ -133,7 +145,7 @@ const penLayers = (tokens: MapTokens): LayerSpecification[] => [
 	{
 		id: 'ink',
 		type: 'line',
-		source: 'named',
+		...namedStreets,
 		layout: round,
 		paint: {
 			'line-color': tokens.named,
@@ -156,7 +168,7 @@ const penLayers = (tokens: MapTokens): LayerSpecification[] => [
 const labelLayer = (tokens: MapTokens): LayerSpecification => ({
 	id: 'labels',
 	type: 'symbol',
-	source: 'named',
+	...namedStreets,
 	minzoom: 11,
 	layout: {
 		'symbol-placement': 'line',
@@ -237,8 +249,8 @@ const feature = (code: number, properties: { he?: string }, coordinates: [number
 			]
 		: [];
 
-export const lines = (streets: Street[], labelled = false): GeoJSONSourceSpecification['data'] => ({
-	type: 'FeatureCollection',
+export const lines = (streets: Street[], labelled = false) => ({
+	type: 'FeatureCollection' as const,
 	features: streets.flatMap((street) => {
 		const named = labelled ? carriesName(street.lines) : () => false;
 		return [

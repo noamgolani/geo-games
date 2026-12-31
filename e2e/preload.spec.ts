@@ -16,9 +16,9 @@ test('each data file is asked for once, by the hashed name the page was built wi
 	await expect(map).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
 	await expect(page.locator('link[rel="preload"][as="fetch"]')).toHaveCount(4);
 	await areasReady(page);
-	await expect.poll(() => downloads.length).toBe(5);
+	await expect.poll(() => downloads.length).toBe(6);
 	expect(downloads.toSorted()).toEqual(
-		['areas', 'landmarks', 'neighbourhoods', 'places', 'streets'].map((name) =>
+		['areas', 'landmarks', 'neighbourhoods', 'places', 'streets', 'trees'].map((name) =>
 			expect.stringMatching(new RegExp(`^/_app/immutable/assets/${name}\\.[\\w-]{8}\\.json$`, 'u'))
 		)
 	);
