@@ -5,6 +5,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { minifySync, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { devalueLeft } from './tools/devalue-left.ts';
 
 const [, recovery = ''] =
 	/<script>(.*?)<\/script>/su.exec(readFileSync('src/app.html', 'utf8')) ?? [];
@@ -40,6 +41,11 @@ const withoutDevalue = (): Plugin => ({
 	resolveId: {
 		filter: { id: /^devalue$/u },
 		handler: () => `${import.meta.dirname}/src/history-state.ts`
+	},
+	generateBundle(_, bundle) {
+		for (const file of Object.values(bundle))
+			if (file.type === 'chunk' && devalueLeft(file.code))
+				this.error(`devalue is back in the browser script ${file.fileName}`);
 	}
 });
 
