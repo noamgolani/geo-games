@@ -723,6 +723,11 @@ img {
 	font: var(--type-status);
 }
 
+.copied + .actions > :first-child {
+	background: var(--ink);
+	color: var(--sheet);
+}
+
 .move {
 	justify-self: center;
 	margin: var(--space-2) 0 0;
