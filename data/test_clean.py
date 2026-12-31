@@ -4,6 +4,7 @@ import itertools
 import json
 import math
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -972,7 +973,10 @@ def test_a_street_along_a_boundary_belongs_to_both_sides_but_one_that_meets_it_d
 
 
 def street_neighbourhoods(city_file: dict) -> list[list[int]]:
-    return [[*map(int, codes.split(","))] for codes in city_file["streets"].split(";")]
+    return [
+        [int(code) for code in codes.split(",") if code]
+        for codes in city_file["streets"].split(";")
+    ]
 
 
 def test_hacarmel_and_ben_gurion_count_for_the_neighbourhoods_on_both_sides() -> None:
@@ -987,13 +991,26 @@ def test_hacarmel_and_ben_gurion_count_for_the_neighbourhoods_on_both_sides() ->
     assert belongs[204] == {"הצפון הישן - החלק הצפוני", "הצפון הישן - החלק הדרומי"}
 
 
+def test_a_street_that_is_only_a_number_counts_for_no_neighbourhood() -> None:
+    city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
+    streets = city_streets()["streets"]
+    belongs = street_neighbourhoods(city_file)
+    assert {street["he"] for street, codes in zip(streets, belongs, strict=True) if not codes} == {
+        street["he"] for street in streets if street["he"].isdigit()
+    }
+    totals = Counter(code for codes in belongs for code in codes)
+    named = dict(zip(city_file["en"], city_file["codes"], strict=True))
+    assert totals[named["Neve Ofer"]] == 26
+    assert totals[named["Maoz Aviv"]] == 5
+
+
 def test_a_neighbourhood_missing_from_the_names_file_stops_the_build() -> None:
     raw = {"features": [{"attributes": {"ms_shchuna": 1, "shem_shchuna": "אפקה"}}]}
     with pytest.raises(ValueError, match="does not match"):
         neighbourhoods([], raw, [], [])
 
 
-def test_the_city_file_puts_every_street_in_a_neighbourhood_and_names_and_places_each_one() -> None:
+def test_the_city_file_puts_every_named_street_in_a_neighbourhood_and_places_each_one() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
     streets = city_streets()["streets"]
     raw = json.loads(NEIGHBOURHOODS.read_text(encoding="utf-8"))
