@@ -186,7 +186,7 @@ Built but switched off (NOA-90): `countingMisses` in `src/lib/visits.ts` is `fal
 - `src/lib/miss-text.ts` decides which texts may leave the device. The browser and the server both use it.
 - `server/functions/api/misses.ts` is a Cloudflare Pages Function that adds daily counts to a D1 database. It imports nothing from npm, because it is bundled beside the deploy token. The Deploy job publishes it, but without a `MISSES` binding it stores nothing and answers 204.
 - `server/create-tables.sql` creates the tables. `server/top-misses.sql` lists the last week's texts seen at least 5 times; the owner runs it in the D1 console.
-- Never add a Wrangler configuration file: it could connect a pull request's preview to the live database. The Deploy job and a unit test refuse one. The job also refuses `_worker.js`, `_routes.json`, `.env*` and `.dev.vars*`, which change what Wrangler publishes.
+- Never add a Wrangler configuration file: it could connect a pull request's preview to the live database. The Deploy job and a unit test refuse one, and also `_worker.js`, `_routes.json`, `.env*` and `.dev.vars*`, which change what Wrangler publishes. A unit test lists the files in `server/functions/`, because one more there, such as `_middleware.ts`, can make every page view run a Function.
 - The note promises 8 days, but old rows are deleted only when a new miss is counted. When counting is switched off or stops, the owner empties the table: Cloudflare > D1 > `geo-games-misses` > Console, run `DELETE FROM misses;`.
 - Anyone can forge these counts. A person checks every spelling before it goes into the data files, and no script may read this table and write to them.
 

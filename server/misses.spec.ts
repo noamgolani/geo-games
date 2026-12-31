@@ -199,12 +199,20 @@ test('the list shows texts of the last 7 days seen at least 5 times', () => {
 	expect(listed.map((row) => Object.values(row))).toEqual([['often', 7]]);
 });
 
-test('no Wrangler configuration is in the repository, so none can bind a preview to the database', () => {
-	const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+const filesHere = () =>
+	execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
 		encoding: 'utf8'
 	}).split('\n');
-	expect(files).toContain('server/functions/api/misses.ts');
-	expect(
-		files.filter((path) => /(?:^|\/)(?:wrangler\.|cloudflare\.config\.|\.wrangler\/)/u.test(path))
-	).toEqual([]);
+
+test('no file in the repository binds a preview to the database or changes what Wrangler publishes', () => {
+	const refused =
+		/(?:^|\/)(?:wrangler\.|cloudflare\.config\.|\.wrangler\/|_worker\.js|_routes\.json|\.env|\.dev\.vars)/u;
+	expect(filesHere().filter((path) => refused.test(path))).toEqual([]);
+});
+
+test('only the two Functions are published, so no page view runs one', () => {
+	expect(filesHere().filter((path) => path.startsWith('server/functions/'))).toEqual([
+		'server/functions/api/boards.ts',
+		'server/functions/api/misses.ts'
+	]);
 });
