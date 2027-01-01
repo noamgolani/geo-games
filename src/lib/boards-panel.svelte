@@ -217,7 +217,12 @@
 {/snippet}
 
 <dialog class:sets={!message} bind:this={dialog} aria-labelledby="boards-title">
-	<div class:sets-top={!message} bind:this={top}>
+	<div
+		class:sets-top={!message}
+		class:turned={!message}
+		style="grid-column: 1 / -1"
+		bind:this={top}
+	>
 		<h2 id="boards-title" tabindex="-1" style="outline: none" bind:this={heading}>
 			{#each parts as { text, name } (text)}
 				{#if name}<bdi>{text}</bdi>{:else}{text}{/if}
@@ -229,7 +234,7 @@
 			</button>
 		{/if}
 	</div>
-	<div aria-live="polite">
+	<div class:turned={view === 'board'} style="align-self: end" aria-live="polite">
 		{#if said}
 			<p style="color: var(--ink)">{said}</p>
 		{/if}
@@ -354,7 +359,7 @@
 			{t().cancel}
 		</button>
 	{:else if view === 'board'}
-		<div class="actions" style="margin-block-start: var(--space-2)">
+		<div class="actions turned" style="align-self: end; margin-block-start: var(--space-2)">
 			<button
 				type="button"
 				class:primary={members.length === 1}

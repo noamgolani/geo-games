@@ -773,9 +773,11 @@ img {
 
 	dialog:has(#boards-title) {
 		min-inline-size: min(100%, 560px);
+		max-block-size: 100%;
 	}
 
-	.sets-top:has(#boards-title) {
+	.turned {
+		grid-column: auto;
 		padding-block: 0;
 	}
 }

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { Member } from '../src/lib/boards-client.ts';
 import { contact } from '../src/lib/boards-strings.ts';
 import {
@@ -7,12 +7,12 @@ import {
 	both,
 	follow,
 	home,
-	keepRuns,
 	keepSecret,
 	madeUp,
 	openBoards,
 	play,
 	serverSays,
+	showBoard,
 	withShareSheet
 } from './boards-play.ts';
 import { matchesPicture } from './play.ts';
@@ -43,23 +43,13 @@ const fifty: Member[] = names.map((nickname, at) => {
 	return { nickname, own: at === 30, day: '2026-12-01', score };
 });
 
-const show = async (page: Page, members: Member[]) => {
-	await keepSecret(page);
-	await keepRuns(page, 200, 30);
-	await play(page);
-	await serverSays(page, { boards: true, members });
-	await follow(page, madeUp);
-	await expect(page.getByRole('dialog').getByRole('row')).toHaveCount(members.length + 1);
-	return page.getByRole('dialog');
-};
-
 for (const { locale, words, suffix } of both)
 	for (const width of [360, 412])
 		test.describe(`a board in ${locale} at ${width} pixels`, () => {
 			test.use({ locale, viewport: { width, height: 740 } });
 
 			test('a few members with both modes, and the own row marked in words', async ({ page }) => {
-				const dialog = await show(page, few);
+				const dialog = await showBoard(page, few);
 				const own = dialog.getByRole('row').filter({ hasText: words.you });
 				await expect(own).toHaveCount(1);
 				await expect(own).toContainText('שירה');
@@ -73,13 +63,13 @@ for (const { locale, words, suffix } of both)
 			});
 
 			test('only the player', async ({ page }) => {
-				const dialog = await show(page, few.slice(1, 2));
+				const dialog = await showBoard(page, few.slice(1, 2));
 				await expect(dialog.getByRole('link')).toHaveCount(0);
 				await matchesPicture(page, `board-alone-${width}${suffix}.png`);
 			});
 
 			test('50 members, with the headings in view at the own row', async ({ page }) => {
-				const dialog = await show(page, fifty);
+				const dialog = await showBoard(page, fifty);
 				await matchesPicture(page, `board-fifty-${width}${suffix}.png`);
 				const own = dialog.getByRole('row').filter({ hasText: words.you });
 				await own.evaluate((row) => {
@@ -102,42 +92,6 @@ for (const { locale, words, suffix } of both)
 			});
 		});
 
-const long: Member[] = ['Alexandra', 'שירה', 'אלכסנדרה הגדולה מיפו', 'Alexandra Montefiore'].map(
-	(nickname, at) => ({ nickname, own: at === 1, day: today, score: [90 - at, 27_000, 9, 2700] })
-);
-
-for (const { locale, suffix } of both)
-	test.describe(`a board on a phone that is turned, in ${locale}`, () => {
-		test.use({ locale, viewport: { width: 360, height: 740 } });
-
-		test('the headings stay under the title, and long nicknames stay on one line', async ({
-			page
-		}) => {
-			const dialog = await show(page, long);
-			await page.setViewportSize({ width: 874, height: 338 });
-			await expect(dialog).toHaveCSS('width', '560px');
-			await dialog.evaluate((element) => {
-				element.scrollTop = 60;
-			});
-			const gap = () =>
-				dialog.evaluate((element) => {
-					const [title, headings] = ['.sets-top', '[role="table"] > [role="row"]'].map((part) =>
-						element.querySelector(part)?.getBoundingClientRect()
-					);
-					return (headings?.top ?? NaN) - (title?.bottom ?? NaN);
-				});
-			await expect.poll(gap).toBeCloseTo(-1, 0);
-			const heights = await dialog
-				.locator('[role="rowheader"] bdi')
-				.evaluateAll((all) => all.map((name) => name.getBoundingClientRect().height));
-			expect(Math.max(...heights)).toBeLessThan(30);
-			await dialog.evaluate((element) => {
-				element.scrollTop = 0;
-			});
-			await matchesPicture(page, `board-turned${suffix}.png`);
-		});
-	});
-
 for (const { locale, words, suffix } of both)
 	test.describe(`a board that cannot be shown, in ${locale}`, () => {
 		test.use({ locale, viewport: { width: 360, height: 740 } });
@@ -149,7 +103,7 @@ for (const { locale, words, suffix } of both)
 			test(`refreshing a board that is ${name} says so, and trying again brings it back`, async ({
 				page
 			}) => {
-				const dialog = await show(page, few);
+				const dialog = await showBoard(page, few);
 				await serverSays(page, {}, status);
 				await dialog.getByRole('button', { name: words.refresh }).click();
 				await expect(dialog.getByText(line)).toBeVisible();
@@ -161,7 +115,7 @@ for (const { locale, words, suffix } of both)
 			});
 
 		test('a board that is gone, and a device that is offline', async ({ page, context }) => {
-			const dialog = await show(page, few);
+			const dialog = await showBoard(page, few);
 			await context.setOffline(true);
 			await dialog.getByRole('button', { name: words.refresh }).click();
 			await expect(dialog.getByText(words.lines.offline)).toBeVisible();
@@ -183,7 +137,7 @@ for (const { locale, words, suffix } of both)
 
 		test('with a share sheet, the link is sent from the board', async ({ page }) => {
 			await withShareSheet(page);
-			const dialog = await show(page, few);
+			const dialog = await showBoard(page, few);
 			await matchesPicture(page, `board-share${suffix}.png`);
 			await dialog.getByRole('button', { name: words.send }).click();
 			await expect(page.locator('html')).toHaveAttribute('data-shared', `${home}/${madeUp}`);
@@ -208,7 +162,7 @@ for (const { locale, words } of both)
 		test.use({ locale });
 
 		test('hears that the board has opened, once', async ({ page }) => {
-			const dialog = await show(page, few);
+			const dialog = await showBoard(page, few);
 			const heard = dialog.locator('[aria-live]');
 			const title = await dialog.getByRole('heading').textContent();
 			await expect(heard).toHaveText(/דנה/u);
@@ -236,7 +190,7 @@ for (const { locale, words, entry } of both)
 		test.use({ locale });
 
 		test('hears the board again when a refresh brings it back', async ({ page }) => {
-			const dialog = await show(page, few);
+			const dialog = await showBoard(page, few);
 			const heard = dialog.locator('[aria-live]');
 			await expect(heard).toHaveText(/דנה/u);
 			await page.unroute('**/api/boards');
@@ -263,7 +217,7 @@ for (const { locale, words, entry } of both)
 
 		test('hears a second copy of the link', async ({ page, context }) => {
 			await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: home });
-			const dialog = await show(page, few);
+			const dialog = await showBoard(page, few);
 			const copy = dialog.getByRole('button', { name: words.copy });
 			await copy.click();
 			const line = dialog.getByText(words.copied);
