@@ -6,13 +6,26 @@ import { playAndTurnBoards } from './boards-turned.ts';
 import { playInBothLanguages } from './keyboard.ts';
 import { gameOnItsSide } from './landscape.ts';
 import type { Phone } from './phone.ts';
-import { countRequests, type Visit } from './requests.ts';
+import { countRequests, visits } from './requests.ts';
 import { pinchAndDrag } from './touch.ts';
+
+const tellTheTime = (what: string) => {
+	console.log(`${what} ${Math.round(process.uptime())} s after this step began`);
+};
+process.on('exit', () => tellTheTime('The iPhone is done'));
 
 const step = process.argv[2];
 const site = step ? boardsSite() : undefined;
-const counted = site && countRequests(site.answer);
-const server = counted && (await serve(counted, 8443));
+const rounds = new Map(
+	site &&
+		['1/', '2/', '3/'].map((folder) => [folder, countRequests(site.answer, 1000, folder)] as const)
+);
+const server =
+	site &&
+	(await serve(
+		{ answer: (path, ...rest) => (rounds.get(path.slice(1, 3)) ?? site).answer(path, ...rest) },
+		8443
+	));
 if (server)
 	execFileSync('xcrun', [
 		'simctl',
@@ -71,6 +84,8 @@ const { sessionId, capabilities } = await startSession().catch((error) => {
 	console.log(new Date().toISOString(), `Safari is started once more. ${error}`);
 	return startSession();
 });
+
+tellTheTime('Safari is ready');
 
 const session = `/${sessionId}`;
 const page = await call<string>('GET', `${session}/context`);
@@ -239,21 +254,20 @@ try {
 		await gameOnItsSide(phone, turn);
 		await pinchAndDrag(phone);
 	} else if (step === 'boards') await playAndTurnBoards(phone, site, turn);
-	if (counted) {
-		mkdirSync('phones/results', { recursive: true });
-		const faultsIn = async (visit: Visit) => {
-			await phone.open(`${visit}/`);
-			const faults = await counted.faults(visit);
+	const found: string[] = [];
+	for (const [folder, { faults, seen }] of rounds)
+		for (const visit of visits) {
+			await phone.open(`${folder}${visit}/`);
+			const faulty = (await faults(visit)).map((fault) => folder + fault);
+			console.log(folder + visit, faulty.length === 0 ? 'one request for each file' : faulty);
+			found.push(...faulty);
+			mkdirSync('phones/results', { recursive: true });
 			writeFileSync(
-				'phones/results/iphone-requests.json',
-				JSON.stringify(counted.seen, null, '\t')
+				`phones/results/iphone-requests-${folder[0]}.json`,
+				JSON.stringify(seen, null, '\t')
 			);
-			return faults;
-		};
-		const found = [...(await faultsIn('during')), ...(await faultsIn('after'))];
-		console.log('Requests', found.length === 0 ? 'one for each data file and the worker' : found);
-		if (found.length > 0) throw new Error(found.join('; '));
-	}
+		}
+	if (found.length > 0) throw new Error(found.join('; '));
 } catch (error) {
 	await native(async () =>
 		writeFileSync(

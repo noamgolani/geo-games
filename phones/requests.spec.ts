@@ -69,3 +69,16 @@ test('a file that is not sent to its end is a fault', async () => {
 	seen.files.trees = [{ asked: 1, origin: 'none', bytes: 5 }];
 	expect(faultsOf('during', seen)).toEqual(['during: trees was not sent to its end']);
 });
+
+test('a visit in a folder counts only the requests of that folder', async () => {
+	const html = '<head></head><script src="/_app/immutable/entry/app.js"></script>';
+	const site = countRequests(() => Promise.resolve(new Response(html)), 50, '2/');
+	const page = await (await site.answer('/2/during/')).text();
+	expect(page).toContain('"/2/during/_app/immutable/entry/app.js"');
+	expect(page).toContain('src="/2/during/game-asks.js"');
+	const script = await (await site.answer('/2/during/game-asks.js')).text();
+	expect(script).toContain("ask('/2/during/game-asks')");
+	await site.answer(`/2/during${worker}`);
+	await site.answer(`/during${worker}`);
+	expect(site.seen.during.files.worker).toHaveLength(1);
+});
