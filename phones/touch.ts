@@ -76,6 +76,7 @@ export const pinchAndDrag = async (phone: Phone) => {
 	try {
 		await phone.open();
 		await phone.run(leaveTextBox);
+		await until('the keyboard closes', async () => !(await phone.keyboardShown()));
 		await settled(phone);
 		const { x, y, action } = await until('the map is measured', () => phone.run(place));
 		const touch = async (paths: Path[]) => {
