@@ -237,10 +237,8 @@ try {
 	if (!site) {
 		await playInBothLanguages(phone);
 		await gameOnItsSide(phone, turn);
-	} else if (step === 'boards') {
-		await playAndTurnBoards(phone, site, turn);
 		await pinchAndDrag(phone);
-	}
+	} else if (step === 'boards') await playAndTurnBoards(phone, site, turn);
 	if (counted) {
 		mkdirSync('phones/results', { recursive: true });
 		const faultsIn = async (visit: Visit) => {
