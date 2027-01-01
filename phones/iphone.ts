@@ -244,7 +244,11 @@ try {
 			);
 			return faults;
 		};
-		const found = [...(await faultsIn('during')), ...(await faultsIn('after'))];
+		const found = [
+			...(await faultsIn('during')),
+			...(await faultsIn('after')),
+			...(await faultsIn('held'))
+		];
 		console.log('Requests', found.length === 0 ? 'one for each data file and the worker' : found);
 		if (found.length > 0) throw new Error(found.join('; '));
 	} else {

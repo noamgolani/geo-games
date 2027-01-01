@@ -3,11 +3,11 @@ import { countRequests, visits } from '../phones/requests';
 import { build, listening } from './server';
 
 for (const [index, visit] of visits.entries())
-	test(`the server is asked once for each data file and the worker when the game asks ${visit} the early download of the streets`, async ({
+	test(`the server is asked once for each data file and the worker, which starts after its early download: ${visit}`, async ({
 		page
 	}) => {
 		const { answer, faults } = countRequests(build);
-		const { server, home } = await listening(4181 + index, answer);
+		const { server, home } = await listening(4193 + index, answer);
 		await page.goto(`${home}${visit}/`, { waitUntil: 'commit' });
 		expect(await faults(visit, 20)).toEqual([]);
 		server.close();
