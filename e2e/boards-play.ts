@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { Member } from '../src/lib/boards-client.ts';
 import { progressKey, saveProgress, unpack } from '../src/lib/engine.ts';
 import { onRequest } from '../server/functions/api/boards.ts';
@@ -126,4 +126,14 @@ type Said = { boards?: boolean; members?: number | Member[]; refused?: string };
 export const serverSays = async (page: Page, answer: Said, status = 200) => {
 	await page.unroute('**/api/boards');
 	await page.route('**/api/boards', (route) => route.fulfill({ status, json: answer }));
+};
+
+export const showBoard = async (page: Page, members: Member[]) => {
+	await keepSecret(page);
+	await keepRuns(page, 200, 30);
+	await play(page);
+	await serverSays(page, { boards: true, members });
+	await follow(page, madeUp);
+	await expect(page.getByRole('dialog').getByRole('row')).toHaveCount(members.length + 1);
+	return page.getByRole('dialog');
 };
