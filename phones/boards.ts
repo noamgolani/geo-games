@@ -218,7 +218,11 @@ const openGame = async ({ phone, site }: Player) => {
 	await settled(phone);
 };
 
-export const playBoards = async (phone: Phone, site: BoardsSite) => {
+export const playBoards = async (
+	phone: Phone,
+	site: BoardsSite,
+	lookAtBoard = (): Promise<string[]> => Promise.resolve([])
+) => {
 	mkdirSync('phones/results', { recursive: true });
 	const picture = pictures(phone, 'boards');
 	const player = { phone: withTapsWatched(phone), site, picture };
@@ -228,11 +232,12 @@ export const playBoards = async (phone: Phone, site: BoardsSite) => {
 		const started = await startAndLeave(player);
 		const kept = await readWhatIsKept(player, link);
 		const joined = await join(player, link);
+		const turned = await lookAtBoard();
 		const sent = await sendScore(player);
 		const deleted = await deleteMyData(player);
 		const found = publish(phone, 'boards', {
 			about: phone.about,
-			faults: [...started.faults, ...kept.faults, ...joined.faults, ...deleted],
+			faults: [...started.faults, ...kept.faults, ...joined.faults, ...turned, ...deleted],
 			startTyping: figures(started.typing),
 			privacyEnd: figures(kept.end),
 			joinTyping: figures(joined.typing),
