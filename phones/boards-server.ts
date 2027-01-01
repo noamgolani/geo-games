@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { text } from 'node:stream/consumers';
 import type { BoardsSite } from './boards-site.ts';
+import { send } from './requests.ts';
 
 export const serve = async ({ answer }: Pick<BoardsSite, 'answer'>, port: number) => {
 	const folder = mkdtempSync(join(tmpdir(), 'boards-'));
@@ -25,8 +26,7 @@ export const serve = async ({ answer }: Pick<BoardsSite, 'answer'>, port: number
 				Origin: request.headers.origin ?? '',
 				'Sec-Fetch-Site': String(request.headers['sec-fetch-site'] ?? 'same-origin')
 			});
-			response.writeHead(found.status, Object.fromEntries(found.headers));
-			response.end(Buffer.from(await found.arrayBuffer()));
+			await send(found, response);
 		}
 	);
 	const tunnels = new Set<Duplex>();

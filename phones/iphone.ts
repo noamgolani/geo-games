@@ -6,9 +6,11 @@ import { playBoards } from './boards.ts';
 import { playInBothLanguages } from './keyboard.ts';
 import { shareOnItsSide } from './landscape.ts';
 import type { Phone } from './phone.ts';
+import { countRequests, type visits } from './requests.ts';
 
 const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
-const server = site && (await serve(site, 8443));
+const counted = site && countRequests(site.answer);
+const server = counted && (await serve(counted, 8443));
 if (server)
 	execFileSync('xcrun', [
 		'simctl',
@@ -177,7 +179,15 @@ try {
 			})
 	};
 	await (site ? playBoards(phone, site) : playInBothLanguages(phone));
-	if (!site)
+	if (counted) {
+		const faultsIn = async (visit: (typeof visits)[number]) => {
+			await phone.open(`${visit}/`);
+			return counted.faults(visit);
+		};
+		const found = [...(await faultsIn('during')), ...(await faultsIn('after'))];
+		console.log('Requests', found.length === 0 ? 'one for each data file and the worker' : found);
+		if (found.length > 0) throw new Error(found.join('; '));
+	} else
 		await shareOnItsSide(phone, (orientation) =>
 			native(() => call('POST', `${session}/orientation`, { orientation }))
 		);

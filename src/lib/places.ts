@@ -85,7 +85,7 @@ const fetchData = async <Packed, T>(
 	open: (packed: Packed) => T
 ): Promise<T | undefined> => {
 	try {
-		const response = await fetch(url);
+		const response = await fetch(url, { mode: 'no-cors', credentials: 'include' });
 		return open(await response.json());
 	} catch {
 		recoverOnce(url);

@@ -13,10 +13,15 @@ test('the page asks for the places, the landmarks and then the map worker before
 			onidle: () => {}
 		}
 	});
-	const preloaded = [...head.matchAll(/<link rel="preload" href="([^"]+)" as="fetch"/gu)];
+	const preloaded = [...head.matchAll(/<link rel="preload" href="([^"]+)" as="fetch"([^>]*)>/gu)];
 	expect(preloaded.map(([, href]) => href)).toEqual([
 		expect.stringMatching(/\/places\.json/u),
 		expect.stringMatching(/\/landmarks\.json/u),
 		expect.stringContaining('maplibre-gl-worker')
+	]);
+	expect(preloaded.map(([, , rest]) => rest?.includes('crossorigin="anonymous"'))).toEqual([
+		false,
+		false,
+		true
 	]);
 });
