@@ -246,7 +246,7 @@ const phone: Phone = {
 };
 await (site ? playBoards(phone, site) : playInBothLanguages(phone));
 if (site) {
-	await pinchAndDrag(phone);
 	await playOnKeys({ ...phone, tapTextBox: () => tapMiddle(page.locator('#guess')) });
+	await pinchAndDrag(phone);
 }
 await device.close();
