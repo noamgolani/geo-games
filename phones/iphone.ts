@@ -41,30 +41,34 @@ const call = async <T>(
 	return value;
 };
 
-const { sessionId, capabilities } = await call<{
-	sessionId: string;
-	capabilities: Record<string, string>;
-}>('POST', '', {
-	capabilities: {
-		alwaysMatch: {
-			platformName: 'iOS',
-			browserName: 'Safari',
-			'appium:automationName': 'XCUITest',
-			'appium:deviceName': process.env.IPHONE,
-			'appium:platformVersion': process.env.IOS,
-			'appium:udid': process.env.UDID,
-			'appium:isHeadless': true,
-			'appium:forceSimulatorSoftwareKeyboardPresence': true,
-			'appium:safariInitialUrl': game,
-			'appium:usePreinstalledWDA': true,
-			'appium:prebuiltWDAPath': `${process.env.WDA}/Build/Products/Debug-iphonesimulator/WebDriverAgentRunner-Runner.app`,
-			'appium:simulatorStartupTimeout': 300_000,
-			'appium:wdaLaunchTimeout': 300_000,
-			'appium:wdaConnectionTimeout': 300_000,
-			'appium:webviewConnectTimeout': 60_000,
-			'appium:newCommandTimeout': 300
+const startSession = () =>
+	call<{ sessionId: string; capabilities: Record<string, string> }>('POST', '', {
+		capabilities: {
+			alwaysMatch: {
+				platformName: 'iOS',
+				browserName: 'Safari',
+				'appium:automationName': 'XCUITest',
+				'appium:deviceName': process.env.IPHONE,
+				'appium:platformVersion': process.env.IOS,
+				'appium:udid': process.env.UDID,
+				'appium:isHeadless': true,
+				'appium:forceSimulatorSoftwareKeyboardPresence': true,
+				'appium:safariInitialUrl': game,
+				'appium:usePreinstalledWDA': true,
+				'appium:prebuiltWDAPath': `${process.env.WDA}/Build/Products/Debug-iphonesimulator/WebDriverAgentRunner-Runner.app`,
+				'appium:simulatorStartupTimeout': 300_000,
+				'appium:wdaLaunchTimeout': 300_000,
+				'appium:wdaConnectionTimeout': 300_000,
+				'appium:webviewConnectTimeout': 60_000,
+				'appium:newCommandTimeout': 300
+			}
 		}
-	}
+	});
+
+const { sessionId, capabilities } = await startSession().catch((error) => {
+	if (!String(error).includes('did not return any connected web applications')) throw error;
+	console.log(new Date().toISOString(), `Safari is started once more. ${error}`);
+	return startSession();
 });
 
 const session = `/${sessionId}`;
