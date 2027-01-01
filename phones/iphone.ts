@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { serve } from './boards-server.ts';
 import { boardsSite, home } from './boards-site.ts';
-import { playBoards } from './boards.ts';
+import { playAndTurnBoards } from './boards-turned.ts';
 import { playInBothLanguages } from './keyboard.ts';
-import { boardOnItsSide, gameOnItsSide } from './landscape.ts';
+import { gameOnItsSide } from './landscape.ts';
 import type { Phone } from './phone.ts';
 import { countRequests, type Visit } from './requests.ts';
 import { pinchAndDrag } from './touch.ts';
@@ -219,9 +219,7 @@ try {
 	};
 	const turn = (orientation: string) =>
 		native(() => call<void>('POST', `${session}/orientation`, { orientation }));
-	await (site
-		? playBoards(phone, site, () => boardOnItsSide(phone, turn))
-		: playInBothLanguages(phone));
+	await (site ? playAndTurnBoards(phone, site, turn) : playInBothLanguages(phone));
 	if (counted) {
 		await pinchAndDrag(phone);
 		const faultsIn = async (visit: Visit) => {
