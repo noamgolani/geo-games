@@ -6,7 +6,7 @@ import { playBoards } from './boards.ts';
 import { playInBothLanguages } from './keyboard.ts';
 import { shareOnItsSide } from './landscape.ts';
 import type { Phone } from './phone.ts';
-import { countRequests, type visits } from './requests.ts';
+import { countRequests, type Visit } from './requests.ts';
 
 const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
 const counted = site && countRequests(site.answer);
@@ -180,9 +180,14 @@ try {
 	};
 	await (site ? playBoards(phone, site) : playInBothLanguages(phone));
 	if (counted) {
-		const faultsIn = async (visit: (typeof visits)[number]) => {
+		const faultsIn = async (visit: Visit) => {
 			await phone.open(`${visit}/`);
-			return counted.faults(visit);
+			const faults = await counted.faults(visit);
+			writeFileSync(
+				'phones/results/iphone-requests.json',
+				JSON.stringify(counted.seen, null, '\t')
+			);
+			return faults;
 		};
 		const found = [...(await faultsIn('during')), ...(await faultsIn('after'))];
 		console.log('Requests', found.length === 0 ? 'one for each data file and the worker' : found);

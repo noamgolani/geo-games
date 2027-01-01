@@ -1,32 +1,71 @@
 import { expect, test } from 'vitest';
-import { countRequests } from './requests.ts';
+import { countRequests, faultsOf, visits, type Visit } from './requests.ts';
 
-const files = [
-	'/_app/immutable/nodes/2.abc.js',
-	...['areas', 'landmarks', 'neighbourhoods', 'places', 'streets', 'trees'].map(
-		(name) => `/_app/immutable/assets/${name}.C--kOi92.json`
-	),
-	'/_app/immutable/workers/maplibre-gl-worker-hormvsGP.js'
-];
+const assets = ['areas', 'landmarks', 'neighbourhoods', 'places', 'streets', 'trees'].map(
+	(name) => `/_app/immutable/assets/${name}.C--kOi92.json`
+);
+const worker = '/_app/immutable/workers/maplibre-gl-worker-hormvsGP.js';
+const [areas = '', landmarks = ''] = assets;
 
-const visit = async (name: 'during' | 'after', paths: string[]) => {
-	const site = countRequests(() => Promise.resolve(new Response('0123456789')));
-	const answers = await Promise.all(paths.map((path) => site.answer(`/${name}${path}`)));
-	const bodies = await Promise.all(answers.map((answer) => answer.text()));
+const played = async (visit: Visit, files: string[], extra: string[] = []) => {
+	const site = countRequests(() => Promise.resolve(new Response('0123456789')), 50);
+	const ask = async (path: string, origin = '') =>
+		(await site.answer(`/${visit}${path}`, '', { Origin: origin })).text();
+	const game = ask('/_app/immutable/nodes/2.abc.js').then(() => ask('/game-asks'));
+	const bodies = await Promise.all([...files, ...extra].map((path) => ask(path, 'https://here')));
+	await game;
 	expect(new Set(bodies)).toEqual(new Set(['0123456789']));
-	return site.faults(name);
+	return { seen: site.seen[visit], faults: await site.faults(visit, 0) };
 };
 
-test.each(['during', 'after'] as const)(
-	'a file the %s page asks for twice is a fault, and one request each is none',
-	async (name) => {
-		const [, , landmarks = ''] = files;
+test.each(visits)(
+	'one request for each file is no fault when the game asks %s the early download, and two are',
+	async (visit) => {
 		const [once, twice] = await Promise.all([
-			visit(name, files),
-			visit(name, [...files, landmarks])
+			played(visit, [...assets, worker]),
+			played(visit, [...assets, worker], [landmarks])
 		]);
-		expect(once).toEqual([]);
-		expect(twice).toEqual([`${name}: landmarks was asked for 2 times, not once`]);
-	},
-	15_000
+		expect(once.faults).toEqual([]);
+		expect(once.seen.files.streets).toEqual([
+			{
+				asked: expect.any(Number),
+				origin: 'https://here',
+				bytes: 10,
+				ended: expect.any(Number)
+			}
+		]);
+		expect(twice.faults).toEqual([`${visit}: landmarks was asked for 2 times, not once`]);
+	}
 );
+
+test('a file that is never asked for is a fault', async () => {
+	const { faults } = await played('during', [...assets.filter((path) => path !== areas), worker]);
+	expect(faults).toEqual(['during: areas was asked for 0 times, not once']);
+});
+
+test.each(visits)(
+	'a visit that never loads the game is a fault for every file %s',
+	async (visit) => {
+		const site = countRequests(() => Promise.resolve(new Response('')), 50);
+		expect(await site.faults(visit, 0)).toHaveLength(8);
+	}
+);
+
+test.each([
+	['during', 'after'],
+	['after', 'during']
+] as const)(
+	'a game that asks %s the early download is a fault for the visit %s',
+	async (real, other) => {
+		const { seen } = await played(real, [...assets, worker]);
+		expect(faultsOf(other, seen)).toEqual([
+			`${other}: the game did not ask ${other} the early download of the streets`
+		]);
+	}
+);
+
+test('a file that is not sent to its end is a fault', async () => {
+	const { seen } = await played('during', [...assets, worker]);
+	seen.files.trees = [{ asked: 1, origin: 'none', bytes: 5 }];
+	expect(faultsOf('during', seen)).toEqual(['during: trees was not sent to its end']);
+});

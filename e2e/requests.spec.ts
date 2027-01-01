@@ -4,8 +4,13 @@ import { expect, test } from '@playwright/test';
 import { fileAt } from '../phones/boards-site';
 import { countRequests, send, visits } from '../phones/requests';
 
-const listening = async (port: number, answer: (path: string) => Promise<Response>) => {
-	const server = createServer(async ({ url = '/' }, response) => send(await answer(url), response));
+const listening = async (
+	port: number,
+	answer: (path: string, body?: string, headers?: Record<string, string>) => Promise<Response>
+) => {
+	const server = createServer(async ({ url = '/', headers }, response) =>
+		send(await answer(url, '', { Origin: headers.origin ?? '' }), response)
+	);
 	server.listen(port);
 	await once(server, 'listening');
 	return { server, home: `http://localhost:${port}/` };
