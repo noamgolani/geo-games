@@ -305,8 +305,8 @@
 </script>
 
 <svelte:head>
-	<link rel="preload" href={placesUrl} as="fetch" crossorigin="anonymous" />
-	<link rel="preload" href={landmarksUrl} as="fetch" crossorigin="anonymous" />
+	<link rel="preload" href={placesUrl} as="fetch" />
+	<link rel="preload" href={landmarksUrl} as="fetch" />
 	<link rel="preload" href={workerUrl} as="fetch" crossorigin="anonymous" />
 </svelte:head>
 

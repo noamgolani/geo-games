@@ -17,9 +17,9 @@ const types = new Map([
 	['.woff2', 'font/woff2']
 ]);
 
-const fileAt = async (path: string) => {
+export const fileAt = async (path: string, folder = 'build-boards') => {
 	try {
-		return new Response(await readFile(join('build-boards', path === '/' ? 'index.html' : path)), {
+		return new Response(await readFile(join(folder, path === '/' ? 'index.html' : path)), {
 			headers: { 'Content-Type': types.get(extname(path) || '.html') ?? 'application/octet-stream' }
 		});
 	} catch {
