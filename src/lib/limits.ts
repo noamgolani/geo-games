@@ -28,17 +28,17 @@ export const inset = (padding: number, map: Pick<HTMLElement, 'clientWidth' | 'c
 
 export const limits = (city: Box, padding: number, width: number, height: number) => {
 	const [west, south, east, north] = city;
-	const [left, right, top, bottom] = [
-		mercatorX(west),
-		mercatorX(east),
-		mercatorY(north),
-		mercatorY(south)
-	];
+	const left = mercatorX(west);
+	const right = mercatorX(east);
+	const top = mercatorY(north);
+	const bottom = mercatorY(south);
 	const edge = inset(padding, { clientWidth: width, clientHeight: height });
 	const scale = Math.min((width - 2 * edge) / (right - left), (height - 2 * edge) / (bottom - top));
 	if (scale <= 0) return;
-	const [x, y] = [(left + right) / 2, (top + bottom) / 2];
-	const [halfWidth, halfHeight] = [width / scale / 2, height / scale / 2];
+	const x = (left + right) / 2;
+	const y = (top + bottom) / 2;
+	const halfWidth = width / scale / 2;
+	const halfHeight = height / scale / 2;
 	const maxBounds: Box = [
 		lngOf(x - halfWidth),
 		latOf(y + halfHeight),

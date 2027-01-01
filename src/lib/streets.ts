@@ -32,7 +32,7 @@ export type PackedStreets = PackedNames & {
 	rest: string;
 };
 
-const damaged = () => new Error('A data file is damaged');
+const damaged = () => new Error('File damaged');
 
 export const numbers = (packed: string) => {
 	const found: number[] = [];

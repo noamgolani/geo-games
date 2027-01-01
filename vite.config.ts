@@ -62,7 +62,7 @@ export default defineConfig({
 					filename.split(/[/\\]/u).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter({ pages: boards ? 'build-boards' : 'build' }),
-			version: { name: commit },
+			version: { name: commit, pollInterval: 0 },
 			inlineStyleThreshold: Infinity,
 			csp: {
 				mode: 'hash',
