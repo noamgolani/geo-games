@@ -17,6 +17,15 @@ const letters = ['E', 'F', 'G', 'H'] as const;
 export const tellTheCase = (which: Case) => `{
 	window.workerCase = '${which}';
 	window.workerStarts = [];
+	window.workerLoads = [];
+	document.addEventListener(
+		'load',
+		({ target }) => {
+			if (String(target.href).includes('/workers/'))
+				window.workerLoads.push(performance.timeOrigin + performance.now());
+		},
+		true
+	);
 	window.Worker = class extends Worker {
 		constructor(...settings) {
 			window.workerStarts.push(performance.timeOrigin + performance.now());
@@ -29,6 +38,7 @@ declare global {
 	interface Window {
 		workerCase?: string;
 		workerStarts?: number[];
+		workerLoads?: number[];
 	}
 }
 
@@ -40,6 +50,7 @@ export const visitFor = (which: Case, round: number): Visit => {
 const inThePage = () => ({
 	case: window.workerCase,
 	starts: window.workerStarts ?? [],
+	loads: window.workerLoads ?? [],
 	downloads: performance
 		.getEntriesByType('resource')
 		.filter((entry) => entry instanceof PerformanceResourceTiming)
@@ -85,6 +96,7 @@ export const cells = ({ which, round, visit, page, seen, failed }: Row) => {
 		after(start, page?.downloads[0]?.received),
 		after(start, page?.starts[0]),
 		startedAfter(page),
+		after(page?.loads[0], page?.starts[0]),
 		after(start, data.length > 0 ? Math.min(...data.map(({ asked }) => asked)) : undefined),
 		String(requests.length),
 		requests
@@ -101,6 +113,7 @@ const heads = [
 	'Page had the worker file',
 	'Worker started',
 	'Started after the file arrived',
+	'From load event to worker start',
 	'Map asked for its first data',
 	'Worker requests',
 	'Later worker requests',

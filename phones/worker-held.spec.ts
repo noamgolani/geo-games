@@ -16,6 +16,7 @@ const row = (worker: ReturnType<typeof sent>[]): Row => ({
 	page: {
 		case: 'E',
 		starts: [1400.4],
+		loads: [1390.4],
 		downloads: [{ asked: 1000, received: 1300.6, transferSize: 10, initiatorType: 'link' }]
 	},
 	seen: {
@@ -32,19 +33,30 @@ test('a row counts from the first worker request and shows the second', () => {
 		'301',
 		'400',
 		'yes',
+		'10',
 		'431',
 		'2',
 		'+414 (Origin: none)',
 		''
 	]);
-	expect(cells(row([sent(1000)])).slice(6)).toEqual(['1', 'none', '']);
-	expect(cells(row([])).slice(6)).toEqual(['0', 'none', '']);
+	expect(cells(row([sent(1000)])).slice(7)).toEqual(['1', 'none', '']);
+	expect(cells(row([])).slice(7)).toEqual(['0', 'none', '']);
 });
 
 test('the page is told its case, and each worker start is noted', () => {
 	const Worker = vi.fn<(url: string) => void>(function start() {});
-	const page = { Worker, workerCase: '', workerStarts: [] as number[] };
-	new Function('window', 'Worker', tellTheCase('G'))(page, Worker);
+	const document = new EventTarget();
+	const page = {
+		Worker,
+		workerLoads: [] as number[],
+		workerCase: '',
+		workerStarts: [] as number[]
+	};
+	new Function('window', 'Worker', 'document', tellTheCase('G'))(page, Worker, document);
+	const ended = new Event('load');
+	Object.defineProperty(ended, 'target', { value: { href: '/workers/worker.js' } });
+	document.dispatchEvent(ended);
+	expect(page.workerLoads).toEqual([expect.any(Number)]);
 	expect(new page.Worker('worker.js')).toBeInstanceOf(Worker);
 	expect(page.workerCase).toBe('G');
 	expect(page.workerStarts).toEqual([expect.any(Number)]);
