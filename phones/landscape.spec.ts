@@ -9,7 +9,9 @@ const share = {
 	titleLines: 1,
 	safe: { left: 62, right: 62, bottom: 20 },
 	content: { left: 331, right: 62, bottom: 24 },
-	scrolls: 0
+	scrolls: 0,
+	broken: [],
+	rows: 0
 };
 
 test('a window clear of the camera and the home bar has no faults, also exactly at the edge', () => {
@@ -39,4 +41,13 @@ test('the Hebrew title of the page stays on one line, and the English one may wr
 	expect(lookFaults(page)).toEqual(['the title of the page takes 2 lines']);
 	expect(lookFaults({ ...page, lang: 'en' })).toEqual([]);
 	expect(lookFaults({ ...page, name: 'share' })).toEqual([]);
+});
+
+test('a board shows two full rows or more, and breaks no nickname inside a word', () => {
+	const board = { ...share, name: 'board', rows: 2 };
+	expect(lookFaults(board)).toEqual([]);
+	expect(lookFaults({ ...board, rows: 1 })).toEqual(['board (he) shows 1 full rows']);
+	expect(lookFaults({ ...board, broken: ['Alexandra'] })).toEqual([
+		'board (he) breaks the nickname Alexandra inside a word'
+	]);
 });

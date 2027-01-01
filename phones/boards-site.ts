@@ -27,6 +27,12 @@ export const fileAt = async (path: string, folder = 'build-boards') => {
 	}
 };
 
+const longNames = new Map([
+	[2, 'Alexandra'],
+	[48, 'אלכסנדרה הגדולה מיפו'],
+	[49, 'Alexandra Montefiore']
+]);
+
 export const boardsSite = () => {
 	const { sqlite, database, ask } = boardTables();
 	const asked: string[] = [];
@@ -47,8 +53,14 @@ export const boardsSite = () => {
 		},
 		boardOf49: async () => {
 			const { board } = await ask(1, 'start', { nickname: 'dana' });
-			for (let person = 2; person < 50; person += 1)
-				await ask(person, 'join', { board, score: [2000 - person, 9000 * (50 - person), 0, 0] });
+			for (let person = 2; person < 50; person += 1) {
+				const nickname = longNames.get(person);
+				await ask(person, 'join', {
+					board,
+					score: [2000 - person, 9000 * (50 - person), 0, 0],
+					...(nickname && { nickname })
+				});
+			}
 			return `#board=1${board}`;
 		},
 		streetsOf: (nickname: string) =>

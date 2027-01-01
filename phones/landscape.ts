@@ -38,9 +38,38 @@ const measure = () => {
 	};
 };
 
-type Look = ReturnType<typeof measure> & { name: string };
+const measureRows = () => {
+	const broken = [...document.querySelectorAll('[role="rowheader"] bdi')].flatMap((name) => {
+		const text = name.firstChild;
+		return [...(text?.textContent ?? '').matchAll(/\S+/gu)]
+			.filter(({ 0: word, index }) => {
+				const range = document.createRange();
+				range.setStart(text ?? name, index);
+				range.setEnd(text ?? name, index + word.length);
+				return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1;
+			})
+			.map(([word]) => word);
+	});
+	const headings = document.querySelector('[role="table"] > [role="row"]')?.getBoundingClientRect();
+	const rows = [...document.querySelectorAll('li[role="row"]')].filter((row) => {
+		const { top, bottom: end } = row.getBoundingClientRect();
+		return top >= (headings?.bottom ?? 0) - 1 && end <= innerHeight + 1;
+	}).length;
+	return { broken, rows };
+};
 
-export const lookFaults = ({ name, lang, titleLines, safe, content, scrolls }: Look) => {
+type Look = ReturnType<typeof measure> & ReturnType<typeof measureRows> & { name: string };
+
+export const lookFaults = ({
+	name,
+	lang,
+	titleLines,
+	safe,
+	content,
+	scrolls,
+	broken,
+	rows
+}: Look) => {
 	if (safe.left + safe.right === 0) return ['the phone reports no safe area at its sides'];
 	return [
 		...(['left', 'right', 'bottom'] as const)
@@ -53,7 +82,9 @@ export const lookFaults = ({ name, lang, titleLines, safe, content, scrolls }: L
 			),
 		...(name === 'page' && lang === 'he' && titleLines > 1
 			? [`the title of the page takes ${titleLines} lines`]
-			: [])
+			: []),
+		...broken.map((word) => `${name} (${lang}) breaks the nickname ${word} inside a word`),
+		...(name === 'board' && rows < 2 ? [`${name} (${lang}) shows ${rows} full rows`] : [])
 	];
 };
 
@@ -61,10 +92,11 @@ const switchLanguage = () => {
 	document.querySelector<HTMLElement>('.title .link')?.click();
 };
 
-const lookAt = async (phone: Phone, name: string): Promise<Look[]> => {
+const lookAt = async (phone: Phone, name: string, place = () => {}): Promise<Look[]> => {
 	const look = async () => {
+		await phone.run(place);
 		await wait(1000);
-		const found = await phone.run(measure);
+		const found = { ...(await phone.run(measure)), ...(await phone.run(measureRows)) };
 		await pictures(phone, 'landscape')(`${name}-${found.lang}`);
 		return { name, ...found };
 	};
@@ -157,5 +189,15 @@ export const gameOnItsSide = async (phone: Phone, turn: Turn) => {
 	if (faults.length > 0) throw new Error(faults.join('; '));
 };
 
+const toFirstRows = () => document.querySelector('dialog[open]')?.scrollTo(0, 0);
+
+const toOwnRow = () =>
+	document
+		.querySelector('dialog[open] li:has([role="rowheader"] b)')
+		?.scrollIntoView({ block: 'end' });
+
 export const boardOnItsSide = (phone: Phone, turn: Turn) =>
-	onItsSide(phone, turn, 'landscape-board', () => lookAt(phone, 'board'));
+	onItsSide(phone, turn, 'landscape-board', async () => [
+		...(await lookAt(phone, 'board', toFirstRows)),
+		...(await lookAt(phone, 'board-own-row', toOwnRow))
+	]);

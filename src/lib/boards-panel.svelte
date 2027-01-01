@@ -111,7 +111,7 @@
 			mine = true;
 			arrived = true;
 			await tick();
-			pinned = (top?.offsetHeight ?? 1) - 1;
+			reach();
 			return;
 		}
 		const news = said;
@@ -142,7 +142,10 @@
 		said = words[question].done;
 	};
 
-	const reach = () => dialog?.querySelector('form:focus-within .primary')?.scrollIntoView(false);
+	const reach = () => {
+		pinned = (top?.offsetHeight ?? 1) - 1;
+		dialog?.querySelector('form:focus-within .primary')?.scrollIntoView(false);
+	};
 
 	const submit = async (event: SubmitEvent) => {
 		event.preventDefault();

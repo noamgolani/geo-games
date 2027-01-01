@@ -102,6 +102,42 @@ for (const { locale, words, suffix } of both)
 			});
 		});
 
+const long: Member[] = ['Alexandra', 'שירה', 'אלכסנדרה הגדולה מיפו', 'Alexandra Montefiore'].map(
+	(nickname, at) => ({ nickname, own: at === 1, day: today, score: [90 - at, 27_000, 9, 2700] })
+);
+
+for (const { locale, suffix } of both)
+	test.describe(`a board on a phone that is turned, in ${locale}`, () => {
+		test.use({ locale, viewport: { width: 360, height: 740 } });
+
+		test('the headings stay under the title, and long nicknames stay on one line', async ({
+			page
+		}) => {
+			const dialog = await show(page, long);
+			await page.setViewportSize({ width: 874, height: 338 });
+			await expect(dialog).toHaveCSS('width', '560px');
+			await dialog.evaluate((element) => {
+				element.scrollTop = 60;
+			});
+			const gap = () =>
+				dialog.evaluate((element) => {
+					const [title, headings] = ['.sets-top', '[role="table"] > [role="row"]'].map((part) =>
+						element.querySelector(part)?.getBoundingClientRect()
+					);
+					return (headings?.top ?? NaN) - (title?.bottom ?? NaN);
+				});
+			await expect.poll(gap).toBeCloseTo(-1, 0);
+			const heights = await dialog
+				.locator('[role="rowheader"] bdi')
+				.evaluateAll((all) => all.map((name) => name.getBoundingClientRect().height));
+			expect(Math.max(...heights)).toBeLessThan(30);
+			await dialog.evaluate((element) => {
+				element.scrollTop = 0;
+			});
+			await matchesPicture(page, `board-turned${suffix}.png`);
+		});
+	});
+
 for (const { locale, words, suffix } of both)
 	test.describe(`a board that cannot be shown, in ${locale}`, () => {
 		test.use({ locale, viewport: { width: 360, height: 740 } });
