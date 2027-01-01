@@ -21,12 +21,13 @@ const places: NeighbourhoodFile = JSON.parse(
 );
 const city = lazySets(file, places)();
 const everyStreet = file.streets.map((street) => street.code);
+const everyCode = places.label.map((_, index) => index + 1);
 const numbered = file.streets.filter(({ he }) => /^\d+$/u.test(he)).map(({ code }) => code);
 
 const codeOf = (name: string): number => {
-	const found = places.codes[places.en.indexOf(name)];
-	if (found === undefined) throw new Error(`no neighbourhood ${name}`);
-	return found;
+	const index = places.en.indexOf(name);
+	if (index === -1) throw new Error(`no neighbourhood ${name}`);
+	return index + 1;
 };
 
 const membersOf = (sets: Sets, code: number): number[] => sets.neighbourhoods.get(code) ?? [];
@@ -58,10 +59,10 @@ const smallSets = (members: number[][]) => {
 		km: 1,
 		lines: []
 	}));
-	const all = [...new Set(members.flat())].toSorted((a, b) => a - b);
+	const label = Array.from({ length: Math.max(...members.flat()) }, (): [number, number] => [0, 0]);
 	return lazySets(
 		{ totalKm: streets.length, streetCount: streets.length, streets },
-		{ codes: all, he: [], en: [], map: {}, label: [], streets: members.join(';') }
+		{ he: [], en: [], map: {}, label, streets: members.join(';') }
 	)();
 };
 
@@ -103,8 +104,8 @@ test('Maoz Aviv reaches half at its third street and completes at its fifth', ()
 test('over a whole game half and complete fire once per neighbourhood, and the state is that of a fresh load', () => {
 	const state = setsState(city, []);
 	const results = everyStreet.map((street) => play(city, state, [street]));
-	expect(inOrder(results.flatMap(({ half }) => codes(half)))).toEqual(places.codes);
-	expect(inOrder(results.flatMap(({ complete }) => codes(complete)))).toEqual(places.codes);
+	expect(inOrder(results.flatMap(({ half }) => codes(half)))).toEqual(everyCode);
+	expect(inOrder(results.flatMap(({ complete }) => codes(complete)))).toEqual(everyCode);
 	expect(state).toEqual(setsState(city, everyStreet));
 	expect([...state.values()].filter((set) => set.complete)).toHaveLength(71);
 });

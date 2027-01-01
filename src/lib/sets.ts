@@ -1,7 +1,6 @@
 import type { StreetFile } from './streets';
 
 export type NeighbourhoodFile = {
-	codes: number[];
 	he: string[];
 	en: string[];
 	map: Record<string, { he: string; en: string }>;
@@ -39,7 +38,7 @@ const setsOf = (file: StreetFile, places: NeighbourhoodFile): Sets => {
 	const sets: Sets = { neighbourhoods: new Map(), streets: new Map() };
 	const belongs = codesByStreet(places);
 	if (file.streets.length !== belongs.length) return sets;
-	const members = new Map(places.codes.map((code) => [code, [] as number[]]));
+	const members = new Map(places.label.map((_, index) => [index + 1, [] as number[]]));
 	for (const [index, street] of file.streets.entries()) {
 		const codes = (belongs[index] ?? []).filter((code) => members.has(code));
 		sets.streets.set(street.code, codes);
@@ -107,7 +106,7 @@ export const neighbourhoodSets = (file: StreetFile, places: NeighbourhoodFile) =
 	const sets = lazySets(file, places);
 	const placed = (list: SetProgress[]): Neighbourhood[] =>
 		list.map((set) => {
-			const at = places.codes.indexOf(set.code);
+			const at = set.code - 1;
 			const full = { he: places.he[at] ?? '', en: places.en[at] ?? '' };
 			return {
 				...set,
