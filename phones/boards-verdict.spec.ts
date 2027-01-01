@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+	aboveFormBar,
 	headingFaults,
 	keptFaults,
 	type Panel,
@@ -42,6 +43,23 @@ test('a nickname box behind the keyboard is a fault, and so is its line', () => 
 	expect(refusalFaults(covered)).toEqual([
 		'the line that refuses the nickname is not in full view'
 	]);
+});
+
+test('the words of the line must end above the form bar of Safari, its empty space need not', () => {
+	const turned = {
+		...panel,
+		visible: 90,
+		field: { ...across, top: 19, bottom: 71 },
+		line: { ...across, top: 71, bottom: 103 }
+	};
+	const words = { above: 5, under: 9 };
+	expect(refusalFaults(turned)).toHaveLength(1);
+	expect(refusalFaults(aboveFormBar(turned, 80, words))).toEqual([]);
+	expect(typingFaults(aboveFormBar(turned, 80, words), 'on its side')).toEqual([]);
+	expect(refusalFaults(aboveFormBar(turned, 72, words))).toHaveLength(1);
+	const twoLines = { ...turned, line: { ...across, top: 71, bottom: 123 } };
+	expect(refusalFaults(aboveFormBar(twoLines, 80, words))).toHaveLength(1);
+	expect(typingFaults(aboveFormBar(turned, 40, words), 'on its side')).toHaveLength(1);
 });
 
 test('a Join button out of reach, and a page that scrolls behind the panel, are faults', () => {

@@ -144,7 +144,10 @@
 
 	const reach = () => {
 		pinned = (top?.offsetHeight ?? 1) - 1;
-		dialog?.querySelector('form:focus-within .primary')?.scrollIntoView(false);
+		const shown = dialog?.querySelector('form:focus-within');
+		shown?.querySelector('.primary')?.scrollIntoView(false);
+		shown?.querySelector('input')?.scrollIntoView({ block: 'nearest' });
+		shown?.querySelector('p')?.scrollIntoView({ block: 'nearest' });
 	};
 
 	const submit = async (event: SubmitEvent) => {
@@ -289,6 +292,7 @@
 			<div class="field">
 				<input
 					id="nickname"
+					style="scroll-margin-block-start: 64px"
 					dir="auto"
 					autocomplete="off"
 					autocapitalize="off"
@@ -363,7 +367,7 @@
 			<button
 				type="button"
 				class:primary={members.length === 1}
-				style="flex-basis: 0"
+				style="flex-basis: 0; min-inline-size: max-content"
 				onclick={'share' in navigator ? send : copy}
 			>
 				{'share' in navigator ? words.send : words.copy}

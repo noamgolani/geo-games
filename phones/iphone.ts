@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { serve } from './boards-server.ts';
 import { boardsSite, home } from './boards-site.ts';
-import { playBoards } from './boards.ts';
+import { playAndTurnBoards } from './boards-turned.ts';
 import { playInBothLanguages } from './keyboard.ts';
-import { boardOnItsSide, gameOnItsSide } from './landscape.ts';
+import { gameOnItsSide } from './landscape.ts';
 import type { Phone } from './phone.ts';
 import { countRequests, type Visit } from './requests.ts';
 import { pinchAndDrag } from './touch.ts';
@@ -132,6 +132,20 @@ try {
 			native(() =>
 				call('POST', `${session}/execute/sync`, { script: 'mobile: isKeyboardShown', args: [] })
 			),
+		formBar: () =>
+			native(async () => {
+				const [box, bar] = [
+					await find(...textBox),
+					await find(
+						'-ios class chain',
+						'**/XCUIElementTypeToolbar[$type == "XCUIElementTypeButton" AND name == "Done"$]'
+					)
+				];
+				const [from, to] = await Promise.all(
+					[box, bar].map((part) => call<{ y: number }>('GET', `${part}/rect`))
+				);
+				return (to?.y ?? Number.NaN) - (from?.y ?? Number.NaN);
+			}),
 		type: (name) =>
 			native(async () => {
 				if (/^[a-z]+$/u.test(name))
@@ -219,9 +233,7 @@ try {
 	};
 	const turn = (orientation: string) =>
 		native(() => call<void>('POST', `${session}/orientation`, { orientation }));
-	await (site
-		? playBoards(phone, site, () => boardOnItsSide(phone, turn))
-		: playInBothLanguages(phone));
+	await (site ? playAndTurnBoards(phone, site, turn) : playInBothLanguages(phone));
 	if (counted) {
 		await pinchAndDrag(phone);
 		const faultsIn = async (visit: Visit) => {

@@ -23,6 +23,7 @@ const measure = () => {
 	const title = document.createRange();
 	title.selectNodeContents(document.querySelector('h1') ?? document.body);
 	const shown = dialog ?? document.documentElement;
+	const below = shown.scrollHeight - shown.clientHeight - shown.scrollTop;
 	return {
 		lang: document.documentElement.lang,
 		width: innerWidth,
@@ -32,13 +33,30 @@ const measure = () => {
 		content: {
 			left: Math.round(Math.min(...content.map((box) => box.left))),
 			right: Math.round(innerWidth - Math.max(...content.map((box) => box.right))),
-			bottom: Math.round(innerHeight - Math.max(...content.map((box) => box.bottom)))
+			top: Math.round(Math.min(...content.map((box) => box.top)) + shown.scrollTop),
+			bottom: Math.round(innerHeight - Math.max(...content.map((box) => box.bottom)) + below)
 		},
 		scrolls: shown.scrollHeight - shown.clientHeight
 	};
 };
 
-const measureRows = () => {
+const measureWords = () => {
+	const cut = [
+		...document.querySelectorAll<HTMLElement>('dialog[open], dialog[open] :is(h2, p, button)')
+	]
+		.filter(({ clientWidth, scrollWidth }) => clientWidth > 0 && scrollWidth > clientWidth + 1)
+		.map(({ innerText }) => innerText.trim().slice(0, 40));
+	const wrapped = [...document.querySelectorAll('dialog[open] button:not(li button)')].flatMap(
+		(button) =>
+			[...button.childNodes]
+				.filter(({ nodeType, textContent }) => nodeType === 3 && textContent?.trim())
+				.filter((text) => {
+					const range = document.createRange();
+					range.selectNodeContents(text);
+					return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1;
+				})
+				.map(({ textContent }) => textContent?.trim() ?? '')
+	);
 	const broken = [...document.querySelectorAll('[role="rowheader"] bdi')].flatMap((name) => {
 		const text = name.firstChild;
 		return [...(text?.textContent ?? '').matchAll(/\S+/gu)]
@@ -55,10 +73,10 @@ const measureRows = () => {
 		const { top, bottom: end } = row.getBoundingClientRect();
 		return top >= (headings?.bottom ?? 0) - 1 && end <= innerHeight;
 	}).length;
-	return { broken, rows };
+	return { cut, wrapped, broken, rows };
 };
 
-type Look = ReturnType<typeof measure> & ReturnType<typeof measureRows> & { name: string };
+export type Look = ReturnType<typeof measure> & ReturnType<typeof measureWords> & { name: string };
 
 export const lookFaults = ({
 	name,
@@ -66,16 +84,15 @@ export const lookFaults = ({
 	titleLines,
 	safe,
 	content,
-	scrolls,
+	cut,
+	wrapped,
 	broken,
 	rows
 }: Look) => {
 	if (safe.left + safe.right === 0) return ['the phone reports no safe area at its sides'];
 	return [
 		...(['left', 'right', 'bottom'] as const)
-			.filter(
-				(side) => content[side] < Math.floor(safe[side]) && !(side === 'bottom' && scrolls > 0)
-			)
+			.filter((side) => content[side] < Math.floor(safe[side]))
 			.map(
 				(side) =>
 					`${name} (${lang}) has content ${content[side]} px from the ${side} edge, inside the ${safe[side]} px the phone keeps for itself`
@@ -83,42 +100,52 @@ export const lookFaults = ({
 		...(name === 'page' && lang === 'he' && titleLines > 1
 			? [`the title of the page takes ${titleLines} lines`]
 			: []),
+		...(content.top < 0 ? [`${name} (${lang}) starts ${-content.top} px above the screen`] : []),
+		...cut.map((text) => `${name} (${lang}) cuts off "${text}"`),
+		...(name.startsWith('board')
+			? wrapped.map((label) => `${name} (${lang}) has the button "${label}" on two lines`)
+			: []),
 		...broken.map((word) => `${name} (${lang}) breaks the nickname ${word} inside a word`),
-		...(name === 'board' && rows < 2 ? [`${name} (${lang}) shows the text of ${rows} rows`] : [])
+		...(['board', 'board-blocked'].includes(name) && rows < 2
+			? [`${name} (${lang}) shows the text of ${rows} rows`]
+			: [])
 	];
 };
 
-const switchLanguage = () => {
+export const switchLanguage = () => {
 	document.querySelector<HTMLElement>('.title .link')?.click();
 };
 
-const lookAt = async (phone: Phone, name: string, place = () => {}): Promise<Look[]> => {
-	const look = async () => {
-		await phone.run(place);
-		await wait(1000);
-		const found = { ...(await phone.run(measure)), ...(await phone.run(measureRows)) };
-		await pictures(phone, 'landscape')(`${name}-${found.lang}`);
-		return { name, ...found };
-	};
-	const first = await look();
+export const look = async (phone: Phone, name: string, place = () => {}): Promise<Look> => {
+	await phone.run(place);
+	await wait(1000);
+	const found = { ...(await phone.run(measure)), ...(await phone.run(measureWords)) };
+	await pictures(phone, 'landscape')(`${name}-${found.lang}`);
+	return { name, ...found };
+};
+
+const lookAt = async (phone: Phone, name: string): Promise<Look[]> => {
+	const first = await look(phone, name);
 	await phone.run(switchLanguage);
-	const second = await look();
+	const second = await look(phone, name);
 	await phone.run(switchLanguage);
 	return [first, second];
 };
 
-type Turn = (orientation: string) => Promise<void>;
+export type Turn = (orientation: string) => Promise<void>;
 
-const onItsSide = async (phone: Phone, turn: Turn, part: string, work: () => Promise<Look[]>) => {
+type Seen = { looks: object[]; faults: string[] };
+
+export const onItsSide = async (
+	phone: Phone,
+	turn: Turn,
+	part: string,
+	work: () => Promise<Seen>
+) => {
 	try {
 		await turn('UIA_DEVICE_ORIENTATION_LANDSCAPERIGHT');
 		await until('the page is on its side', () => phone.run(() => innerWidth > innerHeight), 30);
-		const looks = await work();
-		return publish(phone, part, {
-			about: phone.about,
-			faults: looks.flatMap((look) => lookFaults(look)),
-			looks
-		});
+		return publish(phone, part, { about: phone.about, ...(await work()) });
 	} catch (error) {
 		await pictures(phone, 'landscape')('failed').catch(console.error);
 		throw error;
@@ -132,7 +159,9 @@ const onItsSide = async (phone: Phone, turn: Turn, part: string, work: () => Pro
 
 const isOpen = () => document.querySelector('dialog[open]') !== null;
 
-const closeWindow = () => document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+export const closeWindow = () => document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+
+const openShare = () => document.querySelector<HTMLElement>('footer .primary')?.click();
 
 const openStartOver = () =>
 	document
@@ -166,10 +195,16 @@ const followRunLink = () => {
 
 const windowsOfTheGame = async (phone: Phone) => {
 	await until('the share window is open', () => phone.run(isOpen));
-	const looks = await lookAt(phone, 'share');
+	const looks = [await look(phone, 'share')];
+	await phone.run(closeWindow);
+	await phone.run(switchLanguage);
+	await phone.run(openShare);
+	await until('the share window is open in English', () => phone.run(isOpen));
+	looks.push(await look(phone, 'share'));
 	await phone.run(keepRunLink);
 	await until('the page makes a run link', () => phone.run(sendRunLink), 20);
 	await phone.run(closeWindow);
+	await phone.run(switchLanguage);
 	looks.push(...(await lookAt(phone, 'page')));
 	await phone.run(openStartOver);
 	looks.push(...(await lookAt(phone, 'start-over')));
@@ -181,23 +216,11 @@ const windowsOfTheGame = async (phone: Phone) => {
 	await settled(phone);
 	await phone.run(followRunLink);
 	await until('the page asks about the run link', () => phone.run(isOpen), 30);
-	return [...looks, ...(await lookAt(phone, 'run-link'))];
+	looks.push(...(await lookAt(phone, 'run-link')));
+	return { looks, faults: looks.flatMap((seen) => lookFaults(seen)) };
 };
 
 export const gameOnItsSide = async (phone: Phone, turn: Turn) => {
 	const faults = await onItsSide(phone, turn, 'landscape', () => windowsOfTheGame(phone));
 	if (faults.length > 0) throw new Error(faults.join('; '));
 };
-
-const toFirstRows = () => document.querySelector('dialog[open]')?.scrollTo(0, 0);
-
-const toOwnRow = () =>
-	document
-		.querySelector('dialog[open] li:has([role="rowheader"] b)')
-		?.scrollIntoView({ block: 'end' });
-
-export const boardOnItsSide = (phone: Phone, turn: Turn) =>
-	onItsSide(phone, turn, 'landscape-board', async () => [
-		...(await lookAt(phone, 'board', toFirstRows)),
-		...(await lookAt(phone, 'board-own-row', toOwnRow))
-	]);

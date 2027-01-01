@@ -29,24 +29,33 @@ export const fileAt = async (path: string, folder = 'build-boards') => {
 
 const longNames = new Map([
 	[2, 'Alexandra'],
+	[26, 'Alexandra Rothschild'],
+	[44, 'סבתא של איתי מהמושבה'],
 	[48, 'אלכסנדרה הגדולה מיפו'],
 	[49, 'Alexandra Montefiore']
 ]);
+
+type Instead = { says?: ((action: string) => object) | undefined };
 
 export const boardsSite = () => {
 	const { sqlite, database, ask } = boardTables();
 	const asked: string[] = [];
 	const pause = { milliseconds: 0 };
+	const instead: Instead = {};
 	return {
 		asked,
 		pause,
+		instead,
 		answer: async (path: string, body = '', headers: Record<string, string> = {}) => {
 			const { pathname } = new URL(path, home);
 			asked.push(pathname);
 			if (pathname !== '/api/boards') return fileAt(pathname);
 			await wait(pause.milliseconds);
-			const answer = await onRequest({ request: post(body, headers), env: { BOARDS: database } });
 			const { action, score } = JSON.parse(body);
+			const madeUp = instead.says?.(action);
+			const answer = madeUp
+				? Response.json(madeUp)
+				: await onRequest({ request: post(body, headers), env: { BOARDS: database } });
 			const said = (await answer.clone().text()).slice(0, 60);
 			console.log(new Date().toISOString(), 'server', answer.status, action, score, said);
 			return answer;
