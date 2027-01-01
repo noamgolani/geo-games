@@ -1,6 +1,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Map } from 'maplibre-gl';
+import type { Path } from './fingers.ts';
 import type { Point } from './verdict.ts';
 
 export type Phone = {
@@ -13,6 +14,7 @@ export type Phone = {
 	type: (name: string) => Promise<void>;
 	tapKeys?: (name: string) => Promise<void>;
 	swipeUp: () => Promise<void>;
+	fingers: (paths: Path[]) => Promise<void>;
 	leaveApp: (meanwhile: () => Promise<boolean>) => Promise<void>;
 	screenshot: () => Promise<Buffer>;
 	placeAt: (point: Point) => void;

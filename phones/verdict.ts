@@ -149,3 +149,44 @@ export const shareFaults = ({ type, bytes, width, height, text }: Shared) =>
 		text.word < 200 &&
 			`the word under the count is missing from the share picture (${text.word} dark pixels)`
 	].filter((fault) => fault !== false);
+
+export type Touched = {
+	zoom: number;
+	limits: [smallest: number, largest: number];
+	moved: Point;
+	reached: [lowest: number, highest: number];
+	pageZoom?: number;
+	scrolled: number;
+};
+
+type Touches = Record<'spread' | 'dragged' | 'pinched' | 'smallest' | 'largest', Touched>;
+
+const same = (one: number, two: number) => Math.abs(one - two) < 0.02;
+
+export const touchFaults = (action: string, touches: Touches) => {
+	const { spread, dragged, pinched, smallest, largest } = touches;
+	const [least, most] = largest.limits;
+	const [lowest, highest] = largest.reached;
+	const pageZoom = largest.pageZoom ?? Number.NaN;
+	const checks: [boolean, string][] = [
+		[action === 'none', `the map has touch-action "${action}", not "none"`],
+		[spread.zoom > least + 0.5, `two fingers apart left the map at zoom ${spread.zoom}`],
+		[
+			dragged.moved[0] > 30 && dragged.moved[1] > 40,
+			`one finger moved the map by ${dragged.moved.join(' and ')} px, not about 60 and 80`
+		],
+		[same(dragged.zoom, spread.zoom), `one finger changed the zoom to ${dragged.zoom}`],
+		[pinched.zoom < dragged.zoom - 0.5, `two fingers together left the zoom at ${pinched.zoom}`],
+		[same(smallest.zoom, least), `the map stops at zoom ${smallest.zoom}, not at ${least}`],
+		[same(largest.zoom, most), `the map stops at zoom ${largest.zoom}, not at ${most}`],
+		[lowest > least - 0.02 && highest < most + 0.02, `the zoom went from ${lowest} to ${highest}`],
+		[
+			same(pageZoom, 1),
+			Number.isNaN(pageZoom)
+				? "the page's own zoom could not be read"
+				: `the page itself zoomed to ${pageZoom}`
+		],
+		[largest.scrolled < 1, `the page itself scrolled by ${largest.scrolled} px`]
+	];
+	return checks.filter(([right]) => !right).map(([, fault]) => fault);
+};

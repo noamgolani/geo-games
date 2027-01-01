@@ -3,9 +3,11 @@ import { writeFileSync } from 'node:fs';
 import { _android as android, type Locator, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
+import { glassIn, touchCommand, type Path } from './fingers.ts';
 import { tapsFor, tapWord } from './gboard.ts';
 import { playInBothLanguages, playOnKeys } from './keyboard.ts';
 import { textInBox, until, type Phone } from './phone.ts';
+import { pinchAndDrag } from './touch.ts';
 
 const [device] = await android.devices({ omitDriverInstall: true });
 if (!device) throw new Error('adb shows no Android device');
@@ -96,7 +98,7 @@ const boxNow = () => {
 	return `"${box?.value}" (${box?.selectionStart} to ${box?.selectionEnd} selected, composed "${composed}")`;
 };
 
-const tapMiddle = async (element: Locator) => {
+const glassPoints = async () => {
 	pageTop ??= (
 		await until('the toolbar of Chrome is on the Android screen', () =>
 			onScreen(
@@ -104,11 +106,19 @@ const tapMiddle = async (element: Locator) => {
 			)
 		)
 	).bottom;
+	const ratio = await page.evaluate(() => devicePixelRatio);
+	const top = pageTop;
+	return ([x, y]: Path['from']): Path['from'] => [
+		Math.round(x * ratio),
+		Math.round(top + y * ratio)
+	];
+};
+
+const tapMiddle = async (element: Locator) => {
 	const box = await element.boundingBox();
 	if (!box) throw new Error(`Not shown: ${String(element)}`);
-	const ratio = await page.evaluate(() => devicePixelRatio);
-	const x = Math.round((box.x + box.width / 2) * ratio);
-	const y = Math.round(pageTop + (box.y + box.height / 2) * ratio);
+	const onGlass = await glassPoints();
+	const [x, y] = onGlass([box.x + box.width / 2, box.y + box.height / 2]);
 	await shell(`input tap ${x} ${y}`);
 };
 
@@ -172,6 +182,14 @@ const phone: Phone = {
 		const down = Number(height);
 		await shell(`input swipe ${across} ${down * 0.75} ${across} ${down * 0.35} 400`);
 	},
+	fingers: async (paths) => {
+		const glass = glassIn(await shell('su 0 getevent -lp'));
+		const [, width, height] = /(\d+)x(\d+)/u.exec(await shell('wm size')) ?? [];
+		const onGlass = await glassPoints();
+		const placed = paths.map(({ from, to }) => ({ from: onGlass(from), to: onGlass(to) }));
+		const said = await shell(touchCommand(glass, [Number(width), Number(height)], placed));
+		if (said) throw new Error(`The touch on ${JSON.stringify(glass)} failed: ${said}`);
+	},
 	leaveApp: async (meanwhile) => {
 		await letChromeHideThePage();
 		await shell('input keyevent KEYCODE_HOME');
@@ -203,5 +221,8 @@ const phone: Phone = {
 	}
 };
 await (site ? playBoards(phone, site) : playInBothLanguages(phone));
-if (site) await playOnKeys({ ...phone, tapTextBox: () => tapMiddle(page.locator('#guess')) });
+if (site) {
+	await playOnKeys({ ...phone, tapTextBox: () => tapMiddle(page.locator('#guess')) });
+	await pinchAndDrag(phone);
+}
 await device.close();

@@ -4,9 +4,11 @@ import {
 	insideFaults,
 	mapInView,
 	outsideFaults,
+	touchFaults,
 	wrongGuessFaults,
 	type Location,
-	type Point
+	type Point,
+	type Touched
 } from './verdict.ts';
 
 const typing = {
@@ -136,5 +138,48 @@ test('outside the map only the line shows: a dot, a button that is on or a moved
 		'a dot is shown outside the map',
 		'the map moved from 34.7738, 32.08178, 15 to 35.2276, 31.7767, 15 outside the map',
 		'the page scrolled from 0 px to 9 px outside the map'
+	]);
+});
+
+const touched = (zoom: number, more: Partial<Touched> = {}): Touched => ({
+	zoom,
+	limits: [10.6, 16],
+	moved: [0, 0],
+	reached: [10.6, 16],
+	pageZoom: 1,
+	scrolled: 0,
+	...more
+});
+const touches = {
+	spread: touched(12.9),
+	dragged: touched(12.9, { moved: [60, 80] }),
+	pinched: touched(10.7),
+	smallest: touched(10.6),
+	largest: touched(16)
+};
+
+test('a map that follows the fingers, stops at its limits and leaves the page alone is right', () => {
+	expect(touchFaults('none', touches)).toEqual([]);
+});
+
+test('a missing touch-action, a still map and a page that moves are each a fault', () => {
+	const still = { ...touches, dragged: touched(12.9) };
+	const largest = touched(17, { reached: [10.6, 17], pageZoom: 1.4, scrolled: 12 });
+	expect(touchFaults('auto', still)).toEqual([
+		'the map has touch-action "auto", not "none"',
+		'one finger moved the map by 0 and 0 px, not about 60 and 80'
+	]);
+	expect(touchFaults('none', { ...touches, largest })).toEqual([
+		'the map stops at zoom 17, not at 16',
+		'the zoom went from 10.6 to 17',
+		'the page itself zoomed to 1.4',
+		'the page itself scrolled by 12 px'
+	]);
+});
+
+test('a page zoom that did not arrive is a fault, not a pass', () => {
+	const largest = touched(16, { pageZoom: undefined });
+	expect(touchFaults('none', { ...touches, largest })).toEqual([
+		"the page's own zoom could not be read"
 	]);
 });
