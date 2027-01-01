@@ -88,31 +88,38 @@ type Screen = {
 	onScreen: (pattern: RegExp) => Promise<{ tap: string } | null>;
 };
 
-export const addHebrew = async ({ shell, onScreen }: Screen) => {
-	const tap = async (attribute: 'text' | 'content-desc', label: string) => {
-		const found = await until(`"${label}" is in Gboard's settings`, () =>
-			onScreen(
-				new RegExp(
-					`<node [^>]* ${attribute}="(${label})"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`,
-					'u'
-				)
-			)
+export const addHebrew = async ({ shell, onScreen }: Screen, seconds = 20) => {
+	const find = (what: string, pattern: string) =>
+		until(
+			what,
+			() =>
+				onScreen(new RegExp(`${pattern}[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, 'u')),
+			seconds
+		).catch(async (error) => {
+			const dump = await shell('cat /sdcard/window.xml');
+			throw new Error(`${what}: not after ${seconds} seconds. The screen holds:\n${holds(dump)}`, {
+				cause: error
+			});
+		});
+	const tap = async (label: string, attribute = 'text') => {
+		const found = await find(
+			`"${label}" is in Gboard's settings`,
+			`<node [^>]* ${attribute}="(${label})"`
 		);
 		await shell(found.tap);
 	};
 	await shell(
 		`am start -n ${gboard}/com.google.android.apps.inputmethod.latin.preference.SettingsActivity`
 	);
-	await tap('text', 'Languages');
-	await tap('text', 'Add keyboard');
-	await tap('content-desc', 'Search for a language');
-	await until('the search box of the languages opens', () =>
-		onScreen(/resource-id="[^"]*(search_src_text)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u)
+	await tap('Languages');
+	await tap('Add keyboard');
+	await tap('Search for a language|Search language', '(?:content-desc|text)');
+	await find(
+		'the search box of the languages is ready for typing',
+		String.raw`class="android\.widget\.(EditText|AutoCompleteTextView)"[^>]* focused="true"`
 	);
 	await shell('input text Hebrew');
-	await tap('text', 'עברית');
-	await tap('text', 'Done');
-	await until('Hebrew is one of the languages of Gboard', () =>
-		onScreen(/content-desc="(עברית, עברית)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u)
-	);
+	await tap('עברית');
+	await tap('Done');
+	await find('Hebrew is one of the languages of Gboard', 'content-desc="(עברית, עברית)"');
 };

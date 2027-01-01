@@ -29,7 +29,10 @@ const onScreen = async (pattern: RegExp) => {
 	return { text: found[1], bottom, tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
 };
 
-if (site) await addHebrew({ shell, onScreen });
+if (site) {
+	await addHebrew({ shell, onScreen });
+	console.log(new Date().toISOString(), 'Hebrew is added to Gboard');
+}
 const browser = await device.launchBrowser(site && { proxy: { server: 'http://127.0.0.1:9' } });
 const page = await browser.newPage();
 if (site)
