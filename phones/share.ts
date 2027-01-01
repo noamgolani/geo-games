@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { he } from '../src/lib/strings.ts';
-import { pictures, publish, settled, until, type Phone } from './phone.ts';
+import { keep, pictures, publish, settled, until, type Phone } from './phone.ts';
 import { changedShare, measured } from './png.ts';
 import { shareFaults } from './verdict.ts';
 
@@ -46,6 +46,7 @@ export const nameAnotherStreet = () => {
 		? benYehuda
 		: allenby;
 	localStorage.setItem('geo-games:progress', JSON.stringify({ named: [next], beaches: [] }));
+	return location.origin;
 };
 
 const take = async (phone: Phone, part: string) => {
@@ -91,7 +92,7 @@ const take = async (phone: Phone, part: string) => {
 export const share = async (phone: Phone) => {
 	const found = await take(phone, 'share-1');
 	for (const part of ['share-2', 'share-3']) {
-		await phone.run(nameAnotherStreet);
+		await keep(phone, nameAnotherStreet);
 		await phone.open();
 		found.push(...(await take(phone, part)));
 	}
