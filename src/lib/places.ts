@@ -104,12 +104,11 @@ const fetchData = async <Packed, T>(
 export const fetchStreets = (arrived: () => void, named: (names: NameFile) => void) =>
 	fetchData(
 		streetsUrl,
-		({ names, packed }: NamesFirst) => withLines(names, packed),
-		(response) =>
-			readNamesFirst(response, (names) => {
-				named(names);
-				arrived();
-			})
+		({ names, packed }: NamesFirst) => {
+			arrived();
+			return withLines(names, packed);
+		},
+		(response) => readNamesFirst(response, named)
 	);
 
 export type PackedAreas = Omit<AreaFile, 'edges'> & { points: number[]; steps: string };

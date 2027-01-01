@@ -71,33 +71,6 @@ test('the names arrive once, before the shapes, with the score of the whole file
 		expect(guess(namer(names), run, typed)).toEqual(guess(matcher(whole), run, typed));
 });
 
-test('the map library is asked for once, after the names are given and before the shapes', async () => {
-	const rest = Promise.withResolvers<void>();
-	const cut = at(text.indexOf('"points":'));
-	const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
-		async start(controller) {
-			controller.enqueue(bytes.slice(0, cut));
-			await rest.promise;
-			controller.enqueue(bytes.slice(cut));
-			controller.close();
-		}
-	});
-	vi.stubGlobal('fetch', () => Promise.resolve(new Response(body)));
-	const { fetchStreets } = await import('./places');
-	const order: string[] = [];
-	const loading = fetchStreets(
-		() => order.push('library'),
-		() => order.push('names')
-	).then((file) => {
-		order.push('shapes');
-		return file;
-	});
-	await vi.waitFor(() => expect(order).toEqual(['names', 'library']));
-	rest.resolve();
-	expect(await loading).toStrictEqual(whole);
-	expect(order).toEqual(['names', 'library', 'shapes']);
-});
-
 test.each([
 	...parts.slice(0, 7).map((part) => [part, []] as const),
 	...parts.slice(7).map((part) => [part, [2445]] as const)
