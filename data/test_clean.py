@@ -123,6 +123,18 @@ def test_the_packed_file_holds_short_texts_and_unpacks_to_the_same_streets() -> 
         "rest": "#66",
     }
     assert unpack(packed) == street_file
+    assert list(packed) == [
+        "totalKm",
+        "streetCount",
+        "he",
+        "en",
+        "metres",
+        "codes",
+        "lines",
+        "points",
+        "steps",
+        "rest",
+    ]
 
 
 def test_packing_loses_nothing_that_the_data_step_builds() -> None:
@@ -142,7 +154,8 @@ def test_a_name_that_would_split_in_two_is_refused() -> None:
 
 
 def test_the_city_file_packs_to_itself() -> None:
-    assert pack(city_streets()) == json.loads(OUT.read_text(encoding="utf-8"))
+    packed = json.dumps(pack(city_streets()), ensure_ascii=False, separators=(",", ":"))
+    assert packed == OUT.read_text(encoding="utf-8")
 
 
 def test_segments_are_grouped_into_streets_by_code() -> None:

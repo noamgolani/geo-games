@@ -1,6 +1,6 @@
 import type { Beach } from './beaches.ts';
 import { englishName } from './english.ts';
-import type { Street } from './streets.ts';
+import type { NamedStreet } from './streets.ts';
 
 const rounding = {
 	maximumFractionDigits: 1,
@@ -27,7 +27,7 @@ export const he = {
 		[counted.format(named), `מתוך ${counted.format(total)} רחובות`]
 	],
 	found: (more: number, km: number) => `${heMore(more)} · ${decimal.format(km)} ק״מ`,
-	name: (street: Street) => street.he,
+	name: (street: NamedStreet) => street.he,
 	beach: ({ he: name, shore }: Beach, afterStreet = false) =>
 		`${shore ? '' : 'חוף '}${name}${shore && afterStreet ? ' על קו החוף' : ''}`,
 	also_beach: ' · וגם ',
@@ -42,6 +42,7 @@ export const he = {
 	hard_start: 'מתחילים בכל רחוב, ואז רק רחובות נוגעים',
 	hard_placeholder: 'הקלידו רחוב נוגע, חוף או נמל',
 	apart: 'השם נכון, אבל הרחוב עוד לא נוגע',
+	waiting: 'עדיין טוענים. תכף נבדוק את השם.',
 	map_label: 'מפת תל אביב-יפו',
 	here: 'הצגת המיקום שלי',
 	reached: 'שכונות וקו החוף',
@@ -88,6 +89,7 @@ export const en: typeof he = {
 	hard_start: 'Any street first, then touching ones',
 	hard_placeholder: 'Touching street, any beach or port',
 	apart: 'Right name, but not touching yet',
+	waiting: "Still loading. We'll check soon.",
 	map_label: 'Map of Tel Aviv-Yafo',
 	here: 'Show my location',
 	reached: 'Neighbourhoods and shore',

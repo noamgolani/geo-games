@@ -193,8 +193,8 @@ test('a street file answered with a 404 page starts one recovery, because Chrome
 	vi.stubGlobal('dispatchEvent', ({ type }: Event) => sent(type));
 	vi.stubGlobal('fetch', () => Promise.resolve(new Response('<!doctype html>', { status: 404 })));
 	vi.stubGlobal('navigator', { onLine: true });
-	const file = await fetchStreets(arrived);
-	expect(await fetchStreets(arrived)).toBeUndefined();
+	const file = await fetchStreets(arrived, () => {});
+	expect(await fetchStreets(arrived, () => {})).toBeUndefined();
 	vi.unstubAllGlobals();
 	expect(file).toBeUndefined();
 	expect(arrived).not.toHaveBeenCalled();

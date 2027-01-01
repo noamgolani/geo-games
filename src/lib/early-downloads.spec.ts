@@ -9,7 +9,10 @@ test('all data files are asked for as their early download is, and an answer the
 	vi.stubGlobal('navigator', { onLine: false });
 	vi.stubGlobal('fetch', asked);
 	const files = await Promise.all([
-		fetchStreets(() => {}),
+		fetchStreets(
+			() => {},
+			() => {}
+		),
 		fetchAreas(),
 		fetchTrees(),
 		fetchPlaces(),
@@ -28,7 +31,9 @@ test('all data files are asked for as their early download is, and an answer the
 
 test('only the five files of the build are asked for with these settings', () => {
 	const source = readFileSync('src/lib/places.ts', 'utf8');
-	const addresses = [...source.matchAll(/\bfetchData\((\w+Url),/gu)].map(([, address]) => address);
+	const addresses = [...source.matchAll(/\bfetchData\(\s*(\w+Url),/gu)].map(
+		([, address]) => address
+	);
 	expect(addresses).toHaveLength(5);
 	for (const address of addresses)
 		expect(source).toMatch(new RegExp(`import ${address} from '#static/\\w+\\.json\\?url`, 'u'));

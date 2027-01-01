@@ -99,7 +99,7 @@ test.each([
 });
 
 test('the board file loads only for a player who is in a board, and a failed load is silent', async () => {
-	const keepSending = vi.fn<(streets: Pick<typeof file, 'streets'>) => void>();
+	const keepSending = vi.fn<typeof import('./boards-score').keepSending>();
 	const load = vi.fn<() => Promise<{ keepSending: typeof keepSending }>>(() =>
 		Promise.resolve({ keepSending })
 	);

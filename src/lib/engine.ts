@@ -15,11 +15,11 @@ import {
 } from './names';
 
 export { type Beach, unpackBeaches } from './beaches';
-export type { Focus, Street, StreetFile } from './streets';
+export type { Focus, NamedStreet, NameFile, StreetFile } from './streets';
 export { unpack } from './streets';
 export { hasLatin } from './english';
 export { addName, namedBy } from './names';
-import type { Street, StreetFile } from './streets';
+import type { NamedStreet, NameFile, StreetFile } from './streets';
 import { reachable, type Touch, touchOf } from './touch';
 
 type Codes = { named: number[]; beaches: number[] };
@@ -30,7 +30,7 @@ export type Matcher = {
 	hebrew: Names;
 	english: () => Names;
 	touch: () => Touch;
-	streets: Street[];
+	streets: NamedStreet[];
 	beaches: BeachNames;
 	single: () => Matcher;
 	articles: () => Articles;
@@ -58,7 +58,7 @@ export const newProgress = (hard = false): Progress => ({
 	hard
 });
 
-const englishNamesOf = (file: StreetFile): Names => {
+const englishNamesOf = (file: NameFile): Names => {
 	const lookup = noNames();
 	for (const street of file.streets) {
 		const { words, optional } = hebrew(street.he);
@@ -70,10 +70,9 @@ const englishNamesOf = (file: StreetFile): Names => {
 	return lookup;
 };
 
-export const matcher = (file: StreetFile, beaches: Beach[] = []): Matcher => {
+export const namer = (file: NameFile, beaches: Beach[] = []): Matcher => {
 	const lookup = noNames();
 	let built: Names | undefined;
-	let touch: Touch | undefined;
 	let single: Matcher | undefined;
 	let articles: Articles | undefined;
 	for (const street of file.streets) {
@@ -87,11 +86,13 @@ export const matcher = (file: StreetFile, beaches: Beach[] = []): Matcher => {
 	return {
 		hebrew: lookup,
 		english: () => (built ??= englishNamesOf(file)),
-		touch: () => (touch ??= touchOf(file)),
+		touch: () => {
+			throw new Error('No lines yet');
+		},
 		streets: file.streets,
 		beaches: beachNames(beaches),
 		single: () =>
-			(single ??= matcher(
+			(single ??= namer(
 				{
 					...file,
 					streets: file.streets.map((street) => ({
@@ -117,7 +118,15 @@ export const matcher = (file: StreetFile, beaches: Beach[] = []): Matcher => {
 	};
 };
 
-const namedByLead = (lookup: Matcher, street: Street): boolean => {
+export const withTouch = (lookup: Matcher, file: StreetFile): Matcher => {
+	let touch: Touch | undefined;
+	return { ...lookup, touch: () => (touch ??= touchOf(file)) };
+};
+
+export const matcher = (file: StreetFile, beaches?: Beach[]): Matcher =>
+	withTouch(namer(file, beaches), file);
+
+const namedByLead = (lookup: Matcher, street: NamedStreet): boolean => {
 	const { words, optional } = hebrew(street.he);
 	return partNamedBy(lookup.hebrew, leadOfName(words, optional), true).includes(street.code);
 };
@@ -200,7 +209,7 @@ export const answer = ({ matched, added, apart, beaches }: GuessResult) => {
 
 export type Score = { km: number; percent: number; named: number; total: number };
 
-export const score = (file: StreetFile, progress: Progress): Score => {
+export const score = (file: NameFile, progress: Progress): Score => {
 	const named = new Set(progress.named);
 	const scored = file.streets.filter((street) => named.has(street.code));
 	const km = scored.reduce((sum, street) => sum + street.km, 0);
@@ -241,7 +250,7 @@ const sorted = (saved: unknown[], places: { code: number }[]) => {
 };
 
 export const loadProgress = (
-	file: Pick<StreetFile, 'streets'>,
+	file: Pick<NameFile, 'streets'>,
 	saved: string | null,
 	hard = false,
 	beaches: Beach[] = []
