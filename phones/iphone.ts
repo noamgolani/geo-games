@@ -4,6 +4,7 @@ import { serve } from './boards-server.ts';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { playInBothLanguages } from './keyboard.ts';
+import { shareOnItsSide } from './landscape.ts';
 import type { Phone } from './phone.ts';
 import { pinchAndDrag } from './touch.ts';
 import type { Point } from './verdict.ts';
@@ -212,6 +213,10 @@ try {
 	};
 	await (site ? playBoards(phone, site) : playInBothLanguages(phone));
 	if (site) await pinchAndDrag(phone);
+	else
+		await shareOnItsSide(phone, (orientation) =>
+			native(() => call('POST', `${session}/orientation`, { orientation }))
+		);
 } catch (error) {
 	await native(async () =>
 		writeFileSync(
