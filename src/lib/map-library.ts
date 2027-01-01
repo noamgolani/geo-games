@@ -1,5 +1,6 @@
 import './map-library.css';
 import { inTime } from './places';
+import { waitsForWorkerFile } from './worker-case';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
 export { workerUrl };
@@ -21,7 +22,7 @@ export const workerFileEnds = (link: EventTarget) => {
 };
 
 export const withWorker = async <Library>(library: Promise<Library>) => {
-	await inTime(workerFile.promise, library);
+	if (waitsForWorkerFile) await inTime(workerFile.promise, library);
 	return library;
 };
 

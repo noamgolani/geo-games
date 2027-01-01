@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { countRequests, visits } from '../phones/requests';
+import { tellTheCase } from '../phones/worker-held';
 import { build, listening } from './server';
 
 for (const [index, visit] of visits.entries())
@@ -10,6 +11,29 @@ for (const [index, visit] of visits.entries())
 		const { server, home } = await listening(4193 + index, answer);
 		await page.goto(`${home}${visit}/`, { waitUntil: 'commit' });
 		expect(await faults(visit, 20)).toEqual([]);
+		server.close();
+	});
+
+const early = ['held: the worker did not start after its early download'];
+
+for (const [index, [which, visit, expected]] of (
+	[
+		['E', 'held', early],
+		['F', 'held', []],
+		['G', 'held', []],
+		['H', 'during', []],
+		['H', 'after', []]
+	] as const
+).entries())
+	test(`case ${which}, ${visit}: Chrome asks once for each data file and the worker`, async ({
+		page
+	}) => {
+		const proof = { folder: `/${which}`, script: tellTheCase(which) };
+		const { answer, faults } = countRequests(build, 1000, proof);
+		const { server, home } = await listening(4200 + index, answer);
+		await page.goto(`${home}${which}/${visit}/`, { waitUntil: 'commit' });
+		expect(await faults(visit, 20)).toEqual(expected);
+		expect(await page.evaluate(() => window.workerCase)).toBe(which);
 		server.close();
 	});
 

@@ -28,15 +28,15 @@ type Sent = { asked: number; origin: string; bytes: number; ended?: number };
 const nameOf = (path: string) =>
 	path.includes('/workers/') ? 'worker' : /\/assets\/(\w+)\..+\.json$/u.exec(path)?.[1];
 
-const tellWhenTheGameAsks = (visit: Visit) => `{
+const tellWhenTheGameAsks = (base: string) => `{
 	const ask = window.fetch;
 	window.fetch = (...request) => {
-		if (String(request[0]).includes('/streets.')) ask('/${visit}/game-asks');
+		if (String(request[0]).includes('/streets.')) ask('${base}/game-asks');
 		return ask(...request);
 	};
 	window.Worker = class extends Worker {
 		constructor(...settings) {
-			ask('/${visit}/worker-starts');
+			ask('${base}/worker-starts');
 			super(...settings);
 		}
 	};
@@ -52,10 +52,14 @@ const inHalves = (file: Uint8Array<ArrayBuffer>, mayEnd: Promise<void>) =>
 		}
 	});
 
-const visitOf = () => {
-	const start = performance.now();
+const main = { folder: '', script: '' };
+
+const visitOf = (visit: Visit, { folder, script }: typeof main) => {
+	const base = `${folder}/${visit}`;
 	return {
-		now: () => Math.round(performance.now() - start),
+		base,
+		script: tellWhenTheGameAsks(base) + script,
+		now: () => Date.now(),
 		seen: {
 			gameAsksForStreets: [] as number[],
 			workerStarts: [] as number[],
@@ -100,12 +104,12 @@ export const faultsOf = (visit: Visit, { gameAsksForStreets, workerStarts, files
 
 type Visited = ReturnType<typeof visitOf>;
 
-const pageOf = async (visit: Visit, found: Response) => {
+const pageOf = async (base: string, found: Response) => {
 	const page = await found.text();
 	return new Response(
 		page
-			.replaceAll('"/_app/', `"/${visit}/_app/`)
-			.replace('</head>', `<script src="/${visit}/game-asks.js"></script></head>`),
+			.replaceAll('"/_app/', `"${base}/_app/`)
+			.replace('</head>', `<script src="${base}/game-asks.js"></script></head>`),
 		found
 	);
 };
@@ -132,9 +136,9 @@ const counted = (
 	);
 };
 
-const signals = (visit: Visit, { now, seen, gameAsked }: Visited, path: string) => {
+const signals = ({ now, seen, script, gameAsked }: Visited, path: string) => {
 	if (path === '/game-asks.js')
-		return new Response(tellWhenTheGameAsks(visit), {
+		return new Response(script, {
 			headers: { 'Content-Type': 'text/javascript' }
 		});
 	if (path === '/worker-starts') seen.workerStarts.push(now());
@@ -150,17 +154,21 @@ const holdOf = (visit: Visit, name: string | undefined, { gameAsked }: Visited, 
 	return visit === 'held' && name === 'worker' ? wait(1.5 * pause) : undefined;
 };
 
-export const countRequests = (answer: BoardsSite['answer'], pause = 1000) => {
-	const visited = { during: visitOf(), after: visitOf(), held: visitOf() };
+export const countRequests = (answer: BoardsSite['answer'], pause = 1000, proof = main) => {
+	const visited = {
+		during: visitOf('during', proof),
+		after: visitOf('after', proof),
+		held: visitOf('held', proof)
+	};
 
 	const visitAnswer = async (visit: Visit, path: string, origin: string) => {
-		const { streetsEnded } = visited[visit];
-		const signal = signals(visit, visited[visit], path);
+		const { base, streetsEnded } = visited[visit];
+		const signal = signals(visited[visit], path);
 		if (signal) return signal;
 		if (visit === 'after' && path.includes('/nodes/2.'))
 			await streetsEnded.promise.then(() => wait(pause));
 		const found = await answer(path);
-		if (path === '/') return pageOf(visit, found);
+		if (path === '/') return pageOf(base, found);
 		if (!path.startsWith('/_app/immutable/')) return found;
 		const headers = { ...Object.fromEntries(found.headers), ...liveHeaders };
 		const name = nameOf(path);
@@ -174,9 +182,9 @@ export const countRequests = (answer: BoardsSite['answer'], pause = 1000) => {
 
 	return {
 		answer: (path: string, body?: string, headers?: Record<string, string>) => {
-			const visit = visits.find((name) => path.startsWith(`/${name}/`));
+			const visit = visits.find((name) => path.startsWith(`${visited[name].base}/`));
 			return visit
-				? visitAnswer(visit, path.slice(visit.length + 1), headers?.Origin || 'none')
+				? visitAnswer(visit, path.slice(visited[visit].base.length), headers?.Origin || 'none')
 				: answer(path, body, headers);
 		},
 		seen: { during: visited.during.seen, after: visited.after.seen, held: visited.held.seen },

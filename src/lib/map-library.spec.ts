@@ -39,3 +39,20 @@ test('a library that fails ends the wait for the worker file', async () => {
 	const { withWorker } = await import('./map-library.ts');
 	await expect(withWorker(Promise.reject(new Error('no library')))).rejects.toThrow('no library');
 });
+
+test.each([
+	['E', 100],
+	['F', 1500],
+	['G', 1500],
+	['H', 1500]
+])('case %s: the map starts at %i ms', async (which, at) => {
+	vi.stubGlobal('workerCase', which);
+	const { withWorker, workerFileEnds } = await import('./map-library.ts');
+	const start = Date.now();
+	const link = new EventTarget();
+	workerFileEnds(link);
+	setTimeout(() => link.dispatchEvent(new Event('load')), 1500);
+	const started = withWorker(later(100, 'Map')).then(() => Date.now() - start);
+	await vi.runAllTimersAsync();
+	expect(await started).toBe(at);
+});
