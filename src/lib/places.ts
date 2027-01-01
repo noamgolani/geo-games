@@ -5,7 +5,14 @@ import streetsUrl from '#static/streets.json?url&no-inline';
 import treesUrl from '#static/trees.json?url&no-inline';
 import { drawings } from './marks';
 import type { AreaFile } from './stamps';
-import { linesOf, numbers, type PackedStreets, unpack } from './streets';
+import {
+	linesOf,
+	type NameFile,
+	numbers,
+	type NamesFirst,
+	readNamesFirst,
+	withLines
+} from './streets';
 
 export { landmarksUrl, placesUrl };
 export { hideCutNames } from './cut-names';
@@ -82,22 +89,27 @@ export const recoverOnce = (url: string) => {
 
 const fetchData = async <Packed, T>(
 	url: string,
-	open: (packed: Packed) => T
+	open: (packed: Packed) => T,
+	read = (response: Response): Promise<Packed> => response.json()
 ): Promise<T | undefined> => {
 	try {
 		const response = await fetch(url, { mode: 'no-cors', credentials: 'include' });
-		return open(await response.json());
+		return open(await read(response));
 	} catch {
 		recoverOnce(url);
 		return undefined;
 	}
 };
 
-export const fetchStreets = (arrived: () => void) =>
-	fetchData(streetsUrl, (packed: PackedStreets) => {
-		arrived();
-		return unpack(packed);
-	});
+export const fetchStreets = (arrived: () => void, named: (names: NameFile) => void) =>
+	fetchData(
+		streetsUrl,
+		(packed: NamesFirst) => {
+			arrived();
+			return withLines(packed.names, packed);
+		},
+		(response) => readNamesFirst(response, named)
+	);
 
 export type PackedAreas = Omit<AreaFile, 'edges'> & { points: number[]; steps: string };
 

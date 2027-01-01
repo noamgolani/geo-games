@@ -1,6 +1,6 @@
-import type { Street } from './streets';
+import type { NamedStreet } from './streets';
 
-export type Spelled = Pick<Street, 'code' | 'he' | 'en'>;
+export type Spelled = Pick<NamedStreet, 'code' | 'he' | 'en'>;
 
 const typeWords = new Set(
 	'street st str boulevard blvd blv road rd avenue ave square sq lane alley path promenade highway kikar kikkar sderot sderoth derech derekh simtat rehov rechov shvil רחוב שדרות דרך סמטת כיכר'.split(
@@ -57,7 +57,7 @@ export const hasLatin = (text: string): boolean => /[a-z]/iu.test(text);
 
 const mixedCase = (name: string): boolean => /\p{Lu}/u.test(name) && /\p{Ll}/u.test(name);
 
-export const englishName = (street: Street): string =>
+export const englishName = (street: NamedStreet): string =>
 	street.en.findLast(mixedCase) ??
 	street.en
 		.at(0)

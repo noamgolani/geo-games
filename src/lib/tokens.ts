@@ -4,7 +4,7 @@ type Declarations = Pick<CSSStyleDeclaration, 'getPropertyValue'>;
 
 const read = (style: Declarations, name: string) => {
 	const value = style.getPropertyValue(`--${name}`).trim();
-	if (!value) throw new Error(`The design token --${name} is missing from tokens.css`);
+	if (!value) throw new Error(`No --${name}`);
 	return value;
 };
 
@@ -15,14 +15,6 @@ const stops = (style: Declarations, name: string) =>
 
 export const milliseconds = (time: string) =>
 	time.endsWith('ms') ? Number(time.slice(0, -2)) : Number(time.slice(0, -1)) * 1000;
-
-const awakeTokens = (style: Declarations) => ({
-	awake: read(style, 'awake'),
-	awakePark: read(style, 'awake-park'),
-	awakeSand: read(style, 'awake-sand'),
-	shore: read(style, 'shore'),
-	awakeShore: read(style, 'awake-shore')
-});
 
 export const mapTokens = (style: Declarations) => ({
 	paper: read(style, 'land'),
@@ -35,7 +27,11 @@ export const mapTokens = (style: Declarations) => ({
 	water: read(style, 'sea-hatch'),
 	park: read(style, 'park'),
 	sand: read(style, 'sand'),
-	...awakeTokens(style),
+	awake: read(style, 'awake'),
+	awakePark: read(style, 'awake-park'),
+	awakeSand: read(style, 'awake-sand'),
+	shore: read(style, 'shore'),
+	awakeShore: read(style, 'awake-shore'),
 	here: read(style, 'here'),
 	coast: read(style, 'coast'),
 	outside: read(style, 'outside'),
@@ -56,21 +52,33 @@ export const mapTokens = (style: Declarations) => ({
 export type MapTokens = ReturnType<typeof mapTokens>;
 
 export const pictureTokens = (style: Declarations) => ({
+	...mapTokens(style),
 	paper: read(style, 'paper'),
-	unnamed: read(style, 'street-unnamed'),
-	named: read(style, 'street-named'),
 	ink: read(style, 'ink'),
 	muted: read(style, 'ink-muted'),
-	water: read(style, 'sea-hatch'),
 	wash: read(style, 'sea-wash'),
-	park: read(style, 'park'),
-	sand: read(style, 'sand'),
-	...awakeTokens(style),
 	display: read(style, 'font-display'),
 	text: read(style, 'font-text')
 });
 
-export type PictureTokens = ReturnType<typeof pictureTokens>;
+export type PictureTokens = Record<
+	| Exclude<keyof ReturnType<typeof pictureTokens>, keyof MapTokens>
+	| keyof Pick<
+			MapTokens,
+			| 'paper'
+			| 'unnamed'
+			| 'named'
+			| 'water'
+			| 'park'
+			| 'sand'
+			| 'shore'
+			| 'awake'
+			| 'awakePark'
+			| 'awakeSand'
+			| 'awakeShore'
+	  >,
+	string
+>;
 
 export const ifState = <T extends number | string | ExpressionSpecification>(
 	state: 'pen' | 'named' | 'awake',

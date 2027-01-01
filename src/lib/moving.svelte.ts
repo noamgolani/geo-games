@@ -4,7 +4,7 @@ import {
 	type Progress,
 	progressKey,
 	saveProgress,
-	type StreetFile,
+	type NameFile,
 	union
 } from './engine';
 import type { Question, Screen, Words } from './run-move';
@@ -87,7 +87,7 @@ export const keepUp = (game: () => Game) => {
 export const loadBoards = () => import('./boards.ts');
 
 export const keepScore = (
-	file: Pick<StreetFile, 'streets'>,
+	file: Pick<NameFile, 'streets'>,
 	load: () => Promise<Pick<typeof import('./boards.ts'), 'keepSending'>> = loadBoards
 ) =>
 	readSaved('boards-sent') === null
@@ -120,7 +120,8 @@ const loader =
 		try {
 			const moves = await import('./Dialogs.svelte');
 			const { lookup } = game();
-			if (lookup) await use(moves, lookup);
+			if (!lookup) throw new Error('No streets yet');
+			await use(moves, lookup);
 		} catch {
 			putInAddress(link);
 			tell(link.includes('=') ? unopened : unloaded, undefined, again);

@@ -1,22 +1,6 @@
-import { once } from 'node:events';
-import { createServer } from 'node:http';
 import { expect, test } from '@playwright/test';
-import { fileAt } from '../phones/boards-site';
-import { countRequests, send, visits } from '../phones/requests';
-
-const listening = async (
-	port: number,
-	answer: (path: string, body?: string, headers?: Record<string, string>) => Promise<Response>
-) => {
-	const server = createServer(async ({ url = '/', headers }, response) =>
-		send(await answer(url, '', { Origin: headers.origin ?? '' }), response)
-	);
-	server.listen(port);
-	await once(server, 'listening');
-	return { server, home: `http://localhost:${port}/` };
-};
-
-const build = (path: string) => fileAt(path, 'build');
+import { countRequests, visits } from '../phones/requests';
+import { build, listening } from './server';
 
 for (const [index, visit] of visits.entries())
 	test(`the server is asked once for each data file and the worker when the game asks ${visit} the early download of the streets`, async ({

@@ -1,25 +1,31 @@
-export type Street = {
+export type NamedStreet = {
 	code: number;
 	he: string;
 	heAlt?: string[];
 	en: string[];
 	km: number;
-	lines: [number, number][][];
 };
 
-export type StreetFile = {
+export type Street = NamedStreet & { lines: [number, number][][] };
+
+export type NameFile = {
 	totalKm: number;
 	streetCount: number;
-	streets: Street[];
+	streets: NamedStreet[];
 };
 
-export type PackedStreets = {
+export type StreetFile = Omit<NameFile, 'streets'> & { streets: Street[] };
+
+type PackedNames = {
 	totalKm: number;
 	streetCount: number;
 	codes: string;
 	he: string;
 	en: string;
 	metres: string;
+};
+
+export type PackedStreets = PackedNames & {
 	lines: string;
 	points: string;
 	steps: string;
@@ -90,44 +96,74 @@ export const linesOf = (counts: number[], steps: number[], rest: number[] = []) 
 	});
 };
 
-export const unpack = (packed: PackedStreets): StreetFile => {
-	const steps = numbers(packed.steps);
-	const [codeSteps, metres, counts, points] = [
-		numbers(packed.codes),
-		numbers(packed.metres),
-		numbers(packed.lines),
-		numbers(packed.points)
-	];
-	const lines = linesOf(points, steps, numbers(packed.rest));
+export const unpackNames = (packed: PackedNames): NameFile => {
+	const [codeSteps, metres] = [numbers(packed.codes), numbers(packed.metres)];
 	const hebrew = packed.he.split(',');
 	const english = packed.en.split(',');
-	const lengths = [codeSteps.length, metres.length, counts.length, english.length];
+	const lengths = [packed.streetCount, codeSteps.length, metres.length, english.length];
 	const total = metres.reduce((sum, length) => sum + length, 0);
 	if (
-		[packed.streetCount, ...lengths].some((length) => length !== hebrew.length) ||
+		lengths.some((length) => length !== hebrew.length) ||
 		total !== Math.round(packed.totalKm * 1000)
 	)
 		throw damaged();
 	let code = 0;
-	let read = 0;
 	const streets = hebrew.map((names, at) => {
 		code += codeSteps[at] ?? 0;
-		const from = read;
-		read += counts[at] ?? 0;
 		const [he = '', ...heAlt] = names.split(';');
 		const en = english[at];
-		const street: Street = {
+		const street: NamedStreet = {
 			code,
 			he,
 			en: en ? en.split(';') : [],
-			km: (metres[at] ?? 0) / 1000,
-			lines: lines.slice(from, read)
+			km: (metres[at] ?? 0) / 1000
 		};
 		if (heAlt.length > 0) street.heAlt = heAlt;
 		return street;
 	});
-	if (read !== lines.length) throw damaged();
 	return { totalKm: packed.totalKm, streetCount: packed.streetCount, streets };
+};
+
+export const withLines = (names: NameFile | undefined, packed: PackedStreets): StreetFile => {
+	if (!names) throw damaged();
+	const counts = numbers(packed.lines);
+	const lines = linesOf(numbers(packed.points), numbers(packed.steps), numbers(packed.rest));
+	let read = 0;
+	const streets = names.streets.map((street, at) => {
+		const from = read;
+		read += counts[at] ?? 0;
+		return { ...street, lines: lines.slice(from, read) };
+	});
+	if (counts.length !== streets.length || read !== lines.length) throw damaged();
+	return { ...names, streets };
+};
+
+export const unpack = (packed: PackedStreets): StreetFile => withLines(unpackNames(packed), packed);
+
+export type NamesFirst = PackedStreets & { names?: NameFile };
+
+const afterNames = ',"lines":';
+
+export const readNamesFirst = async (
+	response: Response,
+	named: (names: NameFile) => void
+): Promise<NamesFirst> => {
+	let text = '';
+	let names: NameFile | undefined;
+	await response.body?.pipeThrough(new TextDecoderStream()).pipeTo(
+		new WritableStream({
+			write(piece: string) {
+				const from = text.length - afterNames.length;
+				text += piece;
+				if (names) return;
+				const end = text.indexOf(afterNames, from);
+				if (end < 0) return;
+				names = unpackNames(JSON.parse(`${text.slice(0, end)}}`));
+				named(names);
+			}
+		})
+	);
+	return { ...JSON.parse(text), names };
 };
 
 export type Focus = {

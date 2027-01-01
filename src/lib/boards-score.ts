@@ -1,25 +1,25 @@
 import { sendScore } from './boards-client.ts';
-import { loadProgress, type Progress, progressKey, type StreetFile } from './engine.ts';
+import { loadProgress, type Progress, progressKey, type NameFile } from './engine.ts';
 import { readSaved } from './saved.ts';
 
 const pause = 120_000;
 
 const shortest = 100_000;
 
-export const totalsOf = ({ streets }: Pick<StreetFile, 'streets'>, { named }: Progress) => {
+export const totalsOf = ({ streets }: Pick<NameFile, 'streets'>, { named }: Progress) => {
 	const codes = new Set(named);
 	const scored = streets.filter(({ code }) => codes.has(code));
 	return [scored.length, Math.round(scored.reduce((sum, { km }) => sum + km, 0) * 1000)];
 };
 
-export const savedScore = (file: Pick<StreetFile, 'streets'>) =>
+export const savedScore = (file: Pick<NameFile, 'streets'>) =>
 	[false, true].flatMap((hard) =>
 		totalsOf(file, loadProgress(file, readSaved(progressKey(hard)), hard))
 	);
 
 let keeping = false;
 
-export const keepSending = (file: Pick<StreetFile, 'streets'>) => {
+export const keepSending = (file: Pick<NameFile, 'streets'>) => {
 	if (keeping) return;
 	keeping = true;
 	let last = '';
