@@ -146,7 +146,7 @@ const touched = (zoom: number, more: Partial<Touched> = {}): Touched => ({
 	limits: [10.6, 16],
 	moved: [0, 0],
 	reached: [10.6, 16],
-	scale: 1,
+	pageZoom: 1,
 	scrolled: 0,
 	...more
 });
@@ -164,7 +164,7 @@ test('a map that follows the fingers, stops at its limits and leaves the page al
 
 test('a missing touch-action, a still map and a page that moves are each a fault', () => {
 	const still = { ...touches, dragged: touched(12.9) };
-	const largest = touched(17, { reached: [10.6, 17], scale: 1.4, scrolled: 12 });
+	const largest = touched(17, { reached: [10.6, 17], pageZoom: 1.4, scrolled: 12 });
 	expect(touchFaults('auto', still)).toEqual([
 		'the map has touch-action "auto", not "none"',
 		'one finger moved the map by 0 and 0 px, not about 60 and 80'
@@ -174,5 +174,12 @@ test('a missing touch-action, a still map and a page that moves are each a fault
 		'the zoom went from 10.6 to 17',
 		'the page itself zoomed to 1.4',
 		'the page itself scrolled by 12 px'
+	]);
+});
+
+test('a page zoom that did not arrive is a fault, not a pass', () => {
+	const largest = touched(16, { pageZoom: undefined });
+	expect(touchFaults('none', { ...touches, largest })).toEqual([
+		"the page's own zoom could not be read"
 	]);
 });

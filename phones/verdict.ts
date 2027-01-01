@@ -155,7 +155,7 @@ export type Touched = {
 	limits: [smallest: number, largest: number];
 	moved: Point;
 	reached: [lowest: number, highest: number];
-	scale: number;
+	pageZoom?: number;
 	scrolled: number;
 };
 
@@ -167,6 +167,7 @@ export const touchFaults = (action: string, touches: Touches) => {
 	const { spread, dragged, pinched, smallest, largest } = touches;
 	const [least, most] = largest.limits;
 	const [lowest, highest] = largest.reached;
+	const pageZoom = largest.pageZoom ?? Number.NaN;
 	const checks: [boolean, string][] = [
 		[action === 'none', `the map has touch-action "${action}", not "none"`],
 		[spread.zoom > least + 0.5, `two fingers apart left the map at zoom ${spread.zoom}`],
@@ -179,7 +180,12 @@ export const touchFaults = (action: string, touches: Touches) => {
 		[same(smallest.zoom, least), `the map stops at zoom ${smallest.zoom}, not at ${least}`],
 		[same(largest.zoom, most), `the map stops at zoom ${largest.zoom}, not at ${most}`],
 		[lowest > least - 0.02 && highest < most + 0.02, `the zoom went from ${lowest} to ${highest}`],
-		[same(largest.scale, 1), `the page itself zoomed to ${largest.scale}`],
+		[
+			same(pageZoom, 1),
+			Number.isNaN(pageZoom)
+				? "the page's own zoom could not be read"
+				: `the page itself zoomed to ${pageZoom}`
+		],
 		[largest.scrolled < 1, `the page itself scrolled by ${largest.scrolled} px`]
 	];
 	return checks.filter(([right]) => !right).map(([, fault]) => fault);

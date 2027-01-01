@@ -52,7 +52,7 @@ const touched = (): Touched | null => {
 		limits: [map.getMinZoom(), map.getMaxZoom()],
 		moved: [Math.round(was.x - now.x), Math.round(was.y - now.y)],
 		reached: [seen.lowest, seen.highest],
-		scale: seen.scale,
+		pageZoom: seen.scale,
 		scrolled: seen.scrolled
 	};
 };
