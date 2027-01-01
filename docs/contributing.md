@@ -72,6 +72,8 @@ Total blocking time, time to interactive and longest task are reported but never
 
 The three Latin files in `src/lib/fonts/` are the `@fontsource` files cut to the characters of an English keyboard, the no-break space, `·`, curly quotes, dashes and `…` (NOA-160). Kerning, ligatures, equal-width digits and hinting are kept. An accented letter such as `é` is drawn in the fallback font. `tools/fonts/subset.spec.ts` fails when the code or a file in `static/` holds a character the files lack: add it to `characters` in `tools/fonts/subset.ts` and run `node tools/fonts/subset.ts`, which needs `uv`. Run it also after an upgrade of a `@fontsource` package. The cut IBM Plex files are named Rehov Sans, because the font's licence does not allow a changed version to be called "Plex". The script also copies each package's licence beside the files; `NOTICE.txt` says what was changed. The Hebrew files come from the packages unchanged.
 
+`static/preview.png` is the picture a chat shows for a pasted link (NOA-184). `node tools/preview/picture.ts` draws it again from the city data and the share picture, with a made-up run. It needs `uv` and `rsvg-convert` (`brew install librsvg`). The text becomes outlines of the game's own font files, so no system font is used. Run it again after a change to the share picture's drawing or to the colours of the map.
+
 ## Speed budget measurement
 
 `speed/budget.spec.ts` measures what a player feels and sets no limits. A full run takes about 8 minutes, so it is run by hand. It is skipped unless `BUDGET_SITE` holds the address to measure, so the Speed check does not run it:
