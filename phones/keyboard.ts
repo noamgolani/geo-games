@@ -190,13 +190,17 @@ const play = async (
 	}
 };
 
+const startInHebrew = async (phone: Phone) => {
+	await phone.run(forgetAndChooseHebrew);
+	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
+	await openInHebrew(phone);
+};
+
 export const playInBothLanguages = async (phone: Phone) => {
 	mkdirSync('phones/results', { recursive: true });
 	phone.placeAt(dizengoff);
 	const found = await play(phone, 'en');
-	await phone.run(forgetAndChooseHebrew);
-	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
-	await openInHebrew(phone);
+	await startInHebrew(phone);
 	found.push(...(await play(phone, 'he')), ...(await locate(phone)), ...(await share(phone)));
 	if (found.length > 0) throw new Error(found.join('; '));
 };
@@ -208,5 +212,7 @@ export const playOnKeys = async (phone: Phone) => {
 	await phone.open();
 	await until('the page is in English', () => phone.run(inEnglishAgain));
 	const found = await play(phone, 'en', phone.tapKeys, 'en-keys');
+	await startInHebrew(phone);
+	found.push(...(await play(phone, 'he', phone.tapKeys, 'he-keys')));
 	if (found.length > 0) throw new Error(found.join('; '));
 };
