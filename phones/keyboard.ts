@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { en, he } from '../src/lib/strings.ts';
 import { dizengoff, locate } from './location.ts';
@@ -106,6 +106,7 @@ export const openInHebrew = async (phone: Phone) => {
 		await until('the page is in Hebrew', () => phone.run(inHebrew));
 	} catch (error) {
 		const found = JSON.stringify(await phone.run(languageNow).catch(String));
+		writeFileSync(`phones/results/${phone.name}-language.json`, found);
 		throw new Error(`The page did not open in Hebrew: ${found}`, { cause: error });
 	}
 };
