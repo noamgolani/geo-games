@@ -42,11 +42,8 @@ export const drawnUpTo = (color: string, progress: number): ExpressionSpecificat
 ];
 
 export const drawPen = (target: Map, tokens: MapTokens, drawn: number) => {
-	for (const [layer, color] of [
-		['pen', tokens.named],
-		['pen-casing', tokens.casing]
-	])
-		target.setPaintProperty(layer, 'line-gradient', drawnUpTo(color, drawn));
+	target.setPaintProperty('pen', 'line-gradient', drawnUpTo(tokens.named, drawn));
+	target.setPaintProperty('pen-casing', 'line-gradient', drawnUpTo(tokens.casing, drawn));
 };
 
 export const wetPen = (target: Map, tokens: MapTokens, wetness: number, duration = 300) => {
