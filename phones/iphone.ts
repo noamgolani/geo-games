@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { serve } from './boards-server.ts';
 import { boardsSite, home } from './boards-site.ts';
 import { playAndTurnBoards } from './boards-turned.ts';
+import { newSession } from './phone.ts';
 import { playInBothLanguages } from './keyboard.ts';
 import { gameOnItsSide } from './landscape.ts';
 import type { Phone } from './phone.ts';
@@ -56,7 +57,7 @@ const call = async <T>(
 };
 
 const startSession = () =>
-	call<{ sessionId: string; capabilities: Record<string, string> }>('POST', '', {
+	newSession<{ sessionId: string; capabilities: Record<string, string> }>(appium, {
 		capabilities: {
 			alwaysMatch: {
 				platformName: 'iOS',

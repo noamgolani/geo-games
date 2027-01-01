@@ -1,8 +1,29 @@
+import { once } from 'node:events';
 import { appendFileSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { json } from 'node:stream/consumers';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Map } from 'maplibre-gl';
 import type { Path } from './fingers.ts';
 import type { Point } from './verdict.ts';
+
+type Wanted = {
+	capabilities: { alwaysMatch: Record<string, string | number | boolean | undefined> };
+};
+
+type Answer<T> = { value: T & { error?: string; message?: string } };
+
+export const newSession = async <T>(address: string, wanted: Wanted): Promise<T> => {
+	const asked = request(address, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' }
+	});
+	asked.end(JSON.stringify(wanted));
+	const [response] = await once(asked, 'response');
+	const { value } = (await json(response)) as Answer<T>;
+	if (response.statusCode !== 200) throw new Error(`POST : ${value.error}: ${value.message}`);
+	return value;
+};
 
 export type Phone = {
 	name: string;
