@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { serve } from './boards-server.ts';
 import { boardsSite, home } from './boards-site.ts';
 import { playAndTurnBoards } from './boards-turned.ts';
@@ -9,7 +9,8 @@ import type { Phone } from './phone.ts';
 import { countRequests, type Visit } from './requests.ts';
 import { pinchAndDrag } from './touch.ts';
 
-const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
+const step = process.argv[2];
+const site = step ? boardsSite() : undefined;
 const counted = site && countRequests(site.answer);
 const server = counted && (await serve(counted, 8443));
 if (server)
@@ -233,9 +234,15 @@ try {
 	};
 	const turn = (orientation: string) =>
 		native(() => call<void>('POST', `${session}/orientation`, { orientation }));
-	await (site ? playAndTurnBoards(phone, site, turn) : playInBothLanguages(phone));
-	if (counted) {
+	if (!site) {
+		await playInBothLanguages(phone);
+		await gameOnItsSide(phone, turn);
+	} else if (step === 'boards') {
+		await playAndTurnBoards(phone, site, turn);
 		await pinchAndDrag(phone);
+	}
+	if (counted) {
+		mkdirSync('phones/results', { recursive: true });
 		const faultsIn = async (visit: Visit) => {
 			await phone.open(`${visit}/`);
 			const faults = await counted.faults(visit);
@@ -248,7 +255,7 @@ try {
 		const found = [...(await faultsIn('during')), ...(await faultsIn('after'))];
 		console.log('Requests', found.length === 0 ? 'one for each data file and the worker' : found);
 		if (found.length > 0) throw new Error(found.join('; '));
-	} else await gameOnItsSide(phone, turn);
+	}
 } catch (error) {
 	await native(async () =>
 		writeFileSync(

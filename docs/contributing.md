@@ -109,7 +109,7 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 
 ## Phones
 
-`.github/workflows/phones.yml` plays the built game in Chrome on an Android 16 emulator and in Safari on the iOS 27.2 Simulator, each with its own on-screen keyboard. Both run on `main` and by hand (`gh workflow run phones.yml --ref "$(git branch --show-current)"`). Android also runs on a pull request that is not a draft and changes more than `data/`, `docs/` or Markdown, as End-to-end does. Neither is a required check.
+`.github/workflows/phones.yml` plays the built game in Chrome on an Android 16 emulator and in Safari on the iOS 27.2 Simulator, each with its own on-screen keyboard. Both run on `main` and by hand (`gh workflow run phones.yml --ref "$(git branch --show-current)"`). Android also runs on a pull request that is not a draft and changes more than `data/`, `docs/` or Markdown, as End-to-end does. On the same pull requests the iPhone job is called `iPhone requests` and only counts what the game asks the server for, about 6 to 7 minutes; it does not play the game. None of these is a required check.
 
 - It plays twice in one session, first in English and then in Hebrew on a freshly loaded page. Each time it taps the text box, waits for the keyboard, makes one wrong guess, names Dizengoff, and measures where the street, the text box, the message, the score and the map are. The figures are in the job summary; the pictures are in the `android` and `iphone` artifacts, four for each language.
 - Then, in Hebrew, it checks the live location (NOA-151). With the phone placed on Dizengoff Street it taps the round button and answers the permission questions the phone shows. It checks the dot, the button, the line under the text box and that nothing jumps. With the phone placed in Jerusalem it checks the "outside the map" line, that there is no dot and that the map stays. The questions it answered are listed under `asked` in the job summary, each with its own picture (`location-question-1` and so on).
@@ -133,7 +133,7 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 
 ### Before merging a change to loading
 
-It counts when it changes when a file is requested, a preload tag, `fetchData`, or the map library or its worker. Chrome and Safari match early downloads differently, so a green pull request proves nothing about Safari: #270 passed every check, and the iPhone then downloaded the map worker twice (NOA-203).
+It counts when it changes when a file is requested, a preload tag, `fetchData`, or the map library or its worker. Chrome and Safari match early downloads differently, so Chrome's checks prove nothing about Safari: #270 passed them all, and the iPhone then downloaded the map worker twice (NOA-203). `iPhone requests` on the pull request is an early warning and does not replace these steps.
 
 1. Push the last commit, then start the whole run by hand: `gh workflow run phones.yml --ref "$(git branch --show-current)"`.
 2. Both iPhone steps, the keyboard and the boards, must pass on exactly the commit that merges. This lists the runs of that commit: `gh run list --workflow phones.yml --event workflow_dispatch --commit "$(git rev-parse HEAD)"`. A new commit, a merge of `main` included, needs a new run.
