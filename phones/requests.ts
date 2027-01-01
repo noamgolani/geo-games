@@ -4,7 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import type { BoardsSite } from './boards-site.ts';
 import { until } from './phone.ts';
 
-export const visits = ['during', 'after'] as const;
+export const visits = ['during', 'after', 'held'] as const;
 
 export type Visit = (typeof visits)[number];
 
@@ -34,6 +34,12 @@ const tellWhenTheGameAsks = (base: string) => `{
 		if (String(request[0]).includes('/streets.')) ask('${base}/game-asks');
 		return ask(...request);
 	};
+	window.Worker = class extends Worker {
+		constructor(...settings) {
+			ask('${base}/worker-starts');
+			super(...settings);
+		}
+	};
 }`;
 
 const inHalves = (file: Uint8Array<ArrayBuffer>, mayEnd: Promise<void>) =>
@@ -53,6 +59,7 @@ const visitOf = (base: string) => {
 		now: () => Math.round(performance.now() - start),
 		seen: {
 			gameAsksForStreets: [] as number[],
+			workerStarts: [] as number[],
 			files: Object.fromEntries(names.map((name) => [name, [] as Sent[]]))
 		},
 		streetsEnded: Promise.withResolvers<void>(),
@@ -62,15 +69,22 @@ const visitOf = (base: string) => {
 
 type Seen = ReturnType<typeof visitOf>['seen'];
 
-export const faultsOf = (visit: Visit, { gameAsksForStreets, files }: Seen) => {
+export const faultsOf = (visit: Visit, { gameAsksForStreets, workerStarts, files }: Seen) => {
 	const [asks] = gameAsksForStreets;
 	const ended = files.streets?.[0]?.ended;
 	const inOrder =
-		asks !== undefined && ended !== undefined && (visit === 'during' ? asks < ended : asks > ended);
+		visit === 'held' ||
+		(asks !== undefined &&
+			ended !== undefined &&
+			(visit === 'during' ? asks < ended : asks > ended));
+	const [starts] = workerStarts;
+	const workerEnded = files.worker?.[0]?.ended;
+	const waited = starts !== undefined && workerEnded !== undefined && starts >= workerEnded;
 	return [
 		...(inOrder
 			? []
 			: [`${visit}: the game did not ask ${visit} the early download of the streets`]),
+		...(waited ? [] : [`${visit}: the worker did not start after its early download`]),
 		...names.flatMap((name) => {
 			const sent = files[name] ?? [];
 			return [
@@ -124,17 +138,28 @@ const signals = ({ base, now, seen, gameAsked }: Visited, path: string) => {
 		return new Response(tellWhenTheGameAsks(base), {
 			headers: { 'Content-Type': 'text/javascript' }
 		});
-	if (path !== '/game-asks') return null;
-	seen.gameAsksForStreets.push(now());
-	gameAsked.resolve();
+	if (path === '/worker-starts') seen.workerStarts.push(now());
+	else if (path === '/game-asks') {
+		seen.gameAsksForStreets.push(now());
+		gameAsked.resolve();
+	} else return null;
 	return new Response(null, { status: 204 });
 };
 
+const holdOf = (visit: Visit, name: string | undefined, { gameAsked }: Visited, pause: number) => {
+	if (visit === 'during' && name === 'streets') return gameAsked.promise.then(() => wait(pause));
+	return visit === 'held' && name === 'worker' ? wait(1.5 * pause) : undefined;
+};
+
 export const countRequests = (answer: BoardsSite['answer'], pause = 1000, folder = '') => {
-	const visited = { during: visitOf(`/${folder}during`), after: visitOf(`/${folder}after`) };
+	const visited = {
+		during: visitOf(`/${folder}during`),
+		after: visitOf(`/${folder}after`),
+		held: visitOf(`/${folder}held`)
+	};
 
 	const visitAnswer = async (visit: Visit, path: string, origin: string) => {
-		const { base, streetsEnded, gameAsked } = visited[visit];
+		const { base, streetsEnded } = visited[visit];
 		const signal = signals(visited[visit], path);
 		if (signal) return signal;
 		if (visit === 'after' && path.includes('/nodes/2.'))
@@ -144,13 +169,8 @@ export const countRequests = (answer: BoardsSite['answer'], pause = 1000, folder
 		if (!path.startsWith('/_app/immutable/')) return found;
 		const headers = { ...Object.fromEntries(found.headers), ...liveHeaders };
 		const name = nameOf(path);
-		const held = name === 'streets' && visit === 'during';
-		const body = held
-			? inHalves(
-					await found.bytes(),
-					gameAsked.promise.then(() => wait(pause))
-				)
-			: found.body;
+		const hold = holdOf(visit, name, visited[visit], pause);
+		const body = hold ? inHalves(await found.bytes(), hold) : found.body;
 		return new Response(name ? counted(visited[visit], name, body, origin) : body, {
 			status: found.status,
 			headers
@@ -164,7 +184,7 @@ export const countRequests = (answer: BoardsSite['answer'], pause = 1000, folder
 				? visitAnswer(visit, path.slice(visited[visit].base.length), headers?.Origin || 'none')
 				: answer(path, body, headers);
 		},
-		seen: { during: visited.during.seen, after: visited.after.seen },
+		seen: { during: visited.during.seen, after: visited.after.seen, held: visited.held.seen },
 		faults: async (visit: Visit, seconds = 60) => {
 			const { seen } = visited[visit];
 			await until(

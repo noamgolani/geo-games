@@ -14,12 +14,13 @@ const played = async (visit: Visit, files: string[], extra: string[] = []) => {
 	const game = ask('/_app/immutable/nodes/2.abc.js').then(() => ask('/game-asks'));
 	const bodies = await Promise.all([...files, ...extra].map((path) => ask(path, 'https://here')));
 	await game;
+	await ask('/worker-starts');
 	expect(new Set(bodies)).toEqual(new Set(['0123456789']));
 	return { seen: site.seen[visit], faults: await site.faults(visit, 0) };
 };
 
 test.each(visits)(
-	'one request for each file is no fault when the game asks %s the early download, and two are',
+	'one request for each file is no fault in the visit %s, and two are',
 	async (visit) => {
 		const [once, twice] = await Promise.all([
 			played(visit, [...assets, worker]),
@@ -43,11 +44,15 @@ test('a file that is never asked for is a fault', async () => {
 	expect(faults).toEqual(['during: areas was asked for 0 times, not once']);
 });
 
-test.each(visits)(
+test.each([
+	['during', 9],
+	['after', 9],
+	['held', 8]
+] as const)(
 	'a visit that never loads the game is a fault for every file %s',
-	async (visit) => {
+	async (visit, count) => {
 		const site = countRequests(() => Promise.resolve(new Response('')), 50);
-		expect(await site.faults(visit, 0)).toHaveLength(8);
+		expect(await site.faults(visit, 0)).toHaveLength(count);
 	}
 );
 
@@ -64,6 +69,29 @@ test.each([
 	}
 );
 
+test('a worker that starts before its early download has ended is a fault', async () => {
+	const { seen } = await played('held', [...assets, worker]);
+	expect(faultsOf('held', seen)).toEqual([]);
+	seen.workerStarts = [-1];
+	expect(faultsOf('held', seen)).toEqual([
+		'held: the worker did not start after its early download'
+	]);
+});
+
+const took = ({ seen }: Awaited<ReturnType<typeof played>>) => {
+	const [sent] = seen.files.worker ?? [];
+	return (sent?.ended ?? 0) - (sent?.asked ?? 0);
+};
+
+test('the end of the worker file is held back in the visit held alone', async () => {
+	const [held, after] = await Promise.all([
+		played('held', [...assets, worker]),
+		played('after', [...assets, worker])
+	]);
+	expect(took(held)).toBeGreaterThanOrEqual(70);
+	expect(took(after)).toBeLessThan(70);
+});
+
 test('a file that is not sent to its end is a fault', async () => {
 	const { seen } = await played('during', [...assets, worker]);
 	seen.files.trees = [{ asked: 1, origin: 'none', bytes: 5 }];
@@ -78,6 +106,7 @@ test('a visit in a folder counts only the requests of that folder', async () => 
 	expect(page).toContain('src="/2/during/game-asks.js"');
 	const script = await (await site.answer('/2/during/game-asks.js')).text();
 	expect(script).toContain("ask('/2/during/game-asks')");
+	expect(script).toContain("ask('/2/during/worker-starts')");
 	await site.answer(`/2/during${worker}`);
 	await site.answer(`/during${worker}`);
 	expect(site.seen.during.files.worker).toHaveLength(1);
