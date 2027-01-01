@@ -6,7 +6,7 @@ import type { Result } from 'lighthouse';
 import { cpuIndex, measure, type Measured } from './measure.ts';
 import { areasReady, awake, mapIdle, openKeyboard, pageIdle, settled } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
-import { slowLoad, startUp } from './start-up.ts';
+import { slowLoad, startUp, typedGuess } from './start-up.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
 const port = 9222;
@@ -266,12 +266,18 @@ test('switching language with a 4x slower processor', async ({ browser }, testIn
 test('first drawn map on slow 4G with a 4x slower processor', async ({ browser }, testInfo) => {
 	test.setTimeout(120_000);
 	const runs = [await slowLoad(browser, testInfo, 1), await slowLoad(browser, testInfo, 2)];
+	const typed = await typedGuess(browser, testInfo);
 	const times = (mark: string) => runs.map((marks) => marks[mark] ?? Infinity);
 	await verdict('First load, slow 4G and 4x slower processor, 2 fresh pages', [
 		atMost('First text painted, mean (ms)', mean(times('first-contentful-paint')), 770, true),
 		shown('Largest text painted, mean (ms)', mean(times('largest-contentful-paint'))),
 		atMost('A guess is accepted, mean (ms)', mean(times('can guess')), 3400, true),
 		atMost('Map visible with its streets, mean (ms)', mean(times('map visible')), 8290, true),
-		...times('map visible').map((ms, index) => shown(`Map visible, page ${index + 1} (ms)`, ms))
+		...times('map visible').map((ms, index) => shown(`Map visible, page ${index + 1} (ms)`, ms)),
+		shown('Usable, mean (ms)', mean(times('usable'))),
+		shown('streets.json end, mean (ms)', mean(times('streets end'))),
+		shown('Canvas, mean (ms)', mean(times('canvas'))),
+		shown('Usable, page with a typed guess (ms)', typed.usable ?? Infinity),
+		shown('Typed guess scored (ms)', typed['guess scored'] ?? Infinity)
 	]);
 });

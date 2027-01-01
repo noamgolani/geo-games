@@ -8,16 +8,18 @@
 		guess,
 		hasLatin,
 		loadProgress,
-		matcher,
 		type Matcher,
+		type NamedStreet,
+		type NameFile,
+		namer,
 		newProgress,
 		progressKey,
 		saveProgress,
 		score,
-		type Street,
 		type StreetFile,
 		union,
-		unpackBeaches
+		unpackBeaches,
+		withTouch
 	} from '#lib/engine.ts';
 	import { shake, watchKeyboard } from '#lib/keyboard.ts';
 	import {
@@ -36,26 +38,25 @@
 	import { loadSets, type Neighbourhood, newsOf, reachedBy } from '#lib/reached.svelte.ts';
 	import StreetMap, { fetchAreas, startMapLibrary } from '#lib/StreetMap.svelte';
 	import Text from '#lib/Text.svelte';
-	import { beaconTokens, countingMisses, missesNote, startCounting } from '#lib/visits.ts';
+	import { countingMisses, missesNote, startBeacon, startCounting, whenIdle } from '#lib/visits.ts';
 	import './page.css';
-
-	type Panel = ReturnType<typeof import('#lib/Dialogs.svelte').default>;
 
 	const allBeaches = unpackBeaches(globalThis.document?.body.dataset.beaches ?? '');
 
-	let file: StreetFile | undefined = $state.raw();
+	let names: NameFile | undefined = $state.raw();
+	let file: StreetFile | null | undefined = $state.raw();
 	let progress = $state.raw(newProgress());
 	let otherMode = newProgress(true);
 	let text = $state('');
-	let said: '' | 'moved' | 'undrawn' | ReturnType<typeof answer> = $state('');
-	let found: Street[] = $state.raw([]);
+	let said: '' | 'moved' | 'undrawn' | 'waiting' | ReturnType<typeof answer> = $state('');
+	let found: NamedStreet[] = $state.raw([]);
 	let sand: Beach[] = $state.raw([]);
 	let apart: ReturnType<typeof guess>['apart'] = $state.raw([]);
 	let focus: Focus = $state.raw({ streets: [], beaches: [] });
 	let box: HTMLInputElement | undefined = $state();
 	let lookup: Matcher | undefined;
-	let countMiss: ((typed: string, language: string, mode: string) => void) | undefined =
-		$state.raw();
+	let touching: Matcher | undefined;
+	let countMiss: ReturnType<typeof startCounting> = $state.raw();
 	let startOverQuestion: HTMLDialogElement | undefined = $state.raw();
 	let moved: Words | undefined = $state.raw();
 	let again: (() => void) | undefined = $state.raw();
@@ -75,24 +76,19 @@
 	const complete = $derived(reached.filter((set) => set.complete));
 	const word = (words: Words | undefined) => (t() === en ? words?.en : words?.he) ?? '';
 	const stamps = $derived(
-		complete.map((set) => ({
-			code: set.code,
-			name: word(set.map),
-			label: set.label,
-			total: set.total
-		}))
+		complete.map(({ code, map, label, total }) => ({ code, name: word(map), label, total }))
 	);
 
-	const tally = $derived(file && score(file, progress));
+	const tally = $derived(names && score(names, progress));
+	const cells = (words: typeof he) =>
+		tally ? words.score_cells(tally.km, tally.percent, tally.named, tally.total) : [];
 	let busy = $state(false);
-	let panel: Panel | undefined = $state.raw();
+	let panel: ReturnType<typeof import('#lib/Dialogs.svelte').default> | undefined = $state.raw();
 
 	const save = () => remember(progressKey(progress.hard), saveProgress(progress));
 
-	const whenIdle = (work: () => void) => (globalThis.requestIdleCallback ?? setTimeout)(work);
-
 	const prepareHardMode = () => {
-		if (progress.hard) whenIdle(() => lookup?.touch());
+		if (progress.hard) whenIdle(() => touching?.touch());
 	};
 
 	onMount(() =>
@@ -108,22 +104,13 @@
 		addEventListener('recover', (event) => moving.leave(event, panel !== undefined));
 		keepUp(game);
 		moving.take();
-		const token = beaconTokens.get(location.hostname);
-		if (token) {
-			const beacon = document.createElement('script');
-			beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-			beacon.dataset.cfBeacon = JSON.stringify({ token });
-			document.body.append(beacon);
-		}
+		startBeacon();
 		if (countingMisses) countMiss = startCounting(readSaved('note-misses') === 'dismissed');
-		const loaded = await fetchStreets(startMapLibrary);
-		if (!loaded) return;
-		file = loaded;
-		const hard = readSaved('mode') === 'hard';
-		progress = saved(hard) ?? newProgress(hard);
-		otherMode = saved(!hard) ?? newProgress(!hard);
-		lookup = matcher(loaded, allBeaches);
+		const loaded = await fetchStreets(startMapLibrary, begin);
+		file = loaded ?? null;
+		if (loaded && lookup) touching = withTouch(lookup, loaded);
 		if (early) apply();
+		if (!loaded) return;
 		prepareHardMode();
 		void moving.open();
 		if (BOARDS) whenIdle(() => keepScore(loaded));
@@ -131,15 +118,30 @@
 
 	let early = false;
 
+	const begin = (arrived: NameFile) => {
+		names = arrived;
+		const hard = readSaved('mode') === 'hard';
+		progress = saved(hard) ?? newProgress(hard);
+		otherMode = saved(!hard) ?? newProgress(!hard);
+		lookup = namer(arrived, allBeaches);
+		if (early) apply();
+	};
+
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
-		early = !file;
+		early = true;
 		apply();
 	};
 
 	const apply = () => {
-		if (!file || !lookup || text.trim() === '') return;
-		const result = guess(lookup, progress, text);
+		if (!names || !lookup || text.trim() === '') return;
+		if (progress.hard && !file) {
+			if (file === null) notLoaded();
+			else said = 'waiting';
+			return;
+		}
+		early = false;
+		const result = guess(touching ?? lookup, progress, text);
 		moment = undefined;
 		box?.focus();
 		const isNew = result.added.length > 0 || result.beaches.added.length > 0;
@@ -148,12 +150,7 @@
 		if (said === 'missed') {
 			box?.select();
 			shake(box);
-			if (countingMisses && countMiss) {
-				const typed = text;
-				whenIdle(() =>
-					countMiss?.(typed, document.documentElement.lang, progress.hard ? 'hard' : 'normal')
-				);
-			}
+			if (countingMisses) countMiss?.(text, progress.hard ? 'hard' : 'normal');
 			return;
 		}
 		text = '';
@@ -166,7 +163,7 @@
 			save();
 			if (document.documentElement.dataset.note !== 'dismissed') closeNote();
 		}
-		found = file.streets.filter((street) => result.matched.includes(street.code));
+		found = names.streets.filter((street) => result.matched.includes(street.code));
 		const shore = isNew ? result.beaches.added : result.beaches.matched;
 		sand = allBeaches.filter((beach) => shore.includes(beach.code));
 		focus = {
@@ -185,11 +182,17 @@
 		box?.focus();
 	};
 
-	const switchMode = () => {
-		[progress, otherMode] = [otherMode, progress];
+	const open = (run: typeof progress) => {
+		progress = run;
 		said = '';
-		text = '';
 		moment = undefined;
+	};
+
+	const switchMode = () => {
+		const left = progress;
+		open(otherMode);
+		otherMode = left;
+		text = '';
 		focus = { streets: [], beaches: [] };
 		remember('mode', progress.hard ? 'hard' : 'normal');
 		prepareHardMode();
@@ -208,14 +211,14 @@
 	};
 
 	const saved = (hard: boolean, kept = readSaved(progressKey(hard))) =>
-		file && kept !== null ? loadProgress(file, kept, hard, allBeaches) : undefined;
+		names && kept !== null ? loadProgress(names, kept, hard, allBeaches) : undefined;
 
 	const show = (run: typeof progress) => {
-		if (run.hard === progress.hard) [progress, said, moment] = [run, '' as const, undefined];
+		if (run.hard === progress.hard) open(run);
 		else otherMode = run;
 	};
 
-	const game = () => ({ lookup, shown: progress, other: otherMode, saved, show });
+	const game = () => ({ lookup: touching, shown: progress, other: otherMode, saved, show });
 
 	const moving = mover(game, say);
 
@@ -245,10 +248,7 @@
 	let wanted = false;
 
 	const locate = async () => {
-		if (locating.ready) {
-			locating.ready.toggle();
-			return;
-		}
+		if (locating.ready) return locating.ready.toggle();
 		wanted = !wanted;
 		const here = await locating.use();
 		if (!here) wanted = false;
@@ -317,7 +317,7 @@
 		<div class="title">
 			<h1><Text of={(s) => s.title} /></h1>
 			<label class="mode">
-				<input type="checkbox" disabled={!file} checked={progress.hard} onchange={switchMode} />
+				<input type="checkbox" disabled={!names} checked={progress.hard} onchange={switchMode} />
 				<Text of={(s) => s.hard_mode} />
 			</label>
 			<button type="button" class="link" onclick={switchLanguage}>
@@ -338,7 +338,8 @@
 					bind:this={box}
 					bind:value={text}
 					oninput={(event) => {
-						if (said === 'missed') said = '';
+						early = false;
+						if (said === 'missed' || said === 'waiting') said = '';
 						if (hasLatin(event.currentTarget.value)) whenIdle(() => lookup?.english());
 					}}
 					placeholder=" "
@@ -355,10 +356,7 @@
 			</div>
 			<div class="strip" tabindex="-1">
 				<p aria-live="polite">
-					{#if said === 'missed' || said === 'undrawn' || said === 'apart'}
-						{@const line = said}
-						{#key apart}<Text of={(s) => s[line]} />{/key}
-					{:else if said === 'again'}
+					{#if said === 'again'}
 						{#key apart}<Text of={(s) => s.again} />{/key}<bdi>
 							{found[0] ? t().name(found[0]) : t().beach(sand[0])}
 						</bdi>
@@ -393,33 +391,30 @@
 						</button>
 					{:else if said === 'moved'}
 						{word(moved)}
+					{:else if said}
+						{@const line = said}
+						{#key apart}<Text of={(s) => s[line]} />{/key}
 					{:else if progress.hard && unstarted}
 						<Text of={(s) => s.hard_start} />
 					{/if}
 				</p>
-				{#if tally}
-					{#each t()
-						.score_cells(tally.km, tally.percent, tally.named, tally.total)
-						.slice(1, 2) as [figure, unit] (unit)}
-						<span class="share" aria-hidden="true">
-							<bdi>{figure}</bdi><span>&nbsp;{unit}</span>
-						</span>
-					{/each}
-				{/if}
+				{#each cells(t()).slice(1, 2) as cell (cell[1])}
+					<span class="share" aria-hidden="true">
+						<bdi>{cell[0]}</bdi><span>&nbsp;{cell[1]}</span>
+					</span>
+				{/each}
 			</div>
 		</form>
 		<output for="guess" class="hidden" aria-live="polite">
 			{#if tally}
-				<Text
-					of={(s) => inOneLine(s.score_cells(tally.km, tally.percent, tally.named, tally.total))}
-				/>
+				<Text of={(s) => inOneLine(cells(s))} />
 			{/if}
 		</output>
 		{#if tally}
 			<div class="score">
-				{#each t().score_cells(tally.km, tally.percent, tally.named, tally.total) as [figure, unit] (unit)}
+				{#each cells(t()) as cell (cell[1])}
 					<p aria-hidden="true">
-						<span class="figure">{figure}</span><span class="unit">{unit}</span>
+						<span class="figure">{cell[0]}</span><span class="unit">{cell[1]}</span>
 					</p>
 				{/each}
 				{#if reached.length > 0 || beaches.length > 0}
@@ -516,7 +511,7 @@
 				type="button"
 				class="primary"
 				onclick={share}
-				disabled={blank}
+				disabled={blank || !file}
 				aria-disabled={busy}
 				aria-busy={busy}
 			>

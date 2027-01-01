@@ -1,9 +1,20 @@
 import { missText } from './miss-text.ts';
 
+export const whenIdle = (work: () => void) => (globalThis.requestIdleCallback ?? setTimeout)(work);
+
 export const beaconTokens = new Map([
 	['rehov.app', ''],
 	['geo-games.pages.dev', '']
 ]);
+
+export const startBeacon = () => {
+	const token = beaconTokens.get(location.hostname);
+	if (!token) return;
+	const beacon = document.createElement('script');
+	beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+	beacon.dataset.cfBeacon = JSON.stringify({ token });
+	document.body.append(beacon);
+};
 
 export const countingMisses = false;
 
@@ -44,5 +55,9 @@ export const startCounting = (noteDismissed: boolean) => {
 		navigator.sendBeacon('/api/misses', body);
 	});
 	if (count && !noteDismissed) delete document.documentElement.dataset.note;
-	return count;
+	return (
+		count &&
+		((typed: string, mode: string) =>
+			whenIdle(() => count(typed, document.documentElement.lang, mode)))
+	);
 };

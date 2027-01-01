@@ -48,17 +48,54 @@ const largestPaint = (page: Page) =>
 			})
 	);
 
+const watchFrames = () => {
+	const seen = new Set<string>();
+	const mark = (name: string, now: boolean | undefined) => {
+		if (!now || seen.has(name)) return;
+		seen.add(name);
+		performance.mark(name);
+	};
+	const frame = () => {
+		const mode = document.querySelector<HTMLInputElement>('input[type=checkbox]');
+		const score = document.querySelector('output')?.textContent ?? '';
+		mark('usable', mode?.disabled === false);
+		mark('guess scored', / [1-9]\d* מתוך /u.test(score));
+		mark('canvas', (document.querySelector('canvas')?.width ?? 0) > 0);
+		requestAnimationFrame(frame);
+	};
+	requestAnimationFrame(frame);
+};
+
+const marked = (page: Page, name: string) =>
+	page.waitForFunction((mark) => performance.getEntriesByName(mark).length > 0, name, {
+		timeout: 30_000
+	});
+
+export const typedGuess = async (browser: Browser, testInfo: TestInfo) => {
+	const context = await browser.newContext(testInfo.project.use);
+	const page = await open(context, true);
+	await page.addInitScript(watchFrames);
+	await page.goto('/', { waitUntil: 'commit' });
+	await marked(page, 'usable');
+	const box = page.getByLabel('שם רחוב');
+	await box.fill('דיזנגוף');
+	await box.press('Enter');
+	await marked(page, 'guess scored');
+	const marks = await firstMarks(page);
+	await context.close();
+	return marks;
+};
+
 export const slowLoad = async (browser: Browser, testInfo: TestInfo, visit: number) => {
 	const context = await browser.newContext(testInfo.project.use);
 	const page = await open(context, true);
+	await page.addInitScript(watchFrames);
 	await page.goto('/', { timeout: 30_000 });
-	await page.waitForFunction(
-		() => performance.getEntriesByName('map visible').length > 0,
-		undefined,
-		{ timeout: 30_000 }
-	);
+	await marked(page, 'map visible');
+	const streets = (await files(page)).find(({ path }) => path.includes('/streets.'));
 	const marks = Object.assign(await firstMarks(page), {
-		'largest-contentful-paint': await largestPaint(page)
+		'largest-contentful-paint': await largestPaint(page),
+		'streets end': streets?.end
 	});
 	const path = testInfo.outputPath(`timeline-${visit}.json`);
 	await writeFile(path, JSON.stringify(await timeline(page), null, '\t'));

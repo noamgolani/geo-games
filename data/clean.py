@@ -861,9 +861,9 @@ def pack(street_file: dict) -> dict:
         "he": pack_names([[street["he"], *street.get("heAlt", [])] for street in streets]),
         "en": pack_names([street["en"] for street in streets]),
         "metres": pack_numbers([round(street["km"] * 1000) for street in streets]),
+        "codes": pack_numbers([code - before for before, code in itertools.pairwise(codes)]),
         "lines": pack_numbers([len(street["lines"]) for street in streets]),
         "points": pack_numbers(points),
-        "codes": pack_numbers([code - before for before, code in itertools.pairwise(codes)]),
         "steps": steps,
         "rest": rest,
     }
