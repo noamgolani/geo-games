@@ -59,7 +59,7 @@ test('another address is left alone', async () => {
 	expect(tell).not.toHaveBeenCalled();
 });
 
-test('with boards off, a board link leaves the address and changes nothing', async () => {
+test('a board link leaves the address and changes nothing in the run', async () => {
 	const replaceState = visit(`#board=1${'A'.repeat(22)}`);
 	const tell = vi.fn<Screen['say']>();
 	const moving = mover(() => ({ lookup, shown: run, other: newProgress(true) }), tell);
