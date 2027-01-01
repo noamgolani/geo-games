@@ -116,6 +116,7 @@ try {
 	const phone: Phone = {
 		name: 'iphone',
 		about: `${capabilities.deviceName ?? process.env.IPHONE}, iOS ${process.env.IOS}, Safari`,
+		address: game,
 		run: (script) =>
 			inContext(page, () =>
 				call('POST', `${session}/execute/sync`, { script: `return (${script})()`, args: [] })

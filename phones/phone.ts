@@ -7,6 +7,7 @@ import type { Point } from './verdict.ts';
 export type Phone = {
 	name: string;
 	about: string;
+	address: string;
 	run: <T>(script: () => T) => Promise<T>;
 	open: (link?: string) => Promise<void>;
 	tapTextBox: () => Promise<void>;
@@ -55,6 +56,28 @@ export const until = async <T>(what: string, ask: () => Promise<T>, seconds = 60
 		if (Date.now() > end) throw new Error(`Waited ${seconds} seconds for this: ${what}`);
 		await wait(500);
 	}
+};
+
+export const keep = async (
+	phone: Pick<Phone, 'address' | 'run'>,
+	save: () => string,
+	seconds = 20
+) => {
+	let origin = '';
+	await until(
+		`the page is at ${phone.address}`,
+		async () => {
+			origin = await phone.run(save).catch(String);
+			if (origin === phone.address) return true;
+			console.log(`Saved at "${origin}", not yet at "${phone.address}"`);
+			return false;
+		},
+		seconds
+	).catch((error) => {
+		throw new Error(`The page that saves is at "${origin}", not at "${phone.address}"`, {
+			cause: error
+		});
+	});
 };
 
 export const settled = async (phone: Phone) => {
