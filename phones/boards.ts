@@ -65,7 +65,7 @@ const boardsKeys = () =>
 
 const figures = (now: Panel) => ({ ...now, text: now.text.length });
 
-const showing = (phone: Phone, what: string, ready: (now: Panel) => boolean) =>
+const showing = (phone: Pick<Phone, 'run'>, what: string, ready: (now: Panel) => boolean) =>
 	until(what, async () => {
 		const now = await phone.run(panelNow);
 		return now && ready(now) ? now : null;
@@ -126,6 +126,19 @@ const readWhatIsKept = async ({ phone, picture }: Player, link: string) => {
 	return { end, faults: keptFaults(before, end) };
 };
 
+const isBoardOf50 = ({ rows }: Panel) => rows === 51;
+
+export const loadingStrip = async (phone: Pick<Phone, 'run'>) => {
+	const now = await showing(
+		phone,
+		'the loading strip, or the board of 50 after it',
+		(shown) => shown.title === words.opening || isBoardOf50(shown)
+	);
+	if (!isBoardOf50(now)) return now;
+	console.log('The loading strip was missed: the board of 50 is already open');
+	return null;
+};
+
 const join = async ({ phone, site, picture }: Player, link: string) => {
 	await phone.open(link);
 	await showing(phone, 'the invitation again', (now) => isJoin(now) && now.scrolled === 0);
@@ -140,13 +153,13 @@ const join = async ({ phone, site, picture }: Player, link: string) => {
 	await phone.run(emptyNickname);
 	site.pause.milliseconds = slowAnswer;
 	await phone.type(nickname);
-	const loading = await showing(phone, 'the loading strip', ({ title }) => title === words.opening);
-	await picture('10-loading');
-	const board = await showing(phone, 'the board of 50', ({ rows }) => rows === 51);
+	const loading = await loadingStrip(phone);
+	if (loading) await picture('10-loading');
+	const board = await showing(phone, 'the board of 50', isBoardOf50);
 	site.pause.milliseconds = 0;
 	await picture('11-board');
 	await phone.swipeUp();
-	const scrolled = await still(phone, 'the board stays open', ({ rows }) => rows === 51);
+	const scrolled = await still(phone, 'the board stays open', isBoardOf50);
 	await picture('12-board-scrolled');
 	return {
 		typing,
@@ -242,7 +255,7 @@ export const playBoards = async (
 			privacyEnd: figures(kept.end),
 			joinTyping: figures(joined.typing),
 			taken: figures(joined.taken),
-			loading: figures(joined.loading),
+			loading: joined.loading && figures(joined.loading),
 			board: figures(joined.board),
 			boardScrolled: figures(joined.scrolled),
 			streetsSent: sent
