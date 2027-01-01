@@ -4,9 +4,9 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 export { workerUrl };
 
 const load = async () => {
-	const library = await import('./map-parts.ts');
-	library.setWorkerUrl(workerUrl);
-	return library;
+	const { Map, setWorkerUrl } = await import('maplibre-gl');
+	setWorkerUrl(workerUrl);
+	return Map;
 };
 
 export const startMapLibrary = () => {

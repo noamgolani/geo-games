@@ -15,6 +15,8 @@ import {
 } from './streets';
 
 export { landmarksUrl, placesUrl };
+export { hideCutNames } from './cut-names';
+export { addMarkImages } from './marks';
 export type { openStamps, Stamp } from './stamps';
 export type { treesOn } from './trees';
 export { mainMatch } from './main-match';

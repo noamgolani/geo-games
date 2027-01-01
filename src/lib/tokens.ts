@@ -4,7 +4,7 @@ type Declarations = Pick<CSSStyleDeclaration, 'getPropertyValue'>;
 
 const read = (style: Declarations, name: string) => {
 	const value = style.getPropertyValue(`--${name}`).trim();
-	if (!value) throw new Error(`The design token --${name} is missing from tokens.css`);
+	if (!value) throw new Error(`No --${name}`);
 	return value;
 };
 

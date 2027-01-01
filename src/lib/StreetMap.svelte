@@ -8,12 +8,14 @@
 	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawPen, drying, lines, mapStyle, wetInk, wetPen } from './ink';
 	import {
+		addMarkImages,
 		beachLabels,
 		edgesIn,
 		fetchAreas,
 		firstPlaces,
 		fetchTrees,
 		ground,
+		hideCutNames,
 		jointsIn,
 		landmarksUrl,
 		type Landmark,
@@ -76,7 +78,9 @@
 		const [places, spots = []] = await firstPlaces(library);
 		const shore = shores(places);
 		const city = placeOf(places, 'city');
-		[landmarks, sands, parks] = [spots, sandsIn(places), shore.parks];
+		landmarks = spots;
+		sands = sandsIn(places);
+		parks = shore.parks;
 		const features = labels();
 		labelled = JSON.stringify(features);
 		return {
@@ -129,11 +133,8 @@
 				const wetness = drying(ease, (elapsed - drawing) / tokens.settle);
 				wetPen(target, tokens, wetness, moving ? undefined : 0);
 			}
-			if (moving) {
-				requestAnimationFrame(step);
-				return;
-			}
-			lift(target);
+			if (moving) requestAnimationFrame(step);
+			else lift(target);
 		};
 		requestAnimationFrame(step);
 	};
@@ -144,10 +145,10 @@
 		const load = async () => {
 			const tokens = mapTokens(getComputedStyle(container));
 			const library = mapLibrary(container);
-			const [parts, first] = await Promise.all([library, firstDrawing(tokens, library)]);
+			const [Map, first] = await Promise.all([library, firstDrawing(tokens, library)]);
 			if (removed) return;
 			const city = bounds(file.streets.flatMap((street) => street.lines));
-			created = new parts.Map({
+			created = new Map({
 				container,
 				bounds: city,
 				fitBoundsOptions: { padding },
@@ -160,24 +161,24 @@
 				style: first.style
 			});
 			created.touchZoomRotate.disableRotation();
-			const surface = created.getCanvasContainer();
-			surface.addEventListener('pointerdown', ({ pointerId }) =>
-				surface.setPointerCapture(pointerId)
-			);
+			const grip = created.getCanvasContainer();
+			grip.addEventListener('pointerdown', ({ pointerId }) => grip.setPointerCapture(pointerId));
 			limit(created, city);
 			created.on('resize', ({ target }) => limit(target, city));
 			Object.assign(container, { map: created });
-			const shiftHatch = () => {
-				if (created)
-					container.style.backgroundPositionY = `${created.project(hatchAnchor).y % 5}px`;
+			const shiftHatch = (target: Map) => {
+				container.style.backgroundPositionY = `${target.project(hatchAnchor).y % 5}px`;
 			};
 			created.once('style.load', ({ target }) => {
-				parts.addMarkImages(target, tokens);
-				parts.hideCutNames(target);
-				[inked, map, border, sea] = [tokens, target, first.edge, first.sea];
-				shiftHatch();
+				addMarkImages(target, tokens);
+				hideCutNames(target);
+				inked = tokens;
+				map = target;
+				border = first.edge;
+				sea = first.sea;
+				shiftHatch(target);
 			});
-			created.on('move', shiftHatch);
+			created.on('move', ({ target }) => shiftHatch(target));
 			created.on('render', () => (busy = true));
 			created.on('idle', () => (busy = false));
 			created.once('idle', onidle);

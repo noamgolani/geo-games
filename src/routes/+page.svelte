@@ -41,8 +41,6 @@
 	import { countingMisses, missesNote, startBeacon, startCounting, whenIdle } from '#lib/visits.ts';
 	import './page.css';
 
-	type Panel = ReturnType<typeof import('#lib/Dialogs.svelte').default>;
-
 	const allBeaches = unpackBeaches(globalThis.document?.body.dataset.beaches ?? '');
 
 	let names: NameFile | undefined = $state.raw();
@@ -82,8 +80,10 @@
 	);
 
 	const tally = $derived(names && score(names, progress));
+	const cells = (words: typeof he) =>
+		tally ? words.score_cells(tally.km, tally.percent, tally.named, tally.total) : [];
 	let busy = $state(false);
-	let panel: Panel | undefined = $state.raw();
+	let panel: ReturnType<typeof import('#lib/Dialogs.svelte').default> | undefined = $state.raw();
 
 	const save = () => remember(progressKey(progress.hard), saveProgress(progress));
 
@@ -182,11 +182,17 @@
 		box?.focus();
 	};
 
-	const switchMode = () => {
-		[progress, otherMode] = [otherMode, progress];
+	const open = (run: typeof progress) => {
+		progress = run;
 		said = '';
-		text = '';
 		moment = undefined;
+	};
+
+	const switchMode = () => {
+		const left = progress;
+		open(otherMode);
+		otherMode = left;
+		text = '';
 		focus = { streets: [], beaches: [] };
 		remember('mode', progress.hard ? 'hard' : 'normal');
 		prepareHardMode();
@@ -208,7 +214,7 @@
 		names && kept !== null ? loadProgress(names, kept, hard, allBeaches) : undefined;
 
 	const show = (run: typeof progress) => {
-		if (run.hard === progress.hard) [progress, said, moment] = [run, '' as const, undefined];
+		if (run.hard === progress.hard) open(run);
 		else otherMode = run;
 	};
 
@@ -242,10 +248,7 @@
 	let wanted = false;
 
 	const locate = async () => {
-		if (locating.ready) {
-			locating.ready.toggle();
-			return;
-		}
+		if (locating.ready) return locating.ready.toggle();
 		wanted = !wanted;
 		const here = await locating.use();
 		if (!here) wanted = false;
@@ -353,10 +356,7 @@
 			</div>
 			<div class="strip" tabindex="-1">
 				<p aria-live="polite">
-					{#if said === 'missed' || said === 'undrawn' || said === 'apart' || said === 'waiting'}
-						{@const line = said}
-						{#key apart}<Text of={(s) => s[line]} />{/key}
-					{:else if said === 'again'}
+					{#if said === 'again'}
 						{#key apart}<Text of={(s) => s.again} />{/key}<bdi>
 							{found[0] ? t().name(found[0]) : t().beach(sand[0])}
 						</bdi>
@@ -391,33 +391,30 @@
 						</button>
 					{:else if said === 'moved'}
 						{word(moved)}
+					{:else if said}
+						{@const line = said}
+						{#key apart}<Text of={(s) => s[line]} />{/key}
 					{:else if progress.hard && unstarted}
 						<Text of={(s) => s.hard_start} />
 					{/if}
 				</p>
-				{#if tally}
-					{#each t()
-						.score_cells(tally.km, tally.percent, tally.named, tally.total)
-						.slice(1, 2) as [figure, unit] (unit)}
-						<span class="share" aria-hidden="true">
-							<bdi>{figure}</bdi><span>&nbsp;{unit}</span>
-						</span>
-					{/each}
-				{/if}
+				{#each cells(t()).slice(1, 2) as cell (cell[1])}
+					<span class="share" aria-hidden="true">
+						<bdi>{cell[0]}</bdi><span>&nbsp;{cell[1]}</span>
+					</span>
+				{/each}
 			</div>
 		</form>
 		<output for="guess" class="hidden" aria-live="polite">
 			{#if tally}
-				<Text
-					of={(s) => inOneLine(s.score_cells(tally.km, tally.percent, tally.named, tally.total))}
-				/>
+				<Text of={(s) => inOneLine(cells(s))} />
 			{/if}
 		</output>
 		{#if tally}
 			<div class="score">
-				{#each t().score_cells(tally.km, tally.percent, tally.named, tally.total) as [figure, unit] (unit)}
+				{#each cells(t()) as cell (cell[1])}
 					<p aria-hidden="true">
-						<span class="figure">{figure}</span><span class="unit">{unit}</span>
+						<span class="figure">{cell[0]}</span><span class="unit">{cell[1]}</span>
 					</p>
 				{/each}
 				{#if reached.length > 0 || beaches.length > 0}
