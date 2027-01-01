@@ -132,6 +132,20 @@ try {
 			native(() =>
 				call('POST', `${session}/execute/sync`, { script: 'mobile: isKeyboardShown', args: [] })
 			),
+		formBar: () =>
+			native(async () => {
+				const [box, bar] = [
+					await find(...textBox),
+					await find(
+						'-ios class chain',
+						'**/XCUIElementTypeToolbar[$type == "XCUIElementTypeButton" AND name == "Done"$]'
+					)
+				];
+				const [from, to] = await Promise.all(
+					[box, bar].map((part) => call<{ y: number }>('GET', `${part}/rect`))
+				);
+				return (to?.y ?? Number.NaN) - (from?.y ?? Number.NaN);
+			}),
 		type: (name) =>
 			native(async () => {
 				if (/^[a-z]+$/u.test(name))

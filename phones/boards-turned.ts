@@ -1,7 +1,7 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { en, he } from '../src/lib/boards-strings.ts';
 import type { BoardsSite } from './boards-site.ts';
-import { type Panel, refusalFaults, typingFaults } from './boards-verdict.ts';
+import { aboveFormBar, type Panel, refusalFaults, typingFaults } from './boards-verdict.ts';
 import { panelNow, playBoards } from './boards.ts';
 import {
 	closeWindow,
@@ -61,6 +61,18 @@ const toOwnRow = () =>
 	document
 		.querySelector('dialog[open] li:has([role="rowheader"] b)')
 		?.scrollIntoView({ block: 'end' });
+
+const wordsOfLine = () => {
+	const line = document.querySelector('#nickname-line');
+	if (!line) throw new Error('There is no line under the nickname box');
+	const range = document.createRange();
+	range.selectNodeContents(line);
+	const [words, box] = [range, line].map((part) => part.getBoundingClientRect());
+	return {
+		above: Math.round((words?.top ?? NaN) - (box?.top ?? NaN)),
+		under: Math.round((box?.bottom ?? NaN) - (words?.bottom ?? NaN))
+	};
+};
 
 const showing = (phone: Phone, what: string, ready: (now: Panel) => boolean) =>
 	until(what, async () => {
@@ -129,10 +141,21 @@ const typed = async ({ phone, lang }: Visitor, name: string, ready: (now: Panel)
 	await showing(phone, name, ready);
 	await wait(1000);
 	const panel = await showing(phone, name, ready);
+	if (!phone.formBar) throw new Error('This phone cannot tell where its form bar is');
+	const seen = aboveFormBar(panel, await phone.formBar(), await phone.run(wordsOfLine));
 	await pictures(phone, 'landscape')(`${name}-${lang}`);
 	return {
-		look: { name, lang, ...panel, text: panel.text.length },
-		faults: [...typingFaults(panel, `in ${name} (${lang})`), ...refusalFaults(panel)]
+		look: {
+			name,
+			lang,
+			...panel,
+			text: panel.text.length,
+			formBar: seen.visible,
+			words: seen.line
+		},
+		faults: [...typingFaults(seen, 'on its side'), ...refusalFaults(seen)].map(
+			(fault) => `${name} (${lang}): ${fault}`
+		)
 	};
 };
 

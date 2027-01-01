@@ -12,6 +12,7 @@ export type Phone = {
 	open: (link?: string) => Promise<void>;
 	tapTextBox: () => Promise<void>;
 	keyboardShown: () => Promise<boolean>;
+	formBar?: () => Promise<number>;
 	type: (name: string) => Promise<void>;
 	tapKeys?: (name: string) => Promise<void>;
 	swipeUp: () => Promise<void>;

@@ -24,6 +24,16 @@ const seen = (part: Sides | null, { visible, width }: Panel) =>
 export const typingFaults = (now: Panel, when: string) =>
 	seen(now.field, now) ? [] : [`the nickname box is not in full view above the keyboard ${when}`];
 
+export const aboveFormBar = (now: Panel, bar: number, words: { above: number; under: number }) => ({
+	...now,
+	visible: (now.field?.top ?? Number.NaN) + bar,
+	line: now.line && {
+		...now.line,
+		top: now.line.top + words.above,
+		bottom: now.line.bottom - words.under
+	}
+});
+
 export const refusalFaults = (now: Panel) =>
 	seen(now.line, now) ? [] : ['the line that refuses the nickname is not in full view'];
 
