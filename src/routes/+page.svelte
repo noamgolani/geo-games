@@ -479,7 +479,7 @@
 			{focus}
 			{stamps}
 			here={locating.ready}
-			bind:border
+			onedge={(edge) => (border = edge)}
 			onidle={() => whenIdle(() => file && loadSets(file))}
 		/>
 	{/if}

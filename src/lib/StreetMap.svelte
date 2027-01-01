@@ -42,10 +42,10 @@
 		focus: Focus;
 		stamps: Stamp[];
 		here?: Pick<Locator, 'at' | 'draw'>;
-		border?: [number, number][][];
+		onedge?: (edge: [number, number][][] | undefined) => void;
 		onidle: () => void;
 	};
-	let { file, named, beaches, focus, stamps, here, border = $bindable(), onidle }: Props = $props();
+	let { file, named, beaches, focus, stamps, here, onedge, onidle }: Props = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
@@ -174,7 +174,7 @@
 				hideCutNames(target);
 				inked = tokens;
 				map = target;
-				border = first.edge;
+				onedge?.(first.edge);
 				sea = first.sea;
 				shiftHatch(target);
 			});
