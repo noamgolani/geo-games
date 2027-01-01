@@ -276,6 +276,7 @@ test('first drawn map on slow 4G with a 4x slower processor', async ({ browser }
 		...times('map visible').map((ms, index) => shown(`Map visible, page ${index + 1} (ms)`, ms)),
 		shown('Usable, mean (ms)', mean(times('usable'))),
 		shown('streets.json end, mean (ms)', mean(times('streets end'))),
+		shown('Hard mode ready, mean (ms)', mean(times('hard mode ready'))),
 		shown('Canvas, mean (ms)', mean(times('canvas'))),
 		shown('Usable, page with a typed guess (ms)', typed.usable ?? Infinity),
 		shown('Typed guess scored (ms)', typed['guess scored'] ?? Infinity)

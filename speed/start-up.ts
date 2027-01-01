@@ -61,6 +61,7 @@ const watchFrames = () => {
 		const mode = document.querySelector<HTMLInputElement>('input[type=checkbox]');
 		const score = document.querySelector('output')?.textContent ?? '';
 		mark('usable', mode?.disabled === false);
+		mark('hard mode ready', document.querySelector('.map') !== null);
 		mark('guess scored', / [1-9]\d* מתוך /u.test(score));
 		mark('canvas', (document.querySelector('canvas')?.width ?? 0) > 0);
 		requestAnimationFrame(frame);
@@ -121,6 +122,7 @@ const http2Marks = [
 	['Map visible with its streets', 'map visible'],
 	['Usable', 'usable'],
 	['streets.json end', 'streets end'],
+	['Hard mode ready', 'hard mode ready'],
 	['Canvas', 'canvas']
 ] as const;
 
