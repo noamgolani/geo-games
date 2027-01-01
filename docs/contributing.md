@@ -131,6 +131,14 @@ GitHub's runner draws the map without a GPU, so its frame times and elapsed time
 - Neither is a real phone. Speed, touch feel and the real graphics card are not tested.
 - `phones/package.json` holds Appium for the iPhone alone, so no other job installs it.
 
+### Before merging a change to loading
+
+It counts when it changes when a file is requested, a preload tag, `fetchData`, or the map library or its worker. Chrome and Safari match early downloads differently, so a green pull request proves nothing about Safari: #270 passed every check, and the iPhone then downloaded the map worker twice (NOA-203).
+
+1. Push the last commit, then start the whole run by hand: `gh workflow run phones.yml --ref "$(git branch --show-current)"`.
+2. Both iPhone steps, the keyboard and the boards, must pass on exactly the commit that merges. This lists the runs of that commit: `gh run list --workflow phones.yml --event workflow_dispatch --commit "$(git rev-parse HEAD)"`. A new commit, a merge of `main` included, needs a new run.
+3. After the merge, the iPhone job on `main` must pass before anything else merges. The next merge cancels it, and a cancelled or skipped job has not passed.
+
 ## Agents and the browser
 
 `playwright.config.ts` refuses to start in an agent's shell (`CLAUDECODE` set) unless it runs on a GitHub runner (`GITHUB_ACTIONS` set) or the shared lock `/tmp/geo-games-browser.lock` is held. Agents run browser tests on GitHub. A person at a terminal is not affected.
