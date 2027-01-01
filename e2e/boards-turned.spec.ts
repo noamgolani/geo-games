@@ -1,6 +1,19 @@
 import { expect, test } from '@playwright/test';
 import type { Member } from '../src/lib/boards-client.ts';
-import { both, home, showBoard } from './boards-play.ts';
+import {
+	boardsDatabase,
+	boardWith,
+	both,
+	follow,
+	home,
+	keepSecret,
+	madeUp,
+	openBoards,
+	play,
+	serverSays,
+	showBoard,
+	withShareSheet
+} from './boards-play.ts';
 import { matchesPicture } from './play.ts';
 
 const today = new Date().toISOString().slice(0, 10);
@@ -65,4 +78,129 @@ for (const { locale, words } of both)
 			expect(Math.abs(middle() - middle(button))).toBeLessThan(4);
 			expect((second?.y ?? NaN) + (second?.height ?? NaN)).toBeLessThanOrEqual(338 - 20);
 		});
+	});
+
+const insideOnAnIPhone = { width: 514, height: 338 };
+
+const fifty: Member[] = Array.from({ length: 50 }, (_, at) => ({
+	nickname: ['Alexandra Montefiore', 'אלכסנדרה הגדולה מיפו'][at] ?? `player ${at}`,
+	own: at === 49,
+	day: today,
+	score: [99 - at, 27_000 - at, 0, 0]
+}));
+
+for (const { locale, words } of both)
+	test.describe(`the longest title and buttons on a turned phone, in ${locale}`, () => {
+		test.use({ locale, viewport: insideOnAnIPhone });
+
+		test('two rows stay in view, and each button keeps to one line', async ({ page }) => {
+			await withShareSheet(page);
+			const dialog = await showBoard(page, fifty);
+			await expect(dialog.getByRole('heading')).toContainText('47');
+			const second = await dialog.getByRole('rowheader').nth(1).boundingBox();
+			expect((second?.y ?? NaN) + (second?.height ?? NaN)).toBeLessThanOrEqual(338);
+			const lines = (name: string) =>
+				dialog.getByRole('button', { name }).evaluate((button) => {
+					const range = document.createRange();
+					range.selectNodeContents(button);
+					return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+				});
+			expect(await Promise.all([words.send, words.refresh].map((name) => lines(name)))).toEqual([
+				1, 1
+			]);
+		});
+	});
+
+for (const { locale, words, entry } of both)
+	test.describe(`the other views of the boards on a turned phone, in ${locale}`, () => {
+		test.use({ locale, viewport: insideOnAnIPhone });
+
+		test('the last button of each can be reached, and nothing runs off the side', async ({
+			page
+		}) => {
+			const database = boardsDatabase();
+			await boardWith(database, ['Alexandra Montefiore', 'אלכסנדרה הגדולה מיפו']);
+			await keepSecret(page);
+			await play(page, database);
+			await openBoards(page, entry);
+			const dialog = page.getByRole('dialog');
+			const ends = async (last: string) => {
+				const button = dialog.getByRole('button', { name: last, exact: true });
+				await expect(button).toBeVisible();
+				await dialog.evaluate((element) => {
+					element.scrollTop = element.scrollHeight;
+				});
+				await expect(button).toBeInViewport({ ratio: 1 });
+				expect(
+					await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)
+				).toBeLessThanOrEqual(0);
+			};
+			await ends(words.erase.open);
+			await dialog.getByRole('button', { name: words.erase.open }).click();
+			await ends(words.erase.yes);
+			await dialog.getByRole('button').last().click();
+			await dialog.getByRole('listitem').getByRole('button').click();
+			await ends(words.leave.open);
+			await serverSays(page, {});
+			await dialog.getByRole('button', { name: words.refresh }).click();
+			await ends(words.retry);
+		});
+	});
+
+for (const { locale, words } of both)
+	test.describe(`typing a nickname on a turned phone, in ${locale}`, () => {
+		test.use({ locale, viewport: insideOnAnIPhone });
+
+		test('the box and the line under it stay in view above the keyboard', async ({ page }) => {
+			await play(page);
+			await serverSays(page, { boards: true, members: 49 });
+			await follow(page, madeUp);
+			const dialog = page.getByRole('dialog', { name: words.titles.join });
+			const box = dialog.getByRole('textbox', { name: words.nickname });
+			await box.click();
+			await page.setViewportSize({ width: 514, height: 140 });
+			const inView = async (line: string) => {
+				await expect(dialog.getByText(line)).toBeInViewport({ ratio: 1 });
+				const [title, field] = await Promise.all(
+					[dialog.locator('.sets-top'), box].map((part) => part.boundingBox())
+				);
+				expect(field?.y).toBeGreaterThanOrEqual((title?.y ?? NaN) + (title?.height ?? NaN) - 2);
+				await expect(box).toBeInViewport({ ratio: 1 });
+			};
+			await expect(() => inView(words.longest)).toPass({ timeout: 5000 });
+			await serverSays(page, { boards: false, refused: 'taken' });
+			await box.fill('dana');
+			await box.press('Enter');
+			await expect(() => inView(words.lines.taken)).toPass({ timeout: 5000 });
+			await expect(box).toBeFocused();
+		});
+	});
+
+const refusals = [
+	'nickname',
+	'boards',
+	'day',
+	'network',
+	'unreachable',
+	'offline',
+	'storage'
+] as const;
+
+for (const { locale, words } of both)
+	test.describe(`a refused nickname on a turned phone, in ${locale}`, () => {
+		test.use({ locale, viewport: insideOnAnIPhone });
+
+		for (const refused of refusals)
+			test(`the line for ${refused} keeps to one line`, async ({ page }) => {
+				await play(page);
+				await serverSays(page, { boards: true, members: 49 });
+				await follow(page, madeUp);
+				const box = page.getByRole('dialog').getByRole('textbox', { name: words.nickname });
+				await box.fill('dana');
+				await serverSays(page, { boards: false, refused });
+				await box.press('Enter');
+				const line = page.locator('#nickname-line');
+				await expect(line).toHaveText(words.lines[refused]);
+				expect((await line.boundingBox())?.height).toBeLessThan(40);
+			});
 	});

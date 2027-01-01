@@ -84,7 +84,7 @@ export const he = {
 		version: 'הקישור נוצר בגרסה אחרת של המשחק. טענו את הדף מחדש ופתחו שוב את הקישור מההודעה.',
 		elsewhere: 'לוחות חברים נמצאים רק ב-rehov.app.',
 		unreachable: 'אי אפשר להגיע ללוחות כרגע. נסו שוב עוד רגע. המשחק שלכם שמור כאן.',
-		offline: 'אין חיבור לאינטרנט, ולכן אי אפשר להגיע ללוחות. המשחק ממשיך ושמור כאן.',
+		offline: 'אין חיבור לאינטרנט. המשחק ממשיך ושמור כאן. נסו שוב כשיהיה חיבור.',
 		busy: 'הפעולה לא הצליחה. נסו שוב עוד רגע.',
 		again: 'הפעולה לא הצליחה. נסו שוב עוד רגע.',
 		storage: 'הדפדפן לא שומר נתונים של האתר הזה, ובלי זה אי אפשר להשתתף בלוח.',
@@ -179,15 +179,14 @@ export const en: typeof he = {
 			'This link was made in another version of the game. Reload the page and open the link from your message again.',
 		elsewhere: 'Friends boards are only on rehov.app.',
 		unreachable: "Boards can't be reached. Try again in a moment. Your game is saved here.",
-		offline: "You are offline, so boards can't be reached. Your game goes on and is saved here.",
+		offline: 'You are offline. Your game goes on and is saved. Try again once connected.',
 		busy: "That didn't work. Try again in a moment.",
 		again: "That didn't work. Try again in a moment.",
 		storage: "This browser doesn't save data for this site, and boards need that.",
-		nickname:
-			"Up to 20 characters: Hebrew or English letters, spaces, hyphens, apostrophes (') and up to 4 digits.",
+		nickname: 'Up to 20: Hebrew or English, space, hyphen, apostrophe, up to 4 digits.',
 		taken: 'That nickname is taken',
 		boards: 'You are in 10 boards, the most allowed. Leave one first.',
 		day: 'No more players can start or join a board today. Try again tomorrow.',
-		network: 'No more players on this network can start or join a board today. Try again tomorrow.'
+		network: 'Too many starts or joins on this network today. Try again tomorrow.'
 	}
 };
