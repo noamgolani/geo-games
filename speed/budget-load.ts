@@ -79,11 +79,11 @@ const watchMap = () => {
 	});
 };
 
-export const open = async (context: BrowserContext, slowNetwork: boolean) => {
+export const open = async (context: BrowserContext, slowNetwork: boolean, rate = 4) => {
 	const page = await context.newPage();
 	page.setDefaultTimeout(20_000);
 	const cdp = await context.newCDPSession(page);
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate });
 	if (slowNetwork) {
 		await cdp.send('Network.enable');
 		await cdp.send('Network.emulateNetworkConditions', slow4g);

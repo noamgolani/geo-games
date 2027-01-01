@@ -5,10 +5,10 @@ export type TraceEvent = {
 	dur?: number;
 	pid: number;
 	tid: number;
-	args?: { name?: string };
+	args?: { name?: string; data?: { url?: string; startTime?: number } };
 };
 
-const scripts = new Set([
+export const scripts = new Set([
 	'EvaluateScript',
 	'v8.evaluateModule',
 	'v8.compile',
@@ -23,7 +23,7 @@ const scripts = new Set([
 	'MajorGC'
 ]);
 
-const gpuWait = /^(?:GLES2|ImplementationBase|CommandBuffer|GpuChannelHost)/u;
+export const gpuWait = /^(?:GLES2|ImplementationBase|CommandBuffer|GpuChannelHost)/u;
 
 export const scriptTimeMs = (events: TraceEvent[], from: string, to: string) => {
 	const start = events.find((event) => event.name === from)?.ts ?? Infinity;
