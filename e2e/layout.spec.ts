@@ -166,7 +166,8 @@ const shareFits = async (page: Page, words: typeof en, picture: string) => {
 	await dialog.getByRole('button', { name: words.copy_text }).click();
 	await expect(dialog.locator('.copied')).toHaveText(words.copied);
 	const [line, text] = [await boxOf(page, '.copied'), await boxOf(page, '.text')];
-	expect(line.top).toBeCloseTo(text.bottom, 0);
+	expect(line.top - text.bottom).toBeCloseTo(4, 0);
+	expect(await hidden()).toBe(0);
 	expect(await boxOf(page, 'dialog[open]')).toMatchObject({ x: 0, width: 568 });
 	await expect(dialog.locator('.actions a')).toHaveCSS('flex-grow', '1');
 	await matchesPicture(page, picture);
