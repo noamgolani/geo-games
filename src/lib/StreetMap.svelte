@@ -6,7 +6,7 @@
 <script lang="ts">
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
 	import type { Locator } from './here.svelte.ts';
-	import { cubicBezier, drawPen, drying, lines, mapStyle, wetInk, wetPen } from './ink';
+	import { collection, cubicBezier, drawPen, drying, lines, mapStyle, wetInk, wetPen } from './ink';
 	import {
 		addMarkImages,
 		beachLabels,
@@ -42,10 +42,10 @@
 		focus: Focus;
 		stamps: Stamp[];
 		here?: Pick<Locator, 'at' | 'draw'>;
-		border?: [number, number][][];
+		onedge?: (edge: [number, number][][] | undefined) => void;
 		onidle: () => void;
 	};
-	let { file, named, beaches, focus, stamps, here, border = $bindable(), onidle }: Props = $props();
+	let { file, named, beaches, focus, stamps, here, onedge, onidle }: Props = $props();
 
 	let map: Map | undefined = $state.raw();
 	let busy = $state(true);
@@ -174,7 +174,7 @@
 				hideCutNames(target);
 				inked = tokens;
 				map = target;
-				border = first.edge;
+				onedge?.(first.edge);
 				sea = first.sea;
 				shiftHatch(target);
 			});
@@ -247,7 +247,7 @@
 		shown = new Set(named);
 		const ink = file.streets.filter((street) => shown.has(street.code));
 		const features = [...lines(ink, true).features, ...ink.flatMap((road) => trees?.(road) ?? [])];
-		map.getSource<GeoJSONSource>('named')?.setData({ type: 'FeatureCollection', features });
+		map.getSource<GeoJSONSource>('named')?.setData(collection(features));
 	});
 
 	$effect(() => {
@@ -266,7 +266,7 @@
 		const latest = JSON.stringify(features);
 		if (latest === labelled) return;
 		labelled = latest;
-		map.getSource<GeoJSONSource>('marks')?.setData({ type: 'FeatureCollection', features });
+		map.getSource<GeoJSONSource>('marks')?.setData(collection(features));
 	});
 
 	let placed = false;
@@ -311,8 +311,10 @@
 		href={workerUrl}
 		as="fetch"
 		crossorigin="anonymous"
-		onload={workerFileEnded}
-		onerror={workerFileEnded}
+		{@attach (tag) => {
+			tag.onload = workerFileEnded;
+			tag.onerror = workerFileEnded;
+		}}
 	/>
 </svelte:head>
 

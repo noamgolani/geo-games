@@ -225,12 +225,15 @@ const readings = (guessed: string[], name: string[]): [string[], string[]][] => 
 	[[guessed.join('')], [name.join('')]]
 ];
 
+const closest = (pairs: [string[], string[]][], between: typeof rawBetween): number =>
+	Math.min(...pairs.map(([words, name]) => distance(words, name, between)));
+
 export const spellingGap = (text: string, places: Spelled[]): number =>
-	Math.min(
-		...places
+	closest(
+		places
 			.flatMap((place) => englishNames(place))
-			.flatMap((name) => readings(englishWords(text), name))
-			.map(([words, name]) => distance(words, name, rawBetween))
+			.flatMap((name) => readings(englishWords(text), name)),
+		rawBetween
 	);
 
 const crowd = 3;
@@ -246,15 +249,15 @@ export const secondCheck = <Place extends Spelled>(
 	const judged = candidates.flatMap((street) => {
 		const pairs = englishNames(street).flatMap((name) => readings(guessed, name));
 		if (pairs.length === 0) return size >= 3 ? [{ street, fine: 0, raw: 0 }] : [];
-		const fine = Math.min(...pairs.map(([words, name]) => distance(words, name, fineBetween)));
-		const raw = Math.min(...pairs.map(([words, name]) => distance(words, name, rawBetween)));
+		const fine = closest(pairs, fineBetween);
+		const raw = closest(pairs, rawBetween);
 		return fine > hCost && !whole.includes(street) ? [] : [{ street, fine, raw }];
 	});
 	if (judged.length === 0) return [];
 	const fine = Math.min(...judged.map((one) => one.fine));
-	const closest = judged.filter((one) => one.fine === fine);
-	const raw = Math.min(...closest.map((one) => one.raw));
-	const nearest = closest.filter((one) => one.raw === raw).map((one) => one.street);
+	const finest = judged.filter((one) => one.fine === fine);
+	const raw = Math.min(...finest.map((one) => one.raw));
+	const nearest = finest.filter((one) => one.raw === raw).map((one) => one.street);
 	const best = nearest.some((street) => whole.includes(street))
 		? nearest.filter((street) => whole.includes(street))
 		: nearest;

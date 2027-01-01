@@ -265,7 +265,10 @@ export const lines = (streets: Street[], labelled = false) => ({
 
 type Features = Extract<GeoJSONSourceSpecification['data'], { features: unknown }>['features'];
 
-const collection = (features: Features) => ({ type: 'FeatureCollection' as const, features });
+export const collection = (features: Features) => ({
+	type: 'FeatureCollection' as const,
+	features
+});
 
 const tolerance = 0.05;
 
