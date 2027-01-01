@@ -235,7 +235,6 @@ try {
 		native(() => call<void>('POST', `${session}/orientation`, { orientation }));
 	await (site ? playAndTurnBoards(phone, site, turn) : playInBothLanguages(phone));
 	if (counted) {
-		await pinchAndDrag(phone);
 		const faultsIn = async (visit: Visit) => {
 			await phone.open(`${visit}/`);
 			const faults = await counted.faults(visit);
@@ -248,7 +247,10 @@ try {
 		const found = [...(await faultsIn('during')), ...(await faultsIn('after'))];
 		console.log('Requests', found.length === 0 ? 'one for each data file and the worker' : found);
 		if (found.length > 0) throw new Error(found.join('; '));
-	} else await gameOnItsSide(phone, turn);
+	} else {
+		await gameOnItsSide(phone, turn);
+		await pinchAndDrag(phone);
+	}
 } catch (error) {
 	await native(async () =>
 		writeFileSync(

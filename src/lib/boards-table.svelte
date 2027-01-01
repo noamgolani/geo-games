@@ -18,7 +18,11 @@
 	const modes = $derived([words.normal, t().hard_mode]);
 </script>
 
-<div role="table" aria-labelledby="boards-title" style="font: var(--type-unit)">
+<div
+	role="table"
+	aria-labelledby="boards-title"
+	style="color: var(--ink-muted); font: var(--type-unit)"
+>
 	<div
 		role="row"
 		style:display="grid"
@@ -27,10 +31,10 @@
 		style:position="sticky"
 		style:z-index="1"
 		style:inset-block-start="{top}px"
-		style:padding-block="var(--space-3) var(--space-2)"
+		style:padding="var(--space-3) var(--space-2) 9px"
+		style:margin-inline="calc(-1 * var(--space-2))"
 		style:background="var(--sheet)"
-		style:border-block-end="var(--border-rule)"
-		style:color="var(--ink-muted)"
+		style:box-shadow="inset 8px 0 var(--sheet), inset -8px 0 var(--sheet), inset 0 -1px var(--ink)"
 	>
 		<span role="columnheader" aria-label={words.place}></span>
 		<span role="columnheader">
@@ -52,10 +56,9 @@
 					style:display="grid"
 					style:grid-template-columns={columns}
 					style:gap="0 var(--space-2)"
-					style:margin-inline={own ? 'calc(-1 * var(--space-2))' : undefined}
-					style:padding="var(--space-3) {own ? 'var(--space-2)' : 0}"
+					style:margin-inline="calc(-1 * var(--space-2))"
+					style:padding="var(--space-3) var(--space-2)"
 					style:background={own ? 'var(--awake)' : undefined}
-					style:color="var(--ink-muted)"
 				>
 					<span role="cell" style="line-height: 23px">{index + 1}</span>
 					<span role="rowheader" style="overflow-wrap: anywhere; word-spacing: var(--space-1)">
@@ -80,7 +83,7 @@
 							role="cell"
 							aria-label={empty ? words.none : undefined}
 							style:text-align="right"
-							style:white-space="nowrap"
+							style="white-space: nowrap"
 						>
 							<b
 								style="display: block; color: var(--ink); font: var(--type-button); line-height: 23px"

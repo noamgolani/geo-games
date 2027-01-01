@@ -564,7 +564,8 @@ h2 {
 	position: sticky;
 	z-index: 1;
 	inset-block-start: 0;
-	padding-block: var(--space-3) var(--space-1);
+	margin-inline: calc(-1 * var(--space-2));
+	padding: var(--space-3) var(--space-2) var(--space-1);
 	background: var(--sheet);
 }
 
@@ -779,5 +780,9 @@ img {
 	.turned {
 		grid-column: auto;
 		padding-block: 0;
+	}
+
+	.turned .link {
+		outline-offset: -2px;
 	}
 }

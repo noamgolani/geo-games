@@ -166,10 +166,10 @@ export const en: typeof he = {
 		busy: "That didn't work. Try again in a moment.",
 		again: "That didn't work. Try again in a moment.",
 		storage: "This browser doesn't save data for this site, and boards need that.",
-		nickname: 'Up to 20: Hebrew or English, space, hyphen, apostrophe, up to 4 digits.',
+		nickname: 'Max 20 characters, 4 digits: Hebrew, English, space, hyphen, apostrophe.',
 		taken: 'That nickname is taken',
 		boards: 'You are in 10 boards, the most allowed. Leave one first.',
 		day: 'No more players can start or join a board today. Try again tomorrow.',
-		network: 'Too many starts or joins on this network today. Try again tomorrow.'
+		network: 'Too many boards started or joined on this network today. Try tomorrow.'
 	}
 };
