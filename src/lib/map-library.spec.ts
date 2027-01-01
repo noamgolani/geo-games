@@ -70,3 +70,14 @@ test('a library that fails ends the wait for the worker file', async () => {
 	const { withWorker } = await import('./map-library.ts');
 	await expect(withWorker(Promise.reject(new Error('no library')))).rejects.toThrow('no library');
 });
+
+test.each([
+	['more than 400 ms', [{ requestStart: 100, responseStart: 501 }], true],
+	['400 ms', [{ requestStart: 100, responseStart: 500 }], false],
+	['no time the browser tells', [{}], false],
+	['no time at all', [], false]
+])('the page took %s to answer', async (_, entries, slow) => {
+	vi.stubGlobal('performance', { getEntriesByType: () => entries });
+	const { answeredSlowly } = await import('./map-library.ts');
+	expect(answeredSlowly()).toBe(slow);
+});

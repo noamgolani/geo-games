@@ -10,8 +10,15 @@ const load = async () => {
 	return Map;
 };
 
-export const startMapLibrary = () => {
-	load().catch(() => {});
+export const answeredSlowly = () => {
+	const visits: Partial<PerformanceNavigationTiming>[] = performance.getEntriesByType('navigation');
+	return visits.some(
+		({ requestStart = 0, responseStart = 0 }) => responseStart - requestStart > 400
+	);
+};
+
+export const startMapLibrary = (whenSlow = false) => {
+	if (!whenSlow || answeredSlowly()) load().catch(() => {});
 };
 
 const workerFile = Promise.withResolvers<void>();

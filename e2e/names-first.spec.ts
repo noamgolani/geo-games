@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { setTimeout as wait } from 'node:timers/promises';
 import { expect, type Page, test } from '@playwright/test';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { matcher, newProgress } from '../src/lib/engine';
@@ -14,10 +15,11 @@ const waiting = 'עדיין טוענים. תכף נבדוק את השם.';
 const apart = 'השם נכון, אבל הרחוב עוד לא נוגע';
 const oneStreet = '3 ק״מ, 0.4% מהעיר, 1 מתוך 2,445 רחובות';
 
-const namesOnly = async (port: number) => {
+const namesOnly = async (port: number, pageAfter = 0) => {
 	const rest = Promise.withResolvers<void>();
 	let asked = 0;
 	const { server, home } = await listening(port, async (path) => {
+		if (path === '/') await wait(pageAfter);
 		const found = await build(path);
 		if (!path.includes('/assets/streets.')) return found;
 		asked += 1;
@@ -68,6 +70,17 @@ const inInk = (page: Page) =>
 		return data?.type === 'FeatureCollection' ? data.features.length : 0;
 	});
 
+const libraries = (page: Page) =>
+	page.evaluate(
+		() =>
+			performance
+				.getEntriesByType('resource')
+				.filter((entry) => entry instanceof PerformanceResourceTiming)
+				.filter(
+					({ name, decodedBodySize }) => name.includes('/chunks/') && decodedBodySize > 500_000
+				).length
+	);
+
 const keep = (page: Page, hard: boolean) =>
 	page.addInitScript(
 		([run, isHard]) => {
@@ -78,6 +91,25 @@ const keep = (page: Page, hard: boolean) =>
 		},
 		[JSON.stringify({ named: [dizengoff], beaches: [] }), hard] as const
 	);
+
+for (const [port, connection, pageAfter, early] of [
+	[4194, 'slow', 600, 1],
+	[4195, 'quick', 0, 0]
+] as const)
+	test(`on a ${connection} connection the map library is asked for ${early} times before the shapes, and once in all`, async ({
+		page
+	}) => {
+		const { server, home, arrive } = await namesOnly(port, pageAfter);
+		await page.goto(home, { waitUntil: 'commit' });
+		await expect(mode(page)).toBeEnabled();
+		await page.waitForTimeout(1000);
+		expect(await libraries(page)).toBe(early);
+		await expect(page.locator('.map')).toHaveCount(0);
+		arrive();
+		await drawn(page);
+		expect(await libraries(page)).toBe(1);
+		server.close();
+	});
 
 test('a guess is scored before the shapes arrive, and its street is drawn when they do', async ({
 	page

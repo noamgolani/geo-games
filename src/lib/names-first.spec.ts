@@ -133,3 +133,14 @@ test('hard mode cannot judge before the shapes, and judges right once they are t
 	expect(guess(touching, hard, 'פרישמן').added).toHaveLength(1);
 	expect(guess(touching, hard, 'אלנבי').apart).toHaveLength(1);
 });
+
+test('the map library may start after the names when the connection is slow, and starts after the shapes', async () => {
+	vi.stubGlobal('fetch', () => Promise.resolve(new Response(bytes)));
+	const { fetchStreets } = await import('./places');
+	const order: string[] = [];
+	await fetchStreets(
+		(whenSlow = false) => order.push(`library, when slow: ${whenSlow}`),
+		() => order.push('names')
+	);
+	expect(order).toEqual(['names', 'library, when slow: true', 'library, when slow: false']);
+});

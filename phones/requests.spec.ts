@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { expect, test } from 'vitest';
 import { countRequests, faultsOf, visits, type Visit } from './requests.ts';
 
@@ -5,15 +6,21 @@ const assets = ['areas', 'landmarks', 'neighbourhoods', 'places', 'streets', 'tr
 	(name) => `/_app/immutable/assets/${name}.C--kOi92.json`
 );
 const worker = '/_app/immutable/workers/maplibre-gl-worker-hormvsGP.js';
+const library = 'x'.repeat(500_001);
 const [areas = '', landmarks = ''] = assets;
 
 const played = async (visit: Visit, files: string[], extra: string[] = []) => {
-	const site = countRequests(() => Promise.resolve(new Response('0123456789')), 50);
+	const site = countRequests(
+		(path) => Promise.resolve(new Response(path.includes('/chunks/') ? library : '0123456789')),
+		50
+	);
 	const ask = async (path: string, origin = '') =>
 		(await site.answer(`/${visit}${path}`, '', { Origin: origin })).text();
 	const game = ask('/_app/immutable/nodes/2.abc.js').then(() => ask('/game-asks'));
+	const chunk = wait(20).then(() => ask('/_app/immutable/chunks/abc.js'));
 	const bodies = await Promise.all([...files, ...extra].map((path) => ask(path, 'https://here')));
 	await game;
+	expect(await chunk).toBe(library);
 	await ask('/worker-starts');
 	expect(new Set(bodies)).toEqual(new Set(['0123456789']));
 	return { seen: site.seen[visit], faults: await site.faults(visit, 0) };
@@ -45,9 +52,9 @@ test('a file that is never asked for is a fault', async () => {
 });
 
 test.each([
-	['during', 9],
-	['after', 9],
-	['held', 8]
+	['during', 11],
+	['after', 10],
+	['held', 9]
 ] as const)(
 	'a visit that never loads the game is a fault for every file %s',
 	async (visit, count) => {
@@ -57,14 +64,15 @@ test.each([
 );
 
 test.each([
-	['during', 'after'],
-	['after', 'during']
+	['during', 'after', []],
+	['after', 'during', ['during: the map library was not asked for before the streets had ended']]
 ] as const)(
 	'a game that asks %s the early download is a fault for the visit %s',
-	async (real, other) => {
+	async (real, other, more) => {
 		const { seen } = await played(real, [...assets, worker]);
 		expect(faultsOf(other, seen)).toEqual([
-			`${other}: the game did not ask ${other} the early download of the streets`
+			`${other}: the game did not ask ${other} the early download of the streets`,
+			...more
 		]);
 	}
 );

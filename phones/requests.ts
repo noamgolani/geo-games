@@ -11,6 +11,7 @@ export type Visit = (typeof visits)[number];
 const names = [
 	'areas',
 	'landmarks',
+	'library',
 	'neighbourhoods',
 	'places',
 	'streets',
@@ -76,6 +77,8 @@ export const faultsOf = (visit: Visit, { gameAsksForStreets, workerStarts, files
 		(asks !== undefined &&
 			ended !== undefined &&
 			(visit === 'during' ? asks < ended : asks > ended));
+	const library = files.library?.[0]?.asked;
+	const early = library !== undefined && ended !== undefined && library < ended;
 	const [starts] = workerStarts;
 	const workerEnded = files.worker?.[0]?.ended;
 	const waited = starts !== undefined && workerEnded !== undefined && starts >= workerEnded;
@@ -83,6 +86,9 @@ export const faultsOf = (visit: Visit, { gameAsksForStreets, workerStarts, files
 		...(inOrder
 			? []
 			: [`${visit}: the game did not ask ${visit} the early download of the streets`]),
+		...(early || visit !== 'during'
+			? []
+			: [`${visit}: the map library was not asked for before the streets had ended`]),
 		...(waited ? [] : [`${visit}: the worker did not start after its early download`]),
 		...names.flatMap((name) => {
 			const sent = files[name] ?? [];
@@ -159,13 +165,15 @@ export const countRequests = (answer: BoardsSite['answer'], pause = 1000) => {
 		if (signal) return signal;
 		if (visit === 'after' && path.includes('/nodes/2.'))
 			await streetsEnded.promise.then(() => wait(pause));
+		if (visit === 'during' && path === '/') await wait(0.6 * pause);
 		const found = await answer(path);
 		if (path === '/') return pageOf(visit, found);
 		if (!path.startsWith('/_app/immutable/')) return found;
 		const headers = { ...Object.fromEntries(found.headers), ...liveHeaders };
-		const name = nameOf(path);
+		const file = await found.bytes();
+		const name = nameOf(path) ?? (file.length > 500_000 ? 'library' : undefined);
 		const hold = holdOf(visit, name, visited[visit], pause);
-		const body = hold ? inHalves(await found.bytes(), hold) : found.body;
+		const body = hold ? inHalves(file, hold) : new Response(file).body;
 		return new Response(name ? counted(visited[visit], name, body, origin) : body, {
 			status: found.status,
 			headers
