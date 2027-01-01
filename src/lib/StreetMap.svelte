@@ -6,7 +6,7 @@
 <script lang="ts">
 	import type { GeoJSONSource, Map } from 'maplibre-gl';
 	import type { Locator } from './here.svelte.ts';
-	import { cubicBezier, drawPen, drying, lines, mapStyle, wetInk, wetPen } from './ink';
+	import { collection, cubicBezier, drawPen, drying, lines, mapStyle, wetInk, wetPen } from './ink';
 	import {
 		addMarkImages,
 		beachLabels,
@@ -247,7 +247,7 @@
 		shown = new Set(named);
 		const ink = file.streets.filter((street) => shown.has(street.code));
 		const features = [...lines(ink, true).features, ...ink.flatMap((road) => trees?.(road) ?? [])];
-		map.getSource<GeoJSONSource>('named')?.setData({ type: 'FeatureCollection', features });
+		map.getSource<GeoJSONSource>('named')?.setData(collection(features));
 	});
 
 	$effect(() => {
@@ -266,7 +266,7 @@
 		const latest = JSON.stringify(features);
 		if (latest === labelled) return;
 		labelled = latest;
-		map.getSource<GeoJSONSource>('marks')?.setData({ type: 'FeatureCollection', features });
+		map.getSource<GeoJSONSource>('marks')?.setData(collection(features));
 	});
 
 	let placed = false;
