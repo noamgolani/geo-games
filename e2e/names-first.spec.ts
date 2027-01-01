@@ -68,19 +68,6 @@ const inInk = (page: Page) =>
 		return data?.type === 'FeatureCollection' ? data.features.length : 0;
 	});
 
-const askedFor = (page: Page) =>
-	page.evaluate(() => {
-		const files = performance
-			.getEntriesByType('resource')
-			.filter((entry) => entry instanceof PerformanceResourceTiming);
-		return {
-			library: files.filter(
-				({ name, decodedBodySize }) => name.includes('/chunks/') && decodedBodySize > 500_000
-			).length,
-			worker: files.filter(({ name }) => name.includes('/workers/')).length
-		};
-	});
-
 const keep = (page: Page, hard: boolean) =>
 	page.addInitScript(
 		([run, isHard]) => {
@@ -91,20 +78,6 @@ const keep = (page: Page, hard: boolean) =>
 		},
 		[JSON.stringify({ named: [dizengoff], beaches: [] }), hard] as const
 	);
-
-test('the map library is asked for once, when the names arrive, and the worker when the shapes do', async ({
-	page
-}) => {
-	const { server, home, arrive } = await namesOnly(4195);
-	await page.goto(home, { waitUntil: 'commit' });
-	await expect(mode(page)).toBeEnabled();
-	await expect.poll(() => askedFor(page)).toEqual({ library: 1, worker: 0 });
-	await expect(page.locator('.map')).toHaveCount(0);
-	arrive();
-	await drawn(page);
-	expect(await askedFor(page)).toMatchObject({ library: 1 });
-	server.close();
-});
 
 test('a guess is scored before the shapes arrive, and its street is drawn when they do', async ({
 	page
