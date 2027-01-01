@@ -412,10 +412,10 @@ def test_gated_labels_wait_for_the_streets_they_name() -> None:
 
 def test_a_landmark_named_like_a_neighbourhood_points_at_it() -> None:
     city_file = committed("neighbourhoods.json")
-    names = [city_file[column] for column in ("codes", "he", "en")]
+    names = [*zip(city_file["he"], city_file["en"], strict=True)]
     pairs = {}
     for landmark in committed("landmarks.json"):
-        for code, he, en in zip(*names, strict=True):
+        for code, (he, en) in enumerate(names, 1):
             drawn = city_file["map"].get(str(code), {"he": he, "en": en})
             if landmark["he"] in (he, drawn["he"]) or landmark["en"] in (en, drawn["en"]):
                 assert landmark.get("area") == code
@@ -443,7 +443,7 @@ def test_a_neighbourhood_name_clears_its_mark_and_the_street_beside_it(
 ) -> None:
     mark, lines = mark_and_lines(landmark_id, street)
     city_file = committed("neighbourhoods.json")
-    x, y = TO_GRID.transform(*city_file["label"][city_file["codes"].index(area_code)])
+    x, y = TO_GRID.transform(*city_file["label"][area_code - 1])
     name = box(x - 165, y - 37, x + 165, y + 37)
     assert name.distance(mark) > 44
     assert name.distance(lines) > 3
@@ -764,7 +764,7 @@ def committed_areas() -> dict[int, list[Polygon]]:
 def test_the_committed_areas_fill_the_city_once_and_stay_out_of_the_sea() -> None:
     sea, _, city, *_ = [union_all(to_grid(found)) for found in committed_places()["features"]]
     found = committed_areas()
-    assert set(found) == set(committed("neighbourhoods.json")["codes"])
+    assert set(found) == set(range(1, len(committed("neighbourhoods.json")["label"]) + 1))
     parts = [part for rings in found.values() for part in rings]
     assert all(part.is_valid for part in parts)
     whole = union_all(parts)
@@ -777,7 +777,7 @@ def test_the_committed_areas_fill_the_city_once_and_stay_out_of_the_sea() -> Non
 def test_the_committed_areas_hold_their_own_name_label_parks_and_shore_places() -> None:
     found = {code: union_all(parts) for code, parts in committed_areas().items()}
     named = committed("neighbourhoods.json")
-    for code, en, place in zip(named["codes"], named["en"], named["label"], strict=True):
+    for code, (en, place) in enumerate(zip(named["en"], named["label"], strict=True), 1):
         assert found[code].contains(Point(TO_GRID.transform(*place))), en
     packed = committed("areas.json")
     green = to_grid(committed_places()["features"][3])
