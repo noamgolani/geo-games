@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import type { Browser, BrowserType, Page, TestInfo } from '@playwright/test';
 import { http2Site, type Encoding } from '../tools/speed/http2-site.ts';
+import { loadTrace } from '../tools/speed/load-trace.ts';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { files, firstMarks, longTasks, open } from './budget-load.ts';
 import { mapIdle, traced } from './page.ts';
@@ -74,6 +75,14 @@ const marked = (page: Page, name: string) =>
 		timeout: 30_000
 	});
 
+const typeWhenUsable = async (page: Page) => {
+	await marked(page, 'usable');
+	const box = page.getByLabel('שם רחוב');
+	await box.fill('דיזנגוף');
+	await box.press('Enter');
+	await marked(page, 'guess scored');
+};
+
 export const typedGuess = async (
 	browser: Browser,
 	testInfo: TestInfo,
@@ -83,11 +92,7 @@ export const typedGuess = async (
 	const page = await open(context, true);
 	await page.addInitScript(watchFrames);
 	await page.goto('/', { waitUntil: 'commit' });
-	await marked(page, 'usable');
-	const box = page.getByLabel('שם רחוב');
-	await box.fill('דיזנגוף');
-	await box.press('Enter');
-	await marked(page, 'guess scored');
+	await typeWhenUsable(page);
 	const marks = await firstMarks(page);
 	await context.close();
 	return marks;
@@ -175,3 +180,29 @@ export const http2Rows = async (chromium: BrowserType, testInfo: TestInfo) => {
 		...rows('gzip, 1 page', gzip)
 	];
 };
+
+const traceVisit = async (
+	browser: Browser,
+	testInfo: TestInfo,
+	baseURL: string,
+	last: 'map visible' | 'guess scored'
+) => {
+	const context = await browser.newContext({ ...testInfo.project.use, baseURL });
+	const page = await open(context, true);
+	await page.addInitScript(watchFrames);
+	const path = testInfo.outputPath(`trace-${last.replace(' ', '-')}.json`);
+	const events = await traced(page, path, async () => {
+		await page.goto('/', { waitUntil: 'commit' });
+		await (last === 'guess scored' ? typeWhenUsable(page) : marked(page, last));
+	});
+	const { marks, files: sent } = await timeline(page);
+	const lines = loadTrace(events, sent, marks, 'can guess', last);
+	console.log(lines.map((line) => `TRACE ${last} | ${line}`).join('\n'));
+	await context.close();
+};
+
+export const http2Traces = (chromium: BrowserType, testInfo: TestInfo) =>
+	overHttp2(chromium, 'br', async (browser, address) => {
+		await traceVisit(browser, testInfo, address, 'map visible');
+		await traceVisit(browser, testInfo, address, 'guess scored');
+	});
