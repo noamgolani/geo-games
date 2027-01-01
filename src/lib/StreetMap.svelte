@@ -33,7 +33,7 @@
 	import { en, t } from './language.svelte.ts';
 	import { bounds, inset, limits, type Box, underPlaque } from './limits';
 	import type { Focus, Street, StreetFile } from './streets';
-	import { mapLibrary, withWorker, workerFileEnds, workerUrl } from './map-library.ts';
+	import { mapLibrary, withWorker, workerFileEnded, workerUrl } from './map-library.ts';
 	import { mapTokens, type MapTokens } from './tokens';
 
 	type Codes = Record<'named' | 'beaches', number[]>;
@@ -311,7 +311,8 @@
 		href={workerUrl}
 		as="fetch"
 		crossorigin="anonymous"
-		{@attach workerFileEnds}
+		onload={workerFileEnded}
+		onerror={workerFileEnded}
 	/>
 </svelte:head>
 

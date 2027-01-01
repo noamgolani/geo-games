@@ -13,6 +13,39 @@ for (const [index, visit] of visits.entries())
 		server.close();
 	});
 
+test('the map does not wait for the worker file on a second visit, when it is in the cache', async ({
+	page
+}) => {
+	const { answer, faults, seen } = countRequests(build);
+	const { server, home } = await listening(4196, answer);
+	await page.goto(`${home}after/`, { waitUntil: 'commit' });
+	expect(await faults('after', 20)).toEqual([]);
+	await page.addInitScript(() => {
+		const start = window.Worker;
+		window.Worker = class extends start {
+			constructor(...settings: ConstructorParameters<typeof Worker>) {
+				performance.mark('worker starts');
+				super(...settings);
+			}
+		};
+	});
+	await page.goto(`${home}after/`);
+	await expect(page.locator('.map')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 });
+	const waited = await page.evaluate(() => {
+		const files = performance
+			.getEntriesByType('resource')
+			.filter((entry) => entry instanceof PerformanceResourceTiming);
+		const library = files.find(
+			({ name, decodedBodySize }) => name.includes('/chunks/') && decodedBodySize > 500_000
+		);
+		const [starts] = performance.getEntriesByName('worker starts');
+		return (starts?.startTime ?? Infinity) - (library?.responseEnd ?? 0);
+	});
+	expect(seen.after.files.worker).toHaveLength(1);
+	expect(waited).toBeLessThan(3000);
+	server.close();
+});
+
 test('a street file that is sent on to another site is not used and leads to the notice', async ({
 	page
 }) => {
