@@ -35,6 +35,7 @@
 	import type { Focus, Street, StreetFile } from './streets';
 	import { mapLibrary, workerUrl } from './map-library.ts';
 	import { mapTokens, type MapTokens } from './tokens';
+	import { heldBack, workerCase } from './worker-case';
 
 	type Codes = Record<'named' | 'beaches', number[]>;
 	type Props = Codes & {
@@ -145,7 +146,7 @@
 		const load = async () => {
 			const tokens = mapTokens(getComputedStyle(container));
 			const library = mapLibrary(container);
-			const [Map, first] = await Promise.all([library, firstDrawing(tokens, library)]);
+			const [Map, first] = await heldBack(Promise.all([library, firstDrawing(tokens, library)]));
 			if (removed) return;
 			const city = bounds(file.streets.flatMap((street) => street.lines));
 			created = new Map({
@@ -306,7 +307,11 @@
 <svelte:head>
 	<link rel="preload" href={placesUrl} as="fetch" />
 	<link rel="preload" href={landmarksUrl} as="fetch" />
-	<link rel="preload" href={workerUrl} as="fetch" crossorigin="anonymous" />
+	{#if workerCase === 'D'}
+		<link rel="preload" href={workerUrl} as="fetch" />
+	{:else}
+		<link rel="preload" href={workerUrl} as="fetch" crossorigin="anonymous" />
+	{/if}
 </svelte:head>
 
 <svelte:window ononline={() => (online += 1)} />

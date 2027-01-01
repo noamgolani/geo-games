@@ -133,3 +133,36 @@ test('hard mode cannot judge before the shapes, and judges right once they are t
 	expect(guess(touching, hard, 'פרישמן').added).toHaveLength(1);
 	expect(guess(touching, hard, 'אלנבי').apart).toHaveLength(1);
 });
+
+test.each([
+	['A', ['names', 'library', 'shapes'], ['names']],
+	['B', ['names', 'library', 'shapes'], ['names', 'library']]
+])('case %s asks for the map library at its own moment', async (which, all, first) => {
+	vi.resetModules();
+	vi.stubGlobal('workerCase', which);
+	const rest = Promise.withResolvers<void>();
+	const cut = at(text.indexOf('"points":'));
+	const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+		async start(controller) {
+			controller.enqueue(bytes.slice(0, cut));
+			await rest.promise;
+			controller.enqueue(bytes.slice(cut));
+			controller.close();
+		}
+	});
+	vi.stubGlobal('fetch', () => Promise.resolve(new Response(body)));
+	const { fetchStreets } = await import('./places');
+	const order: string[] = [];
+	const loading = fetchStreets(
+		() => order.push('library'),
+		() => order.push('names')
+	).then(() => order.push('shapes'));
+	await vi.waitFor(() => expect(order).toContain('names'));
+	await new Promise((resolve) => {
+		setTimeout(resolve, 50);
+	});
+	expect(order).toEqual(first);
+	rest.resolve();
+	await loading;
+	expect(order).toEqual(all);
+});

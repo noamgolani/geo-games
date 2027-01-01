@@ -4,6 +4,7 @@ import placesUrl from '#static/places.json?url&no-inline';
 import streetsUrl from '#static/streets.json?url&no-inline';
 import treesUrl from '#static/trees.json?url&no-inline';
 import { drawings } from './marks';
+import { libraryAtNames } from './worker-case';
 import type { AreaFile } from './stamps';
 import {
 	linesOf,
@@ -105,10 +106,10 @@ export const fetchStreets = (arrived: () => void, named: (names: NameFile) => vo
 	fetchData(
 		streetsUrl,
 		({ names, packed }: NamesFirst) => {
-			arrived();
+			if (!libraryAtNames) arrived();
 			return withLines(names, packed);
 		},
-		(response) => readNamesFirst(response, named)
+		(response) => readNamesFirst(response, (names) => [named(names), libraryAtNames && arrived()])
 	);
 
 export type PackedAreas = Omit<AreaFile, 'edges'> & { points: number[]; steps: string };

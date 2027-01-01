@@ -2,16 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { serve } from './boards-server.ts';
 import { boardsSite, home } from './boards-site.ts';
-import { playAndTurnBoards } from './boards-turned.ts';
-import { playInBothLanguages } from './keyboard.ts';
-import { gameOnItsSide } from './landscape.ts';
 import type { Phone } from './phone.ts';
-import { countRequests, type Visit } from './requests.ts';
-import { pinchAndDrag } from './touch.ts';
+import { workerTwice } from './worker-twice.ts';
 
 const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
-const counted = site && countRequests(site.answer);
-const server = counted && (await serve(counted, 8443));
+const proof = site && workerTwice(site.answer);
+const server = proof && (await serve(proof, 8443));
 if (server)
 	execFileSync('xcrun', [
 		'simctl',
@@ -231,24 +227,8 @@ try {
 				};
 			})
 	};
-	const turn = (orientation: string) =>
-		native(() => call<void>('POST', `${session}/orientation`, { orientation }));
-	await (site ? playAndTurnBoards(phone, site, turn) : playInBothLanguages(phone));
-	if (counted) {
-		await pinchAndDrag(phone);
-		const faultsIn = async (visit: Visit) => {
-			await phone.open(`${visit}/`);
-			const faults = await counted.faults(visit);
-			writeFileSync(
-				'phones/results/iphone-requests.json',
-				JSON.stringify(counted.seen, null, '\t')
-			);
-			return faults;
-		};
-		const found = [...(await faultsIn('during')), ...(await faultsIn('after'))];
-		console.log('Requests', found.length === 0 ? 'one for each data file and the worker' : found);
-		if (found.length > 0) throw new Error(found.join('; '));
-	} else await gameOnItsSide(phone, turn);
+	if (proof) await proof.prove(phone);
+	else console.log('Safari starts; the normal steps are left out on this branch');
 } catch (error) {
 	await native(async () =>
 		writeFileSync(
