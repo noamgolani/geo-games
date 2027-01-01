@@ -103,6 +103,19 @@ test.each([insideLetter, ...Array.from({ length: 12 }, (_, index) => end - 1 + i
 	}
 );
 
+test.each(['src/lib/sample-streets.json', 'e2e/tel-baruch-streets.json', 'static/streets.json'])(
+	'%s is read whole when it is laid out over several lines',
+	async (path) => {
+		const { unpack } = await import('./streets');
+		const packed = JSON.parse(readFileSync(path, 'utf8'));
+		const spread = new TextEncoder().encode(JSON.stringify(packed, null, '\t'));
+		const { told, file } = await load([spread]);
+		expect(file).toStrictEqual(unpack(packed));
+		expect(told.map(({ streets }) => streets.length)).toEqual([packed.streetCount]);
+		expect(sent).not.toHaveBeenCalled();
+	}
+);
+
 test('damaged names are never given out', async () => {
 	const damaged = text.replace('"codes":"', '"codes":"#');
 	const { told, file } = await load([new TextEncoder().encode(damaged)]);

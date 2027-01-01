@@ -124,8 +124,7 @@ export const unpackNames = (packed: PackedNames): NameFile => {
 	return { totalKm: packed.totalKm, streetCount: packed.streetCount, streets };
 };
 
-export const withLines = (names: NameFile | undefined, packed: PackedStreets): StreetFile => {
-	if (!names) throw damaged();
+export const withLines = (names: NameFile, packed: PackedStreets): StreetFile => {
 	const counts = numbers(packed.lines);
 	const lines = linesOf(numbers(packed.points), numbers(packed.steps), numbers(packed.rest));
 	let read = 0;
@@ -140,7 +139,7 @@ export const withLines = (names: NameFile | undefined, packed: PackedStreets): S
 
 export const unpack = (packed: PackedStreets): StreetFile => withLines(unpackNames(packed), packed);
 
-export type NamesFirst = PackedStreets & { names?: NameFile };
+export type NamesFirst = { names: NameFile; packed: PackedStreets };
 
 const afterNames = ',"lines":';
 
@@ -150,20 +149,22 @@ export const readNamesFirst = async (
 ): Promise<NamesFirst> => {
 	let text = '';
 	let names: NameFile | undefined;
+	const give = (json: string) => {
+		const packed: PackedStreets = JSON.parse(json);
+		if (!names) named((names = unpackNames(packed)));
+		return { names, packed };
+	};
 	await response.body?.pipeThrough(new TextDecoderStream()).pipeTo(
 		new WritableStream({
 			write(piece: string) {
 				const from = text.length - afterNames.length;
 				text += piece;
-				if (names) return;
-				const end = text.indexOf(afterNames, from);
-				if (end < 0) return;
-				names = unpackNames(JSON.parse(`${text.slice(0, end)}}`));
-				named(names);
+				const end = names ? -1 : text.indexOf(afterNames, from);
+				if (end >= 0) give(`${text.slice(0, end)}}`);
 			}
 		})
 	);
-	return { ...JSON.parse(text), names };
+	return give(text);
 };
 
 export type Focus = {

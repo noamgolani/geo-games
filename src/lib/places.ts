@@ -104,9 +104,9 @@ const fetchData = async <Packed, T>(
 export const fetchStreets = (arrived: () => void, named: (names: NameFile) => void) =>
 	fetchData(
 		streetsUrl,
-		(packed: NamesFirst) => {
+		({ names, packed }: NamesFirst) => {
 			arrived();
-			return withLines(packed.names, packed);
+			return withLines(names, packed);
 		},
 		(response) => readNamesFirst(response, named)
 	);
