@@ -2,73 +2,79 @@ import type { ExpressionSpecification } from 'maplibre-gl';
 
 type Declarations = Pick<CSSStyleDeclaration, 'getPropertyValue'>;
 
-const read = (style: Declarations, name: string) => {
+const reader = (style: Declarations) => (name: string) => {
 	const value = style.getPropertyValue(`--${name}`).trim();
 	if (!value) throw new Error(`No --${name}`);
 	return value;
 };
 
-const stops = (style: Declarations, name: string) =>
-	read(style, name)
-		.split(',')
-		.map((stop) => stop.trim().split(/\s+/u).map(Number));
+type Read = ReturnType<typeof reader>;
+
+const stops = (widths: string) =>
+	widths.split(',').map((stop) => stop.trim().split(/\s+/u).map(Number));
 
 export const milliseconds = (time: string) =>
 	time.endsWith('ms') ? Number(time.slice(0, -2)) : Number(time.slice(0, -1)) * 1000;
 
-const awakeTokens = (style: Declarations) => ({
-	awake: read(style, 'awake'),
-	awakePark: read(style, 'awake-park'),
-	awakeSand: read(style, 'awake-sand'),
-	shore: read(style, 'shore'),
-	awakeShore: read(style, 'awake-shore')
+const awakeTokens = (read: Read) => ({
+	awake: read('awake'),
+	awakePark: read('awake-park'),
+	awakeSand: read('awake-sand'),
+	shore: read('shore'),
+	awakeShore: read('awake-shore')
 });
 
-export const mapTokens = (style: Declarations) => ({
-	paper: read(style, 'land'),
-	halo: read(style, 'halo'),
-	unnamed: read(style, 'street-unnamed'),
-	named: read(style, 'street-named'),
-	casing: read(style, 'street-casing'),
-	tree: read(style, 'tree'),
-	inkMuted: read(style, 'ink-muted'),
-	water: read(style, 'sea-hatch'),
-	park: read(style, 'park'),
-	sand: read(style, 'sand'),
-	...awakeTokens(style),
-	here: read(style, 'here'),
-	coast: read(style, 'coast'),
-	outside: read(style, 'outside'),
-	cityEdge: read(style, 'city-edge'),
-	unnamedWidth: stops(style, 'street-unnamed-width'),
-	namedWidth: stops(style, 'street-named-width'),
-	beachUnnamedWidth: stops(style, 'beach-unnamed-width'),
-	beachNamedWidth: stops(style, 'beach-named-width'),
-	portNamedWidth: stops(style, 'port-named-width'),
-	beachSpread: stops(style, 'beach-spread'),
-	maxZoom: Number(read(style, 'zoom-max')),
-	ease: read(style, 'ease'),
-	fly: milliseconds(read(style, 'duration-fly')),
-	draw: milliseconds(read(style, 'duration-draw')),
-	settle: milliseconds(read(style, 'duration-settle'))
-});
+export const mapTokens = (style: Declarations) => {
+	const read = reader(style);
+	return {
+		paper: read('land'),
+		halo: read('halo'),
+		unnamed: read('street-unnamed'),
+		named: read('street-named'),
+		casing: read('street-casing'),
+		tree: read('tree'),
+		inkMuted: read('ink-muted'),
+		water: read('sea-hatch'),
+		park: read('park'),
+		sand: read('sand'),
+		...awakeTokens(read),
+		here: read('here'),
+		coast: read('coast'),
+		outside: read('outside'),
+		cityEdge: read('city-edge'),
+		unnamedWidth: stops(read('street-unnamed-width')),
+		namedWidth: stops(read('street-named-width')),
+		beachUnnamedWidth: stops(read('beach-unnamed-width')),
+		beachNamedWidth: stops(read('beach-named-width')),
+		portNamedWidth: stops(read('port-named-width')),
+		beachSpread: stops(read('beach-spread')),
+		maxZoom: Number(read('zoom-max')),
+		ease: read('ease'),
+		fly: milliseconds(read('duration-fly')),
+		draw: milliseconds(read('duration-draw')),
+		settle: milliseconds(read('duration-settle'))
+	};
+};
 
 export type MapTokens = ReturnType<typeof mapTokens>;
 
-export const pictureTokens = (style: Declarations) => ({
-	paper: read(style, 'paper'),
-	unnamed: read(style, 'street-unnamed'),
-	named: read(style, 'street-named'),
-	ink: read(style, 'ink'),
-	muted: read(style, 'ink-muted'),
-	water: read(style, 'sea-hatch'),
-	wash: read(style, 'sea-wash'),
-	park: read(style, 'park'),
-	sand: read(style, 'sand'),
-	...awakeTokens(style),
-	display: read(style, 'font-display'),
-	text: read(style, 'font-text')
-});
+export const pictureTokens = (style: Declarations) => {
+	const read = reader(style);
+	return {
+		paper: read('paper'),
+		unnamed: read('street-unnamed'),
+		named: read('street-named'),
+		ink: read('ink'),
+		muted: read('ink-muted'),
+		water: read('sea-hatch'),
+		wash: read('sea-wash'),
+		park: read('park'),
+		sand: read('sand'),
+		...awakeTokens(read),
+		display: read('font-display'),
+		text: read('font-text')
+	};
+};
 
 export type PictureTokens = ReturnType<typeof pictureTokens>;
 

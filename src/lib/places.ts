@@ -253,10 +253,10 @@ export const shores = (places: PlaceFile | undefined) => {
 	return { parks, ...mouth(shore.coast, rivers), land: shore.land };
 };
 
-const piece = <Geometry>(kind: string, geometry: Geometry) => ({
+const piece = <Type extends string, Points>(kind: string, type: Type, coordinates: Points) => ({
 	type: 'Feature' as const,
 	properties: { kind },
-	geometry
+	geometry: { type, coordinates }
 });
 
 export const ground = (places?: PlaceFile, shore = shores(places)) => {
@@ -264,10 +264,10 @@ export const ground = (places?: PlaceFile, shore = shores(places)) => {
 	return {
 		type: 'FeatureCollection' as const,
 		features: [
-			piece('land', shore.land ?? land([]).land),
-			piece('park', { type: 'MultiPolygon' as const, coordinates: shore.parks }),
-			piece('water', { type: 'MultiPolygon' as const, coordinates: shore.rivers }),
-			piece('coast', { type: 'MultiLineString' as const, coordinates: shore.coast }),
+			piece('land', 'Polygon', (shore.land ?? land([]).land).coordinates),
+			piece('park', 'MultiPolygon', shore.parks),
+			piece('water', 'MultiPolygon', shore.rivers),
+			piece('coast', 'MultiLineString', shore.coast),
 			...(city ? [city] : [])
 		]
 	};

@@ -1,8 +1,10 @@
 import { writeFile } from 'node:fs/promises';
-import type { Browser, Page, TestInfo } from '@playwright/test';
+import type { Browser, BrowserType, Page, TestInfo } from '@playwright/test';
+import { http2Site, type Encoding } from '../tools/speed/http2-site.ts';
 import { scriptTimeMs } from '../tools/speed/script-time.ts';
 import { files, firstMarks, longTasks, open } from './budget-load.ts';
 import { mapIdle, traced } from './page.ts';
+import { mean, shown } from './verdict.ts';
 
 export const startUp = async (page: Page, path: string) => {
 	await page.addInitScript(() => {
@@ -71,8 +73,12 @@ const marked = (page: Page, name: string) =>
 		timeout: 30_000
 	});
 
-export const typedGuess = async (browser: Browser, testInfo: TestInfo) => {
-	const context = await browser.newContext(testInfo.project.use);
+export const typedGuess = async (
+	browser: Browser,
+	testInfo: TestInfo,
+	baseURL = testInfo.project.use.baseURL
+) => {
+	const context = await browser.newContext({ ...testInfo.project.use, baseURL });
 	const page = await open(context, true);
 	await page.addInitScript(watchFrames);
 	await page.goto('/', { waitUntil: 'commit' });
@@ -86,8 +92,13 @@ export const typedGuess = async (browser: Browser, testInfo: TestInfo) => {
 	return marks;
 };
 
-export const slowLoad = async (browser: Browser, testInfo: TestInfo, visit: number) => {
-	const context = await browser.newContext(testInfo.project.use);
+export const slowLoad = async (
+	browser: Browser,
+	testInfo: TestInfo,
+	visit: number,
+	baseURL = testInfo.project.use.baseURL
+) => {
+	const context = await browser.newContext({ ...testInfo.project.use, baseURL });
 	const page = await open(context, true);
 	await page.addInitScript(watchFrames);
 	await page.goto('/', { timeout: 30_000 });
@@ -101,4 +112,64 @@ export const slowLoad = async (browser: Browser, testInfo: TestInfo, visit: numb
 	await writeFile(path, JSON.stringify(await timeline(page), null, '\t'));
 	await context.close();
 	return marks;
+};
+
+const http2Marks = [
+	['First text painted', 'first-contentful-paint'],
+	['Largest text painted', 'largest-contentful-paint'],
+	['A guess is accepted', 'can guess'],
+	['Map visible with its streets', 'map visible'],
+	['Usable', 'usable'],
+	['streets.json end', 'streets end'],
+	['Canvas', 'canvas']
+] as const;
+
+const overHttp2 = async <Result>(
+	chromium: BrowserType,
+	encoding: Encoding,
+	visit: (browser: Browser, address: string, workers: () => number) => Promise<Result>
+) => {
+	const site = await http2Site('build', encoding);
+	const browser = await chromium.launch({
+		args: [`--ignore-certificate-errors-spki-list=${site.keyHash}`]
+	});
+	const workers = () => site.asked.filter(({ path }) => path.includes('/workers/')).length;
+	try {
+		return await visit(browser, site.address, workers);
+	} finally {
+		await browser.close();
+		site.close();
+		const protocols = [...new Set(site.asked.map(({ protocol }) => protocol))];
+		console.log(JSON.stringify({ encoding, protocols, requests: site.asked.length }));
+	}
+};
+
+export const http2Rows = async (chromium: BrowserType, testInfo: TestInfo) => {
+	const brotli = await overHttp2(chromium, 'br', async (browser, address, workers) => {
+		const first = await slowLoad(browser, testInfo, 1, address);
+		const firstWorkers = workers();
+		const second = await slowLoad(browser, testInfo, 2, address);
+		return {
+			pages: [first, second],
+			workers: [firstWorkers, workers() - firstWorkers],
+			typed: await typedGuess(browser, testInfo, address)
+		};
+	});
+	const gzip = await overHttp2(chromium, 'gzip', async (browser, address, workers) => ({
+		pages: [await slowLoad(browser, testInfo, 3, address)],
+		workers: [workers()]
+	}));
+	const rows = (name: string, { pages, workers }: Pick<typeof brotli, 'pages' | 'workers'>) => [
+		...http2Marks.map(([figure, mark]) =>
+			shown(`${name}: ${figure} (ms)`, mean(pages.map((marks) => marks[mark] ?? Infinity)))
+		),
+		...workers.map((count, index) =>
+			shown(`${name}: map worker downloads, page ${index + 1}`, count)
+		)
+	];
+	return [
+		...rows('Brotli, mean of 2 pages', brotli),
+		shown('Brotli: typed guess scored (ms)', brotli.typed['guess scored'] ?? Infinity),
+		...rows('gzip, 1 page', gzip)
+	];
 };
