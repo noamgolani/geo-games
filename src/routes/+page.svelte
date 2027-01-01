@@ -304,7 +304,7 @@
 	<title>{t().title}</title>
 </svelte:head>
 
-<svelte:window onhashchange={moving.take} ononline={ask} />
+<svelte:window onhashchange={() => moving.take()} ononline={ask} />
 
 <svelte:document onvisibilitychange={() => locating.ready?.stop()} />
 
@@ -320,7 +320,7 @@
 				<input type="checkbox" disabled={!names} checked={progress.hard} onchange={switchMode} />
 				<Text of={(s) => s.hard_mode} />
 			</label>
-			<button type="button" class="link" onclick={switchLanguage}>
+			<button type="button" class="link" onclick={() => switchLanguage()}>
 				{#if showing('he')}<span data-ui="he" lang="en">{he.other_language}</span>{/if}
 				{#if showing('en')}<span data-ui="en" lang="he">{en.other_language}</span>{/if}
 			</button>
@@ -504,7 +504,7 @@
 			<button type="button" disabled={blank} onclick={() => startOverQuestion?.showModal()}>
 				<Text of={(s) => s.start_over} />
 			</button>
-			<button type="button" hidden={!BOARDS} disabled={!file} onclick={moving.boards}>
+			<button type="button" hidden={!BOARDS} disabled={!file} onclick={() => moving.boards()}>
 				<Text of={(s) => s.friends_board} />
 			</button>
 			<button
