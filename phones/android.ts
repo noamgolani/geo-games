@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { _android as android, type Page } from '@playwright/test';
+import { _android as android, type Locator, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { glassIn, touchCommand, type Path } from './fingers.ts';
@@ -124,6 +124,14 @@ const glassPoints = async () => {
 	];
 };
 
+const tapMiddle = async (element: Locator) => {
+	const box = await element.boundingBox();
+	if (!box) throw new Error(`Not shown: ${String(element)}`);
+	const onGlass = await glassPoints();
+	const [x, y] = onGlass([box.x + box.width / 2, box.y + box.height / 2]);
+	await shell(`input tap ${x} ${y}`);
+};
+
 const phone: Phone = {
 	name: 'android',
 	about: [
@@ -135,10 +143,13 @@ const phone: Phone = {
 	run: (script) => page.evaluate(script),
 	open,
 	tapTextBox: async () => {
-		const box = await until('the text box is on the Android screen', () =>
-			onScreen(
-				/resource-id="(?:guess|nickname)?" class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
-			)
+		const box = await until(
+			'the text box is on the Android screen',
+			() =>
+				onScreen(
+					/resource-id="(?:guess|nickname)?" class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
+				),
+			20
 		);
 		await shell(box.tap);
 	},
@@ -206,13 +217,7 @@ const phone: Phone = {
 			stdio: 'inherit'
 		});
 	},
-	tapButton: async (label) => {
-		const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
-		if (!box) throw new Error(`The button "${label}" is not shown`);
-		const onGlass = await glassPoints();
-		const [x, y] = onGlass([box.x + box.width / 2, box.y + box.height / 2]);
-		await shell(`input tap ${x} ${y}`);
-	},
+	tapButton: (label) => tapMiddle(page.getByRole('button', { name: label, exact: true })),
 	locationQuestion: async () => {
 		const button = await onScreen(
 			/text="(Allow while visiting the site|While using the app)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
@@ -230,6 +235,6 @@ const phone: Phone = {
 await (site ? playBoards(phone, site) : playInBothLanguages(phone));
 if (site) {
 	await pinchAndDrag(phone);
-	await playOnKeys(phone);
+	await playOnKeys({ ...phone, tapTextBox: () => tapMiddle(page.locator('#guess')) });
 }
 await device.close();
