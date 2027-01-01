@@ -17,12 +17,12 @@ export const startMapLibrary = () => {
 
 const workerFile = Promise.withResolvers<void>();
 
-export const workerFileEnds = (link: EventTarget) => {
-	for (const end of ['load', 'error']) link.addEventListener(end, () => workerFile.resolve());
-};
+export const workerFileEnded = () => workerFile.resolve();
 
 export const withWorker = async <Library>(library: Promise<Library>) => {
-	if (waitsForWorkerFile) await inTime(workerFile.promise, library);
+	const tag = document.querySelector<HTMLLinkElement>(`link[href="${workerUrl}"]`);
+	if (waitsForWorkerFile && tag?.relList.supports('preload'))
+		await inTime(workerFile.promise, library);
 	return library;
 };
 
