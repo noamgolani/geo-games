@@ -3,6 +3,7 @@ import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { en, he } from '../src/lib/strings.ts';
 import { dizengoff, locate } from './location.ts';
 import {
+	keep,
 	pictures,
 	publish,
 	screen,
@@ -78,12 +79,14 @@ export const forgetAndChooseHebrew = () => {
 	localStorage.clear();
 	localStorage.setItem('language', 'he');
 	document.documentElement.dataset.old = '';
+	return location.origin;
 };
 
 const forget = () => {
 	document.querySelector<HTMLElement>('#guess')?.blur();
 	localStorage.clear();
 	document.documentElement.dataset.old = '';
+	return location.origin;
 };
 
 const inEnglishAgain = () =>
@@ -191,7 +194,7 @@ const play = async (
 };
 
 const startInHebrew = async (phone: Phone) => {
-	await phone.run(forgetAndChooseHebrew);
+	await keep(phone, forgetAndChooseHebrew);
 	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
 	await openInHebrew(phone);
 };
@@ -207,7 +210,7 @@ export const playInBothLanguages = async (phone: Phone) => {
 
 export const playOnKeys = async (phone: Phone) => {
 	if (!phone.tapKeys) throw new Error('This phone cannot tap the keys of its keyboard');
-	await phone.run(forget);
+	await keep(phone, forget);
 	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
 	await phone.open();
 	await until('the page is in English', () => phone.run(inEnglishAgain));
