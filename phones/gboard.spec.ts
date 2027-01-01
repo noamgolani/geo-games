@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { tapsFor, tapWord } from './gboard.ts';
+import { addHebrew, hasKey, nextLanguage, tapsFor, tapWord } from './gboard.ts';
 
 const node = (
 	label: string,
@@ -56,4 +56,42 @@ test('a lost letter is named and nothing is tapped after it', async () => {
 		'letter 2 of "diz" (i), but the text box holds "d", not "di"'
 	);
 	expect(deaf.tapped).toEqual(['d', 'i']);
+});
+
+test('the Hebrew keys are told from the English ones, and the key between them is found', () => {
+	const hebrew = node('ש', '[5,1808][112,1963]', 'key_pos_1_0');
+	const next = node('Next language', '[272,2118][379,2274]', 'key_pos_switch_to_next_language');
+	expect(hasKey(hebrew, 'ש')).toBe(true);
+	expect(hasKey(next, 'ש')).toBe(false);
+	expect(nextLanguage(hebrew + next)).toBe('input tap 326 2196');
+	expect(() => nextLanguage(hebrew)).toThrow('no key for the next language');
+});
+
+test('Hebrew is added in the settings of Gboard, each button tapped once', async () => {
+	const sent: string[] = [];
+	const buttons = [
+		['text', 'Languages'],
+		['text', 'Add keyboard'],
+		['content-desc', 'Search for a language'],
+		['text', 'עברית'],
+		['text', 'Done'],
+		['content-desc', 'עברית, עברית']
+	].map(([attribute, label]) => `<node index="0" ${attribute}="${label}" bounds="[0,0][2,2]" />`);
+	const box = '<node index="0" resource-id="id/search_src_text" bounds="[0,0][2,2]" />';
+	const screen = [...buttons, box].join('');
+	await addHebrew({
+		shell: (command) => {
+			sent.push(command);
+			return Promise.resolve('');
+		},
+		onScreen: (pattern) => Promise.resolve({ tap: `tap ${pattern.exec(screen)?.[1]}` })
+	});
+	expect(sent.slice(1)).toEqual([
+		'tap Languages',
+		'tap Add keyboard',
+		'tap Search for a language',
+		'input text Hebrew',
+		'tap עברית',
+		'tap Done'
+	]);
 });

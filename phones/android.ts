@@ -4,8 +4,8 @@ import { _android as android, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { glassIn, touchCommand, type Path } from './fingers.ts';
-import { tapsFor, tapWord } from './gboard.ts';
-import { playInBothLanguages } from './keyboard.ts';
+import { addHebrew, hasKey, nextLanguage, tapsFor, tapWord } from './gboard.ts';
+import { playInBothLanguages, playOnHebrewKeys } from './keyboard.ts';
 import { textInBox, until, type Phone } from './phone.ts';
 import { pinchAndDrag } from './touch.ts';
 
@@ -20,6 +20,15 @@ await shell('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS')
 await shell('pm revoke com.android.chrome android.permission.ACCESS_FINE_LOCATION');
 await shell('pm revoke com.android.chrome android.permission.ACCESS_COARSE_LOCATION');
 const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
+const onScreen = async (pattern: RegExp) => {
+	await shell('uiautomator dump /sdcard/window.xml');
+	const found = pattern.exec(await shell('cat /sdcard/window.xml'));
+	if (!found) return null;
+	const [left, top, right, bottom] = found.slice(-4).map(Number);
+	return { text: found[1], bottom, tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
+};
+
+if (site) await addHebrew({ shell, onScreen });
 const browser = await device.launchBrowser(site && { proxy: { server: 'http://127.0.0.1:9' } });
 const page = await browser.newPage();
 if (site)
@@ -36,14 +45,6 @@ const open = async (link = '') => {
 	await page.goto(`${site ? home : 'http://localhost:4173'}/${link}`);
 };
 await open();
-
-const onScreen = async (pattern: RegExp) => {
-	await shell('uiautomator dump /sdcard/window.xml');
-	const found = pattern.exec(await shell('cat /sdcard/window.xml'));
-	if (!found) return null;
-	const [left, top, right, bottom] = found.slice(-4).map(Number);
-	return { text: found[1], bottom, tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
-};
 
 type Internals = {
 	_connection: {
@@ -65,13 +66,22 @@ const letChromeHideThePage = () => {
 };
 
 let pageTop: number | undefined;
-let keys: string | undefined;
+let englishKeys: string | undefined;
+let hebrewKeys: string | undefined;
 
 const dumpKeys = async (file = 'android-keys') => {
 	console.log(await shell('uiautomator dump --windows /sdcard/keys.xml'));
 	const dump = await shell('cat /sdcard/keys.xml');
 	writeFileSync(`phones/results/${file}.xml`, dump);
 	return dump;
+};
+
+const showHebrewKeys = async () => {
+	await shell(nextLanguage(await dumpKeys('android-keys-before-hebrew')));
+	return until('Gboard shows its Hebrew keys', async () => {
+		const dump = await dumpKeys('android-keys-hebrew');
+		return hasKey(dump, 'ש') ? dump : '';
+	});
 };
 
 const keepLostTap = async (name: string) => {
@@ -150,8 +160,10 @@ const phone: Phone = {
 		await shell('input keyevent KEYCODE_ENTER');
 	},
 	tapKeys: async (name) => {
-		keys ??= await dumpKeys();
-		const { letters, enter } = tapsFor(keys, name);
+		const dump = /[א-ת]/u.test(name)
+			? (hebrewKeys ??= await showHebrewKeys())
+			: (englishKeys ??= await dumpKeys());
+		const { letters, enter } = tapsFor(dump, name);
 		await page.evaluate(watchComposing);
 		const before = await page.evaluate(boxNow);
 		const held = () => page.evaluate(textInBox);
@@ -215,5 +227,8 @@ const phone: Phone = {
 	}
 };
 await (site ? playBoards(phone, site) : playInBothLanguages(phone));
-if (site) await pinchAndDrag(phone);
+if (site) {
+	await pinchAndDrag(phone);
+	await playOnHebrewKeys(phone);
+}
 await device.close();

@@ -138,10 +138,14 @@ const nameStreet = async (phone: Phone, picture: Picture, name: string, type: Ph
 	return { named, street };
 };
 
-const play = async (phone: Phone, language: keyof typeof languages) => {
+const play = async (
+	phone: Phone,
+	language: keyof typeof languages,
+	type: Phone['type'],
+	part: string = language
+) => {
 	const words = languages[language];
-	const picture = pictures(phone, language);
-	const type = (language === 'en' && phone.tapKeys) || phone.type;
+	const picture = pictures(phone, part);
 	try {
 		const { before, typing } = await openKeyboard(phone, picture);
 		const { missed, miss } = await guessWrong(phone, picture, words.wrong, type);
@@ -150,7 +154,7 @@ const play = async (phone: Phone, language: keyof typeof languages) => {
 			...wrongGuessFaults(typing, missed, miss, words.missed),
 			...faults(typing, named, street)
 		];
-		return publish(phone, language, {
+		return publish(phone, part, {
 			about: phone.about,
 			language,
 			score: await phone.run(score),
@@ -170,17 +174,32 @@ const play = async (phone: Phone, language: keyof typeof languages) => {
 	} catch (error) {
 		await picture('failed').catch(console.error);
 		const left = await phone.run(textInBox).catch(String);
-		throw new Error(`Failed in ${language} with "${left}" in the text box`, { cause: error });
+		throw new Error(`Failed in ${part} with "${left}" in the text box`, { cause: error });
 	}
+};
+
+const startInHebrew = async (phone: Phone) => {
+	await phone.run(forgetAndChooseHebrew);
+	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
+	await openInHebrew(phone);
 };
 
 export const playInBothLanguages = async (phone: Phone) => {
 	mkdirSync('phones/results', { recursive: true });
 	phone.placeAt(dizengoff);
-	const found = await play(phone, 'en');
-	await phone.run(forgetAndChooseHebrew);
-	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
-	await openInHebrew(phone);
-	found.push(...(await play(phone, 'he')), ...(await locate(phone)), ...(await share(phone)));
+	const found = await play(phone, 'en', phone.tapKeys ?? phone.type);
+	await startInHebrew(phone);
+	found.push(
+		...(await play(phone, 'he', phone.type)),
+		...(await locate(phone)),
+		...(await share(phone))
+	);
+	if (found.length > 0) throw new Error(found.join('; '));
+};
+
+export const playOnHebrewKeys = async (phone: Phone) => {
+	if (!phone.tapKeys) throw new Error('This phone cannot tap the keys of its keyboard');
+	await startInHebrew(phone);
+	const found = await play(phone, 'he', phone.tapKeys, 'he-keys');
 	if (found.length > 0) throw new Error(found.join('; '));
 };

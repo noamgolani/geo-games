@@ -1,5 +1,7 @@
 import { until } from './phone.ts';
 
+const gboard = 'com.google.android.inputmethod.latin';
+
 const nodesIn = (dump: string) =>
 	[...dump.matchAll(/<node [^>]*>/gu)].map(([node]) => {
 		const value = (name: string) => new RegExp(` ${name}="([^"]*)"`, 'u').exec(node)?.[1] ?? '';
@@ -27,7 +29,7 @@ const holds = (dump: string) => {
 
 export const tapsFor = (dump: string, name: string) => {
 	const keys = nodesIn(dump)
-		.filter(({ app, seen }) => seen && app === 'com.google.android.inputmethod.latin')
+		.filter(({ app, seen }) => seen && app === gboard)
 		.toSorted((one, two) => two.top - one.top);
 	const letters = [...name].map((letter) =>
 		keys.find(({ label }) => new RegExp(`^${letter}(?:,|$)`, 'iu').test(label))
@@ -70,4 +72,47 @@ export const tapWord = async (
 		times.push(`${name[at]} ${Date.now() - started} ms`);
 	}
 	return times.join(', ');
+};
+
+export const hasKey = (dump: string, letter: string) =>
+	nodesIn(dump).some(({ app, seen, label }) => seen && app === gboard && label === letter);
+
+export const nextLanguage = (dump: string) => {
+	const key = nodesIn(dump).find(({ id }) => id === 'key_pos_switch_to_next_language');
+	if (!key) throw new Error(`Gboard has no key for the next language:\n${holds(dump)}`);
+	return key.tap;
+};
+
+type Screen = {
+	shell: (command: string) => Promise<string>;
+	onScreen: (pattern: RegExp) => Promise<{ tap: string } | null>;
+};
+
+export const addHebrew = async ({ shell, onScreen }: Screen) => {
+	const tap = async (attribute: 'text' | 'content-desc', label: string) => {
+		const found = await until(`"${label}" is in Gboard's settings`, () =>
+			onScreen(
+				new RegExp(
+					`<node [^>]* ${attribute}="(${label})"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`,
+					'u'
+				)
+			)
+		);
+		await shell(found.tap);
+	};
+	await shell(
+		`am start -n ${gboard}/com.google.android.apps.inputmethod.latin.preference.SettingsActivity`
+	);
+	await tap('text', 'Languages');
+	await tap('text', 'Add keyboard');
+	await tap('content-desc', 'Search for a language');
+	await until('the search box of the languages opens', () =>
+		onScreen(/resource-id="[^"]*(search_src_text)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u)
+	);
+	await shell('input text Hebrew');
+	await tap('text', 'עברית');
+	await tap('text', 'Done');
+	await until('Hebrew is one of the languages of Gboard', () =>
+		onScreen(/content-desc="(עברית, עברית)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u)
+	);
 };
