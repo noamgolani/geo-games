@@ -4,7 +4,7 @@ import { _android as android, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { tapsFor, tapWord } from './gboard.ts';
-import { playInBothLanguages } from './keyboard.ts';
+import { playInBothLanguages, playOnKeys } from './keyboard.ts';
 import { textInBox, until, type Phone } from './phone.ts';
 
 const [device] = await android.devices({ omitDriverInstall: true });
@@ -77,6 +77,7 @@ const keepLostTap = async (name: string) => {
 		"logcat -d -b all | grep -iE 'input|latin|anr|freez' | grep -v SettingsToProperties | tail -400"
 	);
 	writeFileSync('phones/results/android-lost-tap.txt', input);
+	console.log(await shell("logcat -d | grep -F 'Reset input view' | tail -5"));
 	const now = tapsFor(await dumpKeys('android-keys-failed'), name);
 	console.log(`Gboard's keys now: ${now.letters.join(', ')}, ${await page.evaluate(boxNow)}`);
 };
@@ -197,4 +198,5 @@ const phone: Phone = {
 	}
 };
 await (site ? playBoards(phone, site) : playInBothLanguages(phone));
+if (site) await playOnKeys(phone);
 await device.close();
