@@ -12,7 +12,7 @@ import {
 } from './boards-verdict.ts';
 import { forgetAndChooseHebrew, openInHebrew, score } from './keyboard.ts';
 import { leaveTextBox } from './location.ts';
-import { pictures, publish, settled, until, type Phone, type Picture } from './phone.ts';
+import { keep, pictures, publish, settled, until, type Phone, type Picture } from './phone.ts';
 import { tellTaps, withTapsWatched } from './taps.ts';
 
 type Player = { phone: Phone; site: BoardsSite; picture: Picture };
@@ -213,7 +213,7 @@ const deleteMyData = async ({ phone, site, picture }: Player) => {
 const openGame = async ({ phone, site }: Player) => {
 	await phone.open();
 	if (!site.asked.includes('/')) throw new Error('The phone did not open the game of this test');
-	await phone.run(forgetAndChooseHebrew);
+	await keep(phone, forgetAndChooseHebrew);
 	await openInHebrew(phone);
 	await settled(phone);
 };

@@ -45,8 +45,9 @@ if (site)
 			body: Buffer.from(await found.arrayBuffer())
 		});
 	});
+const address = site ? home : 'http://localhost:4173';
 const open = async (link = '') => {
-	await page.goto(`${site ? home : 'http://localhost:4173'}/${link}`);
+	await page.goto(`${address}/${link}`);
 };
 await open();
 
@@ -152,6 +153,7 @@ const phone: Phone = {
 		await shell('settings get secure default_input_method'),
 		await shell('wm size')
 	].join(', '),
+	address,
 	run: (script) => page.evaluate(script),
 	open,
 	tapTextBox: async () => {
