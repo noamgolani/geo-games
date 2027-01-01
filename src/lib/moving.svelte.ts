@@ -45,11 +45,12 @@ const ownRun = (game: () => Game) => (hard?: boolean) => {
 
 const refreshed = (game: () => Game) => {
 	const { shown, other, show } = game();
+	const own = ownRun(game);
 	for (const open of [shown, other]) {
-		const own = ownRun(game)(open.hard);
-		if (own !== open) show?.(own);
+		const run = own(open.hard);
+		if (run !== open) show?.(run);
 	}
-	return ownRun(game);
+	return own;
 };
 
 export const follow = (

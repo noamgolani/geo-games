@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { panelNow } from './boards';
+import { he } from '../src/lib/boards-strings.ts';
+import { loadingStrip, panelNow } from './boards';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,4 +22,17 @@ test.each([
 	vi.stubGlobal('scrollY', down);
 	vi.stubGlobal('innerWidth', 402);
 	expect(panelNow()?.field).toEqual({ left: 16, right: 386, top: 179, bottom: 231 });
+});
+
+const strip = { title: he.opening, rows: 0 };
+const board = { title: 'dana', rows: 51 };
+
+test.each([
+	['is returned when it shows', [null, strip, board], strip],
+	['is missed when the board of 50 is already open', [null, board], null]
+])('the loading strip %s', async (_, panels, found) => {
+	const shown = panels.values();
+	expect(await loadingStrip({ run: () => Promise.resolve(shown.next().value) as never })).toEqual(
+		found
+	);
 });
