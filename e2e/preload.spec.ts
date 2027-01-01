@@ -34,7 +34,7 @@ test('the map library is asked for before the map is on the page', async ({ page
 		const library = files.find(
 			({ name, decodedBodySize }) => name.includes('/chunks/') && decodedBodySize > 500_000
 		);
-		const worker = files.find(({ name }) => name.includes('/workers/'));
+		const worker = files.find(({ name }) => name.includes('-gl-worker.'));
 		return { library: library?.startTime ?? Infinity, worker: worker?.startTime ?? 0 };
 	});
 	expect(asked.library).toBeLessThan(asked.worker);

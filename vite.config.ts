@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { minifySync, type Plugin } from 'vite';
+import { minifySync, type Plugin, type Rolldown } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { devalueLeft } from './tools/devalue-left.ts';
 import { withoutUnused } from './tools/unused-kit.ts';
@@ -21,18 +21,77 @@ const boards = process.env.BOARDS === 'on';
 const withoutTileDecoder = (): Plugin => ({
 	name: 'without-tile-decoder',
 	apply: 'build',
+	enforce: 'pre',
 	transform: {
-		filter: { id: /maplibre-gl(-worker)?\.mjs$/u },
+		filter: { id: /maplibre-gl.src.(source.vector_tile_worker_source|data.feature_index)\.ts$/u },
 		handler(code) {
-			const smaller = code.replaceAll(
-				/[\w.]+\.encoding===`mlt`\?new \w+\([\w.]+\)(\.layers)?:/gu,
-				''
-			);
-			if (smaller === code) this.error('The MapLibre Tile decoder is not where it was');
+			const smaller = code
+				.replace(/import \{MLTVectorTile\}.*/u, '')
+				.replace(/new MLTVectorTile\([\w.]+\)(\.layers)?/u, 'undefined');
+			if (smaller === code || smaller.includes('MLTVectorTile'))
+				this.error('The MapLibre Tile decoder is not where it was');
 			return { code: smaller, map: null };
 		}
 	}
 });
+
+const mapSource = `${import.meta.dirname}/node_modules/maplibre-gl/src`;
+
+const mapLicence =
+	/\/\*\*.*?\*\//su.exec(
+		readFileSync(`${mapSource}/../dist/maplibre-gl-worker.mjs`, 'utf8').slice(0, 1000)
+	)?.[0] ?? '';
+
+const mapPart = ({ moduleIds }: Rolldown.PreRenderedChunk) => {
+	if (moduleIds.includes(`${mapSource}/source/worker.ts`)) return 'worker';
+	const shared = moduleIds.includes(`${mapSource}/util/evented.ts`);
+	return shared && !moduleIds.includes(`${mapSource}/index.ts`) ? 'shared' : undefined;
+};
+
+const sharedMapCode = (): Plugin => {
+	let worker = '';
+	return {
+		name: 'shared-map-code',
+		apply: 'build',
+		enforce: 'pre',
+		buildStart() {
+			if (this.environment.name === 'client')
+				worker = this.emitFile({ type: 'chunk', id: `${mapSource}/source/worker.ts` });
+		},
+		outputOptions(options) {
+			if (this.environment.name !== 'client') return options;
+			const usual = options.chunkFileNames as (chunk: Rolldown.PreRenderedChunk) => string;
+			return {
+				...options,
+				postBanner: ({ moduleIds }) =>
+					moduleIds.some((id) => id.startsWith(mapSource)) ? mapLicence : '',
+				chunkFileNames: (chunk) => {
+					const part = mapPart(chunk);
+					return part ? `_app/immutable/workers/maplibre-gl-${part}.[hash].js` : usual(chunk);
+				}
+			};
+		},
+		resolveId: {
+			filter: { id: /^maplibre-gl(\/dist\/maplibre-gl-worker\.mjs\?worker&url)?$/u },
+			handler: (id) => (id === 'maplibre-gl' ? `${mapSource}/index.ts` : '\0map-worker')
+		},
+		load: {
+			filter: { id: /^\0map-worker$|maplibre-gl.package\.json$/u },
+			handler(id) {
+				if (id.endsWith('.json'))
+					return JSON.stringify({ version: JSON.parse(readFileSync(id, 'utf8')).version });
+				const client = this.environment.name === 'client';
+				return `export default ${client ? `import.meta.ROLLUP_FILE_URL_${worker}` : "''"}`;
+			}
+		},
+		generateBundle(_, bundle) {
+			if (this.environment.name !== 'client') return;
+			const files = Object.keys(bundle).filter((file) => file.includes('/workers/'));
+			if (files.length !== 2)
+				this.error(`The map worker and its shared code are not two files: ${files.join(', ')}`);
+		}
+	};
+};
 
 const withoutDevalue = (): Plugin => ({
 	name: 'without-devalue',
@@ -72,8 +131,8 @@ const withoutUnusedKit = (): Plugin => {
 
 export default defineConfig({
 	preview: { cors: false },
-	worker: { plugins: () => [withoutTileDecoder()] },
 	plugins: [
+		sharedMapCode(),
 		withoutTileDecoder(),
 		withoutDevalue(),
 		withoutUnusedKit(),
@@ -112,7 +171,9 @@ export default defineConfig({
 	environments: {
 		client: {
 			build: {
-				modulePreload: boards ? { resolveDependencies: () => [] } : undefined,
+				modulePreload: boards
+					? { resolveDependencies: (_, files) => files.filter((file) => /-gl-shared/u.test(file)) }
+					: undefined,
 				rolldownOptions: {
 					output: {
 						codeSplitting: {

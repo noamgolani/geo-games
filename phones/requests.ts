@@ -13,6 +13,7 @@ const names = [
 	'landmarks',
 	'neighbourhoods',
 	'places',
+	'shared',
 	'streets',
 	'trees',
 	'worker'
@@ -26,7 +27,7 @@ const liveHeaders = {
 type Sent = { asked: number; origin: string; bytes: number; ended?: number };
 
 const nameOf = (path: string) =>
-	path.includes('/workers/') ? 'worker' : /\/assets\/(\w+)\..+\.json$/u.exec(path)?.[1];
+	/\/(?:workers\/maplibre-gl-|assets\/)(\w+)\..+\.js(?:on)?$/u.exec(path)?.[1];
 
 const tellWhenTheGameAsks = (base: string) => `{
 	const ask = window.fetch;
