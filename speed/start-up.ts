@@ -1,32 +1,12 @@
-import { writeFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Browser, BrowserType, Page, TestInfo } from '@playwright/test';
 import { http2Site, type Encoding } from '../tools/speed/http2-site.ts';
-import { scriptTimeMs } from '../tools/speed/script-time.ts';
+import { loadTrace } from '../tools/speed/load-trace.ts';
 import { files, firstMarks, longTasks, open } from './budget-load.ts';
-import { mapIdle, traced } from './page.ts';
-import { mean, shown } from './verdict.ts';
-
-export const startUp = async (page: Page, path: string) => {
-	await page.addInitScript(() => {
-		performance.mark('page start');
-		new MutationObserver((changes, observer) => {
-			if (
-				changes.some(
-					({ target }) => target instanceof Element && target.matches('.map[aria-busy="false"]')
-				)
-			) {
-				performance.mark('map idle');
-				observer.disconnect();
-			}
-		}).observe(document, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
-	});
-	const events = await traced(page, path, async () => {
-		await page.goto('/');
-		await page.evaluate(mapIdle);
-	});
-	await page.context().close();
-	return scriptTimeMs(events, 'page start', 'map idle');
-};
+import { traced } from './page.ts';
+import { cpuIndex } from './measure.ts';
+import { mean, median, shown } from './verdict.ts';
 
 const timeline = async (page: Page) => ({
 	marks: await page.evaluate(() =>
@@ -38,17 +18,6 @@ const timeline = async (page: Page) => ({
 	files: await files(page),
 	tasks: await longTasks(page, Infinity)
 });
-
-const largestPaint = (page: Page) =>
-	page.evaluate(
-		() =>
-			new Promise<number>((done) => {
-				new PerformanceObserver((list) => {
-					done(list.getEntries().at(-1)?.startTime ?? Infinity);
-				}).observe({ type: 'largest-contentful-paint', buffered: true });
-				setTimeout(done, 1000, Infinity);
-			})
-	);
 
 const watchFrames = () => {
 	const seen = new Set<string>();
@@ -74,57 +43,13 @@ const marked = (page: Page, name: string) =>
 		timeout: 30_000
 	});
 
-export const typedGuess = async (
-	browser: Browser,
-	testInfo: TestInfo,
-	baseURL = testInfo.project.use.baseURL
-) => {
-	const context = await browser.newContext({ ...testInfo.project.use, baseURL });
-	const page = await open(context, true);
-	await page.addInitScript(watchFrames);
-	await page.goto('/', { waitUntil: 'commit' });
+const typeWhenUsable = async (page: Page) => {
 	await marked(page, 'usable');
 	const box = page.getByLabel('שם רחוב');
 	await box.fill('דיזנגוף');
 	await box.press('Enter');
 	await marked(page, 'guess scored');
-	const marks = await firstMarks(page);
-	await context.close();
-	return marks;
 };
-
-export const slowLoad = async (
-	browser: Browser,
-	testInfo: TestInfo,
-	visit: number,
-	baseURL = testInfo.project.use.baseURL
-) => {
-	const context = await browser.newContext({ ...testInfo.project.use, baseURL });
-	const page = await open(context, true);
-	await page.addInitScript(watchFrames);
-	await page.goto('/', { timeout: 30_000 });
-	await marked(page, 'map visible');
-	const streets = (await files(page)).find(({ path }) => path.includes('/streets.'));
-	const marks = Object.assign(await firstMarks(page), {
-		'largest-contentful-paint': await largestPaint(page),
-		'streets end': streets?.end
-	});
-	const path = testInfo.outputPath(`timeline-${visit}.json`);
-	await writeFile(path, JSON.stringify(await timeline(page), null, '\t'));
-	await context.close();
-	return marks;
-};
-
-const http2Marks = [
-	['First text painted', 'first-contentful-paint'],
-	['Largest text painted', 'largest-contentful-paint'],
-	['A guess is accepted', 'can guess'],
-	['Map visible with its streets', 'map visible'],
-	['Usable', 'usable'],
-	['streets.json end', 'streets end'],
-	['Hard mode ready', 'hard mode ready'],
-	['Canvas', 'canvas']
-] as const;
 
 const overHttp2 = async <Result>(
 	chromium: BrowserType,
@@ -146,32 +71,153 @@ const overHttp2 = async <Result>(
 	}
 };
 
-export const http2Rows = async (chromium: BrowserType, testInfo: TestInfo) => {
-	const brotli = await overHttp2(chromium, 'br', async (browser, address, workers) => {
-		const first = await slowLoad(browser, testInfo, 1, address);
-		const firstWorkers = workers();
-		const second = await slowLoad(browser, testInfo, 2, address);
-		return {
-			pages: [first, second],
-			workers: [firstWorkers, workers() - firstWorkers],
-			typed: await typedGuess(browser, testInfo, address)
-		};
-	});
-	const gzip = await overHttp2(chromium, 'gzip', async (browser, address, workers) => ({
-		pages: [await slowLoad(browser, testInfo, 3, address)],
-		workers: [workers()]
-	}));
-	const rows = (name: string, { pages, workers }: Pick<typeof brotli, 'pages' | 'workers'>) => [
-		...http2Marks.map(([figure, mark]) =>
-			shown(`${name}: ${figure} (ms)`, mean(pages.map((marks) => marks[mark] ?? Infinity)))
-		),
-		...workers.map((count, index) =>
-			shown(`${name}: map worker downloads, page ${index + 1}`, count)
-		)
-	];
+const runnerIndex = 1800;
+const slowedIndex = 575;
+const visits = 8;
+
+const watchTyping = () => {
+	addEventListener(
+		'keydown',
+		({ key, timeStamp }) => {
+			if (key !== 'Enter') return;
+			performance.mark('enter sent', { startTime: timeStamp });
+			performance.mark('enter handled');
+		},
+		{ capture: true }
+	);
+	new MutationObserver((_, observer) => {
+		if (!document.querySelector('.map')) return;
+		performance.mark('shapes unpacked');
+		observer.disconnect();
+	}).observe(document, { subtree: true, childList: true });
+};
+
+const indexAt = async (browser: Browser, rate: number) => {
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	const cdp = await context.newCDPSession(page);
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+	const found = await Array.fromAsync([1, 2, 3], () => cpuIndex(page));
+	await context.close();
+	return median(found);
+};
+
+const guessVisit = async (browser: Browser, testInfo: TestInfo, baseURL: string, rate: number) => {
+	const context = await browser.newContext({ ...testInfo.project.use, baseURL });
+	const page = await open(context, true, rate);
+	await page.addInitScript(watchFrames);
+	await page.addInitScript(watchTyping);
+	const asked: { path: string; at: number }[] = [];
+	page.on('request', (request) =>
+		asked.push({ path: new URL(request.url()).pathname, at: Date.now() })
+	);
+	return {
+		page,
+		libraryAsked: () => {
+			const library = asked.find(
+				({ path }) => path.endsWith('.js') && statSync(join('build', path)).size > 500_000
+			);
+			return (library?.at ?? Infinity) - (asked[0]?.at ?? 0);
+		},
+		go: async () => {
+			await page.goto('/', { waitUntil: 'commit' });
+			await typeWhenUsable(page);
+			await marked(page, 'shapes unpacked');
+		}
+	};
+};
+
+const timedGuess = async (visit: Awaited<ReturnType<typeof guessVisit>>, label: string) => {
+	await visit.go();
+	const marks = await firstMarks(visit.page);
+	const streets = (await files(visit.page)).find(({ path }) => path.includes('/streets.'));
+	await visit.page.context().close();
+	const at = (name: string) => marks[name] ?? Infinity;
+	const guess = {
+		accepted: at('can guess'),
+		sent: at('enter sent'),
+		handled: at('enter handled'),
+		libraryAsked: visit.libraryAsked(),
+		streetsEnd: streets?.end ?? Infinity,
+		unpacked: at('shapes unpacked'),
+		scored: at('guess scored')
+	};
+	const side = guess.handled < guess.unpacked ? 'before' : 'after';
+	console.log(
+		`GUESS ${label} | ${Object.entries(guess)
+			.map(([name, time]) => `${name} ${Math.round(time)}`)
+			.join(', ')}, typing landed ${side} the shapes`
+	);
+	return { ...guess, before: side === 'before' };
+};
+
+const range = (name: string, times: number[]) => {
+	const sorted = times.toSorted((a, b) => a - b);
 	return [
-		...rows('Brotli, mean of 2 pages', brotli),
-		shown('Brotli: typed guess scored (ms)', brotli.typed['guess scored'] ?? Infinity),
-		...rows('gzip, 1 page', gzip)
+		shown(`${name}, median (ms)`, mean(sorted.slice(visits / 2 - 1, visits / 2 + 1))),
+		shown(`${name}, lowest (ms)`, sorted[0] ?? Infinity),
+		shown(`${name}, highest (ms)`, sorted.at(-1) ?? Infinity)
 	];
 };
+
+const guessRows = (guesses: Awaited<ReturnType<typeof timedGuess>>[]) => [
+	shown(
+		'Pages where the typing landed before the shapes',
+		guesses.filter(({ before }) => before).length
+	),
+	...range(
+		'Typed guess scored',
+		guesses.map(({ scored }) => scored)
+	),
+	...range(
+		'Guess accepted',
+		guesses.map(({ accepted }) => accepted)
+	),
+	...range(
+		'Scored after accepted',
+		guesses.map(({ scored, accepted }) => scored - accepted)
+	),
+	...range(
+		'streets.json end',
+		guesses.map(({ streetsEnd }) => streetsEnd)
+	),
+	...range(
+		'Map library asked for',
+		guesses.map(({ libraryAsked }) => libraryAsked)
+	),
+	...range(
+		'Shapes unpacked',
+		guesses.map(({ unpacked }) => unpacked)
+	)
+];
+
+export const http2Guesses = (chromium: BrowserType, testInfo: TestInfo) =>
+	overHttp2(chromium, 'br', async (browser, address) => {
+		const index = await indexAt(browser, 1);
+		const firstRate = Math.max(1, (4 * index) / runnerIndex);
+		const firstSlowed = await indexAt(browser, firstRate);
+		const rate = Math.max(1, (firstRate * firstSlowed) / slowedIndex);
+		const slowed = await indexAt(browser, rate);
+		const visitOnce = () => guessVisit(browser, testInfo, address, rate);
+		await timedGuess(await visitOnce(), 'warm-up, not counted');
+		const guesses = await Array.fromAsync(Array.from({ length: visits }).keys(), async (visit) =>
+			timedGuess(await visitOnce(), `page ${visit + 1}`)
+		);
+		const traceVisit = await visitOnce();
+		const events = await traced(
+			traceVisit.page,
+			testInfo.outputPath('trace-guess-scored.json'),
+			traceVisit.go
+		);
+		const { marks, files: sent } = await timeline(traceVisit.page);
+		const lines = loadTrace(events, sent, marks, 'can guess', 'guess scored');
+		console.log(lines.map((line) => `TRACE ${line}`).join('\n'));
+		return [
+			shown('Runner CPU index, not slowed', index),
+			shown('Times slower, first try', firstRate),
+			shown('Runner CPU index at the first try', firstSlowed),
+			shown('Times slower, used', rate),
+			shown('Runner CPU index as used, 575 wanted', slowed),
+			...guessRows(guesses)
+		];
+	});
