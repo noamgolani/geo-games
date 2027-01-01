@@ -726,13 +726,13 @@ img {
 	object-fit: contain;
 }
 
-.text,
-.copied {
+.text {
 	margin: 0;
 }
 
 .copied {
-	min-block-size: var(--space-5);
+	min-block-size: 20px;
+	margin: var(--space-1) 0 0;
 	font: var(--type-status);
 }
 
