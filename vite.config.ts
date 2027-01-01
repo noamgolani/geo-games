@@ -15,7 +15,8 @@ const firstScriptHash = createHash('sha256').update(firstScript).digest('base64'
 
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
-const boards = process.env.BOARDS === 'on';
+const boards = true;
+const pages = process.env.BOARDS === 'on' ? 'build-boards' : 'build';
 
 const withoutTileDecoder = (): Plugin => ({
 	name: 'without-tile-decoder',
@@ -61,7 +62,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/u).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter({ pages: boards ? 'build-boards' : 'build' }),
+			adapter: adapter({ pages }),
 			version: { name: commit },
 			inlineStyleThreshold: Infinity,
 			csp: {

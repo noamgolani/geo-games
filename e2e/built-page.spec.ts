@@ -1,5 +1,5 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { beachesIn, unpackBeaches } from '../src/lib/beaches.ts';
 import { en, he } from '../src/lib/strings.ts';
@@ -45,9 +45,11 @@ const boardFiles = (site: string) =>
 		readFileSync(file, 'utf8').includes('/api/boards')
 	);
 
-test('boards are switched off: the built site holds no board code and never names their address', () => {
-	expect(boardFiles('build-boards')).toHaveLength(1);
-	expect(boardFiles('build')).toEqual([]);
+test('board code is in one file of the built site, which the page does not ask for at the start', () => {
+	const [file = '', ...more] = boardFiles('build');
+	expect(more).toEqual([]);
+	expect(file).toMatch(/\.js$/u);
+	expect(readFileSync('build/index.html', 'utf8')).not.toContain(basename(file));
 });
 
 test('an unknown address gets the not found page, because 404.html is at the top of the site', () => {

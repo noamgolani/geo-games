@@ -1,4 +1,7 @@
 export const contact = 'address-not-chosen@example.invalid';
+export const emailDeletion = 'not chosen' as 'not chosen' | 'refused' | 'on request';
+
+const onRequest = emailDeletion === 'on request';
 
 export const he = {
 	close: 'סגירה',
@@ -50,8 +53,15 @@ export const he = {
 		'בדפדפן הזה שמור קוד סודי שמראה שהנתונים הם שלכם. אצלנו נשמר רק עותק מעורבל שלו.',
 		'כדי למנוע ניצול לרעה אנחנו שומרים גם קוד שנוצר מכתובת הרשת שלכם, וכמה פעמים השתמשו בו באותו יום כדי ליצור לוח או להצטרף ללוח. שניהם נמחקים אחרי אותו יום, בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס אליו. את הכתובת עצמה אנחנו לא שומרים. חברת Cloudflare, שמפעילה את השרת שלנו, רואה אותה כשאתם מתחברים.',
 		'אם במשך 6 חודשים לא תיצרו לוח, לא תצטרפו ללוח, לא תיכנסו ללוח ולא תשלחו תוצאה, הנתונים שלכם יימחקו בפעם הבאה שמישהו יוצר לוח, מצטרף ללוח או נכנס אליו.',
-		'עזיבת לוח מוחקת את הכינוי שלכם בו. ״מחיקת הנתונים שלי״ מסירה אתכם מכל הלוחות ומוחקת את הכינוי ואת התוצאה שלכם. היא פועלת רק בדפדפן הזה. אם המכשיר יאבד או שנתוני הדפדפן יימחקו, לא נוכל לבדוק אילו נתונים הם שלכם, ולכן הם יישארו עד שיעברו 6 החודשים.',
-		`אי אפשר למחוק נתונים באימייל. שאלות: ${contact}`
+		`עזיבת לוח מוחקת את הכינוי שלכם בו. ״מחיקת הנתונים שלי״ מסירה אתכם מכל הלוחות ומוחקת את הכינוי ואת התוצאה שלכם. היא פועלת רק בדפדפן הזה. ${
+			onRequest
+				? 'אם המכשיר יאבד או שנתוני הדפדפן יימחקו, אפשר לבקש מאיתנו באימייל למחוק. בלי בקשה, הנתונים יישארו עד שיעברו 6 החודשים.'
+				: 'אם המכשיר יאבד או שנתוני הדפדפן יימחקו, לא נוכל לבדוק אילו נתונים הם שלכם, ולכן הם יישארו עד שיעברו 6 החודשים.'
+		}`,
+		'נתונים שנמחקו נשארים בגיבויים עד 7 ימים נוספים.',
+		onRequest
+			? `כדי שנמחק את הנתונים שלכם, כתבו לנו את הכינוי שלכם ואת הקישור לכל לוח שאתם משתתפים בו. נמחק את הכינוי מהלוחות האלה, ואם לא תישארו באף לוח, גם את התוצאה. בקשות ושאלות: ${contact}`
+			: `אי אפשר למחוק נתונים באימייל. שאלות: ${contact}`
 	],
 	titles: {
 		list: 'הלוחות שלי',
@@ -137,8 +147,15 @@ export const en: typeof he = {
 		'This browser holds a secret code that shows the data is yours. We keep only a scrambled copy of it.',
 		'To stop abuse, we also keep a code made from your network address, and how many times it was used to start or join a board that day. Both are deleted after that day, the next time anyone starts, joins or opens a board. We do not store the address itself. Cloudflare, which runs our server, sees it when you connect.',
 		"If you don't start, join or open a board or send a score for 6 months, your data is deleted the next time anyone starts, joins or opens a board.",
-		"Leaving a board deletes your nickname there. “Delete my data” removes you from all boards and deletes your nickname and score. It works only in this browser. If you lose the device or clear the browser's data, we can't check which data is yours, so it stays until the 6 months pass.",
-		`We can't delete data by email. Questions: ${contact}`
+		`Leaving a board deletes your nickname there. “Delete my data” removes you from all boards and deletes your nickname and score. It works only in this browser. ${
+			onRequest
+				? "If you lose the device or clear the browser's data, you can ask us by email to delete it. If you don't, it stays until the 6 months pass."
+				: "If you lose the device or clear the browser's data, we can't check which data is yours, so it stays until the 6 months pass."
+		}`,
+		'Deleted data stays in backups for up to 7 more days.',
+		onRequest
+			? `To have your data deleted, write to us with your nickname and the link to each board you are in. We delete your nickname from those boards, and your score too if you are then in no board. Requests and questions: ${contact}`
+			: `We can't delete data by email. Questions: ${contact}`
 	],
 	titles: {
 		list: 'My boards',
