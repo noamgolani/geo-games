@@ -566,6 +566,7 @@ h2 {
 	inset-block-start: 0;
 	padding-block: var(--space-3) var(--space-1);
 	background: var(--sheet);
+	box-shadow: var(--cover);
 }
 
 .sets-top h2 {
@@ -779,5 +780,9 @@ img {
 	.turned {
 		grid-column: auto;
 		padding-block: 0;
+	}
+
+	.turned .link {
+		outline-offset: -2px;
 	}
 }

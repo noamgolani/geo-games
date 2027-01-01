@@ -29,6 +29,7 @@
 		style:inset-block-start="{top}px"
 		style:padding-block="var(--space-3) var(--space-2)"
 		style:background="var(--sheet)"
+		style:box-shadow="var(--cover)"
 		style:border-block-end="var(--border-rule)"
 		style:color="var(--ink-muted)"
 	>
@@ -80,7 +81,7 @@
 							role="cell"
 							aria-label={empty ? words.none : undefined}
 							style:text-align="right"
-							style:white-space="nowrap"
+							style="white-space: nowrap"
 						>
 							<b
 								style="display: block; color: var(--ink); font: var(--type-button); line-height: 23px"

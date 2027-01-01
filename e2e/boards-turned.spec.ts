@@ -22,7 +22,7 @@ const long: Member[] = ['Alexandra', 'שירה', 'אלכסנדרה הגדולה 
 	(nickname, at) => ({ nickname, own: at === 1, day: today, score: [90 - at, 27_000, 9, 2700] })
 );
 
-for (const { locale, suffix } of both)
+for (const { locale, words, suffix } of both)
 	test.describe(`a board on a phone that is turned, in ${locale}`, () => {
 		test.use({ locale, viewport: { width: 360, height: 740 } });
 
@@ -51,6 +51,12 @@ for (const { locale, suffix } of both)
 				element.scrollTop = 0;
 			});
 			await matchesPicture(page, `board-turned${suffix}.png`);
+			await page.keyboard.press('Tab');
+			await expect(dialog.getByRole('button', { name: words.close })).toBeFocused();
+			await dialog.evaluate((element) => {
+				element.scrollTop = 90;
+			});
+			await matchesPicture(page, `board-turned-scrolled${suffix}.png`);
 		});
 	});
 
@@ -139,7 +145,12 @@ for (const { locale, words, entry } of both)
 			await dialog.getByRole('button', { name: words.erase.open }).click();
 			await ends(words.erase.yes);
 			await dialog.getByRole('button').last().click();
-			await dialog.getByRole('listitem').getByRole('button').click();
+			await dialog.getByRole('button', { name: words.start }).click();
+			await ends(words.enter.start);
+			await dialog.getByRole('textbox').fill('Dana');
+			await dialog.getByRole('textbox').press('Enter');
+			await ends(words.toBoard);
+			await dialog.getByRole('button', { name: words.toBoard }).click();
 			await ends(words.leave.open);
 			await serverSays(page, {});
 			await dialog.getByRole('button', { name: words.refresh }).click();
