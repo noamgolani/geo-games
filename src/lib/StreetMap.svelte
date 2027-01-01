@@ -311,8 +311,10 @@
 		href={workerUrl}
 		as="fetch"
 		crossorigin="anonymous"
-		onload={workerFileEnded}
-		onerror={workerFileEnded}
+		{@attach (tag) => {
+			tag.onload = workerFileEnded;
+			tag.onerror = workerFileEnded;
+		}}
 	/>
 </svelte:head>
 
