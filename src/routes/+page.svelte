@@ -144,9 +144,9 @@
 		const result = guess(touching ?? lookup, progress, text);
 		moment = undefined;
 		box?.focus();
-		const isNew = result.added.length > 0 || result.beaches.added.length > 0;
 		apart = result.apart;
 		said = answer(result);
+		const isNew = said === 'found' || said === 'beach';
 		if (said === 'missed') {
 			box?.select();
 			shake(box);
