@@ -120,8 +120,7 @@ const loader =
 		try {
 			const moves = await import('./Dialogs.svelte');
 			const { lookup } = game();
-			if (!lookup) throw new Error('No streets yet');
-			await use(moves, lookup);
+			if (lookup) await use(moves, lookup);
 		} catch {
 			putInAddress(link);
 			tell(link.includes('=') ? unopened : unloaded, undefined, again);

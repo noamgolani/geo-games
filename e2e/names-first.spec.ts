@@ -10,7 +10,7 @@ const streets = unpack(JSON.parse(readFileSync('static/streets.json', 'utf8')));
 const codeOf = (name: string) => streets.streets.find(({ he }) => he === name)?.code ?? 0;
 const dizengoff = codeOf('דיזנגוף');
 
-const waiting = 'עוד נטען. נבדוק את זה עוד רגע.';
+const waiting = 'עדיין טוענים. תכף נבדוק את השם.';
 const apart = 'השם נכון, אבל הרחוב עוד לא נוגע';
 const oneStreet = '3 ק״מ, 0.4% מהעיר, 1 מתוך 2,445 רחובות';
 
@@ -47,6 +47,15 @@ const score = (page: Page) => page.getByRole('status');
 const type = async (page: Page, name: string) => {
 	await page.getByRole('textbox').fill(name);
 	await page.getByRole('textbox').press('Enter');
+};
+
+const waitingLinesAt320 = async (page: Page) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	return page.locator('.strip p').evaluate((line) => {
+		const text = document.createRange();
+		text.selectNodeContents(line);
+		return new Set([...text.getClientRects()].map(({ bottom }) => Math.round(bottom))).size;
+	});
 };
 
 const drawn = (page: Page) =>
@@ -113,6 +122,7 @@ test('hard mode switched on before the shapes waits with a guess and then judges
 	const line = page.locator('.strip p');
 	await expect(line).toHaveText(waiting);
 	await expect(line).toHaveAttribute('aria-live', 'polite');
+	expect(await waitingLinesAt320(page)).toBe(1);
 	await expect(score(page)).toContainText(' 0 מתוך ');
 	await page.getByRole('textbox').fill('דיזנגו');
 	await expect(page.getByText(waiting)).toHaveCount(0);
@@ -168,7 +178,8 @@ test.describe('in English', () => {
 		await page.goto(home, { waitUntil: 'commit' });
 		await mode(page).check();
 		await type(page, 'dizengoff');
-		await expect(page.getByText("Still loading. We'll check it in a moment.")).toBeVisible();
+		await expect(page.getByText("Still loading. We'll check soon.")).toBeVisible();
+		expect(await waitingLinesAt320(page)).toBe(1);
 		arrive();
 		await expect(score(page)).toContainText(' 1 of ');
 		server.close();
