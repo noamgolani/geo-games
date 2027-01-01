@@ -16,6 +16,7 @@ const shell = async (command: string) => String(await device.shell(command)).tri
 const versionOf = async (app: string) =>
 	/versionName=(\S+)/u.exec(await shell(`dumpsys package ${app}`))?.[1] ?? 'unknown';
 
+await shell('logcat -G 16M');
 await shell('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS');
 await shell('pm revoke com.android.chrome android.permission.ACCESS_FINE_LOCATION');
 await shell('pm revoke com.android.chrome android.permission.ACCESS_COARSE_LOCATION');
@@ -84,12 +85,20 @@ const showHebrewKeys = async () => {
 	});
 };
 
+const phoneTime = () => shell("date '+%m-%d %H:%M:%S'");
+
+const tellRebuilds = async (name: string, started: string) => {
+	const rebuilds = await shell("logcat -d | grep -F 'Reset input view' | tail -5");
+	console.log(
+		`"${name}" was tapped from ${started} to ${await phoneTime()}. Gboard's rebuilds: ${rebuilds || 'none in the log'}`
+	);
+};
+
 const keepLostTap = async (name: string) => {
 	const input = await shell(
 		"logcat -d -b all | grep -iE 'input|latin|anr|freez' | grep -v SettingsToProperties | tail -400"
 	);
 	writeFileSync('phones/results/android-lost-tap.txt', input);
-	console.log(await shell("logcat -d | grep -F 'Reset input view' | tail -5"));
 	const now = tapsFor(await dumpKeys('android-keys-failed'), name);
 	console.log(`Gboard's keys now: ${now.letters.join(', ')}, ${await page.evaluate(boxNow)}`);
 };
@@ -179,7 +188,9 @@ const phone: Phone = {
 		await page.evaluate(watchComposing);
 		const before = await page.evaluate(boxNow);
 		const held = () => page.evaluate(textInBox);
+		const started = await phoneTime();
 		const times = await tapWord({ tap: shell, held }, name, letters).catch(async (error) => {
+			await tellRebuilds(name, started).catch(console.error);
 			await keepLostTap(name).catch(console.error);
 			throw error;
 		});
@@ -187,6 +198,7 @@ const phone: Phone = {
 			`Gboard: ${before}, ${letters.join(', ')}, ${times}, ${await page.evaluate(boxNow)}, Enter: ${enter}`
 		);
 		await shell(enter);
+		await tellRebuilds(name, started);
 	},
 	swipeUp: async () => {
 		const [, width, height] = /(\d+)x(\d+)/u.exec(await shell('wm size')) ?? [];
