@@ -6,6 +6,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { minifySync, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { devalueLeft } from './tools/devalue-left.ts';
+import { withoutUnused } from './tools/unused-kit.ts';
 
 const [, recovery = ''] =
 	/<script>(.*?)<\/script>/su.exec(readFileSync('src/app.html', 'utf8')) ?? [];
@@ -49,12 +50,33 @@ const withoutDevalue = (): Plugin => ({
 	}
 });
 
+const withoutUnusedKit = (): Plugin => {
+	let found = false;
+	return {
+		name: 'without-unused-kit',
+		apply: 'build',
+		applyToEnvironment: ({ name }) => name === 'client',
+		transform: {
+			order: 'pre',
+			filter: { id: /@sveltejs.kit.src.runtime.client.client\.js$/u },
+			handler(code) {
+				found = true;
+				return { code: withoutUnused(code), map: null };
+			}
+		},
+		generateBundle() {
+			if (!found) this.error("SvelteKit's client.js is not where it was");
+		}
+	};
+};
+
 export default defineConfig({
 	preview: { cors: false },
 	worker: { plugins: () => [withoutTileDecoder()] },
 	plugins: [
 		withoutTileDecoder(),
 		withoutDevalue(),
+		withoutUnusedKit(),
 		sveltekit({
 			compilerOptions: {
 				cssHash: ({ name }) => name.replace('+', ''),
