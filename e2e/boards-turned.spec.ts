@@ -175,3 +175,32 @@ for (const { locale, words } of both)
 			await expect(box).toBeFocused();
 		});
 	});
+
+const refusals = [
+	'nickname',
+	'boards',
+	'day',
+	'network',
+	'unreachable',
+	'offline',
+	'storage'
+] as const;
+
+for (const { locale, words } of both)
+	test.describe(`a refused nickname on a turned phone, in ${locale}`, () => {
+		test.use({ locale, viewport: insideOnAnIPhone });
+
+		for (const refused of refusals)
+			test(`the line for ${refused} keeps to one line`, async ({ page }) => {
+				await play(page);
+				await serverSays(page, { boards: true, members: 49 });
+				await follow(page, madeUp);
+				const box = page.getByRole('dialog').getByRole('textbox', { name: words.nickname });
+				await box.fill('dana');
+				await serverSays(page, { boards: false, refused });
+				await box.press('Enter');
+				const line = page.locator('#nickname-line');
+				await expect(line).toHaveText(words.lines[refused]);
+				expect((await line.boundingBox())?.height).toBeLessThan(40);
+			});
+	});

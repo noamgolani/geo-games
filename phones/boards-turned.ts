@@ -161,10 +161,13 @@ const typed = async ({ phone, lang }: Visitor, name: string, ready: (now: Panel)
 
 const typing = async (visitor: Visitor) => {
 	const { phone, site, words } = visitor;
-	site.instead.says = (action) =>
-		action === 'look'
-			? { boards: true, members: 49 }
-			: { boards: false, refused: action === 'join' ? 'taken' : 'gone' };
+	const refuse = (refused: 'taken' | 'nickname') => {
+		site.instead.says = (action) =>
+			action === 'look'
+				? { boards: true, members: 49 }
+				: { boards: false, refused: action === 'join' ? refused : 'gone' };
+	};
+	refuse('taken');
 	await phone.run(followInvitation);
 	const before = await showing(phone, 'the invitation', ({ field }) => field !== null);
 	const invitation = await look(phone, 'board-invitation');
@@ -177,8 +180,13 @@ const typing = async (visitor: Visitor) => {
 	);
 	await phone.run(joinAsDana);
 	const taken = await typed(visitor, 'board-taken', ({ text }) => text.includes(words.lines.taken));
+	refuse('nickname');
+	await phone.run(joinAsDana);
+	const rules = await typed(visitor, 'board-rules', ({ text }) =>
+		text.includes(words.lines.nickname)
+	);
 	site.instead.says = undefined;
-	return { looks: [invitation], forms: [open, taken] };
+	return { looks: [invitation], forms: [open, taken, rules] };
 };
 
 const inOneLanguage = async (visitor: Visitor) => {
