@@ -6,7 +6,7 @@ import type { Result } from 'lighthouse';
 import { cpuIndex, measure, type Measured } from './measure.ts';
 import { areasReady, awake, mapIdle, openKeyboard, pageIdle, settled } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
-import { http2Rows, slowLoad, startUp, typedGuess } from './start-up.ts';
+import { http2Rows, http2Traces, slowLoad, startUp, typedGuess } from './start-up.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
 const port = 9222;
@@ -289,4 +289,11 @@ test('first drawn map over HTTP/2, slow 4G, 4x slower processor', async ({
 	test.setTimeout(120_000);
 	const rows = await http2Rows(playwright.chromium, testInfo);
 	await verdict('First load over HTTP/2, slow 4G and 4x slower processor', rows);
+});
+
+test('the trace of one slow load and of one typed guess over HTTP/2', async ({
+	playwright
+}, testInfo) => {
+	test.setTimeout(90_000);
+	await http2Traces(playwright.chromium, testInfo);
 });

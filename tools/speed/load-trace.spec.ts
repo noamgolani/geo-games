@@ -1,0 +1,64 @@
+import { expect, test } from 'vitest';
+import { loadTrace } from './load-trace.ts';
+
+const event = (name: string, ts: number, dur: number, url?: string, tid = 1) => ({
+	name,
+	ph: 'X',
+	ts: ts * 1000,
+	dur: dur * 1000,
+	pid: 1,
+	tid,
+	args: { data: { url } }
+});
+
+const mark = (name: string, at: number, waiting?: string[]) => ({ name, at, waiting });
+
+test('the long tasks between two marks are told with their script, on the clock of the page', () => {
+	const library = '/_app/chunks/map.js';
+	const worker = '/_app/workers/worker.js';
+	const file = { asked: 10, firstByte: 20, end: 30 };
+	const lines = loadTrace(
+		[
+			{ ...event('page start', 1000, 0), ph: 'I', args: { data: { startTime: 50 } } },
+			event('RunTask', 1000, 90),
+			event('RunTask', 1100, 100),
+			event('FunctionCall', 1110, 60, `https://site${library}`),
+			event('FunctionCall', 1120, 30, 'https://site/inner.js'),
+			event('GLES2::ReadPixels', 1130, 20),
+			event('RunTask', 1250, 49),
+			event('RunTask', 1300, 60),
+			event('v8.evaluateModule', 1300, 9, `https://site${library}`),
+			event('v8.evaluateModule', 1320, 5, `https://site${worker}`, 2),
+			event('RunTask', 1320, 200, undefined, 2),
+			event('RunTask', 1600, 70)
+		],
+		[
+			{ path: '/', size: 600_000, ...file },
+			{ path: library, size: 600_000, ...file },
+			{ path: worker, size: 1, ...file }
+		],
+		[
+			mark('usable', 100),
+			mark('can guess', 145),
+			mark('map frame', 300, ['named', 'pen']),
+			mark('map visible', 600)
+		],
+		'can guess',
+		'map visible'
+	);
+	expect(lines).toEqual([
+		'file map.js: asked 10, first byte 20, end 30',
+		'file worker.js: asked 10, first byte 20, end 30',
+		'v8.evaluateModule map.js: 350 to 359, main thread',
+		'v8.evaluateModule worker.js: 370 to 375, worker thread',
+		'mark can guess: 145',
+		'mark map frame: 300, waiting for named pen',
+		'mark map visible: 600',
+		'long task: start 150, length 100, 20 of it waiting for the drawing: FunctionCall 60 map.js',
+		'long task: start 350, length 60, 0 of it waiting for the drawing: v8.evaluateModule 9 map.js'
+	]);
+});
+
+test('a trace without its first mark says so', () => {
+	expect(loadTrace([], [], [], 'a', 'b')).toEqual(['no page start in the trace']);
+});
