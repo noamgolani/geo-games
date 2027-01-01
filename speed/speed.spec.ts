@@ -270,7 +270,7 @@ test('first drawn map on slow 4G with a 4x slower processor', async ({ browser }
 	const times = (mark: string) => runs.map((marks) => marks[mark] ?? Infinity);
 	await verdict('First load, slow 4G and 4x slower processor, 2 fresh pages', [
 		atMost('First text painted, mean (ms)', mean(times('first-contentful-paint')), 770, true),
-		shown('Largest text painted, mean (ms)', mean(times('largest-contentful-paint'))),
+		atMost('Largest text painted, mean (ms)', mean(times('largest-contentful-paint')), 760, true),
 		atMost('A guess is accepted, mean (ms)', mean(times('can guess')), 3400, true),
 		atMost('Map visible with its streets, mean (ms)', mean(times('map visible')), 8290, true),
 		...times('map visible').map((ms, index) => shown(`Map visible, page ${index + 1} (ms)`, ms)),
