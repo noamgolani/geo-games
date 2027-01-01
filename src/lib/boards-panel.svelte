@@ -332,12 +332,12 @@
 		<div class="actions">
 			<a
 				href={home + (link === '#board' ? '' : link)}
-				style="flex: auto; justify-content: center; background: var(--ink); color: var(--sheet)"
+				style="background: var(--ink); color: var(--sheet)"
 			>
 				{link === '#board' ? words.there : words.thisBoardThere}
 			</a>
 			{#if game}
-				<a href={home + game} style="flex: auto; justify-content: center">{words.bring}</a>
+				<a href={home + game}>{words.bring}</a>
 			{/if}
 		</div>
 	{:else if ['offline', 'busy', 'unreachable', 'storage'].includes(view)}
