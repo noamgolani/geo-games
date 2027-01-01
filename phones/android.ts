@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { _android as android, type Page } from '@playwright/test';
+import { _android as android, type Locator, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { tapsFor, tapWord } from './gboard.ts';
-import { playInBothLanguages } from './keyboard.ts';
+import { playInBothLanguages, playOnKeys } from './keyboard.ts';
 import { textInBox, until, type Phone } from './phone.ts';
 
 const [device] = await android.devices({ omitDriverInstall: true });
@@ -77,6 +77,7 @@ const keepLostTap = async (name: string) => {
 		"logcat -d -b all | grep -iE 'input|latin|anr|freez' | grep -v SettingsToProperties | tail -400"
 	);
 	writeFileSync('phones/results/android-lost-tap.txt', input);
+	console.log(await shell("logcat -d | grep -F 'Reset input view' | tail -5"));
 	const now = tapsFor(await dumpKeys('android-keys-failed'), name);
 	console.log(`Gboard's keys now: ${now.letters.join(', ')}, ${await page.evaluate(boxNow)}`);
 };
@@ -95,6 +96,22 @@ const boxNow = () => {
 	return `"${box?.value}" (${box?.selectionStart} to ${box?.selectionEnd} selected, composed "${composed}")`;
 };
 
+const tapMiddle = async (element: Locator) => {
+	pageTop ??= (
+		await until('the toolbar of Chrome is on the Android screen', () =>
+			onScreen(
+				/resource-id="(com\.android\.chrome:id\/toolbar)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
+			)
+		)
+	).bottom;
+	const box = await element.boundingBox();
+	if (!box) throw new Error(`Not shown: ${String(element)}`);
+	const ratio = await page.evaluate(() => devicePixelRatio);
+	const x = Math.round((box.x + box.width / 2) * ratio);
+	const y = Math.round(pageTop + (box.y + box.height / 2) * ratio);
+	await shell(`input tap ${x} ${y}`);
+};
+
 const phone: Phone = {
 	name: 'android',
 	about: [
@@ -106,10 +123,13 @@ const phone: Phone = {
 	run: (script) => page.evaluate(script),
 	open,
 	tapTextBox: async () => {
-		const box = await until('the text box is on the Android screen', () =>
-			onScreen(
-				/resource-id="(?:guess|nickname)?" class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
-			)
+		const box = await until(
+			'the text box is on the Android screen',
+			() =>
+				onScreen(
+					/resource-id="(?:guess|nickname)?" class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
+				),
+			20
 		);
 		await shell(box.tap);
 	},
@@ -167,21 +187,7 @@ const phone: Phone = {
 			stdio: 'inherit'
 		});
 	},
-	tapButton: async (label) => {
-		pageTop ??= (
-			await until('the toolbar of Chrome is on the Android screen', () =>
-				onScreen(
-					/resource-id="(com\.android\.chrome:id\/toolbar)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
-				)
-			)
-		).bottom;
-		const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
-		if (!box) throw new Error(`The button "${label}" is not shown`);
-		const ratio = await page.evaluate(() => devicePixelRatio);
-		const x = Math.round((box.x + box.width / 2) * ratio);
-		const y = Math.round(pageTop + (box.y + box.height / 2) * ratio);
-		await shell(`input tap ${x} ${y}`);
-	},
+	tapButton: (label) => tapMiddle(page.getByRole('button', { name: label, exact: true })),
 	locationQuestion: async () => {
 		const button = await onScreen(
 			/text="(Allow while visiting the site|While using the app)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/u
@@ -197,4 +203,5 @@ const phone: Phone = {
 	}
 };
 await (site ? playBoards(phone, site) : playInBothLanguages(phone));
+if (site) await playOnKeys({ ...phone, tapTextBox: () => tapMiddle(page.locator('#guess')) });
 await device.close();
