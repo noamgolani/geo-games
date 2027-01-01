@@ -80,6 +80,17 @@ export const forgetAndChooseHebrew = () => {
 	document.documentElement.dataset.old = '';
 };
 
+const forget = () => {
+	document.querySelector<HTMLElement>('#guess')?.blur();
+	localStorage.clear();
+	document.documentElement.dataset.old = '';
+};
+
+const inEnglishAgain = () =>
+	document.documentElement.lang === 'en' &&
+	!('old' in document.documentElement.dataset) &&
+	document.querySelector('.map') !== null;
+
 const inHebrew = () =>
 	document.documentElement.lang === 'he' && document.querySelector('.map') !== null;
 
@@ -141,7 +152,7 @@ const nameStreet = async (phone: Phone, picture: Picture, name: string, type: Ph
 const play = async (
 	phone: Phone,
 	language: keyof typeof languages,
-	type: Phone['type'],
+	type = phone.type,
 	part: string = language
 ) => {
 	const words = languages[language];
@@ -187,19 +198,20 @@ const startInHebrew = async (phone: Phone) => {
 export const playInBothLanguages = async (phone: Phone) => {
 	mkdirSync('phones/results', { recursive: true });
 	phone.placeAt(dizengoff);
-	const found = await play(phone, 'en', phone.tapKeys ?? phone.type);
+	const found = await play(phone, 'en');
 	await startInHebrew(phone);
-	found.push(
-		...(await play(phone, 'he', phone.type)),
-		...(await locate(phone)),
-		...(await share(phone))
-	);
+	found.push(...(await play(phone, 'he')), ...(await locate(phone)), ...(await share(phone)));
 	if (found.length > 0) throw new Error(found.join('; '));
 };
 
-export const playOnHebrewKeys = async (phone: Phone) => {
+export const playOnKeys = async (phone: Phone) => {
 	if (!phone.tapKeys) throw new Error('This phone cannot tap the keys of its keyboard');
+	await phone.run(forget);
+	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
+	await phone.open();
+	await until('the page is in English', () => phone.run(inEnglishAgain));
+	const found = await play(phone, 'en', phone.tapKeys, 'en-keys');
 	await startInHebrew(phone);
-	const found = await play(phone, 'he', phone.tapKeys, 'he-keys');
+	found.push(...(await play(phone, 'he', phone.tapKeys, 'he-keys')));
 	if (found.length > 0) throw new Error(found.join('; '));
 };

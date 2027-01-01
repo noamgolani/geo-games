@@ -5,7 +5,7 @@ import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { glassIn, touchCommand, type Path } from './fingers.ts';
 import { addHebrew, hasKey, nextLanguage, tapsFor, tapWord } from './gboard.ts';
-import { playInBothLanguages, playOnHebrewKeys } from './keyboard.ts';
+import { playInBothLanguages, playOnKeys } from './keyboard.ts';
 import { textInBox, until, type Phone } from './phone.ts';
 import { pinchAndDrag } from './touch.ts';
 
@@ -89,6 +89,7 @@ const keepLostTap = async (name: string) => {
 		"logcat -d -b all | grep -iE 'input|latin|anr|freez' | grep -v SettingsToProperties | tail -400"
 	);
 	writeFileSync('phones/results/android-lost-tap.txt', input);
+	console.log(await shell("logcat -d | grep -F 'Reset input view' | tail -5"));
 	const now = tapsFor(await dumpKeys('android-keys-failed'), name);
 	console.log(`Gboard's keys now: ${now.letters.join(', ')}, ${await page.evaluate(boxNow)}`);
 };
@@ -229,6 +230,6 @@ const phone: Phone = {
 await (site ? playBoards(phone, site) : playInBothLanguages(phone));
 if (site) {
 	await pinchAndDrag(phone);
-	await playOnHebrewKeys(phone);
+	await playOnKeys(phone);
 }
 await device.close();
