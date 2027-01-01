@@ -1008,7 +1008,7 @@ def street_neighbourhoods(city_file: dict) -> list[list[int]]:
 
 def test_hacarmel_and_ben_gurion_count_for_the_neighbourhoods_on_both_sides() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
-    names = dict(zip(city_file["codes"], city_file["he"], strict=True))
+    names = dict(enumerate(city_file["he"], 1))
     streets = city_streets()["streets"]
     belongs = {
         street["code"]: {names[code] for code in codes}
@@ -1026,15 +1026,26 @@ def test_a_street_that_is_only_a_number_counts_for_no_neighbourhood() -> None:
         street["he"] for street in streets if street["he"].isdigit()
     }
     totals = Counter(code for codes in belongs for code in codes)
-    named = dict(zip(city_file["en"], city_file["codes"], strict=True))
-    assert totals[named["Neve Ofer"]] == 26
-    assert totals[named["Maoz Aviv"]] == 5
+    assert totals[city_file["en"].index("Neve Ofer") + 1] == 26
+    assert totals[city_file["en"].index("Maoz Aviv") + 1] == 5
 
 
 def test_a_neighbourhood_missing_from_the_names_file_stops_the_build() -> None:
     raw = {"features": [{"attributes": {"ms_shchuna": 1, "shem_shchuna": "אפקה"}}]}
     with pytest.raises(ValueError, match="does not match"):
         neighbourhoods([], raw, [], [])
+
+
+def test_neighbourhood_codes_with_a_gap_stop_the_build() -> None:
+    names = [{"code": "1", "source": "אפקה"}, {"code": "3", "source": "בבלי"}]
+    raw = {
+        "features": [
+            {"attributes": {"ms_shchuna": int(row["code"]), "shem_shchuna": row["source"]}}
+            for row in names
+        ]
+    }
+    with pytest.raises(ValueError, match="without a gap"):
+        neighbourhoods([], raw, names, [])
 
 
 def test_the_city_file_puts_every_named_street_in_a_neighbourhood_and_places_each_one() -> None:
@@ -1047,15 +1058,15 @@ def test_the_city_file_puts_every_named_street_in_a_neighbourhood_and_places_eac
         )
     belongs = street_neighbourhoods(city_file)
     assert len(belongs) == len(streets)
-    assert set(city_file["codes"]) == {code for codes in belongs for code in codes}
+    assert {code for codes in belongs for code in codes} == set(range(1, 72))
     areas = {
         feature["attributes"]["ms_shchuna"]: Polygon(feature["geometry"]["rings"][0])
         for feature in raw["features"]
     }
     rings = json.loads(CITY_FILE.read_text(encoding="utf-8"))["features"][0]["geometry"]["rings"]
     city = union_all([Polygon(ring) for ring in rings])
-    columns = (city_file[column] for column in ("codes", "he", "en", "label"))
-    for code, he, en, place in zip(*columns, strict=True):
+    columns = (city_file[column] for column in ("he", "en", "label"))
+    for code, (he, en, place) in enumerate(zip(*columns, strict=True), 1):
         assert re.search("[א-ת]", he)
         assert re.fullmatch("[A-Z][A-Za-z', ()-]+", en)
         label = Point(TO_GRID.transform(*place))
@@ -1065,7 +1076,7 @@ def test_the_city_file_puts_every_named_street_in_a_neighbourhood_and_places_eac
 
 def test_a_short_map_name_is_unique_shorter_and_belongs_to_a_neighbourhood() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
-    codes = [str(code) for code in city_file["codes"]]
+    codes = [str(code) for code in range(1, len(city_file["label"]) + 1)]
     short = city_file["map"]
     assert len(short) == 19
     assert set(short) <= set(codes)
@@ -1080,7 +1091,7 @@ def test_a_short_map_name_is_unique_shorter_and_belongs_to_a_neighbourhood() -> 
 
 def test_the_name_of_the_holon_business_area_hides_the_end_of_the_street_behind_it() -> None:
     city_file = json.loads(NEIGHBOURHOODS_OUT.read_text(encoding="utf-8"))
-    label = city_file["label"][city_file["codes"].index(51)]
+    label = city_file["label"][50]
     [[line]] = [street["lines"] for street in city_streets()["streets"] if street["code"] == 3948]
     x, y = (a - b for a, b in zip(grid([line[0]])[0], grid([label])[0], strict=True))
     assert 0 < x < 200

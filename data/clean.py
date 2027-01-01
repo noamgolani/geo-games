@@ -745,6 +745,9 @@ def neighbourhoods(
     if municipal != {int(row["code"]): row["source"] for row in names}:
         message = "neighbourhood_names.csv does not match the downloaded neighbourhoods"
         raise ValueError(message)
+    if [int(row["code"]) for row in names] != [*range(1, len(names) + 1)]:
+        message = "the codes in neighbourhood_names.csv do not run from 1 without a gap"
+        raise ValueError(message)
     areas = {
         code: union_all([Polygon(ring) for ring in feature["geometry"]["rings"]])
         for code, feature in source.items()
@@ -766,7 +769,6 @@ def neighbourhoods(
         lines = transform(MultiLineString(street["lines"]), TO_GRID.transform, interleaved=False)
         belongs.append(members(lines, street["km"] * 1000, areas))
     return {
-        "codes": [int(row["code"]) for row in names],
         "he": [row["he"] for row in names],
         "en": [row["en"] for row in names],
         "map": {

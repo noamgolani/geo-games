@@ -48,10 +48,9 @@ test('without the areas file the label stands in, and the shore stays put', () =
 });
 
 test('every real neighbourhood has an area around its label', () => {
-	for (const [index, code] of places.codes.entries()) {
-		const at = places.label.slice(index, index + 1);
-		const points = areaPoints(areas, { code, label });
+	for (const [index, at] of places.label.entries()) {
+		const points = areaPoints(areas, { code: index + 1, label });
 		expect(points).not.toEqual([label]);
-		expect(bounds([points, at])).toEqual(bounds([points]));
+		expect(bounds([points, [at]])).toEqual(bounds([points]));
 	}
 });
