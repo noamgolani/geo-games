@@ -104,7 +104,6 @@
 	--border-control: 1.5px solid var(--ink);
 	--border-rule: 1px solid var(--ink);
 	--focus-ring: 2px solid var(--ink);
-	--cover: 8px 0 var(--sheet), -8px 0 var(--sheet);
 	--target: 48px;
 	--field-height: 52px;
 	--panel: 360px;
