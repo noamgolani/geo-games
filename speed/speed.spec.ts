@@ -6,7 +6,7 @@ import type { Result } from 'lighthouse';
 import { cpuIndex, measure, type Measured } from './measure.ts';
 import { areasReady, awake, mapIdle, openKeyboard, pageIdle, settled } from './page.ts';
 import { allBut, guesses as cityGuesses, keep, savedGame } from './saved-game.ts';
-import { slowLoad, startUp, typedGuess } from './start-up.ts';
+import { http2Rows, slowLoad, startUp, typedGuess } from './start-up.ts';
 import { atLeast, atMost, mean, median, shown, verdict } from './verdict.ts';
 
 const port = 9222;
@@ -280,4 +280,12 @@ test('first drawn map on slow 4G with a 4x slower processor', async ({ browser }
 		shown('Usable, page with a typed guess (ms)', typed.usable ?? Infinity),
 		shown('Typed guess scored (ms)', typed['guess scored'] ?? Infinity)
 	]);
+});
+
+test('first drawn map over HTTP/2, slow 4G, 4x slower processor', async ({
+	playwright
+}, testInfo) => {
+	test.setTimeout(120_000);
+	const rows = await http2Rows(playwright.chromium, testInfo);
+	await verdict('First load over HTTP/2, slow 4G and 4x slower processor', rows);
 });
