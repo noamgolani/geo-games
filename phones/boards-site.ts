@@ -35,7 +35,7 @@ const longNames = new Map([
 	[49, 'Alexandra Montefiore']
 ]);
 
-type Instead = { says?: ((action: string) => object) | undefined };
+type Instead = { says?: ((action: string) => object | undefined) | undefined };
 
 export const boardsSite = () => {
 	const { sqlite, database, ask } = boardTables();

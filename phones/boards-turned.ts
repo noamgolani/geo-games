@@ -29,7 +29,8 @@ const openFirstBoard = () => document.querySelector<HTMLElement>('dialog[open] l
 const askToDelete = () =>
 	document.querySelector<HTMLElement>('dialog[open] > div:last-child > .link')?.click();
 
-const pressPrimary = () => document.querySelector<HTMLElement>('dialog[open] .primary')?.click();
+export const pressPrimary = () =>
+	document.querySelector<HTMLElement>('dialog[open] .primary')?.click();
 
 const pressLast = () =>
 	document.querySelector<HTMLElement>('dialog[open] > button:last-of-type')?.click();
@@ -45,7 +46,7 @@ const sendInVain = () => {
 	document.querySelector<HTMLElement>('dialog[open] .actions button')?.click();
 };
 
-const sendAsDana = () => {
+export const sendAsDana = () => {
 	const box = document.querySelector<HTMLInputElement>('#nickname');
 	if (!box) return;
 	box.value = 'dana';
@@ -102,13 +103,25 @@ const alone = () => ({
 	]
 });
 
+export const startBoard = (phone: Pick<Phone, 'run'>, words: typeof he) =>
+	until('the new board is ready', async () => {
+		const now = await phone.run(panelNow);
+		if (now?.title === words.titles.ready) return true;
+		if (now?.title === words.titles.start) await phone.run(sendAsDana);
+		else {
+			console.log(`The new board did not start, the window says "${now?.text}"`);
+			await phone.run(pressPrimary);
+		}
+		return false;
+	});
+
 const newBoard = async ({ phone, site, words }: Visitor) => {
 	await phone.run(pressPrimary);
 	await showing(phone, 'the form of a new board', ({ title }) => title === words.titles.start);
 	const form = await look(phone, 'board-start');
-	site.instead.says = () => ({ boards: true, board: 'A'.repeat(22) });
-	await phone.run(sendAsDana);
-	await showing(phone, 'the new board is ready', ({ title }) => title === words.titles.ready);
+	site.instead.says = (action) =>
+		action === 'start' ? { boards: true, board: 'A'.repeat(22) } : undefined;
+	await startBoard(phone, words);
 	site.instead.says = undefined;
 	return [form, await look(phone, 'board-ready')];
 };
