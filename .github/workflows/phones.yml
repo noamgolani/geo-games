@@ -90,8 +90,8 @@ jobs:
           retention-days: 14
 
   iphone:
-    name: iPhone
-    if: github.event_name != 'pull_request'
+    name: ${{ github.event_name == 'pull_request' && 'iPhone requests' || 'iPhone' }}
+    if: github.event.pull_request.draft != true
     runs-on: xcode-27
     timeout-minutes: 25
     env:
@@ -141,6 +141,7 @@ jobs:
           curl --fail-early --retry 60 --retry-delay 1 --retry-all-errors -sSfo /dev/null http://localhost:4173 http://127.0.0.1:4723/status
       - run: xcrun simctl bootstatus "$UDID" -b
       - name: Name a street with the keyboard open
+        if: github.event_name != 'pull_request'
         timeout-minutes: 15
         run: node phones/iphone.ts
       - name: Send rehov.app to this runner, never to the live site
@@ -149,8 +150,13 @@ jobs:
             sudo networksetup -setsecurewebproxy "$service" 127.0.0.1 8443 < /dev/null
           done
       - name: Play the friends boards against a local database
+        if: github.event_name != 'pull_request'
         timeout-minutes: 10
         run: node phones/iphone.ts boards
+      - name: Count what the game asks the server for
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 10
+        run: node phones/iphone.ts requests
       - if: always()
         run: |
           mkdir -p phones/results
