@@ -40,7 +40,7 @@ const made = () => {
 	return { problem, picture, shownWidth: shown?.naturalWidth ?? 0 };
 };
 
-const nameAnotherStreet = () => {
+export const nameAnotherStreet = () => {
 	const [allenby, benYehuda] = [4, 25];
 	const next = localStorage.getItem('geo-games:progress')?.includes(`[${allenby}]`)
 		? benYehuda
