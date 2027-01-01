@@ -7,6 +7,7 @@ import { playInBothLanguages } from './keyboard.ts';
 import { shareOnItsSide } from './landscape.ts';
 import type { Phone } from './phone.ts';
 import { countRequests, type Visit } from './requests.ts';
+import { pinchAndDrag } from './touch.ts';
 
 const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
 const counted = site && countRequests(site.answer);
@@ -84,6 +85,12 @@ const textBox = [
 	'**/XCUIElementTypeWebView/**/XCUIElementTypeTextField'
 ] as const;
 
+const hereButton = () => {
+	const button = document.querySelector('button.here');
+	const { x = 0, y = 0 } = button?.getBoundingClientRect() ?? {};
+	return { x, y, label: button?.ariaLabel };
+};
+
 const alertButtons = async () => {
 	try {
 		return await call<string[]>('POST', `${session}/execute/sync`, {
@@ -138,6 +145,33 @@ try {
 			native(async () => {
 				await command('mobile: swipe', { direction: 'up' });
 			}),
+		fingers: async (paths) => {
+			const inPage = await phone.run(hereButton);
+			await native(async () => {
+				const button = await find('-ios predicate string', `label == "${inPage.label}"`);
+				const onGlass = await call<{ x: number; y: number }>('GET', `${button}/rect`);
+				const move = ([x, y]: [number, number], duration: number) => ({
+					type: 'pointerMove',
+					duration,
+					x: Math.round(x + onGlass.x - inPage.x),
+					y: Math.round(y + onGlass.y - inPage.y)
+				});
+				await call('POST', `${session}/actions`, {
+					actions: paths.map(({ from, to }, finger) => ({
+						type: 'pointer',
+						id: `finger${finger + 1}`,
+						parameters: { pointerType: 'touch' },
+						actions: [
+							move(from, 0),
+							{ type: 'pointerDown', button: 0 },
+							move(to, 500),
+							{ type: 'pause', duration: 300 },
+							{ type: 'pointerUp', button: 0 }
+						]
+					}))
+				});
+			});
+		},
 		leaveApp: (meanwhile) =>
 			native(async () => {
 				await command('mobile: backgroundApp', { seconds: -1 });
@@ -180,6 +214,7 @@ try {
 	};
 	await (site ? playBoards(phone, site) : playInBothLanguages(phone));
 	if (counted) {
+		await pinchAndDrag(phone);
 		const faultsIn = async (visit: Visit) => {
 			await phone.open(`${visit}/`);
 			const faults = await counted.faults(visit);
