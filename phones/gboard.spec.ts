@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { tapsFor, tapWord } from './gboard.ts';
+import { addHebrew, hasKey, nextLanguage, tapsFor, tapWord } from './gboard.ts';
 
 const node = (
 	label: string,
@@ -56,4 +56,64 @@ test('a lost letter is named and nothing is tapped after it', async () => {
 		'letter 2 of "diz" (i), but the text box holds "d", not "di"'
 	);
 	expect(deaf.tapped).toEqual(['d', 'i']);
+});
+
+test('the Hebrew keys are told from the English ones, and the key between them is found', () => {
+	const hebrew = node('ש', '[5,1808][112,1963]', 'key_pos_1_0');
+	const next = node('Next language', '[272,2118][379,2274]', 'key_pos_switch_to_next_language');
+	expect(hasKey(hebrew, 'ש')).toBe(true);
+	expect(hasKey(next, 'ש')).toBe(false);
+	expect(nextLanguage(hebrew + next)).toBe('input tap 326 2196');
+	expect(() => nextLanguage(hebrew)).toThrow('no key for the next language');
+});
+
+const settingsOfGboard = (search: string, box: string) => {
+	const screen = [
+		'text="Languages"',
+		'text="Add keyboard"',
+		search,
+		`text="" class="android.widget.${box}" focused="true"`,
+		'text="עברית"',
+		'text="Done"',
+		'content-desc="עברית, עברית"'
+	]
+		.map((attributes) => `<node index="0" ${attributes} bounds="[0,0][2,2]" />`)
+		.join('');
+	const sent: string[] = [];
+	return {
+		sent,
+		shell: (command: string) => {
+			sent.push(command);
+			return Promise.resolve(screen);
+		},
+		onScreen: (pattern: RegExp) => {
+			const found = pattern.exec(screen);
+			return Promise.resolve(found && { tap: `tap ${found[1]}` });
+		}
+	};
+};
+
+test.each([
+	['Search for a language', 'content-desc="Search for a language"', 'AutoCompleteTextView'],
+	['Search language', 'text="Search language"', 'EditText']
+])(
+	'Hebrew is added in the settings of Gboard through "%s", each button tapped once',
+	async (label, search, box) => {
+		const phone = settingsOfGboard(search, box);
+		await addHebrew(phone);
+		expect(phone.sent.slice(1)).toEqual([
+			'tap Languages',
+			'tap Add keyboard',
+			`tap ${label}`,
+			'input text Hebrew',
+			'tap עברית',
+			'tap Done'
+		]);
+	}
+);
+
+test('a screen without the expected button stops the run and is described', async () => {
+	await expect(addHebrew(settingsOfGboard('text="Find"', 'EditText'), 0)).rejects.toThrow(
+		/Search language" is in Gboard's settings: not after 0 seconds[\s\S]*\| Find \|/u
+	);
 });
