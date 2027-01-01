@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { lookFaults } from './landscape.ts';
+import { lookFaults, timed } from './landscape.ts';
 
 const share = {
 	name: 'share',
@@ -13,7 +13,8 @@ const share = {
 	cut: [],
 	wrapped: [],
 	broken: [],
-	rows: 0
+	rows: 0,
+	ended: 0
 };
 
 test('a window clear of the camera and the home bar has no faults, also exactly at the edge', () => {
@@ -67,5 +68,16 @@ test('a board shows the text of two rows or more, and breaks no nickname inside 
 	expect(lookFaults({ ...board, name: 'board-end', rows: 1 })).toEqual([]);
 	expect(lookFaults({ ...board, broken: ['Alexandra'] })).toEqual([
 		'board (he) breaks the nickname Alexandra inside a word'
+	]);
+});
+
+test('each look is given the seconds since the look before it', () => {
+	const looks = [
+		{ name: 'share', ended: 3200 },
+		{ name: 'page', ended: 5000 }
+	];
+	expect(timed(looks, 1000)).toEqual([
+		{ name: 'share', seconds: 2.2 },
+		{ name: 'page', seconds: 1.8 }
 	]);
 });

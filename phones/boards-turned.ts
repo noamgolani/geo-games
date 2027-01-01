@@ -45,7 +45,7 @@ const sendInVain = () => {
 	document.querySelector<HTMLElement>('dialog[open] .actions button')?.click();
 };
 
-const joinAsDana = () => {
+const sendAsDana = () => {
 	const box = document.querySelector<HTMLInputElement>('#nickname');
 	if (!box) return;
 	box.value = 'dana';
@@ -102,6 +102,17 @@ const alone = () => ({
 	]
 });
 
+const newBoard = async ({ phone, site, words }: Visitor) => {
+	await phone.run(pressPrimary);
+	await showing(phone, 'the form of a new board', ({ title }) => title === words.titles.start);
+	const form = await look(phone, 'board-start');
+	site.instead.says = () => ({ boards: true, board: 'A'.repeat(22) });
+	await phone.run(sendAsDana);
+	await showing(phone, 'the new board is ready', ({ title }) => title === words.titles.ready);
+	site.instead.says = undefined;
+	return [form, await look(phone, 'board-ready')];
+};
+
 const messages = async (visitor: Visitor) => {
 	const { phone, site, words } = visitor;
 	await openMyBoards(visitor);
@@ -111,6 +122,8 @@ const messages = async (visitor: Visitor) => {
 	looks.push(await look(phone, 'board-question'));
 	await phone.run(pressLast);
 	await showing(phone, 'my boards again', ({ text }) => text.includes(words.invited));
+	looks.push(...(await newBoard(visitor)));
+	await openMyBoards(visitor);
 	site.instead.says = () => ({});
 	await phone.run(openFirstBoard);
 	await showing(phone, 'the error', ({ text }) => text.includes(words.lines.unreachable));
@@ -151,7 +164,8 @@ const typed = async ({ phone, lang }: Visitor, name: string, ready: (now: Panel)
 			...panel,
 			text: panel.text.length,
 			formBar: seen.visible,
-			words: seen.line
+			words: seen.line,
+			ended: Date.now()
 		},
 		faults: [...typingFaults(seen, 'on its side'), ...refusalFaults(seen)].map(
 			(fault) => `${name} (${lang}): ${fault}`
@@ -178,10 +192,10 @@ const typing = async (visitor: Visitor) => {
 		'board-keyboard',
 		({ visible }) => visible < before.visible - 100
 	);
-	await phone.run(joinAsDana);
+	await phone.run(sendAsDana);
 	const taken = await typed(visitor, 'board-taken', ({ text }) => text.includes(words.lines.taken));
 	refuse('nickname');
-	await phone.run(joinAsDana);
+	await phone.run(sendAsDana);
 	const rules = await typed(visitor, 'board-rules', ({ text }) =>
 		text.includes(words.lines.nickname)
 	);

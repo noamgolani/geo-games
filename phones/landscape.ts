@@ -76,7 +76,8 @@ const measureWords = () => {
 	return { cut, wrapped, broken, rows };
 };
 
-export type Look = ReturnType<typeof measure> & ReturnType<typeof measureWords> & { name: string };
+export type Look = ReturnType<typeof measure> &
+	ReturnType<typeof measureWords> & { name: string; ended: number };
 
 export const lookFaults = ({
 	name,
@@ -121,7 +122,7 @@ export const look = async (phone: Phone, name: string, place = () => {}): Promis
 	await wait(1000);
 	const found = { ...(await phone.run(measure)), ...(await phone.run(measureWords)) };
 	await pictures(phone, 'landscape')(`${name}-${found.lang}`);
-	return { name, ...found };
+	return { name, ...found, ended: Date.now() };
 };
 
 const lookAt = async (phone: Phone, name: string): Promise<Look[]> => {
@@ -134,7 +135,13 @@ const lookAt = async (phone: Phone, name: string): Promise<Look[]> => {
 
 export type Turn = (orientation: string) => Promise<void>;
 
-type Seen = { looks: object[]; faults: string[] };
+type Seen = { looks: { ended: number }[]; faults: string[] };
+
+export const timed = (looks: Seen['looks'], started: number) =>
+	looks.map(({ ended, ...seen }, at) => ({
+		...seen,
+		seconds: Math.round((ended - (looks[at - 1]?.ended ?? started)) / 100) / 10
+	}));
 
 export const onItsSide = async (
 	phone: Phone,
@@ -145,7 +152,9 @@ export const onItsSide = async (
 	try {
 		await turn('UIA_DEVICE_ORIENTATION_LANDSCAPERIGHT');
 		await until('the page is on its side', () => phone.run(() => innerWidth > innerHeight), 30);
-		return publish(phone, part, { about: phone.about, ...(await work()) });
+		const started = Date.now();
+		const { looks, faults } = await work();
+		return publish(phone, part, { about: phone.about, faults, looks: timed(looks, started) });
 	} catch (error) {
 		await pictures(phone, 'landscape')('failed').catch(console.error);
 		throw error;
