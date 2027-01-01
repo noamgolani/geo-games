@@ -242,10 +242,10 @@ export const saveProgress = ({ named, beaches, unknown }: Progress): string => {
 
 const sorted = (saved: unknown[], places: { code: number }[]) => {
 	const codes = new Set(places.map((place) => place.code));
-	const whole = new Set(saved.filter((code): code is number => Number.isSafeInteger(code)));
+	const whole = [...new Set(saved.filter((code): code is number => Number.isSafeInteger(code)))];
 	return {
-		known: [...whole].filter((code) => codes.has(code)),
-		unknown: [...whole].filter((code) => !codes.has(code))
+		known: whole.filter((code) => codes.has(code)),
+		unknown: whole.filter((code) => !codes.has(code))
 	};
 };
 
