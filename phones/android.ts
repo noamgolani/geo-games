@@ -4,7 +4,7 @@ import { _android as android, type Locator, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { glassIn, touchCommand, type Path } from './fingers.ts';
-import { tapsFor, tapWord } from './gboard.ts';
+import { addHebrew, hasKey, nextLanguage, tapsFor, tapWord } from './gboard.ts';
 import { playInBothLanguages, playOnKeys } from './keyboard.ts';
 import { textInBox, until, type Phone } from './phone.ts';
 import { pinchAndDrag } from './touch.ts';
@@ -16,10 +16,23 @@ const shell = async (command: string) => String(await device.shell(command)).tri
 const versionOf = async (app: string) =>
 	/versionName=(\S+)/u.exec(await shell(`dumpsys package ${app}`))?.[1] ?? 'unknown';
 
+await shell('logcat -G 16M');
 await shell('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS');
 await shell('pm revoke com.android.chrome android.permission.ACCESS_FINE_LOCATION');
 await shell('pm revoke com.android.chrome android.permission.ACCESS_COARSE_LOCATION');
 const site = process.argv[2] === 'boards' ? boardsSite() : undefined;
+const onScreen = async (pattern: RegExp) => {
+	await shell('uiautomator dump /sdcard/window.xml');
+	const found = pattern.exec(await shell('cat /sdcard/window.xml'));
+	if (!found) return null;
+	const [left, top, right, bottom] = found.slice(-4).map(Number);
+	return { text: found[1], bottom, tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
+};
+
+if (site) {
+	await addHebrew({ shell, onScreen });
+	console.log(new Date().toISOString(), 'Hebrew is added to Gboard');
+}
 const browser = await device.launchBrowser(site && { proxy: { server: 'http://127.0.0.1:9' } });
 const page = await browser.newPage();
 if (site)
@@ -36,14 +49,6 @@ const open = async (link = '') => {
 	await page.goto(`${site ? home : 'http://localhost:4173'}/${link}`);
 };
 await open();
-
-const onScreen = async (pattern: RegExp) => {
-	await shell('uiautomator dump /sdcard/window.xml');
-	const found = pattern.exec(await shell('cat /sdcard/window.xml'));
-	if (!found) return null;
-	const [left, top, right, bottom] = found.slice(-4).map(Number);
-	return { text: found[1], bottom, tap: `input tap ${(left + right) / 2} ${(top + bottom) / 2}` };
-};
 
 type Internals = {
 	_connection: {
@@ -65,7 +70,8 @@ const letChromeHideThePage = () => {
 };
 
 let pageTop: number | undefined;
-let keys: string | undefined;
+let englishKeys: string | undefined;
+let hebrewKeys: string | undefined;
 
 const dumpKeys = async (file = 'android-keys') => {
 	console.log(await shell('uiautomator dump --windows /sdcard/keys.xml'));
@@ -74,12 +80,28 @@ const dumpKeys = async (file = 'android-keys') => {
 	return dump;
 };
 
+const showHebrewKeys = async () => {
+	await shell(nextLanguage(await dumpKeys('android-keys-before-hebrew')));
+	return until('Gboard shows its Hebrew keys', async () => {
+		const dump = await dumpKeys('android-keys-hebrew');
+		return hasKey(dump, 'ש') ? dump : '';
+	});
+};
+
+const phoneTime = () => shell("date '+%m-%d %H:%M:%S'");
+
+const tellRebuilds = async (name: string, started: string) => {
+	const rebuilds = await shell("logcat -d | grep -F 'Reset input view' | tail -5");
+	console.log(
+		`"${name}" was tapped from ${started} to ${await phoneTime()}. Gboard's rebuilds: ${rebuilds || 'none in the log'}`
+	);
+};
+
 const keepLostTap = async (name: string) => {
 	const input = await shell(
 		"logcat -d -b all | grep -iE 'input|latin|anr|freez' | grep -v SettingsToProperties | tail -400"
 	);
 	writeFileSync('phones/results/android-lost-tap.txt', input);
-	console.log(await shell("logcat -d | grep -F 'Reset input view' | tail -5"));
 	const now = tapsFor(await dumpKeys('android-keys-failed'), name);
 	console.log(`Gboard's keys now: ${now.letters.join(', ')}, ${await page.evaluate(boxNow)}`);
 };
@@ -162,12 +184,16 @@ const phone: Phone = {
 		await shell('input keyevent KEYCODE_ENTER');
 	},
 	tapKeys: async (name) => {
-		keys ??= await dumpKeys();
-		const { letters, enter } = tapsFor(keys, name);
+		const dump = /[א-ת]/u.test(name)
+			? (hebrewKeys ??= await showHebrewKeys())
+			: (englishKeys ??= await dumpKeys());
+		const { letters, enter } = tapsFor(dump, name);
 		await page.evaluate(watchComposing);
 		const before = await page.evaluate(boxNow);
 		const held = () => page.evaluate(textInBox);
+		const started = await phoneTime();
 		const times = await tapWord({ tap: shell, held }, name, letters).catch(async (error) => {
+			await tellRebuilds(name, started).catch(console.error);
 			await keepLostTap(name).catch(console.error);
 			throw error;
 		});
@@ -175,6 +201,7 @@ const phone: Phone = {
 			`Gboard: ${before}, ${letters.join(', ')}, ${times}, ${await page.evaluate(boxNow)}, Enter: ${enter}`
 		);
 		await shell(enter);
+		await tellRebuilds(name, started);
 	},
 	swipeUp: async () => {
 		const [, width, height] = /(\d+)x(\d+)/u.exec(await shell('wm size')) ?? [];

@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { en, he } from '../src/lib/strings.ts';
 import { dizengoff, locate } from './location.ts';
@@ -106,6 +106,7 @@ export const openInHebrew = async (phone: Phone) => {
 		await until('the page is in Hebrew', () => phone.run(inHebrew));
 	} catch (error) {
 		const found = JSON.stringify(await phone.run(languageNow).catch(String));
+		writeFileSync(`phones/results/${phone.name}-language.json`, found);
 		throw new Error(`The page did not open in Hebrew: ${found}`, { cause: error });
 	}
 };
@@ -189,13 +190,17 @@ const play = async (
 	}
 };
 
+const startInHebrew = async (phone: Phone) => {
+	await phone.run(forgetAndChooseHebrew);
+	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
+	await openInHebrew(phone);
+};
+
 export const playInBothLanguages = async (phone: Phone) => {
 	mkdirSync('phones/results', { recursive: true });
 	phone.placeAt(dizengoff);
 	const found = await play(phone, 'en');
-	await phone.run(forgetAndChooseHebrew);
-	await until('the keyboard closes', async () => !(await phone.keyboardShown()));
-	await openInHebrew(phone);
+	await startInHebrew(phone);
 	found.push(...(await play(phone, 'he')), ...(await locate(phone)), ...(await share(phone)));
 	if (found.length > 0) throw new Error(found.join('; '));
 };
@@ -207,5 +212,7 @@ export const playOnKeys = async (phone: Phone) => {
 	await phone.open();
 	await until('the page is in English', () => phone.run(inEnglishAgain));
 	const found = await play(phone, 'en', phone.tapKeys, 'en-keys');
+	await startInHebrew(phone);
+	found.push(...(await play(phone, 'he', phone.tapKeys, 'he-keys')));
 	if (found.length > 0) throw new Error(found.join('; '));
 };
