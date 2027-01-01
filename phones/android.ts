@@ -4,7 +4,7 @@ import { _android as android, type Page } from '@playwright/test';
 import { boardsSite, home } from './boards-site.ts';
 import { playBoards } from './boards.ts';
 import { glassIn, touchCommand, type Path } from './fingers.ts';
-import { tapsFor } from './gboard.ts';
+import { tapsFor, tapWord } from './gboard.ts';
 import { playInBothLanguages } from './keyboard.ts';
 import { textInBox, until, type Phone } from './phone.ts';
 import { pinchAndDrag } from './touch.ts';
@@ -67,11 +67,20 @@ const letChromeHideThePage = () => {
 let pageTop: number | undefined;
 let keys: string | undefined;
 
-const dumpKeys = async () => {
+const dumpKeys = async (file = 'android-keys') => {
 	console.log(await shell('uiautomator dump --windows /sdcard/keys.xml'));
 	const dump = await shell('cat /sdcard/keys.xml');
-	writeFileSync('phones/results/android-keys.xml', dump);
+	writeFileSync(`phones/results/${file}.xml`, dump);
 	return dump;
+};
+
+const keepLostTap = async (name: string) => {
+	const input = await shell(
+		"logcat -d -b all | grep -iE 'input|latin|anr|freez' | grep -v SettingsToProperties | tail -400"
+	);
+	writeFileSync('phones/results/android-lost-tap.txt', input);
+	const now = tapsFor(await dumpKeys('android-keys-failed'), name);
+	console.log(`Gboard's keys now: ${now.letters.join(', ')}, ${await page.evaluate(boxNow)}`);
 };
 
 const watchComposing = () => {
@@ -145,14 +154,13 @@ const phone: Phone = {
 		const { letters, enter } = tapsFor(keys, name);
 		await page.evaluate(watchComposing);
 		const before = await page.evaluate(boxNow);
-		await shell(letters.join('; '));
-		await until(
-			`the text box holds "${name}" after tapping it on Gboard`,
-			async () => (await page.evaluate(textInBox)) === name,
-			10
-		);
+		const held = () => page.evaluate(textInBox);
+		const times = await tapWord({ tap: shell, held }, name, letters).catch(async (error) => {
+			await keepLostTap(name).catch(console.error);
+			throw error;
+		});
 		console.log(
-			`Gboard: ${before}, ${letters.join(', ')}, ${await page.evaluate(boxNow)}, Enter: ${enter}`
+			`Gboard: ${before}, ${letters.join(', ')}, ${times}, ${await page.evaluate(boxNow)}, Enter: ${enter}`
 		);
 		await shell(enter);
 	},
