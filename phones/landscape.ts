@@ -1,5 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import { pictures, publish, settled, until, type Phone } from './phone.ts';
+import { keep, pictures, publish, settled, until, type Phone } from './phone.ts';
 import { nameAnotherStreet } from './share.ts';
 
 const measure = () => {
@@ -51,9 +51,9 @@ const measureRows = () => {
 			.map(([word]) => word);
 	});
 	const headings = document.querySelector('[role="table"] > [role="row"]')?.getBoundingClientRect();
-	const rows = [...document.querySelectorAll('li[role="row"]')].filter((row) => {
+	const rows = [...document.querySelectorAll('[role="rowheader"]')].filter((row) => {
 		const { top, bottom: end } = row.getBoundingClientRect();
-		return top >= (headings?.bottom ?? 0) - 1 && end <= innerHeight + 1;
+		return top >= (headings?.bottom ?? 0) - 1 && end <= innerHeight;
 	}).length;
 	return { broken, rows };
 };
@@ -84,7 +84,7 @@ export const lookFaults = ({
 			? [`the title of the page takes ${titleLines} lines`]
 			: []),
 		...broken.map((word) => `${name} (${lang}) breaks the nickname ${word} inside a word`),
-		...(name === 'board' && rows < 2 ? [`${name} (${lang}) shows ${rows} full rows`] : [])
+		...(name === 'board' && rows < 2 ? [`${name} (${lang}) shows the text of ${rows} rows`] : [])
 	];
 };
 
@@ -176,7 +176,7 @@ const windowsOfTheGame = async (phone: Phone) => {
 	await phone.run(closeWindow);
 	await phone.run(openList);
 	looks.push(...(await lookAt(phone, 'neighbourhoods')));
-	await phone.run(nameAnotherStreet);
+	await keep(phone, nameAnotherStreet);
 	await phone.open();
 	await settled(phone);
 	await phone.run(followRunLink);
