@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { beaconToken, missCounter } from './visits.ts';
+import { beaconTokens, missCounter } from './visits.ts';
 
-test('no page loads the visit counter itself until its second address has a token', () => {
-	expect(beaconToken).toBe('');
+test('only the live addresses count visits, never a preview or a local copy', () => {
+	expect([...beaconTokens.keys()]).toEqual(['rehov.app', 'geo-games.pages.dev']);
 });
 
 const player = (hostname = 'rehov.app', signals = {}, ...on: [boolean?]) => {

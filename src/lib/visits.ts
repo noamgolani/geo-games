@@ -2,13 +2,17 @@ import { missText } from './miss-text.ts';
 
 export const whenIdle = (work: () => void) => (globalThis.requestIdleCallback ?? setTimeout)(work);
 
-export const beaconToken = '';
+export const beaconTokens = new Map([
+	['rehov.app', ''],
+	['geo-games.pages.dev', '']
+]);
 
 export const startBeacon = () => {
-	if (beaconToken === '' || location.hostname !== 'geo-games.pages.dev') return;
+	const token = beaconTokens.get(location.hostname);
+	if (!token) return;
 	const beacon = document.createElement('script');
 	beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-	beacon.dataset.cfBeacon = JSON.stringify({ token: beaconToken });
+	beacon.dataset.cfBeacon = JSON.stringify({ token });
 	document.body.append(beacon);
 };
 

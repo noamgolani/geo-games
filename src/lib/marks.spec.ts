@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { Map as MapLibre } from 'maplibre-gl';
 import { expect, test, vi } from 'vitest';
-import { addMarkImages, drawings, point } from './marks';
+import { addMarkImages } from './mark-images';
+import { drawings, point } from './marks';
 import { type Landmark, marks } from './places';
 import { mapTokens } from './tokens';
 

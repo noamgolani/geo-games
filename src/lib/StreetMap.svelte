@@ -8,14 +8,12 @@
 	import type { Locator } from './here.svelte.ts';
 	import { cubicBezier, drawPen, drying, lines, mapStyle, wetInk, wetPen } from './ink';
 	import {
-		addMarkImages,
 		beachLabels,
 		edgesIn,
 		fetchAreas,
 		firstPlaces,
 		fetchTrees,
 		ground,
-		hideCutNames,
 		jointsIn,
 		landmarksUrl,
 		type Landmark,
@@ -146,10 +144,10 @@
 		const load = async () => {
 			const tokens = mapTokens(getComputedStyle(container));
 			const library = mapLibrary(container);
-			const [Map, first] = await Promise.all([library, firstDrawing(tokens, library)]);
+			const [parts, first] = await Promise.all([library, firstDrawing(tokens, library)]);
 			if (removed) return;
 			const city = bounds(file.streets.flatMap((street) => street.lines));
-			created = new Map({
+			created = new parts.Map({
 				container,
 				bounds: city,
 				fitBoundsOptions: { padding },
@@ -174,8 +172,8 @@
 					container.style.backgroundPositionY = `${created.project(hatchAnchor).y % 5}px`;
 			};
 			created.once('style.load', ({ target }) => {
-				addMarkImages(target, tokens);
-				hideCutNames(target);
+				parts.addMarkImages(target, tokens);
+				parts.hideCutNames(target);
 				[inked, map, border, sea] = [tokens, target, first.edge, first.sea];
 				shiftHatch();
 			});
