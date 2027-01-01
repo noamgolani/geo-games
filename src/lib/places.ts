@@ -207,7 +207,7 @@ export const land = (coast: Point[]) => {
 	const tail = beyond(coast.at(-1 - step) ?? first, last);
 	const shore = [head, ...coast, tail];
 	const sea: Point[] = [...shore, [-180, tail[1]], [-180, head[1]], head];
-	const hole = Math.sign(area(sea)) === Math.sign(area(world)) ? sea.toReversed() : sea;
+	const hole = area(sea) > 0 ? sea.toReversed() : sea;
 	return { coast: shore, land: { type: 'Polygon' as const, coordinates: [world, hole] } };
 };
 

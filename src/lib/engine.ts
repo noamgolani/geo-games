@@ -200,11 +200,11 @@ export const guess = (lookup: Matcher, progress: Progress, text: string): GuessR
 };
 
 export const answer = ({ matched, added, apart, beaches }: GuessResult) => {
-	const isNew = added.length > 0 || beaches.added.length > 0;
-	if (apart.length > 0 && !isNew && matched.length === 0) return 'apart';
-	if (matched.length === 0 && beaches.matched.length === 0) return 'missed';
 	if (added.length > 0) return 'found';
-	return isNew ? 'beach' : 'again';
+	if (beaches.added.length > 0) return 'beach';
+	if (matched.length > 0) return 'again';
+	if (apart.length > 0) return 'apart';
+	return beaches.matched.length > 0 ? 'again' : 'missed';
 };
 
 export type Score = { km: number; percent: number; named: number; total: number };
