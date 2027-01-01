@@ -685,6 +685,7 @@ li::after {
 	header,
 	footer {
 		position: static;
+		padding-inline-end: var(--space-4);
 	}
 
 	footer {
