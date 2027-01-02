@@ -1,10 +1,13 @@
 import { expect, test } from 'vitest';
 import { countRequests, faultsOf, visits, type Visit } from './requests.ts';
 
-const assets = ['areas', 'landmarks', 'neighbourhoods', 'places', 'streets', 'trees'].map(
-	(name) => `/_app/immutable/assets/${name}.C--kOi92.json`
-);
-const worker = '/_app/immutable/workers/maplibre-gl-worker-hormvsGP.js';
+const assets = [
+	...['areas', 'landmarks', 'neighbourhoods', 'places', 'streets', 'trees'].map(
+		(name) => `/_app/immutable/assets/${name}.C--kOi92.json`
+	),
+	'/_app/immutable/workers/maplibre-gl-shared.3AO8t1E3.js'
+];
+const worker = '/_app/immutable/workers/maplibre-gl-worker.CvB1cfWj.js';
 const [areas = '', landmarks = ''] = assets;
 
 const played = async (visit: Visit, files: string[], extra: string[] = []) => {
@@ -45,9 +48,9 @@ test('a file that is never asked for is a fault', async () => {
 });
 
 test.each([
-	['during', 9],
-	['after', 9],
-	['held', 8]
+	['during', 10],
+	['after', 10],
+	['held', 9]
 ] as const)(
 	'a visit that never loads the game is a fault for every file %s',
 	async (visit, count) => {

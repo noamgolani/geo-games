@@ -30,7 +30,8 @@ const checked = [
 	}
 ];
 
-const tables = checked
+const unpacked = groupSizes(withBoards, 'length').get('Boards');
+const tables = `${checked
 	.map(({ title, rows }) =>
 		[
 			`| ${title} | Result |`,
@@ -41,7 +42,7 @@ const tables = checked
 			)
 		].join('\n')
 	)
-	.join('\n\n');
+	.join('\n\n')}\n\nBoards, unpacked bytes, no limit: ${unpacked}`;
 console.log(tables);
 appendFileSync(
 	process.env.GITHUB_STEP_SUMMARY ?? '/dev/null',
