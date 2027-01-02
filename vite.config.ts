@@ -18,6 +18,7 @@ const firstScriptHash = createHash('sha256').update(firstScript).digest('base64'
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
 const boards = process.env.BOARDS === 'on';
+const published = process.env.MAP_FILES === 'published';
 
 const withoutTileDecoder = (): Plugin => ({
 	name: 'without-tile-decoder',
@@ -91,6 +92,22 @@ const sharedMapCode = (): Plugin => {
 	};
 };
 
+const withoutPublishedDecoder = (): Plugin => ({
+	name: 'without-tile-decoder',
+	apply: 'build',
+	transform: {
+		filter: { id: /maplibre-gl(-worker)?\.mjs$/u },
+		handler(code) {
+			const smaller = code.replaceAll(
+				/[\w.]+\.encoding===`mlt`\?new \w+\([\w.]+\)(\.layers)?:/gu,
+				''
+			);
+			if (smaller === code) this.error('The MapLibre Tile decoder is not where it was');
+			return { code: smaller, map: null };
+		}
+	}
+});
+
 const withoutDevalue = (): Plugin => ({
 	name: 'without-devalue',
 	apply: 'build',
@@ -130,8 +147,7 @@ const withoutUnusedKit = (): Plugin => {
 export default defineConfig({
 	preview: { cors: false },
 	plugins: [
-		withoutTileDecoder(),
-		sharedMapCode(),
+		...(published ? [withoutPublishedDecoder()] : [withoutTileDecoder(), sharedMapCode()]),
 		withoutDevalue(),
 		withoutUnusedKit(),
 		sveltekit({
@@ -140,7 +156,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/u).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter({ pages: boards ? 'build-boards' : 'build' }),
+			adapter: adapter({ pages: process.env.BUILD_TO ?? (boards ? 'build-boards' : 'build') }),
 			version: { name: commit },
 			inlineStyleThreshold: Infinity,
 			csp: {
@@ -165,6 +181,7 @@ export default defineConfig({
 			}
 		})
 	],
+	worker: { plugins: () => (published ? [withoutPublishedDecoder()] : []) },
 	define: { FIRST_SCRIPT: JSON.stringify(firstScript), BOARDS: JSON.stringify(boards) },
 	environments: {
 		client: {

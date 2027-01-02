@@ -56,6 +56,9 @@ export const loadTrace = (
 	const tasks = outermost(main.filter(({ dur = 0 }) => dur >= 5000)).filter(
 		(task) => exact(endOf(task)) > when(from) && exact(task.ts) < when(to)
 	);
+	const between = outermost(main).filter(
+		(task) => exact(task.ts) >= when(from) && exact(task.ts) < when(to)
+	);
 	const big = files.filter(
 		({ path, size }) => path.includes('/workers/') || (path.endsWith('.js') && size > 500_000)
 	);
@@ -80,6 +83,7 @@ export const loadTrace = (
 				({ name, at: time, waiting }) =>
 					`mark ${name}: ${Math.round(time)}${Array.isArray(waiting) && waiting.length > 0 ? `, waiting for ${waiting.join(' ')}` : ''}`
 			),
+		`work between the two marks: ${total(between)} ms in ${between.length} tasks, ${total(outermost(between.flatMap((task) => inside(main, task)).filter(({ name }) => scripts.has(name))))} ms of it scripts`,
 		...tasks.map(
 			(task) => `work: start ${at(task.ts)}, length ${ms(task.dur ?? 0)}, ${scriptsOf(main, task)}`
 		)
