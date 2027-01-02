@@ -42,24 +42,28 @@ test('a start script that fails once is loaded again without the player', async 
 	await expect(page.getByRole('alert')).toBeHidden();
 });
 
-test('a start script missing for 6 seconds after a deploy loads without the player', async ({
-	page
-}) => {
-	const loads = countLoads(page);
-	let firstAsked = 0;
-	await page.route('**/entry/app.*.js', (route) => {
-		firstAsked ||= Date.now();
-		return Date.now() - firstAsked < 6000
-			? route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' })
-			: route.continue();
+for (const [file, address] of [
+	['start script', '**/entry/app.*.js'],
+	['street file', '**/streets.*.json']
+] as const)
+	test(`a ${file} missing for 6 seconds after a deploy loads without the player`, async ({
+		page
+	}) => {
+		const loads = countLoads(page);
+		let firstAsked = 0;
+		await page.route(address, (route) => {
+			firstAsked ||= Date.now();
+			return Date.now() - firstAsked < 6000
+				? route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' })
+				: route.continue();
+		});
+		await page.goto('/');
+		await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
+		expect(Date.now() - firstAsked).toBeGreaterThanOrEqual(6000);
+		await mapDrawn(page);
+		await expect(page.getByRole('alert')).toBeHidden();
+		expect(loads).toHaveLength(2);
 	});
-	await page.goto('/');
-	await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
-	expect(Date.now() - firstAsked).toBeGreaterThanOrEqual(6000);
-	await mapDrawn(page);
-	await expect(page.getByRole('alert')).toBeHidden();
-	expect(loads).toHaveLength(2);
-});
 
 test('a start script that keeps failing reloads the page twice and then says so', async ({
 	page
@@ -97,25 +101,6 @@ test('a street file that arrives damaged reloads the page twice and then says so
 	await page.unroute('**/streets.*.json');
 	await notice.getByRole('button', { name: 'לטעון שוב' }).click();
 	await mapDrawn(page);
-});
-
-test('a street file missing for 6 seconds after a deploy loads without the player', async ({
-	page
-}) => {
-	const loads = countLoads(page);
-	let firstAsked = 0;
-	await page.route('**/streets.*.json', (route) => {
-		firstAsked ||= Date.now();
-		return Date.now() - firstAsked < 6000
-			? route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' })
-			: route.continue();
-	});
-	await page.goto('/');
-	await expect.poll(() => loads.length, { timeout: 15_000 }).toBe(2);
-	expect(Date.now() - firstAsked).toBeGreaterThanOrEqual(6000);
-	await mapDrawn(page);
-	await expect(page.getByRole('alert')).toBeHidden();
-	expect(loads).toHaveLength(2);
 });
 
 test('a street file that stays missing leads to the notice within 15 seconds', async ({ page }) => {
@@ -211,9 +196,7 @@ test('a run link whose script fails to load is back in the address, and opens af
 	await expect(page).toHaveURL('/');
 });
 
-test('a street file held back for 30 seconds says so, and the words leave when it arrives', async ({
-	page
-}) => {
+const openHeldBack = async (page: Page) => {
 	const held = Promise.withResolvers<void>();
 	await page.route('**/streets.*.json', async (route) => {
 		await held.promise;
@@ -221,9 +204,16 @@ test('a street file held back for 30 seconds says so, and the words leave when i
 	});
 	await page.clock.install();
 	await page.goto('/', { waitUntil: 'commit' });
-	const notice = page.getByRole('alert');
 	await expect(page.getByRole('checkbox')).toBeDisabled();
 	await page.clock.fastForward(20_000);
+	return held;
+};
+
+test('a street file held back for 30 seconds says so, and the words leave when it arrives', async ({
+	page
+}) => {
+	const held = await openHeldBack(page);
+	const notice = page.getByRole('alert');
 	await expect(notice).toBeHidden();
 	await page.clock.fastForward(10_000);
 	await expect(notice).toContainText('עדיין טוענים. אולי החיבור איטי.', { useInnerText: true });
@@ -235,6 +225,29 @@ test('a street file held back for 30 seconds says so, and the words leave when i
 	await mapDrawn(page);
 	await expect(notice).toBeHidden();
 });
+
+for (const [phone, width, height, mapStart] of [
+	['turned', 874, 338, 360],
+	['short', 360, 560, 0]
+] as const)
+	test(`on a ${phone} phone the notice is on the map and above the how-to-play note`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height });
+		await page.addInitScript(() => localStorage.setItem('language', 'en'));
+		await openHeldBack(page);
+		await page.clock.fastForward(10_000);
+		const notice = page.getByRole('alert');
+		await expect(notice).toContainText('Still loading.', { useInnerText: true });
+		await page.evaluate(() => document.fonts.ready);
+		await separateBoxes(page);
+		const [box, note] = await Promise.all(
+			[notice, page.locator('.note')].map((part) => part.boundingBox())
+		);
+		expect(box?.x).toBeGreaterThan(mapStart);
+		expect((box?.y ?? NaN) + (box?.height ?? NaN)).toBeLessThan(note?.y ?? NaN);
+		await expect(page).toHaveScreenshot(`slow-start-${phone}.png`);
+	});
 
 test('the notice is hidden once the map is there, and shown when the map failed', async ({
 	page
