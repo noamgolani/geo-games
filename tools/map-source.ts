@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 
-export const noticesFile = 'map-licences.txt';
+export const noticesFile = 'map-notices.txt';
 
 const named = [
 	'index.ts',

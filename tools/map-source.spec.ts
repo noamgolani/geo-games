@@ -33,7 +33,7 @@ afterAll(() => rmSync(folder, { recursive: true }));
 test('the installed MapLibre has every part the build names', () => {
 	expect(() => checkMapSource(`${installed}/src`)).not.toThrow();
 	expect(mapLicence(`${installed}/src`)).toMatch(
-		/3-Clause BSD[^]*\* Other packages inside: \/map-licences\.txt\n\*\/$/u
+		/3-Clause BSD[^]*\* Other packages inside: \/map-notices\.txt\n\*\/$/u
 	);
 });
 
