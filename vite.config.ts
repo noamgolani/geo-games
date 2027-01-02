@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { minifySync, type Plugin, type Rolldown } from 'vite';
+import { minifySync, type Plugin, type Rolldown, transformWithOxc } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { devalueLeft } from './tools/devalue-left.ts';
 import { withoutUnused } from './tools/unused-kit.ts';
@@ -48,6 +48,11 @@ const mapPart = ({ moduleIds }: Rolldown.PreRenderedChunk) => {
 	return shared && !moduleIds.includes(`${mapSource}/index.ts`) ? 'shared' : undefined;
 };
 
+const mapClassFields = {
+	typescript: { removeClassFieldsWithoutInitializer: true },
+	assumptions: { setPublicClassFields: true }
+};
+
 const sharedMapCode = (): Plugin => {
 	let worker = '';
 	return {
@@ -83,6 +88,10 @@ const sharedMapCode = (): Plugin => {
 				const client = this.environment.name === 'client';
 				return `export default ${client ? `import.meta.ROLLUP_FILE_URL_${worker}` : "''"}`;
 			}
+		},
+		transform: {
+			filter: { id: /maplibre-gl.src.+\.ts$/u },
+			handler: (code, id) => transformWithOxc(code, id, mapClassFields)
 		},
 		generateBundle(_, bundle) {
 			if (this.environment.name !== 'client') return;
@@ -132,8 +141,8 @@ const withoutUnusedKit = (): Plugin => {
 export default defineConfig({
 	preview: { cors: false },
 	plugins: [
-		sharedMapCode(),
 		withoutTileDecoder(),
+		sharedMapCode(),
 		withoutDevalue(),
 		withoutUnusedKit(),
 		sveltekit({
