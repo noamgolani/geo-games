@@ -22,6 +22,10 @@
 				<span lang="he">המשחק לא נטען</span>
 				<span lang="en">The game didn't load</span>
 			</p>
+			<p>
+				<span lang="he">עדיין טוענים. אולי החיבור איטי.</span>
+				<span lang="en">Still loading. Your connection may be slow.</span>
+			</p>
 			<button type="button">
 				<span lang="he">לטעון שוב</span>
 				<span lang="en">Load again</span>
@@ -56,6 +60,11 @@
 					return !map || map.hasAttribute('data-failed');
 				};
 
+				const tell = () => {
+					notice.className = 'unloaded';
+					notice.hidden = !starting();
+				};
+
 				const mayLeave = () => dispatchEvent(new Event('recover', { cancelable: true }));
 
 				const recover = async (later) => {
@@ -73,7 +82,7 @@
 					} catch {}
 					for (const pause of pauses) {
 						if (pause === 15000) {
-							notice.hidden = !starting();
+							tell();
 							if (notice.hidden) break;
 						}
 						await new Promise((done) => setTimeout(done, pause));
@@ -92,10 +101,15 @@
 							}
 						} catch {}
 					}
-					notice.hidden = !starting();
+					tell();
 					busy = false;
 				};
 
+				setTimeout(() => {
+					if (busy || !notice.hidden || !document.querySelector('.mode :disabled')) return;
+					notice.className += ' slow';
+					notice.hidden = false;
+				}, 30000);
 				addEventListener('unhandledrejection', () => {
 					if (!document.querySelector('.map')) recover(false);
 				});
