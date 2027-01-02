@@ -116,3 +116,25 @@ test('the page does not reload while the game asks it to stay', async () => {
 	expect(await visit({ ...late, map: 'failed' })).toEqual({ reloads: 0, told: true });
 	expect(storage.size).toBe(0);
 });
+
+test('a start with no names after 30 seconds says it is still loading, and stops when they arrive', async () => {
+	const held = { event: '', named: 31_000 };
+	expect(await visit({ ...held, open: 29_999 })).toEqual({ reloads: 0, told: false });
+	expect(await visit({ ...held, open: 30_000 })).toEqual({ reloads: 0, told: 'slow' });
+	expect(await visit({ ...held, open: 31_000 })).toEqual({ reloads: 0, told: false });
+});
+
+test('a game with its names never says it is still loading', async () => {
+	const toldAt: number[] = [];
+	await visit({ event: '', named: 2300, open: 60_000, toldAt });
+	expect(toldAt).toEqual([]);
+});
+
+test('a file that fails says the game did not load, before and after the words for a slow start', async () => {
+	const failed = { reloads: 0, told: true };
+	const toldAt: number[] = [];
+	expect(await visit({ filesOk: false, open: 40_000 })).toEqual(failed);
+	expect(await visit({ filesOk: false, open: 27_000, toldAt })).toEqual(failed);
+	expect(await visit({ blocked: true, stay: 60_000 })).toEqual(failed);
+	expect(toldAt).toEqual([8000]);
+});

@@ -20,7 +20,13 @@ body {
 	text-align: center;
 }
 
-body:has(.map:not([data-failed])) .unloaded {
+body:has(.map:not([data-failed])) .unloaded,
+body:not(:has(.mode :disabled)) .slow {
+	display: none;
+}
+
+.slow p:first-child,
+.unloaded:not(.slow) p + p {
 	display: none;
 }
 
