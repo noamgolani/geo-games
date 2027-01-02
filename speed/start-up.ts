@@ -53,7 +53,7 @@ const overHttp2 = async <Result>(
 	const browser = await chromium.launch({
 		args: [`--ignore-certificate-errors-spki-list=${site.keyHash}`]
 	});
-	const workers = () => site.asked.filter(({ path }) => path.includes('/workers/')).length;
+	const workers = () => site.asked.filter(({ path }) => path.includes('-gl-worker.')).length;
 	try {
 		return await visit(browser, site.address, workers);
 	} finally {
