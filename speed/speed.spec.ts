@@ -2,10 +2,10 @@ import { test } from '@playwright/test';
 import { http2Guesses } from './start-up.ts';
 import { verdict } from './verdict.ts';
 
-test.only('8 typed guesses over HTTP/2, slow 4G, as on a runner with CPU index 1800', async ({
+test.only('guesses typed before and after the shapes, two builds in turn, slow 4G, slow processor', async ({
 	playwright
 }, testInfo) => {
-	test.setTimeout(150_000);
+	test.setTimeout(240_000);
 	const rows = await http2Guesses(playwright.chromium, testInfo);
-	await verdict('Typed guess over HTTP/2, slow 4G, as on a runner with CPU index 1800', rows);
+	await verdict('Guess typed at a fixed moment, slow 4G, slow processor, two builds in turn', rows);
 });

@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, BrowserType, Page, TestInfo } from '@playwright/test';
-import { http2Site, type Encoding } from '../tools/speed/http2-site.ts';
+import { http2Site } from '../tools/speed/http2-site.ts';
 import { loadTrace } from '../tools/speed/load-trace.ts';
 import { files, firstMarks, longTasks, open } from './budget-load.ts';
 import { traced } from './page.ts';
@@ -43,20 +44,12 @@ const marked = (page: Page, name: string) =>
 		timeout: 30_000
 	});
 
-const typeWhenUsable = async (page: Page) => {
-	await marked(page, 'usable');
-	const box = page.getByLabel('שם רחוב');
-	await box.fill('דיזנגוף');
-	await box.press('Enter');
-	await marked(page, 'guess scored');
-};
-
 const overHttp2 = async <Result>(
 	chromium: BrowserType,
-	encoding: Encoding,
+	folder: string,
 	visit: (browser: Browser, address: string, workers: () => number) => Promise<Result>
 ) => {
-	const site = await http2Site('build', encoding);
+	const site = await http2Site(folder, 'br');
 	const browser = await chromium.launch({
 		args: [`--ignore-certificate-errors-spki-list=${site.keyHash}`]
 	});
@@ -67,29 +60,43 @@ const overHttp2 = async <Result>(
 		await browser.close();
 		site.close();
 		const protocols = [...new Set(site.asked.map(({ protocol }) => protocol))];
-		console.log(JSON.stringify({ encoding, protocols, requests: site.asked.length }));
+		console.log(JSON.stringify({ folder, protocols, requests: site.asked.length }));
 	}
 };
 
 const runnerIndex = 1800;
 const slowedIndex = 575;
-const visits = 8;
+const rounds = 10;
+const tracedPages = 2;
+const sides = ['before', 'after'] as const;
 
-const watchTyping = () => {
-	addEventListener(
-		'keydown',
-		({ key, timeStamp }) => {
-			if (key !== 'Enter') return;
-			performance.mark('enter sent', { startTime: timeStamp });
-			performance.mark('enter handled');
-		},
-		{ capture: true }
-	);
-	new MutationObserver((_, observer) => {
+type Side = (typeof sides)[number];
+
+const typeInPage = (side: Side) => {
+	const sendIf = (moment: Side, at: number) => {
+		if (moment !== side) return;
+		performance.mark('enter sent', { startTime: at });
+		performance.mark('enter handled');
+		const box = document.querySelector<HTMLInputElement>('#guess');
+		if (!box) return;
+		box.value = 'דיזנגוף';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		box.form?.requestSubmit();
+	};
+	const usable = new MutationObserver(() => {
+		const mode = document.querySelector<HTMLInputElement>('input[type=checkbox]');
+		if (mode?.disabled !== false) return;
+		usable.disconnect();
+		sendIf('before', performance.now());
+	});
+	usable.observe(document, { subtree: true, childList: true, attributes: true });
+	const unpacked = new MutationObserver(() => {
 		if (!document.querySelector('.map')) return;
+		unpacked.disconnect();
 		performance.mark('shapes unpacked');
-		observer.disconnect();
-	}).observe(document, { subtree: true, childList: true });
+		setTimeout(sendIf, 20, 'after', performance.now() + 20);
+	});
+	unpacked.observe(document, { subtree: true, childList: true });
 };
 
 const indexAt = async (browser: Browser, rate: number) => {
@@ -102,11 +109,18 @@ const indexAt = async (browser: Browser, rate: number) => {
 	return median(found);
 };
 
-const guessVisit = async (browser: Browser, testInfo: TestInfo, baseURL: string, rate: number) => {
-	const context = await browser.newContext({ ...testInfo.project.use, baseURL });
+type Build = { name: string; folder: string; browser: Browser; address: string };
+
+const guessVisit = async (
+	{ browser, address, folder }: Build,
+	testInfo: TestInfo,
+	rate: number,
+	side: Side
+) => {
+	const context = await browser.newContext({ ...testInfo.project.use, baseURL: address });
 	const page = await open(context, true, rate);
 	await page.addInitScript(watchFrames);
-	await page.addInitScript(watchTyping);
+	await page.addInitScript(typeInPage, side);
 	const asked: { path: string; at: number }[] = [];
 	page.on('request', (request) =>
 		asked.push({ path: new URL(request.url()).pathname, at: Date.now() })
@@ -115,19 +129,23 @@ const guessVisit = async (browser: Browser, testInfo: TestInfo, baseURL: string,
 		page,
 		libraryAsked: () => {
 			const library = asked.find(
-				({ path }) => path.endsWith('.js') && statSync(join('build', path)).size > 500_000
+				({ path }) => path.endsWith('.js') && statSync(join(folder, path)).size > 500_000
 			);
 			return (library?.at ?? Infinity) - (asked[0]?.at ?? 0);
 		},
 		go: async () => {
 			await page.goto('/', { waitUntil: 'commit' });
-			await typeWhenUsable(page);
+			await marked(page, 'guess scored');
 			await marked(page, 'shapes unpacked');
 		}
 	};
 };
 
-const timedGuess = async (visit: Awaited<ReturnType<typeof guessVisit>>, label: string) => {
+const timedGuess = async (
+	visit: Awaited<ReturnType<typeof guessVisit>>,
+	side: Side,
+	label: string
+) => {
 	await visit.go();
 	const marks = await firstMarks(visit.page);
 	const streets = (await files(visit.page)).find(({ path }) => path.includes('/streets.'));
@@ -142,82 +160,128 @@ const timedGuess = async (visit: Awaited<ReturnType<typeof guessVisit>>, label: 
 		unpacked: at('shapes unpacked'),
 		scored: at('guess scored')
 	};
-	const side = guess.handled < guess.unpacked ? 'before' : 'after';
+	const landed = guess.handled < guess.unpacked ? 'before' : 'after';
 	console.log(
 		`GUESS ${label} | ${Object.entries(guess)
 			.map(([name, time]) => `${name} ${Math.round(time)}`)
-			.join(', ')}, typing landed ${side} the shapes`
+			.join(', ')}, meant ${side}, landed ${landed} the shapes`
 	);
-	return { ...guess, before: side === 'before' };
+	return { ...guess, answer: guess.scored - guess.sent, asMeant: landed === side };
 };
 
-const range = (name: string, times: number[]) => {
+const tracedGuess = async (build: Build, testInfo: TestInfo, rate: number, side: Side) => {
+	const visit = await guessVisit(build, testInfo, rate, side);
+	const events = await traced(visit.page, undefined, visit.go);
+	const { marks, files: sent } = await timeline(visit.page);
+	await visit.page.context().close();
+	const lines = loadTrace(events, sent, marks, 'can guess', 'guess scored');
+	console.log(lines.map((line) => `TRACE ${build.name}, ${side} | ${line}`).join('\n'));
+};
+
+const slowedRate = async (browser: Browser) => {
+	const index = await indexAt(browser, 1);
+	const firstRate = Math.max(1, (4 * index) / runnerIndex);
+	const rate = Math.max(1, (firstRate * (await indexAt(browser, firstRate))) / slowedIndex);
+	return {
+		rate,
+		rows: [
+			shown('Runner CPU index, not slowed', index),
+			shown('Times slower, used', rate),
+			shown('Runner CPU index as used, 575 wanted', await indexAt(browser, rate))
+		]
+	};
+};
+
+type Guess = Awaited<ReturnType<typeof timedGuess>>;
+
+const middle = (times: number[]) => {
 	const sorted = times.toSorted((a, b) => a - b);
+	const half = sorted.length / 2;
+	return mean(sorted.slice(Math.ceil(half) - 1, Math.floor(half) + 1));
+};
+
+export const sideRows = (side: Side, pairs: { published: Guess; built: Guess }[]) => {
+	const alike = pairs.filter(({ published, built }) => published.asMeant && built.asMeant);
+	const later = (figure: 'accepted' | 'answer' | 'scored') =>
+		shown(
+			`Typed ${side} the shapes: ${figure}, this build later than the published files, median of the pairs (ms)`,
+			middle(alike.map(({ published, built }) => built[figure] - published[figure]))
+		);
+	const builds = ['published', 'built'] as const;
+	const landed = builds.map((build) =>
+		shown(
+			`Typed ${side} the shapes: pages that landed there, ${build}, of ${pairs.length}`,
+			pairs.filter((pair) => pair[build].asMeant).length
+		)
+	);
+	const times = builds.flatMap((build) =>
+		(['accepted', 'answer', 'scored'] as const).map((figure) =>
+			shown(
+				`Typed ${side} the shapes: ${figure}, ${build}, median (ms)`,
+				middle(alike.map((pair) => pair[build][figure]))
+			)
+		)
+	);
+	return [later('scored'), later('answer'), later('accepted'), ...landed, ...times];
+};
+
+const guessesInTurn = async (published: Build, built: Build, testInfo: TestInfo) => {
+	const { rate, rows } = await slowedRate(built.browser);
+	const guess = async (build: Build, side: Side, label: string) =>
+		timedGuess(
+			await guessVisit(build, testInfo, rate, side),
+			side,
+			`${build.name}, ${side}, ${label}`
+		);
+	const builds = [published, built];
+	await Array.fromAsync(builds, (build) => guess(build, 'before', 'warm-up, not counted'));
+	const pairOf = async (side: Side, round: number) => {
+		const order = round % 2 === 0 ? builds : builds.toReversed();
+		const pair = await Array.fromAsync(order, async (build) => ({
+			build,
+			guess: await guess(build, side, `page ${round + 1}`)
+		}));
+		const [first, second] = round % 2 === 0 ? pair : pair.toReversed();
+		if (!first || !second) throw new Error('A pair needs a page of each build');
+		return { side, published: first.guess, built: second.guess };
+	};
+	const turns = Array.from({ length: rounds }, (_, round) => round).flatMap((round) =>
+		sides.map((side) => ({ side, round }))
+	);
+	const found = await Array.fromAsync(turns, ({ side, round }) => pairOf(side, round));
+	const visits = Array.from({ length: tracedPages }, () => sides).flat();
+	await Array.fromAsync(
+		visits.flatMap((side) => builds.map((build) => ({ side, build }))),
+		({ side, build }) => tracedGuess(build, testInfo, rate, side)
+	);
 	return [
-		shown(`${name}, median (ms)`, mean(sorted.slice(visits / 2 - 1, visits / 2 + 1))),
-		shown(`${name}, lowest (ms)`, sorted[0] ?? Infinity),
-		shown(`${name}, highest (ms)`, sorted.at(-1) ?? Infinity)
+		...sides.flatMap((side) =>
+			sideRows(
+				side,
+				found.filter((pair) => pair.side === side)
+			)
+		),
+		...rows
 	];
 };
 
-const guessRows = (guesses: Awaited<ReturnType<typeof timedGuess>>[]) => [
-	shown(
-		'Pages where the typing landed before the shapes',
-		guesses.filter(({ before }) => before).length
-	),
-	...range(
-		'Typed guess scored',
-		guesses.map(({ scored }) => scored)
-	),
-	...range(
-		'Guess accepted',
-		guesses.map(({ accepted }) => accepted)
-	),
-	...range(
-		'Scored after accepted',
-		guesses.map(({ scored, accepted }) => scored - accepted)
-	),
-	...range(
-		'streets.json end',
-		guesses.map(({ streetsEnd }) => streetsEnd)
-	),
-	...range(
-		'Map library asked for',
-		guesses.map(({ libraryAsked }) => libraryAsked)
-	),
-	...range(
-		'Shapes unpacked',
-		guesses.map(({ unpacked }) => unpacked)
-	)
-];
-
-export const http2Guesses = (chromium: BrowserType, testInfo: TestInfo) =>
-	overHttp2(chromium, 'br', async (browser, address) => {
-		const index = await indexAt(browser, 1);
-		const firstRate = Math.max(1, (4 * index) / runnerIndex);
-		const firstSlowed = await indexAt(browser, firstRate);
-		const rate = Math.max(1, (firstRate * firstSlowed) / slowedIndex);
-		const slowed = await indexAt(browser, rate);
-		const visitOnce = () => guessVisit(browser, testInfo, address, rate);
-		await timedGuess(await visitOnce(), 'warm-up, not counted');
-		const guesses = await Array.fromAsync(Array.from({ length: visits }).keys(), async (visit) =>
-			timedGuess(await visitOnce(), `page ${visit + 1}`)
-		);
-		const traceVisit = await visitOnce();
-		const events = await traced(
-			traceVisit.page,
-			testInfo.outputPath('trace-guess-scored.json'),
-			traceVisit.go
-		);
-		const { marks, files: sent } = await timeline(traceVisit.page);
-		const lines = loadTrace(events, sent, marks, 'can guess', 'guess scored');
-		console.log(lines.map((line) => `TRACE ${line}`).join('\n'));
-		return [
-			shown('Runner CPU index, not slowed', index),
-			shown('Times slower, first try', firstRate),
-			shown('Runner CPU index at the first try', firstSlowed),
-			shown('Times slower, used', rate),
-			shown('Runner CPU index as used, 575 wanted', slowed),
-			...guessRows(guesses)
-		];
+export const http2Guesses = (chromium: BrowserType, testInfo: TestInfo) => {
+	execFileSync('npm', ['run', 'build'], {
+		env: { ...process.env, MAP_FILES: 'published', BUILD_TO: 'build-published' },
+		stdio: 'ignore'
 	});
+	return overHttp2(chromium, 'build-published', (publishedBrowser, publishedAddress) =>
+		overHttp2(chromium, 'build', (browser, address) =>
+			guessesInTurn(
+				{
+					name: 'published',
+					folder: 'build-published',
+					browser: publishedBrowser,
+					address: publishedAddress
+				},
+				{ name: 'built', folder: 'build', browser, address },
+				testInfo
+			)
+		)
+	);
+};

@@ -55,6 +55,7 @@ test('the work between two marks is told with its script, also when it is short 
 		'mark can guess: 145',
 		'mark map frame: 300, waiting for named pen',
 		'mark map visible: 600',
+		'work between the two marks: 194 ms in 4 tasks, 99 ms of it scripts',
 		'work: start 150, length 100, 20 of it waiting for the drawing: FunctionCall 60 map.js',
 		'work: start 310, length 30, 0 of it waiting for the drawing: RunMicrotasks 30 no file',
 		'work: start 350, length 60, 0 of it waiting for the drawing: v8.evaluateModule 9 map.js'
