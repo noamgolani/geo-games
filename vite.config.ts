@@ -140,7 +140,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/u).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter({ pages: boards ? 'build-boards' : 'build' }),
+			adapter: adapter({ pages: process.env.BUILD_TO ?? (boards ? 'build-boards' : 'build') }),
 			version: { name: commit },
 			inlineStyleThreshold: Infinity,
 			csp: {

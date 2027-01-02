@@ -1,177 +1,150 @@
-import { writeFile } from 'node:fs/promises';
-import type { Browser, BrowserType, Page, TestInfo } from '@playwright/test';
-import { http2Site, type Encoding } from '../tools/speed/http2-site.ts';
-import { scriptTimeMs } from '../tools/speed/script-time.ts';
-import { files, firstMarks, longTasks, open } from './budget-load.ts';
-import { mapIdle, traced } from './page.ts';
+import { execFileSync } from 'node:child_process';
+import type { BrowserType, TestInfo } from '@playwright/test';
+import { loadTrace } from '../tools/speed/load-trace.ts';
+import { files, firstMarks } from './budget-load.ts';
+import { type Build, guessVisit, marked, overHttp2, slowedRate, timeline } from './guess-visit.ts';
+import { traced } from './page.ts';
 import { mean, shown } from './verdict.ts';
 
-export const startUp = async (page: Page, path: string) => {
-	await page.addInitScript(() => {
-		performance.mark('page start');
-		new MutationObserver((changes, observer) => {
-			if (
-				changes.some(
-					({ target }) => target instanceof Element && target.matches('.map[aria-busy="false"]')
-				)
-			) {
-				performance.mark('map idle');
-				observer.disconnect();
-			}
-		}).observe(document, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
-	});
-	const events = await traced(page, path, async () => {
-		await page.goto('/');
-		await page.evaluate(mapIdle);
-	});
-	await page.context().close();
-	return scriptTimeMs(events, 'page start', 'map idle');
-};
+const rounds = 10;
+const tracedPages = 2;
+const sides = ['before', 'after'] as const;
 
-const timeline = async (page: Page) => ({
-	marks: await page.evaluate(() =>
-		performance
-			.getEntriesByType('mark')
-			.filter((entry) => entry instanceof PerformanceMark)
-			.map(({ name, startTime, detail }) => ({ name, at: startTime, waiting: detail }))
-	),
-	files: await files(page),
-	tasks: await longTasks(page, Infinity)
-});
+type Side = (typeof sides)[number];
 
-const largestPaint = (page: Page) =>
-	page.evaluate(
-		() =>
-			new Promise<number>((done) => {
-				new PerformanceObserver((list) => {
-					done(list.getEntries().at(-1)?.startTime ?? Infinity);
-				}).observe({ type: 'largest-contentful-paint', buffered: true });
-				setTimeout(done, 1000, Infinity);
-			})
+const timedGuess = async (
+	visit: Awaited<ReturnType<typeof guessVisit>>,
+	side: Side,
+	label: string
+) => {
+	await visit.go();
+	const marks = await firstMarks(visit.page);
+	const streets = (await files(visit.page)).find(({ path }) => path.includes('/streets.'));
+	await visit.page.context().close();
+	const at = (name: string) => marks[name] ?? Infinity;
+	const guess = {
+		accepted: at('can guess'),
+		sent: at('enter sent'),
+		handled: at('enter handled'),
+		mapAsked: visit.mapAsked()[0]?.at ?? Infinity,
+		streetsEnd: streets?.end ?? Infinity,
+		unpacked: at('shapes unpacked'),
+		scored: at('guess scored')
+	};
+	const landed = guess.handled < guess.unpacked ? 'before' : 'after';
+	console.log(
+		`GUESS ${label} | ${Object.entries(guess)
+			.map(([name, time]) => `${name} ${Math.round(time)}`)
+			.join(', ')}, meant ${side}, landed ${landed} the shapes`
 	);
-
-const watchFrames = () => {
-	const seen = new Set<string>();
-	const mark = (name: string, now: boolean | undefined) => {
-		if (!now || seen.has(name)) return;
-		seen.add(name);
-		performance.mark(name);
-	};
-	const frame = () => {
-		const mode = document.querySelector<HTMLInputElement>('input[type=checkbox]');
-		const score = document.querySelector('output')?.textContent ?? '';
-		mark('usable', mode?.disabled === false);
-		mark('hard mode ready', document.querySelector('.map') !== null);
-		mark('guess scored', / [1-9]\d* מתוך /u.test(score));
-		mark('canvas', (document.querySelector('canvas')?.width ?? 0) > 0);
-		requestAnimationFrame(frame);
-	};
-	requestAnimationFrame(frame);
+	return { ...guess, answer: guess.scored - guess.sent, asMeant: landed === side };
 };
 
-const marked = (page: Page, name: string) =>
-	page.waitForFunction((mark) => performance.getEntriesByName(mark).length > 0, name, {
-		timeout: 30_000
+const tracedGuess = async (build: Build, testInfo: TestInfo, rate: number, side: Side) => {
+	const visit = await guessVisit(build, testInfo, rate, side);
+	const events = await traced(visit.page, undefined, async () => {
+		await visit.go();
+		await marked(visit.page, 'canvas');
 	});
-
-export const typedGuess = async (
-	browser: Browser,
-	testInfo: TestInfo,
-	baseURL = testInfo.project.use.baseURL
-) => {
-	const context = await browser.newContext({ ...testInfo.project.use, baseURL });
-	const page = await open(context, true);
-	await page.addInitScript(watchFrames);
-	await page.goto('/', { waitUntil: 'commit' });
-	await marked(page, 'usable');
-	const box = page.getByLabel('שם רחוב');
-	await box.fill('דיזנגוף');
-	await box.press('Enter');
-	await marked(page, 'guess scored');
-	const marks = await firstMarks(page);
-	await context.close();
-	return marks;
+	const { marks, files: sent } = await timeline(visit.page);
+	await visit.page.context().close();
+	const lines = [
+		...visit.mapAsked().map(({ path, at }) => `map file asked for at ${at}: ${path}`),
+		...loadTrace(events, sent, marks, 'can guess', 'guess scored')
+	];
+	console.log(lines.map((line) => `TRACE ${build.name}, ${side} | ${line}`).join('\n'));
 };
 
-export const slowLoad = async (
-	browser: Browser,
-	testInfo: TestInfo,
-	visit: number,
-	baseURL = testInfo.project.use.baseURL
-) => {
-	const context = await browser.newContext({ ...testInfo.project.use, baseURL });
-	const page = await open(context, true);
-	await page.addInitScript(watchFrames);
-	await page.goto('/', { timeout: 30_000 });
-	await marked(page, 'map visible');
-	const streets = (await files(page)).find(({ path }) => path.includes('/streets.'));
-	const marks = Object.assign(await firstMarks(page), {
-		'largest-contentful-paint': await largestPaint(page),
-		'streets end': streets?.end
-	});
-	const path = testInfo.outputPath(`timeline-${visit}.json`);
-	await writeFile(path, JSON.stringify(await timeline(page), null, '\t'));
-	await context.close();
-	return marks;
+type Guess = Awaited<ReturnType<typeof timedGuess>>;
+
+export const middle = (times: number[]) => {
+	const sorted = times.toSorted((a, b) => a - b);
+	const half = sorted.length / 2;
+	return mean(sorted.slice(Math.ceil(half) - 1, Math.floor(half) + 1));
 };
 
-const http2Marks = [
-	['First text painted', 'first-contentful-paint'],
-	['Largest text painted', 'largest-contentful-paint'],
-	['A guess is accepted', 'can guess'],
-	['Map visible with its streets', 'map visible'],
-	['Usable', 'usable'],
-	['streets.json end', 'streets end'],
-	['Hard mode ready', 'hard mode ready'],
-	['Canvas', 'canvas']
-] as const;
-
-const overHttp2 = async <Result>(
-	chromium: BrowserType,
-	encoding: Encoding,
-	visit: (browser: Browser, address: string, workers: () => number) => Promise<Result>
-) => {
-	const site = await http2Site('build', encoding);
-	const browser = await chromium.launch({
-		args: [`--ignore-certificate-errors-spki-list=${site.keyHash}`]
-	});
-	const workers = () => site.asked.filter(({ path }) => path.includes('-gl-worker.')).length;
-	try {
-		return await visit(browser, site.address, workers);
-	} finally {
-		await browser.close();
-		site.close();
-		const protocols = [...new Set(site.asked.map(({ protocol }) => protocol))];
-		console.log(JSON.stringify({ encoding, protocols, requests: site.asked.length }));
-	}
-};
-
-export const http2Rows = async (chromium: BrowserType, testInfo: TestInfo) => {
-	const brotli = await overHttp2(chromium, 'br', async (browser, address, workers) => {
-		const first = await slowLoad(browser, testInfo, 1, address);
-		const firstWorkers = workers();
-		const second = await slowLoad(browser, testInfo, 2, address);
-		return {
-			pages: [first, second],
-			workers: [firstWorkers, workers() - firstWorkers],
-			typed: await typedGuess(browser, testInfo, address)
-		};
-	});
-	const gzip = await overHttp2(chromium, 'gzip', async (browser, address, workers) => ({
-		pages: [await slowLoad(browser, testInfo, 3, address)],
-		workers: [workers()]
-	}));
-	const rows = (name: string, { pages, workers }: Pick<typeof brotli, 'pages' | 'workers'>) => [
-		...http2Marks.map(([figure, mark]) =>
-			shown(`${name}: ${figure} (ms)`, mean(pages.map((marks) => marks[mark] ?? Infinity)))
-		),
-		...workers.map((count, index) =>
-			shown(`${name}: map worker downloads, page ${index + 1}`, count)
+export const sideRows = (side: Side, pairs: { published: Guess; built: Guess }[]) => {
+	const alike = pairs.filter(({ published, built }) => published.asMeant && built.asMeant);
+	const later = (figure: 'accepted' | 'answer' | 'scored') =>
+		shown(
+			`Typed ${side} the shapes: ${figure}, this build later than the published files, median of the pairs (ms)`,
+			middle(alike.map(({ published, built }) => built[figure] - published[figure]))
+		);
+	const builds = ['published', 'built'] as const;
+	const landed = builds.map((build) =>
+		shown(
+			`Typed ${side} the shapes: pages that landed there, ${build}, of ${pairs.length}`,
+			pairs.filter((pair) => pair[build].asMeant).length
 		)
-	];
+	);
+	const times = builds.flatMap((build) =>
+		(['accepted', 'answer', 'scored'] as const).map((figure) =>
+			shown(
+				`Typed ${side} the shapes: ${figure}, ${build}, median (ms)`,
+				middle(alike.map((pair) => pair[build][figure]))
+			)
+		)
+	);
+	return [later('scored'), later('answer'), later('accepted'), ...landed, ...times];
+};
+
+const guessesInTurn = async (published: Build, built: Build, testInfo: TestInfo) => {
+	const { rate, rows } = await slowedRate(built.browser);
+	const guess = async (build: Build, side: Side, label: string) =>
+		timedGuess(
+			await guessVisit(build, testInfo, rate, side),
+			side,
+			`${build.name}, ${side}, ${label}`
+		);
+	const builds = [published, built];
+	await Array.fromAsync(builds, (build) => guess(build, 'before', 'warm-up, not counted'));
+	const pairOf = async (side: Side, round: number) => {
+		const order = round % 2 === 0 ? builds : builds.toReversed();
+		const pair = await Array.fromAsync(order, async (build) => ({
+			build,
+			guess: await guess(build, side, `page ${round + 1}`)
+		}));
+		const [first, second] = round % 2 === 0 ? pair : pair.toReversed();
+		if (!first || !second) throw new Error('A pair needs a page of each build');
+		return { side, published: first.guess, built: second.guess };
+	};
+	const turns = Array.from({ length: rounds }, (_, round) => round).flatMap((round) =>
+		sides.map((side) => ({ side, round }))
+	);
+	const found = await Array.fromAsync(turns, ({ side, round }) => pairOf(side, round));
+	const visits = Array.from({ length: tracedPages }, () => sides).flat();
+	await Array.fromAsync(
+		visits.flatMap((side) => builds.map((build) => ({ side, build }))),
+		({ side, build }) => tracedGuess(build, testInfo, rate, side)
+	);
 	return [
-		...rows('Brotli, mean of 2 pages', brotli),
-		shown('Brotli: typed guess scored (ms)', brotli.typed['guess scored'] ?? Infinity),
-		...rows('gzip, 1 page', gzip)
+		...sides.flatMap((side) =>
+			sideRows(
+				side,
+				found.filter((pair) => pair.side === side)
+			)
+		),
+		...rows
 	];
+};
+
+export const http2Guesses = (chromium: BrowserType, testInfo: TestInfo) => {
+	execFileSync('npm', ['run', 'build'], {
+		env: { ...process.env, MAP_FILES: 'published', BUILD_TO: 'build-published' },
+		stdio: 'ignore'
+	});
+	return overHttp2(chromium, 'build-published', (publishedBrowser, publishedAddress) =>
+		overHttp2(chromium, 'build', (browser, address) =>
+			guessesInTurn(
+				{
+					name: 'published',
+					folder: 'build-published',
+					browser: publishedBrowser,
+					address: publishedAddress
+				},
+				{ name: 'built', folder: 'build', browser, address },
+				testInfo
+			)
+		)
+	);
 };
