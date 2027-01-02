@@ -4,6 +4,9 @@ import { runInNewContext } from 'node:vm';
 const script = /<script>(.*?)<\/script>/su.exec(readFileSync('src/app.html', 'utf8'))?.[1] ?? '';
 export const appOf = (version: string) => `./_app/immutable/entry/app.${version}.js`;
 export const streets = '/_app/immutable/assets/streets.4rNlPuHW.json';
+const styles = readFileSync('src/routes/page.css', 'utf8');
+const loading =
+	/body:not\(:has\((.+?)\)\) \.slow \{\s*display: none/u.exec(styles)?.[1] ?? 'no such rule';
 const pageOf = (version: string) =>
 	`<link rel="preload" href="${streets}" as="fetch"><link href="${appOf(version)}" rel="modulepreload">`;
 
@@ -11,6 +14,9 @@ type Visit = {
 	event?: string;
 	linked?: boolean;
 	map?: 'drawn' | 'failed';
+	named?: number;
+	open?: number;
+	stay?: number;
 	stays?: boolean;
 	served?: string;
 	filesOk?: boolean;
@@ -48,9 +54,34 @@ const answered = (given?: Answer) =>
 
 export const total = (waits: number[]) => waits.reduce((sum, wait) => sum + wait, 0);
 
-const timer = (waits: number[]) => (done: () => void, wait: number) => {
-	waits.push(wait);
-	queueMicrotask(done);
+const clockOf = (waits: number[]) => {
+	const early: { done: () => void; wait: number }[] = [];
+	let passed: number | undefined;
+	const now = () => (passed ?? 0) + total(waits);
+	const due = () => {
+		for (const { done } of early.splice(0, early[0] && early[0].wait <= now() ? 1 : 0)) done();
+	};
+	return {
+		now,
+		setTimeout: (done: () => void, wait: number) => {
+			if (passed === undefined) return void early.push({ done, wait });
+			waits.push(wait);
+			queueMicrotask(() => {
+				due();
+				done();
+			});
+		},
+		run: async (open: number, stay: number, event?: () => void) => {
+			passed = open;
+			due();
+			event?.();
+			await new Promise((done) => {
+				setImmediate(done);
+			});
+			passed = stay;
+			due();
+		}
+	};
 };
 
 const storageOf = (storage: Map<string, string>, blocked: boolean) => () => {
@@ -64,6 +95,7 @@ const storageOf = (storage: Map<string, string>, blocked: boolean) => () => {
 const noticeOf = (waits: number[], toldAt: number[]) => {
 	const button = { addEventListener: () => {} };
 	return {
+		className: 'unloaded',
 		set hidden(hidden: boolean) {
 			if (hidden) toldAt.length = 0;
 			else if (toldAt.length === 0) toldAt.push(total(waits));
@@ -75,10 +107,23 @@ const noticeOf = (waits: number[], toldAt: number[]) => {
 	};
 };
 
+const pageWith =
+	(parts: Record<string, () => object | boolean | undefined>) => (selector: string) =>
+		parts[selector]?.() || null;
+
+const toldBy = ({ hidden, className }: { hidden: boolean; className: string }, named: boolean) => {
+	const slow = className.includes('slow');
+	if (hidden || (slow && named)) return false;
+	return slow ? 'slow' : true;
+};
+
 export const visit = async ({
 	event = 'unhandledrejection',
 	linked = true,
 	map,
+	named = map ? 0 : Infinity,
+	open = 0,
+	stay = open,
 	stays = false,
 	served = 'one',
 	filesOk = true,
@@ -93,23 +138,24 @@ export const visit = async ({
 	toldAt = [],
 	answer
 }: Visit) => {
-	const link = { getAttribute: () => appOf(own) };
 	const handlers = new Map<string, () => void>();
 	const notice = noticeOf(waits, toldAt);
-	const found = new Map<string, object>([
-		['.unloaded', notice],
-		...(linked ? [['link[href*="/entry/app."]', link] as const] : []),
-		...(map ? [['.map', { hasAttribute: () => map === 'failed' }] as const] : [])
-	]);
+	const clock = clockOf(waits);
+	const querySelector = pageWith({
+		'.unloaded': () => notice,
+		'link[href*="/entry/app."]': () => linked && { getAttribute: () => appOf(own) },
+		'.map': () => map && { hasAttribute: () => map === 'failed' },
+		'.mode :disabled': () => clock.now() < named
+	});
 	let reloads = 0;
 	const context = {
-		document: { querySelector: (selector: string) => found.get(selector) ?? null },
+		document: { querySelector },
 		location: { href: 'https://game.test/', reload: () => (reloads += 1) },
 		performance: { getEntriesByType: () => asked.map((name) => ({ name })) },
 		AbortSignal,
 		Event,
 		dispatchEvent: () => !stays,
-		setTimeout: timer(waits),
+		setTimeout: clock.setTimeout,
 		fetch: (url: string) =>
 			answered(answer?.(url, total(waits))) ??
 			network({ served, filesOk: filesOk && total(waits) >= missingFor, missing, offline })(url),
@@ -117,9 +163,6 @@ export const visit = async ({
 	};
 	Object.defineProperty(context, 'sessionStorage', { get: storageOf(storage, blocked) });
 	runInNewContext(script, context);
-	handlers.get(event)?.();
-	await new Promise((done) => {
-		setImmediate(done);
-	});
-	return { reloads, told: !notice.hidden };
+	await clock.run(open, stay, handlers.get(event));
+	return { reloads, told: toldBy(notice, !querySelector(loading)) };
 };

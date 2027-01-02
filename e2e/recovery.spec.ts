@@ -70,7 +70,7 @@ test('a start script that keeps failing reloads the page twice and then says so'
 	);
 	await page.goto('/');
 	const notice = page.getByRole('alert');
-	await expect(notice).toContainText('המשחק לא נטען', { timeout: 20_000 });
+	await expect(notice).toContainText('המשחק לא נטען', { useInnerText: true, timeout: 20_000 });
 	expect(loads).toHaveLength(3);
 	await page.evaluate(() => document.fonts.ready);
 	await separateBoxes(page);
@@ -92,7 +92,7 @@ test('a street file that arrives damaged reloads the page twice and then says so
 	});
 	await page.goto('/');
 	const notice = page.getByRole('alert');
-	await expect(notice).toContainText('המשחק לא נטען', { timeout: 20_000 });
+	await expect(notice).toContainText('המשחק לא נטען', { useInnerText: true, timeout: 20_000 });
 	expect(loads).toHaveLength(3);
 	await page.unroute('**/streets.*.json');
 	await notice.getByRole('button', { name: 'לטעון שוב' }).click();
@@ -124,7 +124,10 @@ test('a street file that stays missing leads to the notice within 15 seconds', a
 		route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' })
 	);
 	await page.goto('/');
-	await expect(page.getByRole('alert')).toContainText('המשחק לא נטען', { timeout: 15_000 });
+	await expect(page.getByRole('alert')).toContainText('המשחק לא נטען', {
+		useInnerText: true,
+		timeout: 15_000
+	});
 	expect(loads).toHaveLength(1);
 });
 
@@ -206,6 +209,31 @@ test('a run link whose script fails to load is back in the address, and opens af
 	await page.reload();
 	await expect(page.getByText('הקישור פגום או חלקי')).toBeVisible({ timeout: 15_000 });
 	await expect(page).toHaveURL('/');
+});
+
+test('a street file held back for 30 seconds says so, and the words leave when it arrives', async ({
+	page
+}) => {
+	const held = Promise.withResolvers<void>();
+	await page.route('**/streets.*.json', async (route) => {
+		await held.promise;
+		await route.continue();
+	});
+	await page.clock.install();
+	await page.goto('/', { waitUntil: 'commit' });
+	const notice = page.getByRole('alert');
+	await expect(page.getByRole('checkbox')).toBeDisabled();
+	await page.clock.fastForward(20_000);
+	await expect(notice).toBeHidden();
+	await page.clock.fastForward(10_000);
+	await expect(notice).toContainText('עדיין טוענים. אולי החיבור איטי.', { useInnerText: true });
+	await expect(notice).not.toContainText('המשחק לא נטען', { useInnerText: true });
+	await page.evaluate(() => document.fonts.ready);
+	await separateBoxes(page);
+	await expect(page).toHaveScreenshot('slow-start.png');
+	held.resolve();
+	await mapDrawn(page);
+	await expect(notice).toBeHidden();
 });
 
 test('the notice is hidden once the map is there, and shown when the map failed', async ({
