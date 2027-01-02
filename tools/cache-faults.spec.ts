@@ -18,6 +18,7 @@ const unhashed = [
 	'/streets.json',
 	'/places.json',
 	'/landmarks.json',
+	'/map-notices.txt',
 	'/_app/version.json',
 	'/404.html'
 ];

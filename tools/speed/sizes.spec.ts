@@ -25,6 +25,7 @@ it('puts every built file in one group and leaves later scripts out of the first
 		file('_app/immutable/assets/landmarks.Fo8zl5uN.json', 4),
 		file('streets.json', 6000),
 		file('language.js', 7000),
+		file('map-notices.txt', 8000),
 		file('_app/version.json', 5000)
 	]);
 	expect(Object.fromEntries(sizes)).toStrictEqual({

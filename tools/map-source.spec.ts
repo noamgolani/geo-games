@@ -1,5 +1,6 @@
 import {
 	cpSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
@@ -11,7 +12,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
-import { checkMapFiles, checkMapSource, mapLicence, withoutDecoder } from './map-source.ts';
+import {
+	checkMapFiles,
+	checkMapSource,
+	mapLicence,
+	mapNotices,
+	withoutDecoder
+} from './map-source.ts';
 
 const installed = realpathSync(`${import.meta.dirname}/../node_modules/maplibre-gl`);
 const folder = realpathSync(mkdtempSync(join(tmpdir(), 'map-source-')));
@@ -25,7 +32,9 @@ afterAll(() => rmSync(folder, { recursive: true }));
 
 test('the installed MapLibre has every part the build names', () => {
 	expect(() => checkMapSource(`${installed}/src`)).not.toThrow();
-	expect(mapLicence(`${installed}/src`)).toContain('3-Clause BSD');
+	expect(mapLicence(`${installed}/src`)).toMatch(
+		/3-Clause BSD[^]*\* Other packages inside: \/map-notices\.txt\n\*\/$/u
+	);
 });
 
 test.each(decoderUsers)('the tile decoder is taken out of %s', (file) => {
@@ -59,6 +68,36 @@ test('a published worker without its licence notice stops the build', () => {
 	expect(() => mapLicence(`${copy}/src`)).toThrow('no longer starts with its licence notice');
 	writeFileSync(worker, `/* another note */${code}`);
 	expect(() => mapLicence(`${copy}/src`)).toThrow('no longer starts with its licence notice');
+});
+
+test('the notices hold the licence text of each package once, and no local path', () => {
+	const packages = realpathSync(`${installed}/..`);
+	const notices = mapNotices([
+		`${packages}/murmurhash-js/murmurhash3_gc.js`,
+		`${packages}/murmurhash-js/index.js`,
+		`${packages}/@mapbox/unitbezier/index.js`,
+		`${packages}/@maplibre/maplibre-gl-style-spec/dist/node_modules/quickselect/index.mjs`,
+		'/game/src/lib/map.ts',
+		'\0vite/preload-helper.js'
+	]);
+	expect(notices.match(/^\S+ [\d.]+ \(.+\)$/gmu)).toStrictEqual([
+		'@mapbox/unitbezier 1.0.0 (BSD-2-Clause)',
+		'murmurhash-js 1.0.0 (MIT)',
+		'quickselect 3.0.0 (ISC)'
+	]);
+	expect(notices).toContain('Copyright (C) 2008 Apple Inc.');
+	expect(notices).toContain('Copyright (c) 2011 Gary Court');
+	expect(notices).not.toContain('node_modules');
+});
+
+test('a package with no licence text stops the build', () => {
+	const bare = join(folder, 'node_modules/@maker/bare');
+	mkdirSync(bare, { recursive: true });
+	writeFileSync(join(bare, 'package.json'), '{"name":"@maker/bare","version":"1.2.3"}');
+	const message = 'hold code of @maker/bare, and no licence text was found';
+	expect(() => mapNotices([`${bare}/index.js`])).toThrow(message);
+	writeFileSync(join(bare, 'README.md'), '# Bare\n\n## License\n\nMIT\n');
+	expect(() => mapNotices([`${bare}/index.js`])).toThrow(message);
 });
 
 test('the worker and its shared code must be two files', () => {

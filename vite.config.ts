@@ -6,7 +6,14 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { minifySync, type Plugin, type Rolldown, transformWithOxc } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { devalueLeft } from './tools/devalue-left.ts';
-import { checkMapFiles, checkMapSource, mapLicence, withoutDecoder } from './tools/map-source.ts';
+import {
+	checkMapFiles,
+	checkMapSource,
+	mapLicence,
+	mapNotices,
+	noticesFile,
+	withoutDecoder
+} from './tools/map-source.ts';
 import { withoutUnused } from './tools/unused-kit.ts';
 
 const [, recovery = ''] =
@@ -42,6 +49,14 @@ const mapClassFields = {
 	assumptions: { setPublicClassFields: true }
 };
 
+const holdsMap = ({ moduleIds }: { moduleIds: string[] }) =>
+	moduleIds.some((id) => id.startsWith(mapSource));
+
+const mapModules = (bundle: Rolldown.OutputBundle) =>
+	Object.values(bundle).flatMap((file) =>
+		file.type === 'chunk' && holdsMap(file) ? file.moduleIds : []
+	);
+
 const sharedMapCode = (): Plugin => {
 	let worker = '';
 	let licence = '';
@@ -60,8 +75,7 @@ const sharedMapCode = (): Plugin => {
 			const usual = options.chunkFileNames as (chunk: Rolldown.PreRenderedChunk) => string;
 			return {
 				...options,
-				postBanner: ({ moduleIds }) =>
-					moduleIds.some((id) => id.startsWith(mapSource)) ? licence : '',
+				postBanner: (chunk) => (holdsMap(chunk) ? licence : ''),
 				chunkFileNames: (chunk) => {
 					const part = mapPart(chunk);
 					return part ? `_app/immutable/workers/maplibre-gl-${part}.[hash].js` : usual(chunk);
@@ -86,7 +100,10 @@ const sharedMapCode = (): Plugin => {
 			handler: (code, id) => transformWithOxc(code, id, mapClassFields)
 		},
 		generateBundle(_, bundle) {
-			if (this.environment.name === 'client') checkMapFiles(Object.keys(bundle));
+			if (this.environment.name !== 'client') return;
+			checkMapFiles(Object.keys(bundle));
+			const source = mapNotices(mapModules(bundle));
+			this.emitFile({ type: 'asset', fileName: noticesFile, source });
 		}
 	};
 };
