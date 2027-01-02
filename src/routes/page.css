@@ -9,13 +9,9 @@ body {
 	font: 400 15px/1.45 var(--font-text);
 }
 
-:root[data-note='dismissed'] .note {
-	display: none;
-}
-
 .unloaded {
 	position: fixed;
-	inset-block-start: 45%;
+	inset-block-start: clamp(3 * var(--target), 100% - 376px, 45%);
 	inset-inline: var(--space-4);
 	text-align: center;
 }
@@ -25,6 +21,7 @@ body:not(:has(.mode :disabled)) .slow {
 	display: none;
 }
 
+:root[data-note='dismissed'] .note,
 .slow p:first-child,
 .unloaded:not(.slow) p + p {
 	display: none;
@@ -716,9 +713,14 @@ li::after {
 		inset-inline: calc(var(--panel) + var(--space-4)) var(--space-4);
 	}
 
+	.unloaded {
+		inset-block-start: clamp(var(--space-4), 100% - 376px, 45%);
+		inset-inline: calc(var(--panel) + var(--space-4)) var(--space-4);
+	}
+
 	.note {
 		inset-block-end: var(--space-4);
-		inset-inline: calc(var(--panel) + var(--space-4)) auto;
+		inset-inline: calc(var(--panel) + var(--space-4)) var(--space-4);
 		inline-size: calc(var(--panel) - 2 * var(--space-4));
 	}
 
