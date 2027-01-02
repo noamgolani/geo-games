@@ -6,6 +6,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { minifySync, type Plugin, type Rolldown, transformWithOxc } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { devalueLeft } from './tools/devalue-left.ts';
+import { checkMapFiles, checkMapSource, mapLicence, withoutDecoder } from './tools/map-source.ts';
 import { withoutUnused } from './tools/unused-kit.ts';
 
 const [, recovery = ''] =
@@ -24,23 +25,11 @@ const withoutTileDecoder = (): Plugin => ({
 	enforce: 'pre',
 	transform: {
 		filter: { id: /maplibre-gl.src.(source.vector_tile_worker_source|data.feature_index)\.ts$/u },
-		handler(code) {
-			const smaller = code
-				.replace(/import \{MLTVectorTile\}.*/u, '')
-				.replace(/new MLTVectorTile\([\w.]+\)(\.layers)?/u, 'undefined');
-			if (smaller === code || smaller.includes('MLTVectorTile'))
-				this.error('The MapLibre Tile decoder is not where it was');
-			return { code: smaller, map: null };
-		}
+		handler: (code) => ({ code: withoutDecoder(code), map: null })
 	}
 });
 
 const mapSource = `${import.meta.dirname}/node_modules/maplibre-gl/src`;
-
-const mapLicence =
-	/\/\*\*.*?\*\//su.exec(
-		readFileSync(`${mapSource}/../dist/maplibre-gl-worker.mjs`, 'utf8').slice(0, 1000)
-	)?.[0] ?? '';
 
 const mapPart = ({ moduleIds }: Rolldown.PreRenderedChunk) => {
 	if (moduleIds.includes(`${mapSource}/source/worker.ts`)) return 'worker';
@@ -55,11 +44,14 @@ const mapClassFields = {
 
 const sharedMapCode = (): Plugin => {
 	let worker = '';
+	let licence = '';
 	return {
 		name: 'shared-map-code',
 		apply: 'build',
 		enforce: 'pre',
 		buildStart() {
+			checkMapSource(mapSource);
+			licence = mapLicence(mapSource);
 			if (this.environment.name === 'client')
 				worker = this.emitFile({ type: 'chunk', id: `${mapSource}/source/worker.ts` });
 		},
@@ -69,7 +61,7 @@ const sharedMapCode = (): Plugin => {
 			return {
 				...options,
 				postBanner: ({ moduleIds }) =>
-					moduleIds.some((id) => id.startsWith(mapSource)) ? mapLicence : '',
+					moduleIds.some((id) => id.startsWith(mapSource)) ? licence : '',
 				chunkFileNames: (chunk) => {
 					const part = mapPart(chunk);
 					return part ? `_app/immutable/workers/maplibre-gl-${part}.[hash].js` : usual(chunk);
@@ -94,10 +86,7 @@ const sharedMapCode = (): Plugin => {
 			handler: (code, id) => transformWithOxc(code, id, mapClassFields)
 		},
 		generateBundle(_, bundle) {
-			if (this.environment.name !== 'client') return;
-			const files = Object.keys(bundle).filter((file) => file.includes('/workers/'));
-			if (files.length !== 2)
-				this.error(`The map worker and its shared code are not two files: ${files.join(', ')}`);
+			if (this.environment.name === 'client') checkMapFiles(Object.keys(bundle));
 		}
 	};
 };
