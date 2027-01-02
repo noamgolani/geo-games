@@ -127,12 +127,14 @@ const guessVisit = async (
 	);
 	return {
 		page,
-		libraryAsked: () => {
-			const library = asked.find(
-				({ path }) => path.endsWith('.js') && statSync(join(folder, path)).size > 500_000
-			);
-			return (library?.at ?? Infinity) - (asked[0]?.at ?? 0);
-		},
+		mapAsked: () =>
+			asked
+				.filter(
+					({ path }) =>
+						path.endsWith('.js') &&
+						(path.includes('/workers/') || statSync(join(folder, path)).size > 500_000)
+				)
+				.map(({ path, at }) => ({ path, at: at - (asked[0]?.at ?? 0) })),
 		go: async () => {
 			await page.goto('/', { waitUntil: 'commit' });
 			await marked(page, 'guess scored');
@@ -155,7 +157,7 @@ const timedGuess = async (
 		accepted: at('can guess'),
 		sent: at('enter sent'),
 		handled: at('enter handled'),
-		libraryAsked: visit.libraryAsked(),
+		mapAsked: visit.mapAsked()[0]?.at ?? Infinity,
 		streetsEnd: streets?.end ?? Infinity,
 		unpacked: at('shapes unpacked'),
 		scored: at('guess scored')
@@ -171,10 +173,16 @@ const timedGuess = async (
 
 const tracedGuess = async (build: Build, testInfo: TestInfo, rate: number, side: Side) => {
 	const visit = await guessVisit(build, testInfo, rate, side);
-	const events = await traced(visit.page, undefined, visit.go);
+	const events = await traced(visit.page, undefined, async () => {
+		await visit.go();
+		await marked(visit.page, 'canvas');
+	});
 	const { marks, files: sent } = await timeline(visit.page);
 	await visit.page.context().close();
-	const lines = loadTrace(events, sent, marks, 'can guess', 'guess scored');
+	const lines = [
+		...visit.mapAsked().map(({ path, at }) => `map file asked for at ${at}: ${path}`),
+		...loadTrace(events, sent, marks, 'can guess', 'guess scored')
+	];
 	console.log(lines.map((line) => `TRACE ${build.name}, ${side} | ${line}`).join('\n'));
 };
 

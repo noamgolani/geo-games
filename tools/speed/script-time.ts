@@ -5,7 +5,7 @@ export type TraceEvent = {
 	dur?: number;
 	pid: number;
 	tid: number;
-	args?: { name?: string; data?: { url?: string; startTime?: number } };
+	args?: { name?: string; fileName?: string; data?: { url?: string; startTime?: number } };
 };
 
 export const scripts = new Set([
