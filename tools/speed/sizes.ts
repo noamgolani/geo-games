@@ -9,6 +9,7 @@ const notDownloaded = new Set([
 	'_app/version.json',
 	'apple-touch-icon.png',
 	'language.js',
+	'map-licences.txt',
 	'streets.json',
 	'places.json',
 	'areas.json',
